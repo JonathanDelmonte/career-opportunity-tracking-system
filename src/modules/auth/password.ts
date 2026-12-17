@@ -1,5 +1,6 @@
 import { hash, verify } from "@node-rs/argon2";
 import { normalizeText } from "@/lib/utils";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./policy";
 
 /**
  * Hash de senhas com Argon2id. Os padrões da biblioteca (m=19456 KiB, t=2, p=1) correspondem
@@ -24,8 +25,7 @@ export async function verifyDummy(password: string): Promise<void> {
   await verifyPassword(await dummy, password);
 }
 
-export const PASSWORD_MIN_LENGTH = 10;
-export const PASSWORD_MAX_LENGTH = 128;
+export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./policy";
 
 const COMMON = new Set([
   "1234567890", "12345678910", "0123456789", "qwertyuiop", "password123", "senha12345", "senha123456",

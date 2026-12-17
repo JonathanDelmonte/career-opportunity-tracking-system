@@ -8,7 +8,7 @@ import { revokeOtherSessionsAction, revokeSessionAction } from "@/modules/auth/a
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, Panel } from "@/components/ui/layout";
 import { ConfirmSubmit } from "@/components/ui/form-controls";
-import { ChangePasswordForm, DisableTwoFactorForm, TwoFactorSetup } from "@/components/settings/security-forms";
+import { ChangePasswordForm, TwoFactorSection } from "@/components/settings/security-forms";
 
 export const metadata: Metadata = { title: "Segurança" };
 
@@ -61,17 +61,10 @@ export default async function SecurityPage() {
           title="Verificação em duas etapas"
           actions={user.totpEnabledAt ? <Badge tone="success">Ativa</Badge> : <Badge tone="warning">Desativada</Badge>}
         >
-          {user.totpEnabledAt ? (
-            <div className="flex flex-col gap-4">
-              <p className="text-[13px] text-fg-muted">
-                Ativa desde {formatDateTime(user.totpEnabledAt)}. Códigos de recuperação restantes:{" "}
-                <span className="num text-fg">{user.totpRecoveryCodes.length}</span>.
-              </p>
-              <DisableTwoFactorForm />
-            </div>
-          ) : (
-            <TwoFactorSetup />
-          )}
+          <TwoFactorSection
+            enabledSince={user.totpEnabledAt ? formatDateTime(user.totpEnabledAt) : null}
+            remainingCodes={user.totpRecoveryCodes.length}
+          />
         </Panel>
 
         <Panel

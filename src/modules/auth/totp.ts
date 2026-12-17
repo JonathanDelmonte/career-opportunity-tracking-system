@@ -39,11 +39,23 @@ function normalizeRecovery(code: string) {
   return code.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+/** Maior múltiplo do tamanho do alfabeto que cabe em um byte: bytes acima dele são descartados (sem viés). */
+const UNBIASED_LIMIT = 256 - (256 % ALPHABET.length);
+
+function randomCode(length: number): string {
+  let out = "";
+  while (out.length < length) {
+    for (const b of randomBytes(length * 2)) {
+      if (b < UNBIASED_LIMIT && out.length < length) out += ALPHABET[b % ALPHABET.length];
+    }
+  }
+  return out;
+}
+
 export function generateRecoveryCodes(count = 8): { codes: string[]; hashes: string[] } {
   const codes: string[] = [];
   for (let i = 0; i < count; i++) {
-    const bytes = randomBytes(10);
-    const raw = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
+    const raw = randomCode(10);
     codes.push(`${raw.slice(0, 5)}-${raw.slice(5)}`);
   }
   return { codes, hashes: codes.map((c) => hmac(`recovery:${normalizeRecovery(c)}`)) };

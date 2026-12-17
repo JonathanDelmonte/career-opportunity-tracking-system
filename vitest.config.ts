@@ -10,10 +10,22 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
     setupFiles: ["tests/setup.ts"],
     pool: "forks",
     fileParallelism: false,
     testTimeout: 30000,
+    projects: [
+      // Sem banco de dados: regras de domínio, criptografia, importação de currículos.
+      { extends: true, test: { name: "unit", include: ["tests/unit/**/*.test.{ts,tsx}"] } },
+      // Com PostgreSQL de testes (TEST_DATABASE_URL): serviços de ponta a ponta no servidor.
+      {
+        extends: true,
+        test: {
+          name: "integration",
+          include: ["tests/integration/**/*.test.{ts,tsx}"],
+          globalSetup: ["tests/integration/global-setup.ts"],
+        },
+      },
+    ],
   },
 });

@@ -1,6 +1,7 @@
 import { type NextRequest } from "next/server";
 import { asTemplate, type ResumeTemplateKey } from "@/modules/resumes/config";
 import { getAuthenticatedUser } from "@/modules/auth/dal";
+import { hasCurrentPrivacyConsent } from "@/modules/auth/consent";
 import { NotFoundError } from "@/modules/profiles/access";
 import { getVersion, snapshotResume } from "@/modules/resumes/service";
 import { renderResumePdf } from "@/modules/resumes/render-pdf";
@@ -27,6 +28,10 @@ function filename(name: string, language: string, ext: string) {
 export async function GET(request: NextRequest, ctx: { params: Promise<{ resumeId: string }> }) {
   const user = await getAuthenticatedUser();
   if (!user) return new Response("Não autenticado", { status: 401 });
+  // Mesma regra das páginas: sem o aceite da política vigente, nada é processado (exportação de
+  // dados e download de documentos continuam livres, por serem direitos do titular).
+  if (!(await hasCurrentPrivacyConsent(user.id)))
+    return new Response("Aceite a política de privacidade para continuar: abra o Farol e entre novamente.", { status: 403 });
   const { resumeId } = await ctx.params;
   const sp = request.nextUrl.searchParams;
   const format = sp.get("format") === "docx" ? "docx" : "pdf";

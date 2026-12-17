@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Copy, Download, KeyRound, ShieldCheck, ShieldOff } from "lucide-react";
+import { Check, Copy, Download, KeyRound, ShieldCheck, ShieldOff } from "lucide-react";
 import { changePasswordAction, confirmTotpAction, disableTotpAction, startTotpAction } from "@/modules/auth/actions";
+import { PASSWORD_HINT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/modules/auth/policy";
 import { Field, Input } from "@/components/ui/field";
 import { FormMessage, SubmitButton, errorsFor } from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/button";
@@ -19,12 +20,12 @@ export function ChangePasswordForm() {
         label="Nova senha"
         htmlFor="pw-next"
         error={errorsFor(state, "next")}
-        hint="Mínimo de 12 caracteres. Frases longas são mais seguras e fáceis de lembrar."
+        hint={PASSWORD_HINT}
       >
-        <Input id="pw-next" name="next" type="password" autoComplete="new-password" minLength={12} required />
+        <Input id="pw-next" name="next" type="password" autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} maxLength={PASSWORD_MAX_LENGTH} required />
       </Field>
       <Field label="Confirmar nova senha" htmlFor="pw-confirm" error={errorsFor(state, "confirm")}>
-        <Input id="pw-confirm" name="confirm" type="password" autoComplete="new-password" minLength={12} required />
+        <Input id="pw-confirm" name="confirm" type="password" autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} maxLength={PASSWORD_MAX_LENGTH} required />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton pendingLabel="Alterando…">
@@ -37,43 +38,37 @@ export function ChangePasswordForm() {
   );
 }
 
-export function TwoFactorSetup() {
+/**
+ * Verificação em duas etapas. Fica montado nos dois estados (ativa e desativada): ao confirmar a
+ * ativação, a página é revalidada e passa a mostrar a verificação como ativa, mas os códigos de
+ * recuperação — exibidos uma única vez — continuam na tela até a pessoa confirmar que os guardou.
+ */
+export function TwoFactorSection({ enabledSince, remainingCodes }: { enabledSince: string | null; remainingCodes: number }) {
+  const [shownFor, setShownFor] = useState(enabledSince);
+  const [generation, setGeneration] = useState(0);
+  if (shownFor !== enabledSince) {
+    setShownFor(enabledSince);
+    // Desativada: recomeça a configuração do zero (descarta segredo e códigos antigos da memória).
+    if (!enabledSince) setGeneration((g) => g + 1);
+  }
+  return <TwoFactorFlow key={generation} enabledSince={enabledSince} remainingCodes={remainingCodes} />;
+}
+
+function TwoFactorFlow({ enabledSince, remainingCodes }: { enabledSince: string | null; remainingCodes: number }) {
   const [start, startAction] = useActionState(startTotpAction, undefined);
   const [confirm, confirmAction] = useActionState(confirmTotpAction, undefined);
-  const [copied, setCopied] = useState(false);
+  const [codesSaved, setCodesSaved] = useState(false);
   const codes = confirm?.ok ? confirm.data?.recoveryCodes : undefined;
 
-  if (codes) {
-    const text = `Farol — códigos de recuperação\nCada código pode ser usado uma única vez.\n\n${codes.join("\n")}\n`;
+  if (codes && !codesSaved) return <RecoveryCodes codes={codes} onDone={() => setCodesSaved(true)} />;
+
+  if (enabledSince) {
     return (
       <div className="flex flex-col gap-4">
-        <Notice tone="success" icon={<ShieldCheck />} title="Verificação em duas etapas ativada">
-          Guarde os códigos de recuperação abaixo em um lugar seguro. Eles não serão mostrados novamente e permitem entrar se você perder o celular.
-        </Notice>
-        <ul className="grid max-w-md grid-cols-2 gap-2 rounded-lg border border-line bg-ink-950/60 p-4 font-mono text-sm text-fg">
-          {codes.map((c) => (
-            <li key={c}>{c}</li>
-          ))}
-        </ul>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            onClick={async () => {
-              await navigator.clipboard.writeText(text);
-              setCopied(true);
-            }}
-          >
-            <Copy aria-hidden /> {copied ? "Copiados" : "Copiar"}
-          </Button>
-          <a
-            className="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong px-3 text-[13px] text-fg hover:bg-white/[0.04]"
-            href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
-            download="farol-codigos-de-recuperacao.txt"
-          >
-            <Download className="size-4" aria-hidden /> Baixar .txt
-          </a>
-        </div>
+        <p className="text-[13px] text-fg-muted">
+          Ativa desde {enabledSince}. Códigos de recuperação restantes: <span className="num text-fg">{remainingCodes}</span>.
+        </p>
+        <DisableTwoFactorForm />
       </div>
     );
   }
@@ -114,7 +109,7 @@ export function TwoFactorSetup() {
   return (
     <form action={startAction} className="flex flex-col gap-3">
       <p className="text-[13px] text-fg-muted">
-        Além da senha, o login passa a pedir um código do aplicativo autenticador do celular. Recomendado — especialmente porque a conta guarda dados
+        Além da senha, o login passa a pedir um código do aplicativo autenticador do celular. Recomendado — especialmente se a conta guarda dados
         de um menor de idade.
       </p>
       <div className="flex flex-wrap items-center gap-3">
@@ -124,6 +119,45 @@ export function TwoFactorSetup() {
         <FormMessage state={start} />
       </div>
     </form>
+  );
+}
+
+function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const text = `Farol — códigos de recuperação\nCada código pode ser usado uma única vez.\n\n${codes.join("\n")}\n`;
+  return (
+    <div className="flex flex-col gap-4">
+      <Notice tone="success" icon={<ShieldCheck />} title="Verificação em duas etapas ativada">
+        Guarde os códigos de recuperação abaixo em um lugar seguro. Eles não serão mostrados novamente e permitem entrar se você perder o celular.
+      </Notice>
+      <ul aria-label="Códigos de recuperação" className="grid max-w-md grid-cols-2 gap-2 rounded-lg border border-line bg-ink-950/60 p-4 font-mono text-sm text-fg">
+        {codes.map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          onClick={async () => {
+            await navigator.clipboard.writeText(text);
+            setCopied(true);
+          }}
+        >
+          <Copy aria-hidden /> {copied ? "Copiados" : "Copiar"}
+        </Button>
+        <a
+          className="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong px-3 text-[13px] text-fg hover:bg-white/[0.04]"
+          href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
+          download="farol-codigos-de-recuperacao.txt"
+        >
+          <Download className="size-4" aria-hidden /> Baixar .txt
+        </a>
+        <Button type="button" size="sm" variant="secondary" onClick={onDone}>
+          <Check aria-hidden /> Já guardei os códigos
+        </Button>
+      </div>
+    </div>
   );
 }
 

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { acceptPrivacyAction, loginAction, signupAction, verifySecondFactorAction } from "@/modules/auth/actions";
+import { PASSWORD_HINT } from "@/modules/auth/policy";
 import { Field, Input, Checkbox } from "@/components/ui/field";
 import { FormMessage, SubmitButton, errorsFor, pickValue } from "@/components/ui/form-controls";
 
@@ -75,7 +76,7 @@ export function SignupForm() {
         label="Senha"
         htmlFor="password"
         error={errorsFor(state, "password")}
-        hint="Mínimo de 10 caracteres, com letras, números ou símbolos. Frases longas são ótimas."
+        hint={PASSWORD_HINT}
       >
         <PasswordInput id="password" name="password" autoComplete="new-password" invalid={Boolean(errorsFor(state, "password"))} />
       </Field>
