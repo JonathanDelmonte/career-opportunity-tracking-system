@@ -9,7 +9,7 @@ import { fieldErrorsFrom, type FieldErrors } from "@/lib/forms";
 import { hashPassword, passwordProblem, verifyDummy, verifyPassword } from "./password";
 import { createSession, invalidateUserSessions } from "./session-store";
 import { LOCK_AFTER_CONSECUTIVE, LOCK_DURATION_MS, tooManyLoginFailures, tooManySecondFactorFailures } from "./rate-limit";
-import { consumeRecoveryCode, generateRecoveryCodes, newTotpSecret, otpauthUri, verifyTotp } from "./totp";
+import { consumeRecoveryCode, generateRecoveryCodes, newTotpSecret, otpauthUri, totpSecretContext, verifyTotp } from "./totp";
 
 export { PRIVACY_POLICY_VERSION } from "./consent";
 import { PRIVACY_POLICY_VERSION } from "./consent";
@@ -208,7 +208,7 @@ export async function verifySecondFactor(
   if (await tooManySecondFactorFailures(user.id))
     return { ok: false, error: "Muitas tentativas. Aguarde alguns minutos e faça login novamente." };
 
-  const secret = decryptField(user.totpSecretEnc, `User.totp:${user.id}`);
+  const secret = decryptField(user.totpSecretEnc, totpSecretContext(user.id));
   const result = verifyTotp(secret, code, user.totpLastUsedStep);
   let usedRecovery = false;
   if (result.ok) {
@@ -267,7 +267,7 @@ export async function beginTotpEnrollment(userId: string): Promise<{ secret: str
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   if (user.totpEnabledAt) throw new Error("2FA já está ativo");
   const secret = newTotpSecret();
-  await prisma.user.update({ where: { id: userId }, data: { totpSecretEnc: encryptField(secret, `User.totp:${userId}`) } });
+  await prisma.user.update({ where: { id: userId }, data: { totpSecretEnc: encryptField(secret, totpSecretContext(userId)) } });
   const uri = otpauthUri(secret, user.email);
   const qrDataUrl = await QRCode.toDataURL(uri, { margin: 1, width: 220, color: { dark: "#0b0d10", light: "#ffffff" } });
   return { secret, uri, qrDataUrl };
@@ -280,7 +280,7 @@ export async function confirmTotpEnrollment(
 ): Promise<{ ok: true; recoveryCodes: string[] } | { ok: false; error: string }> {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   if (!user.totpSecretEnc || user.totpEnabledAt) return { ok: false, error: "Inicie a configuração novamente." };
-  const secret = decryptField(user.totpSecretEnc, `User.totp:${userId}`);
+  const secret = decryptField(user.totpSecretEnc, totpSecretContext(userId));
   const r = verifyTotp(secret, code, null);
   if (!r.ok) return { ok: false, error: "Código inválido. Confira o horário do seu celular e tente novamente." };
   const { codes, hashes } = generateRecoveryCodes();

@@ -1,9 +1,14 @@
 import { Secret, TOTP } from "otpauth";
 import { randomBytes } from "node:crypto";
-import { hmac, safeEqual } from "@/lib/crypto";
+import { hmacCandidates, safeEqual, sha256Hex } from "@/lib/crypto";
 
 const ISSUER = "Farol";
 const PERIOD = 30;
+
+/** Contexto (AAD) do segredo TOTP criptografado: vincula o texto cifrado à conta. */
+export function totpSecretContext(userId: string): string {
+  return `User.totp:${userId}`;
+}
 
 export function newTotpSecret(): string {
   return new Secret({ size: 20 }).base32;
@@ -52,19 +57,37 @@ function randomCode(length: number): string {
   return out;
 }
 
+/**
+ * Códigos de recuperação: 16 caracteres (≈79 bits de entropia) em grupos de 4. Com essa entropia,
+ * um SHA-256 simples já impede ataques offline, e o hash não depende da MASTER_KEY — os códigos
+ * continuam válidos depois de uma rotação de chave.
+ */
 export function generateRecoveryCodes(count = 8): { codes: string[]; hashes: string[] } {
   const codes: string[] = [];
   for (let i = 0; i < count; i++) {
-    const raw = randomCode(10);
-    codes.push(`${raw.slice(0, 5)}-${raw.slice(5)}`);
+    const raw = randomCode(16);
+    codes.push(raw.match(/.{4}/g)!.join("-"));
   }
-  return { codes, hashes: codes.map((c) => hmac(`recovery:${normalizeRecovery(c)}`)) };
+  return { codes, hashes: codes.map(recoveryHash) };
+}
+
+const RECOVERY_PREFIX = "sha256:";
+
+function recoveryHash(code: string): string {
+  return RECOVERY_PREFIX + sha256Hex(`recovery:${normalizeRecovery(code)}`);
+}
+
+/** Hashes no formato antigo (HMAC com a chave mestra), anteriores à troca de formato. */
+export function isLegacyRecoveryHash(hash: string): boolean {
+  return !hash.startsWith(RECOVERY_PREFIX);
 }
 
 /** Retorna a lista restante se o código for válido (uso único), ou null. */
 export function consumeRecoveryCode(hashes: string[], code: string): string[] | null {
-  const h = hmac(`recovery:${normalizeRecovery(code)}`);
-  const idx = hashes.findIndex((x) => safeEqual(x, h));
+  const current = recoveryHash(code);
+  // Formato antigo: HMAC com a chave atual ou, durante uma rotação, com a anterior.
+  const legacy = hmacCandidates(`recovery:${normalizeRecovery(code)}`);
+  const idx = hashes.findIndex((x) => (isLegacyRecoveryHash(x) ? legacy.some((h) => safeEqual(x, h)) : safeEqual(x, current)));
   if (idx === -1) return null;
   return hashes.filter((_, i) => i !== idx);
 }

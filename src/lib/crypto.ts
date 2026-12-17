@@ -105,6 +105,17 @@ export function decryptOptional(payload: string | null | undefined, context: str
   return decryptField(payload, context);
 }
 
+/** Identificador (8 hex) da chave atual. */
+export function currentKeyId(): string {
+  return keys().current.id;
+}
+
+/** Identificador da chave com que um arquivo foi cifrado, ou null se o formato for inválido. */
+export function encryptedBufferKeyId(blob: Buffer): string | null {
+  if (blob.length < 42 || !blob.subarray(0, 6).equals(FILE_MAGIC)) return null;
+  return blob.subarray(6, 14).toString("ascii");
+}
+
 /** Indica se um campo foi cifrado com uma chave que não é a atual (útil em rotação). */
 export function isEncryptedWithPreviousKey(payload: string): boolean {
   const keyId = payload.split(".")[1];
@@ -136,6 +147,17 @@ export function decryptBuffer(blob: Buffer, context: string): Buffer {
 /** HMAC-SHA256 (hex) com a chave derivada — para pseudonimizar identificadores. */
 export function hmac(value: string): string {
   return createHmac("sha256", keys().current.hmac).update(value, "utf8").digest("hex");
+}
+
+/**
+ * HMACs do valor com a chave atual e, durante uma rotação, também com a anterior. Use para
+ * VERIFICAR valores guardados como HMAC (ex.: códigos de recuperação), que não podem ser
+ * recalculados sem o valor original.
+ */
+export function hmacCandidates(value: string): string[] {
+  const k = keys();
+  const digest = (key: Buffer) => createHmac("sha256", key).update(value, "utf8").digest("hex");
+  return k.previous ? [digest(k.current.hmac), digest(k.previous.hmac)] : [digest(k.current.hmac)];
 }
 
 export function sha256Hex(data: string | Buffer): string {

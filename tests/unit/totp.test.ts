@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { Secret, TOTP } from "otpauth";
-import { consumeRecoveryCode, generateRecoveryCodes, newTotpSecret, verifyTotp } from "@/modules/auth/totp";
+import { consumeRecoveryCode, generateRecoveryCodes, isLegacyRecoveryHash, newTotpSecret, verifyTotp } from "@/modules/auth/totp";
 
 describe("códigos de recuperação", () => {
-  it("gera 8 códigos distintos no formato xxxxx-xxxxx, sem caracteres ambíguos", () => {
+  it("gera 8 códigos distintos no formato xxxx-xxxx-xxxx-xxxx, sem caracteres ambíguos", () => {
     const { codes, hashes } = generateRecoveryCodes();
     expect(codes).toHaveLength(8);
     expect(new Set(codes).size).toBe(8);
-    for (const c of codes) expect(c).toMatch(/^[a-hj-km-np-z2-9]{5}-[a-hj-km-np-z2-9]{5}$/);
-    expect(hashes.join(" ")).not.toContain(codes[0]);
+    for (const c of codes) expect(c).toMatch(/^[a-hj-km-np-z2-9]{4}(-[a-hj-km-np-z2-9]{4}){3}$/);
+    expect(hashes.join(" ")).not.toContain(codes[0]!.replaceAll("-", ""));
   });
 
   it("cada código vale uma única vez, ignorando maiúsculas, espaços e hífen", () => {
@@ -39,5 +39,49 @@ describe("TOTP", () => {
     if (!first.ok) throw new Error("código deveria valer");
     expect(verifyTotp(secret, totp.generate({ timestamp: now }), first.step, now).ok).toBe(false);
     expect(verifyTotp(secret, totp.generate({ timestamp: now + 30_000 }), first.step, now + 30_000).ok).toBe(true);
+  });
+});
+
+describe("rotação da MASTER_KEY", () => {
+  async function withKeys(current: string, previous: string | undefined, fn: () => void) {
+    const { resetEnvCache } = await import("@/lib/env");
+    const { resetKeyCache } = await import("@/lib/crypto");
+    const original = process.env.MASTER_KEY!;
+    process.env.MASTER_KEY = current;
+    if (previous) process.env.MASTER_KEY_PREVIOUS = previous;
+    else delete process.env.MASTER_KEY_PREVIOUS;
+    resetEnvCache();
+    resetKeyCache();
+    try {
+      fn();
+    } finally {
+      process.env.MASTER_KEY = original;
+      delete process.env.MASTER_KEY_PREVIOUS;
+      resetEnvCache();
+      resetKeyCache();
+    }
+  }
+  const NEW_KEY = Buffer.alloc(32, 7).toString("base64");
+
+  it("os códigos atuais não dependem da chave mestra", async () => {
+    const { codes, hashes } = generateRecoveryCodes();
+    await withKeys(NEW_KEY, undefined, () => {
+      expect(consumeRecoveryCode(hashes, codes[0]!)).toHaveLength(7);
+    });
+  });
+
+  it("códigos no formato antigo (HMAC) valem durante a rotação e deixam de valer sem a chave anterior", async () => {
+    const { hmac } = await import("@/lib/crypto");
+    const original = process.env.MASTER_KEY!;
+    const legacyCode = "abcde-fghjk";
+    const legacy = [hmac("recovery:abcdefghjk")];
+    expect(isLegacyRecoveryHash(legacy[0]!)).toBe(true);
+    expect(consumeRecoveryCode(legacy, legacyCode)).toEqual([]);
+    await withKeys(NEW_KEY, original, () => {
+      expect(consumeRecoveryCode(legacy, legacyCode)).toEqual([]);
+    });
+    await withKeys(NEW_KEY, undefined, () => {
+      expect(consumeRecoveryCode(legacy, legacyCode)).toBeNull();
+    });
   });
 });

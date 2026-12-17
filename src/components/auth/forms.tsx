@@ -115,7 +115,7 @@ export function VerifyForm({ next }: { next: string }) {
           autoComplete="one-time-code"
           required
           autoFocus
-          maxLength={20}
+          maxLength={24}
           className="font-mono tracking-[0.2em] text-base h-11"
         />
       </Field>
