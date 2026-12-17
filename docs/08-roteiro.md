@@ -1,0 +1,64 @@
+# 08 — Roteiro
+
+Cada fase só começa depois que a anterior cumpre seus critérios de aceite. Itens que dependem de credenciais externas são entregues com uma tela de configuração. Sem credencial, aparecem como indisponíveis.
+
+## Fase 1 — Fundação ✅
+
+Contas, 2FA, sessões, auditoria, consentimento, perfis completos, regras de elegibilidade, currículos editáveis com versões e exportação PDF/DOCX, importação de currículo, documentos criptografados, visão geral, notificações, exportação e exclusão de dados. Ver o [relatório da Fase 1](fase-1-relatorio.md).
+
+## Itens de base antes da Fase 2
+
+- Driver de armazenamento compatível com S3 (Cloudflare R2), para hospedagem serverless.
+- Implantação no ambiente escolhido (ver [07 — Custos](07-custos.md)), com backups.
+- Testes de ponta a ponta (Playwright) versionados no repositório.
+- Importação do perfil a partir de um arquivo `farol-export/1`, para mudar de instalação sem redigitar.
+
+## Fase 2 — Operações e pesquisa
+
+**Entregas:** criar, editar, pausar, reativar, duplicar e excluir operações; pesquisa pontual sem operação; filtros (países e regiões incluídos e excluídos, cidades, categorias, palavras-chave positivas e negativas, áreas, idiomas, modalidade, faixa salarial, nível); primeiros conectores (Adzuna, Jooble, Remotive, Arbeitnow, Himalayas e quadros Greenhouse, Lever e Ashby de empresas-alvo); normalização; deduplicação; fila e agendador; histórico de execuções; tela de credenciais por fonte; elegibilidade aplicada a cada vaga.
+
+**Critérios de aceite:**
+
+- Cada execução mostra as fontes consultadas e a situação de cada uma. Uma busca parcial é identificada como parcial.
+- Uma vaga presente em duas fontes aparece uma vez, com as duas origens.
+- Uma fonte sem credencial aparece como "não configurada" e não quebra a execução.
+- Vagas incompatíveis com a idade ou com os direitos de trabalho do perfil são sinalizadas com o motivo e a base legal.
+- Cada conector tem testes com respostas reais gravadas, e os limites de uso e a atribuição exigida são respeitados.
+
+## Fase 3 — Inteligência artificial
+
+**Entregas:** cadastro de chaves por provedor (Anthropic primeiro, depois OpenAI, Gemini pago e OpenRouter); análise de compatibilidade (nota, motivos, lacunas, idioma exigido e elegibilidade); currículo personalizado como nova versão, nunca no principal; carta de apresentação; roteamento por tipo de tarefa; alternativa automática entre provedores e fila; controle de consumo com limite mensal; consentimento para envio de dados à IA.
+
+**Critérios de aceite:**
+
+- Nenhuma experiência, competência ou certificado que não exista no perfil aparece no resultado, e há verificação automática para isso.
+- O currículo principal nunca é alterado.
+- Cada resultado registra provedor, modelo, tokens e custo.
+- O limite de gasto é respeitado.
+- Sem consentimento ou sem chave, nada é enviado.
+
+## Fase 4 — Candidaturas
+
+**Entregas:** modo manual assistido (o Farol prepara currículo, carta e respostas e abre o formulário oficial; a pessoa confere e envia); acompanhamento por etapas (interesse, preparando, enviada, entrevista, oferta, encerrada); documentos e histórico de cada candidatura; lembretes; limites de frequência por operação; autorização do responsável para perfis de adolescentes.
+
+**Critérios de aceite:**
+
+- Sem contorno de CAPTCHA e sem envio em massa.
+- Cada candidatura guarda exatamente o que foi enviado.
+- O envio automático só existe onde houver API oficial que o permita em nome do candidato.
+
+## Fase 5 — Eventos
+
+**Entregas:** conectores (confs.tech, Ticketmaster, feeds iCal) e cadastro manual; categorias; filtros geográficos; calendário; lembretes; exportação `.ics`.
+
+**Critério de aceite:** cada evento mostra origem, data de coleta e link oficial.
+
+## Fase 6 — Inteligência de mercado
+
+**Entregas:** comparação de países, profissões, salários e tendências, a partir das vagas coletadas e de estatísticas oficiais.
+
+**Critério de aceite:** todo número cita a fonte, a data e o tamanho da amostra.
+
+## Fase 7 — Expansão
+
+**Entregas:** e-mail via OAuth (ler retornos de candidaturas, com consentimento); Google Calendar e Microsoft Graph; notificações externas (e-mail e push); novos conectores e provedores de IA; otimizações de desempenho.

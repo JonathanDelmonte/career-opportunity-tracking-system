@@ -1,0 +1,19 @@
+# Documentação técnica do Farol
+
+Esta pasta reúne a análise, as decisões e a operação da plataforma. Cada documento diz o que **já existe no código** e o que está **planejado**. O que ainda não existe aparece marcado como planejado, nunca como pronto.
+
+| Documento | Conteúdo |
+| --- | --- |
+| [01 — Análise](01-analise.md) | Requisitos, dependências externas, limitações reais e premissas |
+| [02 — Arquitetura](02-arquitetura.md) | Monólito modular, camadas, módulos, conectores, IA e processamento assíncrono |
+| [03 — Banco de dados](03-banco-de-dados.md) | Modelos, relações, índices, campos criptografados e entidades das próximas fases |
+| [04 — Segurança e LGPD](04-seguranca-e-lgpd.md) | Autenticação, sessões, criptografia, auditoria, direitos do titular e dados de adolescentes |
+| [05 — Regras de elegibilidade](05-elegibilidade.md) | Menores de idade no Brasil, cidadania europeia e autorizações de trabalho |
+| [06 — Fontes e integrações](06-fontes-e-integracoes.md) | Fontes reais de vagas, eventos, pesquisa na web e IA: o que é possível e o que não é |
+| [07 — Custos](07-custos.md) | Hospedagem, armazenamento e IA, com cenários e estimativas |
+| [08 — Roteiro](08-roteiro.md) | Fases 1 a 7 com critérios de aceite |
+| [09 — Operação](09-operacao.md) | Variáveis de ambiente, comandos, backups, rotação de chaves, testes e implantação |
+| [Relatório da Fase 1](fase-1-relatorio.md) | O que foi entregue, como testar, limitações e próximos passos |
+| [Decisões de arquitetura (ADRs)](adr/README.md) | Registro das decisões e de suas consequências |
+
+Os preços e as condições de serviços externos foram verificados em dezembro de 2026. Eles mudam com frequência: confirme na fonte antes de contratar qualquer serviço.

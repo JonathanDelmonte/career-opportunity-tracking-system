@@ -1,0 +1,70 @@
+# 01 — Análise dos requisitos
+
+## Objetivo
+
+O Farol encontra, analisa e organiza oportunidades profissionais e educacionais (vagas, estágios, trainee, jovem aprendiz, bolsas, projetos, voluntariado) e eventos de desenvolvimento (workshops, palestras, congressos, feiras, networking). A inteligência artificial entra para avaliar a compatibilidade com cada perfil e preparar documentos, sempre a partir de dados reais. A IA nunca inventa experiências, qualificações, certificados ou competências.
+
+## Usuários e uso previsto
+
+- **Agora:** uso pessoal, com poucas contas. Há perfis de adultos e de adolescentes, por isso as regras para menores fazem parte da base.
+- **Arquitetura multiusuário desde o início:** cada conta isola seus dados e pode ter vários perfis independentes. O perfil de um familiar pode ficar na conta do responsável (relação "familiar"), ou cada pessoa pode ter a própria conta.
+- **Produto:** o código já separa os dados por conta e tem papéis (administrador e usuário) e cadastro controlado (`ALLOW_REGISTRATION`). Para vender o produto ainda faltam cobrança, termos de uso, e-mail transacional e hospedagem comercial (ver [07 — Custos](07-custos.md)).
+
+## Requisitos por área
+
+| Área | O que o produto precisa fazer | Fase | Situação |
+| --- | --- | --- | --- |
+| Contas e acesso | Login seguro, 2FA, sessões, auditoria, consentimento | 1 | Implementado |
+| Perfis independentes | Dados pessoais, formação, experiência, competências, idiomas, projetos, certificações, nacionalidades, autorizações de trabalho, preferências e instruções permanentes; idade sempre calculada | 1 | Implementado |
+| Currículo principal | Editável, com versões, em vários idiomas, prévia, exportação PDF/DOCX e importação de PDF/DOCX; o principal nunca é alterado automaticamente | 1 | Implementado |
+| Documentos | Guardar certificados, históricos e outros arquivos com criptografia | 1 | Implementado |
+| Regras de elegibilidade | Menores de idade (legislação brasileira) e cidadania europeia | 1 | Motor de regras implementado; aplicação às vagas nas fases 2 e 3 |
+| Visão geral e notificações | Painel com indicadores reais e central de notificações interna | 1 | Implementado |
+| Operações | Buscas contínuas com filtros, perfil, frequência, limites e histórico próprios | 2 | Planejado |
+| Motor de descoberta | Conectores modulares, normalização, deduplicação e histórico de pesquisas | 2 | Planejado |
+| IA | Compatibilidade, currículo personalizado, carta de apresentação, vários provedores, alternativa automática e controle de consumo | 3 | Planejado |
+| Candidaturas | Modo assistido, preparação de documentos, limites, histórico e acompanhamento | 4 | Planejado |
+| Eventos | Pesquisa, categorias, calendário, lembretes e integrações | 5 | Planejado |
+| Inteligência de mercado | Países, profissões, salários e tendências | 6 | Planejado |
+| Expansão | E-mail, calendários, notificações externas e novos conectores | 7 | Planejado |
+
+As páginas das fases futuras já existem na navegação. Elas informam claramente que o módulo ainda não está disponível e não mostram números simulados.
+
+## Requisitos não funcionais
+
+- **Segurança e LGPD:** autenticação forte, separação dos dados, criptografia, auditoria, exportação e exclusão, consentimento e regras para adolescentes. Detalhes em [04 — Segurança e LGPD](04-seguranca-e-lgpd.md).
+- **Idiomas:** a interface é em português do Brasil. Os currículos têm idioma próprio, com rótulos em português, inglês, espanhol, italiano, francês e alemão.
+- **Honestidade dos dados:** nenhum indicador mostra dado simulado. Uma integração ausente aparece como indisponível. Uma busca parcial nunca é apresentada como completa.
+- **Simplicidade:** um monólito modular, sem microsserviços nem infraestrutura extra na primeira versão (ver [02 — Arquitetura](02-arquitetura.md)).
+- **Qualidade:** tipagem estrita, lint sem avisos, testes unitários e de integração automatizados e documentação técnica.
+
+## Dependências externas
+
+| Dependência | Para quê | Situação |
+| --- | --- | --- |
+| PostgreSQL 14+ | Todos os dados | Obrigatória. Local, Docker, Neon, Supabase ou outro |
+| Armazenamento de arquivos | Documentos e currículos importados, sempre criptografados | Disco local hoje; armazenamento compatível com S3 (ex.: Cloudflare R2) necessário em hospedagem serverless |
+| Provedores de IA | Fase 3 | Exigem chave de API própria. Assinaturas de chat não dão créditos de API |
+| Fontes de vagas e eventos | Fases 2 e 5 | Algumas são abertas; outras exigem chave gratuita ou paga (ver [06](06-fontes-e-integracoes.md)) |
+| E-mail transacional | Redefinição de senha por e-mail, alertas | Ainda não configurado; a redefinição é feita pelo administrador (`npm run user:reset`) |
+| OAuth de e-mail e calendário | Fase 7 (ler retornos de candidaturas, criar lembretes) | Só com autorização explícita da pessoa |
+
+## Limitações reais
+
+Estas limitações vêm das próprias fontes, não do código. O Farol as trata abertamente:
+
+1. **LinkedIn, Indeed e Glassdoor não oferecem API pública de busca de vagas.** Coletar dessas plataformas exigiria raspagem, proibida pelos termos de uso. O Farol não fará isso. Vagas delas poderão ser registradas a partir de um link colado pela pessoa ou, na Fase 7 e com autorização, de alertas recebidos por e-mail.
+2. **A API da Gupy é destinada às empresas clientes.** Ela não oferece busca aberta para candidatos.
+3. **Enviar uma candidatura por API exige credenciais da empresa contratante** nos ATS que publicam vagas abertamente (Greenhouse, Lever e similares). Por isso a Fase 4 será de **modo assistido**: o Farol prepara currículo, carta e respostas, abre o formulário oficial, e a pessoa confere e envia. Não haverá contorno de CAPTCHA nem envio em massa.
+4. **Eventos:** a busca pública do Eventbrite foi descontinuada; a API do Meetup exige assinatura Pro; a do Sympla atende só organizadores. Detalhes em [06](06-fontes-e-integracoes.md).
+5. **IA:** assinaturas como ChatGPT Plus, Claude Pro ou Gemini não incluem créditos de API. Os níveis gratuitos de API têm limites baixos. No caso do Gemini, os termos do nível gratuito permitem usar o conteúdo enviado para melhorar produtos, inclusive com revisão humana. Por isso o nível gratuito não é adequado para dados de currículo (ver [07 — Custos](07-custos.md)).
+6. **Hospedagem serverless** (ex.: Vercel) não tem disco persistente. Os arquivos precisam de armazenamento compatível com S3. Além disso, o plano gratuito da Vercel é só para uso pessoal e não comercial.
+7. **Adolescentes:** o tratamento de dados de menores exige atenção ao melhor interesse (LGPD, art. 14) e às regras do ECA Digital (Lei 15.211/2025). O Farol registra a autorização do responsável por perfil e restringe as categorias de oportunidade conforme a idade (ver [05](05-elegibilidade.md)).
+
+## Premissas adotadas
+
+- A primeira conta criada vira administradora da instalação. Depois dela, o cadastro fica fechado por padrão.
+- A idade nunca é digitada: é calculada a partir da data de nascimento sempre que necessária.
+- O currículo principal é a fonte da verdade. Variações e versões personalizadas são cópias, e a IA nunca altera o principal.
+- Cidadania europeia dá direito de trabalhar na UE, no EEE e na Suíça. Ela não comprova domínio do idioma local, que é avaliado separadamente em cada vaga.
+- Tudo o que depende de credencial externa terá uma tela de configuração clara. Sem credencial válida, a integração aparece como indisponível.

@@ -1,0 +1,13 @@
+# Decisões de arquitetura (ADRs)
+
+Cada registro descreve o contexto, a decisão e as consequências. Uma decisão substituída continua aqui, marcada como substituída.
+
+| Nº | Decisão | Situação |
+| --- | --- | --- |
+| [0001](0001-monolito-modular.md) | Monólito modular em Next.js | Aceita |
+| [0002](0002-postgresql-e-prisma.md) | PostgreSQL com Prisma | Aceita |
+| [0003](0003-sessoes-no-banco.md) | Sessões guardadas no banco | Aceita |
+| [0004](0004-criptografia-aes-gcm-hkdf.md) | Criptografia de campos e arquivos com AES-256-GCM e chaves derivadas por HKDF | Aceita |
+| [0005](0005-sem-redis-na-fase-1.md) | Sem Redis na primeira versão | Aceita |
+| [0006](0006-conectores-somente-fontes-oficiais.md) | Conectores só com fontes oficiais ou abertas | Aceita |
+| [0007](0007-ia-multiprovedor-com-chaves-do-usuario.md) | IA com vários provedores e chaves de cada conta | Proposta (Fase 3) |
