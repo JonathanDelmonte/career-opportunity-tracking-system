@@ -1,0 +1,112 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Download, FileLock2, ShieldAlert } from "lucide-react";
+import { prisma } from "@/lib/db";
+import { formatDateTime } from "@/lib/dates";
+import { requireUser } from "@/modules/auth/dal";
+import { ACCOUNT_DELETE_CONFIRMATION } from "@/modules/account/service";
+import { Badge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
+import { Notice, PageHeader, Panel } from "@/components/ui/layout";
+import { DeleteAccountForm } from "@/components/settings/privacy-forms";
+
+export const metadata: Metadata = { title: "Privacidade e dados" };
+
+const CONSENT_LABELS: Record<string, string> = {
+  privacy_policy: "Política de privacidade",
+  guardian_authorization: "Autorização do responsável legal",
+  automation: "Operações automatizadas",
+  mailbox_access: "Acesso à caixa de e-mail",
+};
+
+export default async function PrivacyPage() {
+  const user = await requireUser();
+  const [consents, profiles, counts] = await Promise.all([
+    prisma.consent.findMany({ where: { userId: user.id }, orderBy: { grantedAt: "desc" } }),
+    prisma.profile.findMany({ where: { userId: user.id }, select: { id: true, label: true }, orderBy: { createdAt: "asc" } }),
+    Promise.all([
+      prisma.document.count({ where: { profile: { userId: user.id } } }),
+      prisma.resume.count({ where: { profile: { userId: user.id } } }),
+      prisma.auditLog.count({ where: { userId: user.id } }),
+    ]),
+  ]);
+  const profileLabel = new Map(profiles.map((p) => [p.id, p.label]));
+  const [docCount, resumeCount, auditCount] = counts;
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Configurações"
+        title="Privacidade e dados"
+        description="Seus direitos como titular (LGPD, art. 18): acesso, correção, portabilidade, revogação de consentimento e exclusão."
+      />
+      <div className="flex flex-col gap-6">
+        <Panel title="O que fica guardado">
+          <div className="flex flex-col gap-3 text-[13px] leading-relaxed text-fg-muted">
+            <p>
+              Conta, {profiles.length} {profiles.length === 1 ? "perfil" : "perfis"}, {resumeCount} {resumeCount === 1 ? "currículo" : "currículos"},{" "}
+              {docCount} {docCount === 1 ? "documento" : "documentos"} e {auditCount} registros de auditoria. Tudo fica no banco de dados desta instalação
+              do Farol; e-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador e arquivos são criptografados (AES-256-GCM).
+            </p>
+            <p>
+              Nesta fase nenhum dado é enviado a serviços externos: não há integrações de busca, IA ou e-mail ativas. Quando forem ativadas nas próximas
+              fases, cada uma exigirá configuração e consentimento explícitos.
+            </p>
+            <p>
+              <Link href="/privacidade" className="text-accent hover:underline">
+                Ler a política de privacidade
+              </Link>
+            </p>
+          </div>
+        </Panel>
+
+        <Panel title="Exportar meus dados" description="Arquivo JSON com conta, perfis (dados descriptografados), currículos e versões, metadados de documentos, consentimentos, notificações e auditoria.">
+          <a href="/api/v1/account/export" className={buttonClass("secondary", "md")} download>
+            <Download aria-hidden /> Baixar exportação (JSON)
+          </a>
+        </Panel>
+
+        <Panel title="Consentimentos" bodyClassName="p-0">
+          {consents.length ? (
+            <ul className="divide-y divide-line">
+              {consents.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-[13px]">
+                  <FileLock2 className="size-4 text-fg-subtle" aria-hidden />
+                  <span className="text-fg">{CONSENT_LABELS[c.kind] ?? c.kind}</span>
+                  {c.profileId ? <Badge>{profileLabel.get(c.profileId) ?? "Perfil excluído"}</Badge> : null}
+                  <span className="text-xs text-fg-subtle">
+                    versão {c.version} · concedido em {formatDateTime(c.grantedAt)}
+                  </span>
+                  {c.revokedAt ? <Badge tone="warning">Revogado em {formatDateTime(c.revokedAt)}</Badge> : <Badge tone="success">Vigente</Badge>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-5 py-4 text-[13px] text-fg-subtle">Nenhum consentimento registrado.</p>
+          )}
+        </Panel>
+
+        <Panel title="Excluir um perfil">
+          <p className="text-[13px] text-fg-muted">
+            Cada perfil pode ser excluído separadamente (com seus currículos e documentos) em <span className="text-fg">Perfis → perfil → Configurações</span>.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {profiles.map((p) => (
+              <Link key={p.id} href={`/perfis/${p.id}/configuracoes`} className={buttonClass("ghost", "sm")}>
+                {p.label}
+              </Link>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel title="Excluir conta" className="border-danger/25">
+          <Notice tone="danger" icon={<ShieldAlert />} className="mb-5">
+            Apaga definitivamente todos os perfis, currículos, versões, documentos (inclusive os arquivos), sessões, notificações, consentimentos e o
+            histórico de auditoria. Não há como desfazer. Considere exportar os dados antes.
+          </Notice>
+          <DeleteAccountForm confirmation={ACCOUNT_DELETE_CONFIRMATION} />
+        </Panel>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,601 @@
+// Farol — modelo de dados (Fase 1: fundação)
+// Convenções:
+//  * Todo dado pessoal pertence a um Profile, e todo Profile pertence a um User.
+//  * Campos com sufixo "Enc" são criptografados na aplicação (AES-256-GCM, ver src/lib/crypto.ts).
+//  * Entidades das fases seguintes (operações, oportunidades, candidaturas, eventos...) estão
+//    especificadas em docs/02-modelo-de-dados.md e entram por migrações próprias em cada fase.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Identidade e acesso ─────────────────────────────
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  name              String
+  passwordHash      String
+  role              UserRole  @default(USER)
+  // 2FA (TOTP). O segredo é criptografado; códigos de recuperação são guardados como HMAC.
+  totpSecretEnc     String?
+  totpEnabledAt     DateTime?
+  totpLastUsedStep  Int?
+  totpRecoveryCodes String[]  @default([])
+  failedLoginCount  Int       @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  activeProfileId   String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  activeProfile Profile?       @relation("ActiveProfile", fields: [activeProfileId], references: [id], onDelete: SetNull)
+  profiles      Profile[]      @relation("ProfileOwner")
+  sessions      Session[]
+  auditLogs     AuditLog[]
+  notifications Notification[]
+  consents      Consent[]
+}
+
+model Session {
+  // id = SHA-256 (hex) do token entregue no cookie; o token em si nunca é armazenado.
+  id               String   @id
+  userId           String
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
+  ipAddress        String?
+  userAgent        String?
+  // Sessão aberta após a senha, aguardando o segundo fator.
+  twoFactorPending Boolean  @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Consent {
+  id        String    @id @default(cuid())
+  userId    String
+  profileId String?
+  // privacy_policy | guardian_authorization | automation (fase 4) | mailbox_access (fase 7)
+  kind      String
+  version   String
+  grantedAt DateTime  @default(now())
+  revokedAt DateTime?
+  metadata  Json?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  profileId  String?
+  action     String
+  entityType String?
+  entityId   String?
+  // HMAC do identificador usado (ex.: e-mail de login) — permite limitar tentativas sem guardar o dado.
+  subject    String?
+  metadata   Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@index([subject, action, createdAt])
+  @@index([ipAddress, action, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  profileId String?
+  // security | system | profile | resume | (futuro) opportunity | application | event | operation | ai | source
+  type      String
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+// ───────────────────────────── Perfis ─────────────────────────────
+
+enum ProfileRelation {
+  SELF
+  FAMILY
+  OTHER
+}
+
+model Profile {
+  id              String          @id @default(cuid())
+  userId          String
+  label           String
+  relation        ProfileRelation @default(SELF)
+  accentColor     String          @default("cyan")
+  // Idioma em que os textos-base do perfil são escritos.
+  primaryLanguage String          @default("pt-BR")
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  owner              User                @relation("ProfileOwner", fields: [userId], references: [id], onDelete: Cascade)
+  activeFor          User[]              @relation("ActiveProfile")
+  personal           PersonalInformation?
+  preferences        ProfilePreferences?
+  nationalities      Nationality[]
+  workAuthorizations WorkAuthorization[]
+  educations         Education[]
+  experiences        Experience[]
+  skills             Skill[]
+  languages          LanguageSkill[]
+  projects           Project[]
+  certifications     Certification[]
+  instructions       ProfileInstruction[]
+  resumes            Resume[]
+  documents          Document[]
+
+  @@index([userId])
+}
+
+model PersonalInformation {
+  profileId          String    @id
+  fullName           String
+  preferredName      String?
+  birthDate          DateTime? @db.Date
+  countryOfResidence String?
+  state              String?
+  city               String?
+  contactEmailEnc    String?
+  phoneEnc           String?
+  addressEnc         String?
+  linkedinUrl        String?
+  githubUrl          String?
+  portfolioUrl       String?
+  websiteUrl         String?
+  headline           String?
+  summary            String?
+  // { "en": { "headline": "...", "summary": "..." } }
+  translations       Json?
+  // Responsável legal (perfis de menores de idade)
+  guardianName       String?
+  guardianContactEnc String?
+  guardianConsentAt  DateTime?
+  updatedAt          DateTime  @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+enum WorkMode {
+  ONSITE
+  HYBRID
+  REMOTE
+}
+
+enum ContractType {
+  CLT
+  PJ
+  INTERNSHIP
+  APPRENTICESHIP
+  TEMPORARY
+  FREELANCE
+  VOLUNTEER
+  TRAINEE
+  FIXED_TERM
+  PERMANENT
+}
+
+enum Shift {
+  MORNING
+  AFTERNOON
+  EVENING
+  FULL_DAY
+  FLEXIBLE
+}
+
+enum SalaryPeriod {
+  HOUR
+  MONTH
+  YEAR
+}
+
+model ProfilePreferences {
+  profileId           String         @id
+  desiredRoles        String[]       @default([])
+  desiredAreas        String[]       @default([])
+  workModes           WorkMode[]     @default([])
+  contractTypes       ContractType[] @default([])
+  openToRelocation    Boolean        @default(false)
+  relocationCountries String[]       @default([])
+  availableFrom       DateTime?      @db.Date
+  weeklyHoursMax      Int?
+  availableShifts     Shift[]        @default([])
+  salaryMin           Int?
+  salaryMax           Int?
+  salaryCurrency      String?
+  salaryPeriod        SalaryPeriod?
+  updatedAt           DateTime       @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model Nationality {
+  id           String    @id @default(cuid())
+  profileId    String
+  countryCode  String
+  isPrimary    Boolean   @default(false)
+  hasPassport  Boolean   @default(false)
+  hasIdCard    Boolean   @default(false)
+  recognizedAt DateTime? @db.Date
+  notes        String?
+  createdAt    DateTime  @default(now())
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, countryCode])
+}
+
+enum WorkAuthorizationBasis {
+  PERMANENT_RESIDENCE
+  TEMPORARY_RESIDENCE
+  WORK_VISA
+  STUDENT_VISA
+  WORKING_HOLIDAY
+  OTHER
+}
+
+// Autorizações declaradas explicitamente (vistos, residências).
+// As decorrentes de cidadania são calculadas por src/modules/eligibility/work-rights.ts.
+model WorkAuthorization {
+  id           String                 @id @default(cuid())
+  profileId    String
+  countryCode  String
+  basis        WorkAuthorizationBasis
+  validFrom    DateTime?              @db.Date
+  validUntil   DateTime?              @db.Date
+  restrictions String?
+  notes        String?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+enum EducationLevel {
+  FUNDAMENTAL
+  MEDIO
+  TECNICO
+  TECNOLOGO
+  GRADUACAO
+  POS_GRADUACAO
+  MESTRADO
+  DOUTORADO
+  CURSO_LIVRE
+  OUTRO
+}
+
+enum EducationStatus {
+  IN_PROGRESS
+  COMPLETED
+  INTERRUPTED
+  PLANNED
+}
+
+model Education {
+  id            String          @id @default(cuid())
+  profileId     String
+  institution   String
+  level         EducationLevel
+  course        String?
+  status        EducationStatus @default(IN_PROGRESS)
+  currentPeriod String?
+  shift         Shift?
+  startDate     DateTime?       @db.Date
+  endDate       DateTime?       @db.Date
+  city          String?
+  countryCode   String?
+  description   String?
+  highlights    String[]        @default([])
+  translations  Json?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+enum ExperienceType {
+  EMPLOYMENT
+  INTERNSHIP
+  APPRENTICESHIP
+  FREELANCE
+  VOLUNTEER
+  EXTRACURRICULAR
+  RESEARCH
+  OTHER
+}
+
+model Experience {
+  id           String         @id @default(cuid())
+  profileId    String
+  type         ExperienceType
+  title        String
+  organization String
+  location     String?
+  workMode     WorkMode?
+  startDate    DateTime       @db.Date
+  endDate      DateTime?      @db.Date
+  isCurrent    Boolean        @default(false)
+  description  String?
+  highlights   String[]       @default([])
+  translations Json?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  skills  Skill[]
+
+  @@index([profileId])
+}
+
+enum SkillCategory {
+  TECHNICAL
+  TOOL
+  TECHNOLOGY
+  SOFT
+  DOMAIN
+  OTHER
+}
+
+// PROVEN: comprovada por evidência verificável (certificado, projeto publicado, experiência profissional)
+// PRACTICED: usada em experiências/projetos reais, sem comprovação formal
+// LEARNING: em desenvolvimento — nunca apresentada como domínio
+enum SkillStatus {
+  PROVEN
+  PRACTICED
+  LEARNING
+}
+
+enum SkillLevel {
+  BASIC
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+model Skill {
+  id        String        @id @default(cuid())
+  profileId String
+  name      String
+  category  SkillCategory
+  status    SkillStatus
+  level     SkillLevel?
+  evidence  String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  profile        Profile         @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  experiences    Experience[]
+  projects       Project[]
+  certifications Certification[]
+
+  @@unique([profileId, name])
+}
+
+enum LanguageLevel {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+  NATIVE
+}
+
+model LanguageSkill {
+  id          String        @id @default(cuid())
+  profileId   String
+  // ISO 639-1 (pt, en, it, es, de, fr...)
+  language    String
+  level       LanguageLevel
+  certificate String?
+  notes       String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, language])
+}
+
+enum ProjectKind {
+  PERSONAL
+  ACADEMIC
+  PROFESSIONAL
+  OPEN_SOURCE
+  VOLUNTEER
+  COMPETITION
+}
+
+model Project {
+  id            String      @id @default(cuid())
+  profileId     String
+  name          String
+  kind          ProjectKind
+  role          String?
+  description   String?
+  url           String?
+  repositoryUrl String?
+  startDate     DateTime?   @db.Date
+  endDate       DateTime?   @db.Date
+  isOngoing     Boolean     @default(false)
+  highlights    String[]    @default([])
+  translations  Json?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  skills  Skill[]
+
+  @@index([profileId])
+}
+
+enum CertificationKind {
+  CERTIFICATION
+  COURSE
+  AWARD
+  COMPETITION
+}
+
+model Certification {
+  id            String            @id @default(cuid())
+  profileId     String
+  kind          CertificationKind
+  name          String
+  issuer        String
+  issueDate     DateTime?         @db.Date
+  expiryDate    DateTime?         @db.Date
+  credentialId  String?
+  credentialUrl String?
+  workloadHours Int?
+  description   String?
+  translations  Json?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  skills  Skill[]
+
+  @@index([profileId])
+}
+
+enum InstructionScope {
+  ALL
+  RESUME
+  COVER_LETTER
+  APPLICATION_ANSWERS
+  SEARCH
+}
+
+model ProfileInstruction {
+  id        String           @id @default(cuid())
+  profileId String
+  title     String
+  content   String
+  scope     InstructionScope @default(ALL)
+  isActive  Boolean          @default(true)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+// ───────────────────────────── Currículos e documentos ─────────────────────────────
+
+enum ResumeKind {
+  MASTER
+  VARIANT
+  TAILORED
+}
+
+enum ResumeTemplate {
+  CLASSIC
+  MODERN
+}
+
+model Resume {
+  id           String         @id @default(cuid())
+  profileId    String
+  title        String
+  kind         ResumeKind
+  language     String         @default("pt-BR")
+  targetArea   String?
+  template     ResumeTemplate @default(CLASSIC)
+  // Composição sobre os dados do perfil: ordem/visibilidade de seções e itens,
+  // textos específicos e campos de contato exibidos (validado por Zod).
+  config       Json
+  baseResumeId String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  profile  Profile         @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  versions ResumeVersion[]
+
+  @@index([profileId])
+}
+
+enum ResumeVersionOrigin {
+  MANUAL_SNAPSHOT
+  EXPORT
+  AI_TAILORED
+}
+
+// Fotografia imutável do conteúdo renderizado. Personalizações (fase 3) geram novas versões
+// e nunca alteram os dados do perfil nem o currículo principal.
+model ResumeVersion {
+  id          String              @id @default(cuid())
+  resumeId    String
+  number      Int
+  label       String?
+  origin      ResumeVersionOrigin
+  content     Json
+  contentHash String
+  createdAt   DateTime            @default(now())
+
+  resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@unique([resumeId, number])
+  @@index([resumeId, contentHash])
+}
+
+enum DocumentKind {
+  RESUME_IMPORT
+  CERTIFICATE
+  TRANSCRIPT
+  ID_DOCUMENT
+  COVER_LETTER
+  PORTFOLIO
+  OTHER
+}
+
+model Document {
+  id         String       @id @default(cuid())
+  profileId  String
+  kind       DocumentKind
+  name       String
+  mimeType   String
+  sizeBytes  Int
+  sha256     String
+  storageKey String       @unique
+  notes      String?
+  createdAt  DateTime     @default(now())
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}

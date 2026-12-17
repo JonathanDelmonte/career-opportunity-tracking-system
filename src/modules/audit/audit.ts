@@ -1,0 +1,122 @@
+import { prisma } from "@/lib/db";
+import { logger } from "@/lib/logger";
+import type { Prisma } from "@/generated/prisma/client";
+
+export type AuditAction =
+  | "auth.register"
+  | "auth.login"
+  | "auth.login.failed"
+  | "auth.login.locked"
+  | "auth.logout"
+  | "auth.2fa.challenge.failed"
+  | "auth.2fa.enable"
+  | "auth.2fa.disable"
+  | "auth.2fa.recovery_used"
+  | "auth.password.change"
+  | "auth.session.revoke"
+  | "auth.session.revoke_others"
+  | "profile.create"
+  | "profile.update"
+  | "profile.delete"
+  | "profile.activate"
+  | "profile.item.create"
+  | "profile.item.update"
+  | "profile.item.delete"
+  | "profile.guardian_consent"
+  | "resume.create"
+  | "resume.update"
+  | "resume.delete"
+  | "resume.duplicate"
+  | "resume.export"
+  | "resume.snapshot"
+  | "resume.import.parse"
+  | "resume.import.apply"
+  | "document.upload"
+  | "document.download"
+  | "document.delete"
+  | "account.export"
+  | "account.delete";
+
+export interface RequestMeta {
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}
+
+export interface AuditEntry extends RequestMeta {
+  action: AuditAction;
+  userId?: string | null;
+  profileId?: string | null;
+  entityType?: string;
+  entityId?: string;
+  subject?: string;
+  metadata?: Prisma.InputJsonValue;
+}
+
+/** Registra uma ação no histórico de auditoria. Falhas de auditoria nunca derrubam a operação principal. */
+export async function audit(entry: AuditEntry): Promise<void> {
+  try {
+    await prisma.auditLog.create({
+      data: {
+        action: entry.action,
+        userId: entry.userId ?? null,
+        profileId: entry.profileId ?? null,
+        entityType: entry.entityType,
+        entityId: entry.entityId,
+        subject: entry.subject,
+        metadata: entry.metadata,
+        ipAddress: entry.ipAddress ?? null,
+        userAgent: entry.userAgent?.slice(0, 400) ?? null,
+      },
+    });
+  } catch (err) {
+    logger.error({ err, action: entry.action }, "falha ao gravar auditoria");
+  }
+}
+
+export const ACTION_LABELS: Record<AuditAction, string> = {
+  "auth.register": "Conta criada",
+  "auth.login": "Login realizado",
+  "auth.login.failed": "Tentativa de login falhou",
+  "auth.login.locked": "Login bloqueado temporariamente",
+  "auth.logout": "Logout",
+  "auth.2fa.challenge.failed": "Código de verificação incorreto",
+  "auth.2fa.enable": "Verificação em duas etapas ativada",
+  "auth.2fa.disable": "Verificação em duas etapas desativada",
+  "auth.2fa.recovery_used": "Código de recuperação utilizado",
+  "auth.password.change": "Senha alterada",
+  "auth.session.revoke": "Sessão encerrada",
+  "auth.session.revoke_others": "Outras sessões encerradas",
+  "profile.create": "Perfil criado",
+  "profile.update": "Perfil atualizado",
+  "profile.delete": "Perfil excluído",
+  "profile.activate": "Perfil ativo alterado",
+  "profile.item.create": "Item adicionado ao perfil",
+  "profile.item.update": "Item do perfil atualizado",
+  "profile.item.delete": "Item removido do perfil",
+  "profile.guardian_consent": "Autorização do responsável registrada",
+  "resume.create": "Currículo criado",
+  "resume.update": "Currículo atualizado",
+  "resume.delete": "Currículo excluído",
+  "resume.duplicate": "Currículo duplicado",
+  "resume.export": "Currículo exportado",
+  "resume.snapshot": "Versão de currículo salva",
+  "resume.import.parse": "Currículo importado para revisão",
+  "resume.import.apply": "Dados importados aplicados ao perfil",
+  "document.upload": "Documento enviado",
+  "document.download": "Documento baixado",
+  "document.delete": "Documento excluído",
+  "account.export": "Dados exportados",
+  "account.delete": "Conta excluída",
+};
+
+export const ENTITY_LABELS: Record<string, string> = {
+  education: "formação",
+  experience: "experiência",
+  skill: "competência",
+  language: "idioma",
+  project: "projeto",
+  certification: "certificação/curso",
+  nationality: "nacionalidade",
+  workAuthorization: "autorização de trabalho",
+  instruction: "instrução permanente",
+};

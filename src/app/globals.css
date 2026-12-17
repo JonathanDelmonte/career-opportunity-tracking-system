@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+/* Farol — sistema visual. Escuro, grafite, acentos ciano/azul usados com parcimônia. */
+@theme {
+  --color-ink-950: #07080a;
+  --color-ink-900: #0a0c0f;
+  --color-ink-850: #0d0f13;
+  --color-ink-800: #111419;
+  --color-ink-750: #151920;
+  --color-ink-700: #1a1f27;
+  --color-ink-600: #232a34;
+  --color-ink-500: #2e3643;
+
+  --color-fg: #e8ebf0;
+  --color-fg-muted: #a0a8b4;
+  --color-fg-subtle: #6b7482;
+
+  --color-accent: #3ad6e8;
+  --color-accent-strong: #19bdd2;
+  --color-blue: #5b8cff;
+  --color-success: #3ecf8e;
+  --color-warning: #f0b44c;
+  --color-danger: #f0647d;
+
+  --color-line: rgb(255 255 255 / 0.07);
+  --color-line-strong: rgb(255 255 255 / 0.12);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --animate-fade-in: fade-in 180ms ease-out both;
+  --animate-rise: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-ink-950 text-fg font-sans antialiased;
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: "ss01", "cv11";
+  }
+  ::selection {
+    background: rgb(58 214 232 / 0.25);
+  }
+  :focus-visible {
+    outline: 2px solid rgb(58 214 232 / 0.7);
+    outline-offset: 2px;
+  }
+  /* Campos de data/mês com ícone legível no tema escuro */
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="month"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.75);
+    cursor: pointer;
+  }
+  details > summary {
+    list-style: none;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .surface {
+    @apply bg-ink-900 border border-line rounded-xl;
+  }
+  .hairline {
+    @apply border-line;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .glow-top {
+    background-image: radial-gradient(60rem 18rem at 20% -6rem, rgb(58 214 232 / 0.06), transparent 70%),
+      radial-gradient(50rem 16rem at 90% -8rem, rgb(91 140 255 / 0.05), transparent 70%);
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-600) transparent;
+  }
+}
+
+@layer components {
+  .select-chevron {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%236b7482' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
+    background-position: right 0.55rem center;
+    background-size: 14px;
+  }
+  select option,
+  select optgroup {
+    background-color: #111419;
+    color: #e8ebf0;
+  }
+  .checkbox-tick:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2307080a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
+    background-size: 12px;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+}

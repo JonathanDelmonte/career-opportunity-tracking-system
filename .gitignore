@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+coverage/
+storage/
+src/generated/
+.env
+.env.*.local
+*.log
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+e2e-artifacts/

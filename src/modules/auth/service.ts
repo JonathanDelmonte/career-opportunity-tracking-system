@@ -1,0 +1,264 @@
+import { z } from "zod";
+import QRCode from "qrcode";
+import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
+import { decryptField, encryptField, hmac } from "@/lib/crypto";
+import { audit, type RequestMeta } from "@/modules/audit/audit";
+import { notify } from "@/modules/notifications/service";
+import { fieldErrorsFrom, type FieldErrors } from "@/lib/forms";
+import { hashPassword, passwordProblem, verifyDummy, verifyPassword } from "./password";
+import { createSession, invalidateUserSessions } from "./session-store";
+import { LOCK_AFTER_CONSECUTIVE, LOCK_DURATION_MS, tooManyLoginFailures, tooManySecondFactorFailures } from "./rate-limit";
+import { consumeRecoveryCode, generateRecoveryCodes, newTotpSecret, otpauthUri, verifyTotp } from "./totp";
+
+export const PRIVACY_POLICY_VERSION = "2026-12";
+
+export type AuthResult =
+  | { ok: true; userId: string; token: string; expiresAt: Date; twoFactorPending: boolean }
+  | { ok: false; error: string; fieldErrors?: FieldErrors };
+
+const GENERIC_LOGIN_ERROR = "E-mail ou senha incorretos.";
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+const registerSchema = z.object({
+  name: z.string().trim().min(2, "Informe seu nome").max(120),
+  email: z.string().trim().toLowerCase().email("E-mail inválido").max(254),
+  password: z.string(),
+  acceptPrivacy: z.literal(true, { error: "É necessário aceitar a política de privacidade" }),
+});
+
+export async function registrationOpen(): Promise<{ open: boolean; firstUser: boolean }> {
+  const users = await prisma.user.count();
+  return { open: users === 0 || env().ALLOW_REGISTRATION, firstUser: users === 0 };
+}
+
+export async function registerUser(input: unknown, meta: RequestMeta): Promise<AuthResult> {
+  const parsed = registerSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Revise os campos destacados.", fieldErrors: fieldErrorsFrom(parsed.error) };
+  const { name, email, password } = parsed.data;
+
+  const problem = passwordProblem(password, { email, name });
+  if (problem) return { ok: false, error: "Senha fraca.", fieldErrors: { password: [problem] } };
+
+  const { open, firstUser } = await registrationOpen();
+  if (!open) return { ok: false, error: "O cadastro de novas contas está fechado nesta instalação." };
+
+  const exists = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (exists) return { ok: false, error: "Não foi possível criar a conta com este e-mail." };
+
+  const passwordHash = await hashPassword(password);
+  const user = await prisma.user.create({
+    data: {
+      name,
+      email,
+      passwordHash,
+      role: firstUser ? "ADMIN" : "USER",
+      consents: { create: { kind: "privacy_policy", version: PRIVACY_POLICY_VERSION } },
+    },
+  });
+
+  await audit({ action: "auth.register", userId: user.id, ...meta, metadata: { firstUser } });
+  await notify({
+    userId: user.id,
+    type: "system",
+    title: "Bem-vindo ao Farol",
+    body: "Comece criando um perfil e cadastrando suas informações. O currículo principal é montado a partir delas.",
+    link: "/perfis",
+  });
+
+  const session = await createSession(user.id, meta);
+  return { ok: true, userId: user.id, token: session.token, expiresAt: session.expiresAt, twoFactorPending: false };
+}
+
+const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().min(1, "Informe o e-mail").max(254),
+  password: z.string().min(1, "Informe a senha").max(256),
+});
+
+export async function loginUser(input: unknown, meta: RequestMeta): Promise<AuthResult> {
+  const parsed = loginSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Preencha e-mail e senha.", fieldErrors: fieldErrorsFrom(parsed.error) };
+  const { email, password } = parsed.data;
+  const subject = hmac(`login:${email}`);
+
+  if (await tooManyLoginFailures(subject, meta.ipAddress)) {
+    await audit({ action: "auth.login.locked", subject, ...meta });
+    return { ok: false, error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." };
+  }
+
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    await verifyDummy(password);
+    await audit({ action: "auth.login.failed", subject, ...meta, metadata: { reason: "unknown_email" } });
+    return { ok: false, error: GENERIC_LOGIN_ERROR };
+  }
+
+  if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+    await verifyDummy(password);
+    await audit({ action: "auth.login.locked", userId: user.id, subject, ...meta });
+    return { ok: false, error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." };
+  }
+
+  const valid = await verifyPassword(user.passwordHash, password);
+  if (!valid) {
+    const fails = user.failedLoginCount + 1;
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        failedLoginCount: fails,
+        lockedUntil: fails >= LOCK_AFTER_CONSECUTIVE ? new Date(Date.now() + LOCK_DURATION_MS) : null,
+      },
+    });
+    await audit({ action: "auth.login.failed", userId: user.id, subject, ...meta, metadata: { reason: "bad_password" } });
+    if (fails === LOCK_AFTER_CONSECUTIVE)
+      await notify({
+        userId: user.id,
+        type: "security",
+        title: "Login bloqueado temporariamente",
+        body: "Detectamos várias tentativas de login com senha incorreta. O acesso foi bloqueado por 15 minutos.",
+      });
+    return { ok: false, error: GENERIC_LOGIN_ERROR };
+  }
+
+  await prisma.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null } });
+
+  const pending = user.totpEnabledAt !== null;
+  const session = await createSession(user.id, meta, { twoFactorPending: pending });
+  if (!pending) await completeLogin(user.id, meta);
+  return { ok: true, userId: user.id, token: session.token, expiresAt: session.expiresAt, twoFactorPending: pending };
+}
+
+/** Efeitos de um login concluído (após senha e, se ativo, segundo fator). */
+async function completeLogin(userId: string, meta: RequestMeta) {
+  const seenBefore = meta.userAgent
+    ? await prisma.auditLog.count({ where: { userId, action: "auth.login", userAgent: meta.userAgent.slice(0, 400) } })
+    : 1;
+  await prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
+  await audit({ action: "auth.login", userId, ...meta });
+  const total = await prisma.auditLog.count({ where: { userId, action: "auth.login" } });
+  if (seenBefore === 0 && total > 1)
+    await notify({
+      userId,
+      type: "security",
+      title: "Novo acesso detectado",
+      body: `Login a partir de um dispositivo ou navegador novo${meta.ipAddress ? ` (IP ${meta.ipAddress})` : ""}. Se não foi você, altere sua senha e encerre as sessões.`,
+      link: "/configuracoes/seguranca",
+    });
+}
+
+export async function verifySecondFactor(
+  sessionId: string,
+  code: string,
+  meta: RequestMeta,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await prisma.session.findUnique({ where: { id: sessionId }, include: { user: true } });
+  if (!session || !session.twoFactorPending || session.expiresAt.getTime() < Date.now())
+    return { ok: false, error: "Sessão de verificação expirada. Faça login novamente." };
+  const user = session.user;
+  if (!user.totpSecretEnc || !user.totpEnabledAt) return { ok: false, error: "Verificação em duas etapas não está ativa." };
+  if (await tooManySecondFactorFailures(user.id))
+    return { ok: false, error: "Muitas tentativas. Aguarde alguns minutos e faça login novamente." };
+
+  const secret = decryptField(user.totpSecretEnc, `User.totp:${user.id}`);
+  const result = verifyTotp(secret, code, user.totpLastUsedStep);
+  let usedRecovery = false;
+  if (result.ok) {
+    await prisma.user.update({ where: { id: user.id }, data: { totpLastUsedStep: result.step } });
+  } else {
+    const remaining = consumeRecoveryCode(user.totpRecoveryCodes, code);
+    if (!remaining) {
+      await audit({ action: "auth.2fa.challenge.failed", userId: user.id, ...meta });
+      return { ok: false, error: "Código inválido." };
+    }
+    usedRecovery = true;
+    await prisma.user.update({ where: { id: user.id }, data: { totpRecoveryCodes: remaining } });
+  }
+
+  await prisma.session.update({
+    where: { id: sessionId },
+    data: { twoFactorPending: false, expiresAt: new Date(Date.now() + env().SESSION_TTL_DAYS * 86_400_000) },
+  });
+  if (usedRecovery) {
+    await audit({ action: "auth.2fa.recovery_used", userId: user.id, ...meta });
+    await notify({
+      userId: user.id,
+      type: "security",
+      title: "Código de recuperação utilizado",
+      body: `Um código de recuperação foi usado para entrar. Restam ${user.totpRecoveryCodes.length - 1}.`,
+      link: "/configuracoes/seguranca",
+    });
+  }
+  await completeLogin(user.id, meta);
+  return { ok: true };
+}
+
+export async function changePassword(
+  userId: string,
+  input: { current: string; next: string; confirm: string },
+  currentSessionId: string,
+  meta: RequestMeta,
+): Promise<{ ok: true; revoked: number } | { ok: false; error: string; fieldErrors?: FieldErrors }> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  if (!(await verifyPassword(user.passwordHash, input.current)))
+    return { ok: false, error: "Senha atual incorreta.", fieldErrors: { current: ["Senha atual incorreta."] } };
+  if (input.next !== input.confirm)
+    return { ok: false, error: "As senhas não conferem.", fieldErrors: { confirm: ["As senhas não conferem."] } };
+  const problem = passwordProblem(input.next, { email: user.email, name: user.name });
+  if (problem) return { ok: false, error: "Senha fraca.", fieldErrors: { next: [problem] } };
+  await prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(input.next) } });
+  const revoked = await invalidateUserSessions(userId, currentSessionId);
+  await audit({ action: "auth.password.change", userId, ...meta, metadata: { revokedSessions: revoked } });
+  await notify({ userId, type: "security", title: "Senha alterada", body: "Sua senha foi alterada e as outras sessões foram encerradas." });
+  return { ok: true, revoked };
+}
+
+// ───── 2FA (TOTP) ─────
+
+export async function beginTotpEnrollment(userId: string): Promise<{ secret: string; uri: string; qrDataUrl: string }> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  if (user.totpEnabledAt) throw new Error("2FA já está ativo");
+  const secret = newTotpSecret();
+  await prisma.user.update({ where: { id: userId }, data: { totpSecretEnc: encryptField(secret, `User.totp:${userId}`) } });
+  const uri = otpauthUri(secret, user.email);
+  const qrDataUrl = await QRCode.toDataURL(uri, { margin: 1, width: 220, color: { dark: "#0b0d10", light: "#ffffff" } });
+  return { secret, uri, qrDataUrl };
+}
+
+export async function confirmTotpEnrollment(
+  userId: string,
+  code: string,
+  meta: RequestMeta,
+): Promise<{ ok: true; recoveryCodes: string[] } | { ok: false; error: string }> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  if (!user.totpSecretEnc || user.totpEnabledAt) return { ok: false, error: "Inicie a configuração novamente." };
+  const secret = decryptField(user.totpSecretEnc, `User.totp:${userId}`);
+  const r = verifyTotp(secret, code, null);
+  if (!r.ok) return { ok: false, error: "Código inválido. Confira o horário do seu celular e tente novamente." };
+  const { codes, hashes } = generateRecoveryCodes();
+  await prisma.user.update({
+    where: { id: userId },
+    data: { totpEnabledAt: new Date(), totpLastUsedStep: r.step, totpRecoveryCodes: hashes },
+  });
+  await audit({ action: "auth.2fa.enable", userId, ...meta });
+  await notify({ userId, type: "security", title: "Verificação em duas etapas ativada", body: "Sua conta agora exige um código do aplicativo autenticador ao entrar." });
+  return { ok: true, recoveryCodes: codes };
+}
+
+export async function disableTotp(
+  userId: string,
+  password: string,
+  meta: RequestMeta,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  if (!(await verifyPassword(user.passwordHash, password))) return { ok: false, error: "Senha incorreta." };
+  await prisma.user.update({
+    where: { id: userId },
+    data: { totpEnabledAt: null, totpSecretEnc: null, totpLastUsedStep: null, totpRecoveryCodes: [] },
+  });
+  await audit({ action: "auth.2fa.disable", userId, ...meta });
+  await notify({ userId, type: "security", title: "Verificação em duas etapas desativada", body: "Se não foi você, altere sua senha imediatamente." });
+  return { ok: true };
+}
