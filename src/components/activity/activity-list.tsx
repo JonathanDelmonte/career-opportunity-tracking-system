@@ -25,7 +25,14 @@ export interface ActivityEntry {
 }
 
 /** Ações que merecem atenção (possível acesso indevido). */
-const ALERT_ACTIONS = new Set(["auth.login.failed", "auth.login.locked", "auth.2fa.challenge.failed", "auth.2fa.disable", "auth.2fa.recovery_used"]);
+const ALERT_ACTIONS = new Set([
+  "auth.login.failed",
+  "auth.login.locked",
+  "auth.2fa.challenge.failed",
+  "auth.2fa.disable",
+  "auth.2fa.recovery_used",
+  "auth.admin_reset",
+]);
 
 function iconFor(action: string): ReactNode {
   if (ALERT_ACTIONS.has(action)) return <CircleAlert />;

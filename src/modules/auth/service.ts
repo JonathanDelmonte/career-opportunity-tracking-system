@@ -261,6 +261,64 @@ export async function changePassword(
   return { ok: true, revoked };
 }
 
+export type AdminResetResult =
+  | { ok: true; userId: string; revokedSessions: number; twoFactorDisabled: boolean }
+  | { ok: false; error: string };
+
+/**
+ * Redefinição de acesso pelo administrador da instalação (linha de comando), para quem esqueceu a
+ * senha ou perdeu o autenticador e os códigos de recuperação — enquanto não há envio de e-mail.
+ * Encerra todas as sessões da conta, registra na auditoria e avisa a pessoa.
+ */
+export async function adminResetAccess(
+  input: { email: string; password?: string; disableTwoFactor?: boolean },
+  meta: RequestMeta,
+): Promise<AdminResetResult> {
+  if (!input.password && !input.disableTwoFactor) return { ok: false, error: "Nada a fazer: informe uma nova senha e/ou a desativação do 2FA." };
+  const user = await prisma.user.findUnique({ where: { email: normalizeEmail(input.email) } });
+  if (!user) return { ok: false, error: "Nenhuma conta com este e-mail." };
+
+  let passwordHash: string | undefined;
+  if (input.password) {
+    const problem = passwordProblem(input.password, { email: user.email, name: user.name });
+    if (problem) return { ok: false, error: `Senha fraca: ${problem}` };
+    passwordHash = await hashPassword(input.password);
+  }
+  const twoFactorDisabled = Boolean(input.disableTwoFactor && user.totpEnabledAt);
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      failedLoginCount: 0,
+      lockedUntil: null,
+      ...(passwordHash ? { passwordHash } : {}),
+      ...(input.disableTwoFactor ? { totpEnabledAt: null, totpSecretEnc: null, totpLastUsedStep: null, totpRecoveryCodes: [] } : {}),
+    },
+  });
+  const revokedSessions = await invalidateUserSessions(user.id);
+  await audit({
+    action: "auth.admin_reset",
+    userId: user.id,
+    ...meta,
+    metadata: { password: Boolean(passwordHash), twoFactorDisabled, revokedSessions },
+  });
+  const summary =
+    passwordHash && twoFactorDisabled
+      ? "A senha foi trocada e a verificação em duas etapas foi desativada."
+      : passwordHash
+        ? "A senha foi trocada."
+        : twoFactorDisabled
+          ? "A verificação em duas etapas foi desativada."
+          : "O bloqueio por tentativas de login foi removido.";
+  await notify({
+    userId: user.id,
+    type: "security",
+    title: "Acesso redefinido pelo administrador",
+    body: `${summary} Todas as sessões foram encerradas. Se não foi você quem pediu, fale com o administrador.`,
+    link: "/configuracoes/seguranca",
+  });
+  return { ok: true, userId: user.id, revokedSessions, twoFactorDisabled };
+}
+
 // ───── 2FA (TOTP) ─────
 
 export async function beginTotpEnrollment(userId: string): Promise<{ secret: string; uri: string; qrDataUrl: string }> {

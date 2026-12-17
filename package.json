@@ -24,6 +24,7 @@
     "keys:generate": "node scripts/generate-keys.mjs",
     "keys:rotate": "tsx --env-file-if-exists=.env scripts/rotate-keys.ts",
     "user:create": "tsx --env-file-if-exists=.env scripts/create-user.ts",
+    "user:reset": "tsx --env-file-if-exists=.env scripts/reset-access.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

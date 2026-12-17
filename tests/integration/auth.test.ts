@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Secret, TOTP } from "otpauth";
 import { prisma } from "@/lib/db";
 import {
+  adminResetAccess,
   beginTotpEnrollment,
   changePassword,
   confirmTotpEnrollment,
@@ -167,5 +168,39 @@ describe("política de privacidade", () => {
     expect(await hasCurrentPrivacyConsent(userId)).toBe(true);
     expect(await prisma.consent.count({ where: { userId, kind: "privacy_policy" } })).toBe(1);
     expect(await prisma.auditLog.count({ where: { userId, action: "consent.privacy_policy.accept" } })).toBe(1);
+  });
+});
+
+describe("redefinição de acesso pelo administrador", () => {
+  it("troca a senha, desativa o 2FA, encerra as sessões e avisa a pessoa", async () => {
+    const userId = await makeUser("ana@example.com");
+    const { secret } = await beginTotpEnrollment(userId);
+    const code = new TOTP({ secret: Secret.fromBase32(secret), algorithm: "SHA1", digits: 6, period: 30 }).generate();
+    expect((await confirmTotpEnrollment(userId, code, META)).ok).toBe(true);
+    const pending = await login("ana@example.com");
+    expect(pending.twoFactorPending).toBe(true);
+
+    const next = "Nova frase de acesso 55";
+    const r = await adminResetAccess({ email: " ANA@example.com", password: next, disableTwoFactor: true }, META);
+    expect(r).toMatchObject({ ok: true, userId, twoFactorDisabled: true, revokedSessions: 1 });
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    expect(user).toMatchObject({ totpEnabledAt: null, totpSecretEnc: null, totpRecoveryCodes: [] });
+    expect(await validateSessionToken(pending.token)).toBeNull();
+    expect((await loginUser({ email: "ana@example.com", password: PASSWORD }, META)).ok).toBe(false);
+    expect(await loginUser({ email: "ana@example.com", password: next }, META)).toMatchObject({ ok: true, twoFactorPending: false });
+
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { userId, action: "auth.admin_reset" } });
+    expect(log.metadata).toMatchObject({ password: true, twoFactorDisabled: true });
+    expect(JSON.stringify(log.metadata)).not.toContain(next);
+    expect(await prisma.notification.count({ where: { userId, title: "Acesso redefinido pelo administrador" } })).toBe(1);
+  });
+
+  it("recusa conta inexistente, senha fraca e pedido sem nenhuma ação", async () => {
+    await makeUser("ana@example.com");
+    expect(await adminResetAccess({ email: "ninguem@example.com", password: "Outra frase longa 99" }, META)).toMatchObject({ ok: false });
+    expect(await adminResetAccess({ email: "ana@example.com", password: "1234567890" }, META)).toMatchObject({ ok: false });
+    expect(await adminResetAccess({ email: "ana@example.com" }, META)).toMatchObject({ ok: false });
+    expect((await loginUser({ email: "ana@example.com", password: PASSWORD }, META)).ok).toBe(true);
   });
 });

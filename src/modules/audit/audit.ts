@@ -13,6 +13,7 @@ export type AuditAction =
   | "auth.2fa.disable"
   | "auth.2fa.recovery_used"
   | "auth.password.change"
+  | "auth.admin_reset"
   | "auth.session.revoke"
   | "auth.session.revoke_others"
   | "profile.create"
@@ -85,6 +86,7 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "auth.2fa.disable": "Verificação em duas etapas desativada",
   "auth.2fa.recovery_used": "Código de recuperação utilizado",
   "auth.password.change": "Senha alterada",
+  "auth.admin_reset": "Acesso redefinido pelo administrador",
   "auth.session.revoke": "Sessão encerrada",
   "auth.session.revoke_others": "Outras sessões encerradas",
   "profile.create": "Perfil criado",

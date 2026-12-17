@@ -22,6 +22,7 @@ const EVENT_LABELS: Record<string, string> = {
   "auth.2fa.disable": "Verificação em duas etapas desativada",
   "auth.2fa.recovery_used": "Código de recuperação usado",
   "auth.password.change": "Senha alterada",
+  "auth.admin_reset": "Acesso redefinido pelo administrador",
   "auth.session.revoke": "Sessão encerrada",
   "auth.session.revoke_others": "Outras sessões encerradas",
   "auth.register": "Conta criada",
