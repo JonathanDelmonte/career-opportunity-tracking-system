@@ -1,4 +1,5 @@
 import { type NextRequest } from "next/server";
+import { asTemplate, type ResumeTemplateKey } from "@/modules/resumes/config";
 import { getAuthenticatedUser } from "@/modules/auth/dal";
 import { NotFoundError } from "@/modules/profiles/access";
 import { getVersion, snapshotResume } from "@/modules/resumes/service";
@@ -38,13 +39,13 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ resumeI
 
   try {
     let model: ResumeModel;
-    let template: "CLASSIC" | "MODERN";
+    let template: ResumeTemplateKey;
     let profileId: string;
     let versionNumber: number;
     if (versionId) {
       const v = await getVersion(user.id, resumeId, versionId);
       model = v.content.model;
-      template = v.content.template === "MODERN" ? "MODERN" : "CLASSIC";
+      template = asTemplate(v.content.template);
       profileId = v.resume.profileId;
       versionNumber = v.version.number;
     } else {

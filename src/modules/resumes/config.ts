@@ -3,16 +3,18 @@ import { z } from "zod";
 // Configuração de apresentação de um currículo. O conteúdo vem sempre do perfil (fonte única de
 // verdade); o currículo guarda apenas escolhas de exibição — ordem, visibilidade e textos próprios.
 
+// Ordem padrão pensada para início de carreira em tecnologia: competências antes da experiência,
+// atividades antes da formação (a mesma estrutura de um currículo técnico de uma página).
 export const RESUME_SECTIONS = [
   "summary",
-  "experience",
-  "education",
-  "projects",
   "skills",
-  "languages",
-  "certifications",
-  "awards",
+  "experience",
+  "projects",
   "activities",
+  "education",
+  "certifications",
+  "languages",
+  "awards",
   "volunteering",
 ] as const;
 export type ResumeSection = (typeof RESUME_SECTIONS)[number];
@@ -26,9 +28,20 @@ export const SECTION_LABELS_PT: Record<ResumeSection, string> = {
   languages: "Idiomas",
   certifications: "Certificações e cursos",
   awards: "Prêmios e competições",
-  activities: "Atividades extracurriculares",
+  activities: "Atividades e diferenciais",
   volunteering: "Voluntariado",
 };
+
+export const RESUME_TEMPLATES = ["PROFESSIONAL", "CLASSIC", "MODERN"] as const;
+export type ResumeTemplateKey = (typeof RESUME_TEMPLATES)[number];
+export const TEMPLATE_INFO: Record<ResumeTemplateKey, { label: string; description: string }> = {
+  PROFESSIONAL: { label: "Profissional", description: "Nome em destaque, títulos com linha, links curtos à direita — uma página" },
+  CLASSIC: { label: "Clássico", description: "Cabeçalho centralizado, URLs por extenso, máxima compatibilidade com ATS" },
+  MODERN: { label: "Moderno", description: "Destaques em cor, mesma estrutura legível" },
+};
+export function asTemplate(v: unknown): ResumeTemplateKey {
+  return (RESUME_TEMPLATES as readonly unknown[]).includes(v) ? (v as ResumeTemplateKey) : "PROFESSIONAL";
+}
 
 export const CONTACT_FIELDS = [
   "email",
@@ -76,6 +89,12 @@ const DEFAULT_CONTACT: Record<ContactField, boolean> = {
 
 const sectionEntry = z.object({ key: z.enum(RESUME_SECTIONS), visible: z.boolean() });
 
+export const SKILL_GROUPINGS = ["group", "category", "status", "none"] as const;
+export type SkillGrouping = (typeof SKILL_GROUPINGS)[number];
+export const DATE_STYLES = ["month", "year"] as const;
+export type DateStyle = (typeof DATE_STYLES)[number];
+export const SECTION_TITLE_MAX = 80;
+
 export const resumeConfigSchema = z.object({
   sections: z.array(sectionEntry).max(RESUME_SECTIONS.length * 2),
   hiddenItems: z.array(z.string().max(40)).max(500),
@@ -85,9 +104,11 @@ export const resumeConfigSchema = z.object({
   contact: z.record(z.string(), z.boolean()),
   skills: z.object({
     includeLearning: z.boolean(),
-    groupBy: z.enum(["category", "status", "none"]),
+    groupBy: z.enum(SKILL_GROUPINGS),
     showLevels: z.boolean(),
   }),
+  titles: z.record(z.string(), z.string().max(SECTION_TITLE_MAX)),
+  layout: z.object({ dateStyle: z.enum(DATE_STYLES), mergeLanguages: z.boolean() }),
 });
 
 export type ResumeConfig = {
@@ -97,7 +118,15 @@ export type ResumeConfig = {
   headline: string | null;
   summary: string | null;
   contact: Record<ContactField, boolean>;
-  skills: { includeLearning: boolean; groupBy: "category" | "status" | "none"; showLevels: boolean };
+  skills: { includeLearning: boolean; groupBy: SkillGrouping; showLevels: boolean };
+  /** Títulos personalizados por seção (vazio = título padrão do idioma). */
+  titles: Partial<Record<ResumeSection, string>>;
+  layout: {
+    /** "year" mostra só o ano nos períodos (2024 – presente). */
+    dateStyle: DateStyle;
+    /** Idiomas como uma linha dentro de "Certificações" (seção "Certificações & idiomas"). */
+    mergeLanguages: boolean;
+  };
 };
 
 export function defaultResumeConfig(): ResumeConfig {
@@ -108,7 +137,9 @@ export function defaultResumeConfig(): ResumeConfig {
     headline: null,
     summary: null,
     contact: { ...DEFAULT_CONTACT },
-    skills: { includeLearning: true, groupBy: "category", showLevels: false },
+    skills: { includeLearning: true, groupBy: "group", showLevels: false },
+    titles: {},
+    layout: { dateStyle: "month", mergeLanguages: true },
   };
 }
 
@@ -155,6 +186,15 @@ export function normalizeResumeConfig(raw: unknown): ResumeConfig {
   const sk = (r.skills ?? {}) as Record<string, unknown>;
   const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
+  const titles: ResumeConfig["titles"] = {};
+  if (r.titles && typeof r.titles === "object") {
+    for (const [k, v] of Object.entries(r.titles as Record<string, unknown>)) {
+      const t = text(v, SECTION_TITLE_MAX);
+      if (t && (RESUME_SECTIONS as readonly string[]).includes(k)) titles[k as ResumeSection] = t;
+    }
+  }
+  const lay = (r.layout ?? {}) as Record<string, unknown>;
+
   return {
     sections,
     hiddenItems: [...new Set(strArray(r.hiddenItems, 500))],
@@ -164,8 +204,13 @@ export function normalizeResumeConfig(raw: unknown): ResumeConfig {
     contact,
     skills: {
       includeLearning: typeof sk.includeLearning === "boolean" ? sk.includeLearning : base.skills.includeLearning,
-      groupBy: sk.groupBy === "status" || sk.groupBy === "none" || sk.groupBy === "category" ? sk.groupBy : base.skills.groupBy,
+      groupBy: (SKILL_GROUPINGS as readonly unknown[]).includes(sk.groupBy) ? (sk.groupBy as SkillGrouping) : base.skills.groupBy,
       showLevels: typeof sk.showLevels === "boolean" ? sk.showLevels : base.skills.showLevels,
+    },
+    titles,
+    layout: {
+      dateStyle: (DATE_STYLES as readonly unknown[]).includes(lay.dateStyle) ? (lay.dateStyle as DateStyle) : base.layout.dateStyle,
+      mergeLanguages: typeof lay.mergeLanguages === "boolean" ? lay.mergeLanguages : base.layout.mergeLanguages,
     },
   };
 }

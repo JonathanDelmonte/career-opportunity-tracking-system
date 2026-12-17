@@ -29,7 +29,9 @@ export type FieldType =
   | "number"
   | "skills"
   | "country"
-  | "language";
+  | "language"
+  /** Lista curta separada por vírgulas (ex.: tecnologias). */
+  | "list";
 
 export interface FieldSpec {
   name: string;
@@ -87,18 +89,21 @@ export const COLLECTIONS: Record<CollectionKind, CollectionSpec> = {
     fields: [
       { name: "level", label: "Nível", type: "select", required: true, options: options(EDUCATION_LEVEL_LABELS), width: "half" },
       { name: "status", label: "Situação", type: "select", required: true, options: options(EDUCATION_STATUS_LABELS), width: "half" },
-      { name: "institution", label: "Instituição", type: "text", required: true, placeholder: "Ex.: Colégio de Aplicação João XXIII", width: "full" },
-      { name: "course", label: "Curso", type: "text", placeholder: "Ex.: Ciência da Computação · Ensino Médio", width: "half" },
-      { name: "currentPeriod", label: "Período atual", type: "text", placeholder: "Ex.: 2º ano · 5º período", width: "half" },
+      { name: "institution", label: "Instituição", type: "text", required: true, placeholder: "Ex.: Universidade Federal de Minas Gerais (UFMG)", width: "full" },
+      { name: "degree", label: "Grau", type: "text", placeholder: "Ex.: Bacharelado, Licenciatura, Técnico", width: "third" },
+      { name: "course", label: "Curso", type: "text", placeholder: "Ex.: Engenharia de Software · Ensino Médio", width: "third" },
+      { name: "currentPeriod", label: "Período atual", type: "text", placeholder: "Ex.: 2º ano · 5º período", width: "third" },
       { name: "startDate", label: "Início", type: "month", width: "third" },
       { name: "endDate", label: "Conclusão (ou prevista)", type: "month", width: "third" },
       { name: "shift", label: "Turno", type: "select", options: options(SHIFT_LABELS), allowEmpty: true, width: "third" },
-      { name: "city", label: "Cidade", type: "text", width: "half" },
-      { name: "countryCode", label: "País", type: "country", allowEmpty: true, width: "half" },
+      { name: "city", label: "Cidade", type: "text", width: "third" },
+      { name: "state", label: "Estado / região", type: "text", placeholder: "Ex.: MG", width: "third" },
+      { name: "countryCode", label: "País", type: "country", allowEmpty: true, width: "third" },
       { name: "description", label: "Descrição", type: "textarea", rows: 3, width: "full" },
       { name: "highlights", label: "Destaques", type: "lines", help: "Um por linha: TCC, disciplinas relevantes, prêmios, média.", width: "full" },
     ],
     translatable: [
+      { name: "degree", label: "Grau", type: "text" },
       { name: "course", label: "Curso", type: "text" },
       { name: "description", label: "Descrição", type: "textarea" },
       { name: "highlights", label: "Destaques", type: "lines" },
@@ -108,20 +113,25 @@ export const COLLECTIONS: Record<CollectionKind, CollectionSpec> = {
     kind: "experience",
     title: "Experiências",
     singular: "experiência",
-    description: "Empregos, estágios, aprendizagem, freelas, voluntariado e atividades extracurriculares — apenas experiências reais.",
+    description: "Empregos, estágios, projetos de extensão, freelas, voluntariado e atividades como hackathons e programas — apenas experiências reais.",
     addLabel: "Adicionar experiência",
     emptyText: "Nenhuma experiência cadastrada.",
     fields: [
       { name: "type", label: "Tipo", type: "select", required: true, options: options(EXPERIENCE_TYPE_LABELS), width: "half" },
       { name: "workMode", label: "Modalidade", type: "select", options: options(WORK_MODE_LABELS), allowEmpty: true, width: "half" },
-      { name: "title", label: "Cargo / função", type: "text", required: true, width: "half" },
-      { name: "organization", label: "Organização", type: "text", required: true, width: "half" },
+      { name: "title", label: "Cargo / função / atividade", type: "text", required: true, placeholder: "Ex.: Desenvolvedor Front-end · Hackathon Cidade 2026", width: "half" },
+      { name: "organization", label: "Organização / instituição", type: "text", required: true, placeholder: "Ex.: Universidade · Associação organizadora", width: "half" },
+      { name: "projectName", label: "Projeto / produto", type: "text", placeholder: "Ex.: Sistema de Gestão Escolar", width: "half" },
+      { name: "client", label: "Cliente", type: "text", placeholder: "Se atendeu um cliente específico", width: "half" },
       { name: "location", label: "Local", type: "text", placeholder: "Cidade, UF ou país", width: "full" },
       { name: "startDate", label: "Início", type: "month", required: true, width: "third" },
       { name: "endDate", label: "Término", type: "month", width: "third" },
       { name: "isCurrent", label: "Atual", type: "checkbox", help: "Ainda estou nesta posição", width: "third" },
       { name: "description", label: "Descrição", type: "textarea", rows: 3, width: "full" },
       { name: "highlights", label: "Realizações", type: "lines", help: "Uma por linha, com resultados concretos quando possível.", width: "full" },
+      { name: "technologies", label: "Tecnologias", type: "list", placeholder: "Next.js, React, TypeScript", help: "Separadas por vírgula, na ordem em que devem aparecer.", width: "full" },
+      { name: "url", label: "Link (site ou demonstração)", type: "url", width: "half" },
+      { name: "repositoryUrl", label: "Repositório", type: "url", width: "half" },
       { name: "skillIds", label: "Competências utilizadas", type: "skills", width: "full" },
     ],
     translatable: [
@@ -140,6 +150,7 @@ export const COLLECTIONS: Record<CollectionKind, CollectionSpec> = {
     fields: [
       { name: "name", label: "Nome", type: "text", required: true, placeholder: "Ex.: TypeScript, Excel, Comunicação", width: "half" },
       { name: "category", label: "Categoria", type: "select", required: true, options: options(SKILL_CATEGORY_LABELS), width: "half" },
+      { name: "group", label: "Grupo no currículo", type: "text", placeholder: "Ex.: Linguagens, Front-end, Ferramentas & Práticas", help: "Competências do mesmo grupo aparecem juntas; vazio usa a categoria.", width: "full" },
       { name: "status", label: "Situação", type: "select", required: true, options: options(SKILL_STATUS_LABELS), width: "half" },
       { name: "level", label: "Nível", type: "select", options: options(SKILL_LEVEL_LABELS), allowEmpty: true, width: "half" },
       { name: "evidence", label: "Evidência", type: "textarea", rows: 2, help: "Obrigatória para competências comprovadas: link, certificado, projeto ou experiência.", width: "full" },
@@ -170,13 +181,15 @@ export const COLLECTIONS: Record<CollectionKind, CollectionSpec> = {
       { name: "name", label: "Nome", type: "text", required: true, width: "half" },
       { name: "kind", label: "Tipo", type: "select", required: true, options: options(PROJECT_KIND_LABELS), width: "half" },
       { name: "role", label: "Seu papel", type: "text", placeholder: "Ex.: Desenvolvedor front-end", width: "full" },
-      { name: "url", label: "Link", type: "url", width: "half" },
+      { name: "url", label: "Link (site ou demonstração)", type: "url", width: "half" },
       { name: "repositoryUrl", label: "Repositório", type: "url", width: "half" },
       { name: "startDate", label: "Início", type: "month", width: "third" },
       { name: "endDate", label: "Término", type: "month", width: "third" },
       { name: "isOngoing", label: "Em andamento", type: "checkbox", width: "third" },
+      { name: "isLive", label: "Em produção", type: "checkbox", help: "Publicado e em uso (ex.: site no ar para um cliente)", width: "full" },
       { name: "description", label: "Descrição", type: "textarea", rows: 3, width: "full" },
       { name: "highlights", label: "Destaques", type: "lines", width: "full" },
+      { name: "technologies", label: "Tecnologias", type: "list", placeholder: "Next.js, React, Three.js", help: "Separadas por vírgula, na ordem em que devem aparecer.", width: "full" },
       { name: "skillIds", label: "Competências envolvidas", type: "skills", width: "full" },
     ],
     translatable: [
@@ -257,6 +270,21 @@ export const COLLECTIONS: Record<CollectionKind, CollectionSpec> = {
   },
 };
 
+/** "React, Next.js; Tailwind" → ["React", "Next.js", "Tailwind"] (sem vazios nem repetidos). */
+export function splitList(s: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of s.split(/[,;\n]/)) {
+    const v = part.replace(/\s+/g, " ").trim();
+    const key = v.toLowerCase();
+    if (v && !seen.has(key)) {
+      seen.add(key);
+      out.push(v);
+    }
+  }
+  return out;
+}
+
 /** Lê os valores brutos de um FormData conforme a especificação (servidor e testes). */
 export function readFields(fd: FormData, fields: FieldSpec[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -275,6 +303,9 @@ export function readFields(fd: FormData, fields: FieldSpec[]): Record<string, un
         break;
       case "skills":
         out[f.name] = fd.getAll(f.name).filter((v): v is string => typeof v === "string" && v.length > 0);
+        break;
+      case "list":
+        out[f.name] = splitList(s);
         break;
       case "number":
         out[f.name] = s === "" ? null : Number(s.replace(",", "."));

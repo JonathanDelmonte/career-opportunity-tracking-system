@@ -120,8 +120,9 @@ function buildDrafts(d: ImportReviewData): Draft[] {
       kind: "experience",
       selected: Boolean(e.title && e.organization && e.startDate) && !isDup,
       data: {
-        type: e.type, workMode: e.workMode, title: e.title, organization: e.organization, location: e.location,
-        startDate: e.startDate, endDate: e.endDate, isCurrent: e.isCurrent, description: e.description, highlights: e.highlights.join("\n"),
+        type: e.type, workMode: e.workMode, title: e.title, organization: e.organization, projectName: e.projectName, client: e.client,
+        location: e.location, startDate: e.startDate, endDate: e.endDate, isCurrent: e.isCurrent, description: e.description,
+        highlights: e.highlights.join("\n"), technologies: e.technologies.join(", "), url: e.url, repositoryUrl: e.repositoryUrl,
       },
       source: e.source,
       notes: [...(isDup ? [dup] : []), ...(e.approximateDates ? [approx] : [])],
@@ -134,8 +135,8 @@ function buildDrafts(d: ImportReviewData): Draft[] {
       kind: "education",
       selected: Boolean(e.institution) && !isDup,
       data: {
-        level: e.level, status: e.status, institution: e.institution, course: e.course, currentPeriod: e.currentPeriod,
-        startDate: e.startDate, endDate: e.endDate, description: e.description, highlights: e.highlights.join("\n"),
+        level: e.level, status: e.status, institution: e.institution, degree: e.degree, course: e.course, currentPeriod: e.currentPeriod,
+        city: e.city, state: e.state, startDate: e.startDate, endDate: e.endDate, description: e.description, highlights: e.highlights.join("\n"),
       },
       source: e.source,
       notes: [...(isDup ? [dup] : []), ...(e.approximateDates ? [approx] : [])],
@@ -148,8 +149,9 @@ function buildDrafts(d: ImportReviewData): Draft[] {
       kind: "project",
       selected: Boolean(e.name) && !isDup,
       data: {
-        kind: e.kind, name: e.name, role: e.role, url: e.url, repositoryUrl: e.repositoryUrl, startDate: e.startDate,
-        endDate: e.endDate, isOngoing: e.isOngoing, description: e.description, highlights: e.highlights.join("\n"),
+        kind: e.kind, name: e.name, role: e.role, url: e.url, repositoryUrl: e.repositoryUrl, isLive: e.isLive,
+        technologies: e.technologies.join(", "), startDate: e.startDate, endDate: e.endDate, isOngoing: e.isOngoing,
+        description: e.description, highlights: e.highlights.join("\n"),
       },
       source: e.source,
       notes: [...(isDup ? [dup] : []), ...(e.approximateDates ? [approx] : [])],
@@ -163,7 +165,7 @@ function buildDrafts(d: ImportReviewData): Draft[] {
       selected: Boolean(e.name && e.issuer) && !isDup,
       data: {
         kind: e.kind, name: e.name, issuer: e.issuer, issueDate: e.issueDate,
-        workloadHours: e.workloadHours ? String(e.workloadHours) : "", credentialUrl: e.credentialUrl,
+        workloadHours: e.workloadHours ? String(e.workloadHours) : "", credentialUrl: e.credentialUrl, description: e.description,
       },
       source: e.source,
       notes: [...(isDup ? [dup] : []), ...(e.approximateDates ? ["Data aproximada: só o ano estava no arquivo"] : [])],
@@ -175,7 +177,7 @@ function buildDrafts(d: ImportReviewData): Draft[] {
       key: `skl-${i}`,
       kind: "skill",
       selected: !exists,
-      data: { name: s.name, category: s.category, status: s.status },
+      data: { name: s.name, category: s.category, status: s.status, group: s.group },
       notes: exists ? ["Já existe no perfil"] : [],
     });
   });
@@ -205,6 +207,14 @@ function toPayloadData(d: Draft): Record<string, unknown> {
       .map((s) => s.replace(/^\s*[-•*]\s*/, "").trim())
       .filter(Boolean)
       .slice(0, 25);
+  if (typeof data.technologies === "string") {
+    const seen = new Set<string>();
+    data.technologies = data.technologies
+      .split(/[,;\n]/)
+      .map((t) => t.trim().slice(0, 60))
+      .filter((t) => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()))
+      .slice(0, 30);
+  }
   if (d.kind === "certification") {
     const h = String(data.workloadHours ?? "").trim();
     data.workloadHours = h ? Number(h) : null;
@@ -521,8 +531,10 @@ function itemTitle(d: Draft): string {
   switch (d.kind) {
     case "experience":
       return [x.title, x.organization].filter(Boolean).join(" — ") || "Experiência sem título";
-    case "education":
-      return [x.course || EDUCATION_LEVEL_LABELS[x.level as keyof typeof EDUCATION_LEVEL_LABELS], x.institution].filter(Boolean).join(" — ");
+    case "education": {
+      const course = x.degree && x.course ? `${x.degree} em ${x.course}` : x.course;
+      return [course || EDUCATION_LEVEL_LABELS[x.level as keyof typeof EDUCATION_LEVEL_LABELS], x.institution].filter(Boolean).join(" — ");
+    }
     case "project":
       return String(x.name || "Projeto sem nome");
     case "certification":
@@ -569,14 +581,19 @@ function ItemCard({ d, update, setField }: { d: Draft; update: Updater; setField
             <>
               <F d={d} name="type" label="Tipo" type="select" options={opts(EXPERIENCE_TYPE_LABELS)} setField={setField} />
               <F d={d} name="workMode" label="Modalidade" type="select" options={opts(WORK_MODE_LABELS)} allowEmpty="—" setField={setField} />
-              <F d={d} name="title" label="Cargo / função" setField={setField} />
-              <F d={d} name="organization" label="Organização" setField={setField} />
+              <F d={d} name="title" label="Cargo / função / atividade" setField={setField} />
+              <F d={d} name="organization" label="Organização / instituição" setField={setField} />
+              <F d={d} name="projectName" label="Projeto (opcional)" setField={setField} />
+              <F d={d} name="client" label="Cliente (opcional)" setField={setField} />
               <F d={d} name="startDate" label="Início" type="month" setField={setField} />
               <div className="flex flex-col gap-2">
                 <F d={d} name="endDate" label="Término" type="month" disabled={Boolean(d.data.isCurrent)} setField={setField} />
                 <Checkbox checked={Boolean(d.data.isCurrent)} onChange={(e) => setField(d.key, "isCurrent", e.currentTarget.checked)} label="Atual" />
               </div>
               <F d={d} name="location" label="Local" setField={setField} className="sm:col-span-2" />
+              <F d={d} name="technologies" label="Tecnologias (separadas por vírgula)" setField={setField} className="sm:col-span-2" />
+              <F d={d} name="url" label="Link (site ou demonstração)" setField={setField} />
+              <F d={d} name="repositoryUrl" label="Repositório" setField={setField} />
               <F d={d} name="description" label="Descrição" type="textarea" setField={setField} className="sm:col-span-2" />
               <F d={d} name="highlights" label="Destaques (um por linha)" type="textarea" rows={3} setField={setField} className="sm:col-span-2" />
             </>
@@ -584,8 +601,11 @@ function ItemCard({ d, update, setField }: { d: Draft; update: Updater; setField
             <>
               <F d={d} name="level" label="Nível" type="select" options={opts(EDUCATION_LEVEL_LABELS)} setField={setField} />
               <F d={d} name="status" label="Situação" type="select" options={opts(EDUCATION_STATUS_LABELS)} setField={setField} />
+              <F d={d} name="degree" label="Grau (bacharelado, técnico…)" setField={setField} />
               <F d={d} name="course" label="Curso" setField={setField} />
-              <F d={d} name="institution" label="Instituição" setField={setField} />
+              <F d={d} name="institution" label="Instituição" setField={setField} className="sm:col-span-2" />
+              <F d={d} name="city" label="Cidade" setField={setField} />
+              <F d={d} name="state" label="Estado" setField={setField} />
               <F d={d} name="startDate" label="Início" type="month" setField={setField} />
               <F d={d} name="endDate" label="Conclusão ou previsão" type="month" setField={setField} />
               <F d={d} name="currentPeriod" label="Ano / período atual" setField={setField} />
@@ -596,9 +616,12 @@ function ItemCard({ d, update, setField }: { d: Draft; update: Updater; setField
               <F d={d} name="name" label="Nome" setField={setField} />
               <F d={d} name="kind" label="Tipo" type="select" options={opts(PROJECT_KIND_LABELS)} setField={setField} />
               <F d={d} name="role" label="Seu papel" setField={setField} />
-              <F d={d} name="url" label="Link" setField={setField} />
+              <F d={d} name="url" label="Link (site ou demonstração)" setField={setField} />
               <F d={d} name="repositoryUrl" label="Repositório" setField={setField} />
-              <div />
+              <F d={d} name="technologies" label="Tecnologias (separadas por vírgula)" setField={setField} />
+              <div className="flex items-end pb-2">
+                <Checkbox checked={Boolean(d.data.isLive)} onChange={(e) => setField(d.key, "isLive", e.currentTarget.checked)} label="Em produção" />
+              </div>
               <F d={d} name="startDate" label="Início" type="month" setField={setField} />
               <div className="flex flex-col gap-2">
                 <F d={d} name="endDate" label="Término" type="month" disabled={Boolean(d.data.isOngoing)} setField={setField} />
@@ -615,6 +638,7 @@ function ItemCard({ d, update, setField }: { d: Draft; update: Updater; setField
               <F d={d} name="issueDate" label="Data" type="month" setField={setField} />
               <F d={d} name="workloadHours" label="Carga horária (h)" type="number" setField={setField} />
               <F d={d} name="credentialUrl" label="Link da credencial" setField={setField} />
+              <F d={d} name="description" label="Resultado / observação (ex.: nível, nota)" setField={setField} className="sm:col-span-2" />
             </>
           )}
           {d.source ? (
@@ -634,10 +658,11 @@ function SkillRows({ items, update, setField }: { items: Draft[]; update: Update
     <div className="flex flex-col gap-3">
       <p className="text-xs text-fg-subtle">
         Competências importadas entram como “Praticada” ou “Em desenvolvimento”. “Comprovada” exige evidência e pode ser definida depois, no perfil.
+        O grupo define o título da linha no currículo (ex.: “Front-end: React, Next.js”).
       </p>
       <ul className="divide-y divide-line">
         {items.map((d) => (
-          <li key={d.key} className="grid items-center gap-2 py-2 sm:grid-cols-[28px_minmax(0,1fr)_210px_190px]">
+          <li key={d.key} className="grid items-center gap-2 py-2 sm:grid-cols-[28px_minmax(0,1fr)_170px_170px_170px]">
             <input
               type="checkbox"
               checked={d.selected}
@@ -649,6 +674,7 @@ function SkillRows({ items, update, setField }: { items: Draft[]; update: Update
               <Input aria-label="Nome da competência" value={String(d.data.name)} onChange={(e) => setField(d.key, "name", e.currentTarget.value)} />
               {d.notes.length || d.error ? <p className="mt-1 text-xs text-warning">{[...d.notes, d.error].filter(Boolean).join(" · ")}</p> : null}
             </div>
+            <Input aria-label="Grupo no currículo" placeholder="Grupo (ex.: Front-end)" value={String(d.data.group ?? "")} onChange={(e) => setField(d.key, "group", e.currentTarget.value)} />
             <Select aria-label="Categoria" value={String(d.data.category)} onChange={(e) => setField(d.key, "category", e.currentTarget.value)}>
               {opts(SKILL_CATEGORY_LABELS).map(([v, l]) => (
                 <option key={v} value={v}>

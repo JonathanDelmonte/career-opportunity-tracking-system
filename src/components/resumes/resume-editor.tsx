@@ -20,16 +20,20 @@ import { buildResumeModel, sectionItems, type ResumeSource } from "@/modules/res
 import {
   CONTACT_FIELDS,
   CONTACT_LABELS,
+  RESUME_TEMPLATES,
   SECTION_LABELS_PT,
+  SECTION_TITLE_MAX,
+  TEMPLATE_INFO,
   normalizeResumeConfig,
   type ContactField,
   type ResumeConfig,
   type ResumeSection,
+  type ResumeTemplateKey,
 } from "@/modules/resumes/config";
+import { dict } from "@/modules/resumes/i18n";
 import { deleteVersionAction, restoreVersionAction, snapshotResumeAction, updateResumeAction } from "@/modules/resumes/actions";
 import { RESUME_LOCALES } from "@/lib/languages";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
 import { ConfirmSubmit, FormMessage, SubmitButton } from "@/components/ui/form-controls";
@@ -41,7 +45,7 @@ export interface EditorResume {
   title: string;
   kind: "MASTER" | "VARIANT" | "TAILORED";
   language: string;
-  template: "CLASSIC" | "MODERN";
+  template: ResumeTemplateKey;
   targetArea: string | null;
   config: unknown;
 }
@@ -185,6 +189,7 @@ export function ResumeEditor({
   const [snapState, snapAction] = useActionState(snapshotResumeAction, undefined);
 
   const items = useMemo(() => sectionItems(source), [source]);
+  const sectionDict = dict(language);
   const model = useMemo(() => buildResumeModel(source, config, language), [source, config, language]);
   const dirty =
     JSON.stringify({ t: title.trim(), language, template, a: targetArea.trim(), c: config }) !==
@@ -226,25 +231,20 @@ export function ResumeEditor({
               </div>
               <fieldset>
                 <legend className="mb-2 text-[13px] font-medium text-fg-muted">Modelo</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      ["CLASSIC", "Clássico", "Uma coluna, máxima compatibilidade com ATS"],
-                      ["MODERN", "Moderno", "Destaques em cor, mesma estrutura legível"],
-                    ] as const
-                  ).map(([value, label, desc]) => (
+                <div className="flex flex-col gap-2">
+                  {RESUME_TEMPLATES.map((value) => (
                     <button
                       key={value}
                       type="button"
                       onClick={() => setTemplate(value)}
                       aria-pressed={template === value}
                       className={cn(
-                        "rounded-lg border p-3 text-left transition-colors",
+                        "rounded-lg border px-3 py-2.5 text-left transition-colors",
                         template === value ? "border-accent/50 bg-accent/[0.06]" : "border-line-strong hover:border-white/20",
                       )}
                     >
-                      <span className="block text-[13px] font-medium text-fg">{label}</span>
-                      <span className="mt-0.5 block text-[11px] leading-snug text-fg-subtle">{desc}</span>
+                      <span className="block text-[13px] font-medium text-fg">{TEMPLATE_INFO[value].label}</span>
+                      <span className="mt-0.5 block text-[11px] leading-snug text-fg-subtle">{TEMPLATE_INFO[value].description}</span>
                     </button>
                   ))}
                 </div>
@@ -283,7 +283,9 @@ export function ResumeEditor({
             <ul className="flex flex-col gap-1">
               {config.sections.map((s, i) => {
                 const list = items[s.key] ?? [];
-                const expandable = s.key !== "summary";
+                const countable = s.key !== "summary";
+                const defaultTitle =
+                  s.key === "certifications" && config.layout.mergeLanguages ? sectionDict.certsAndLanguages : sectionDict.sections[s.key];
                 return (
                   <li key={s.key} className="rounded-lg border border-line">
                     <div className="flex items-center gap-1 py-1 pl-2.5 pr-1">
@@ -296,19 +298,19 @@ export function ResumeEditor({
                           }
                           className="size-4 shrink-0 cursor-pointer appearance-none rounded border border-line-strong bg-ink-850 checked:border-accent checked:bg-accent checkbox-tick"
                         />
-                        <span className={cn("truncate text-[13px]", s.visible ? "text-fg" : "text-fg-subtle")}>{SECTION_LABELS_PT[s.key]}</span>
-                        {expandable ? <span className="text-[11px] text-fg-subtle num">{list.length}</span> : null}
+                        <span className={cn("truncate text-[13px]", s.visible ? "text-fg" : "text-fg-subtle")}>
+                          {config.titles[s.key] ?? SECTION_LABELS_PT[s.key]}
+                        </span>
+                        {countable ? <span className="text-[11px] text-fg-subtle num">{list.length}</span> : null}
                       </label>
-                      {expandable && list.length ? (
-                        <button
-                          type="button"
-                          onClick={() => setOpenSection(openSection === s.key ? null : s.key)}
-                          aria-expanded={openSection === s.key}
-                          className="rounded px-1.5 text-[11px] text-fg-subtle hover:text-fg"
-                        >
-                          {openSection === s.key ? "Fechar" : "Itens"}
-                        </button>
-                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setOpenSection(openSection === s.key ? null : s.key)}
+                        aria-expanded={openSection === s.key}
+                        className="rounded px-1.5 text-[11px] text-fg-subtle hover:text-fg"
+                      >
+                        {openSection === s.key ? "Fechar" : "Editar"}
+                      </button>
                       <button
                         type="button"
                         aria-label={`Mover ${SECTION_LABELS_PT[s.key]} para cima`}
@@ -329,8 +331,22 @@ export function ResumeEditor({
                       </button>
                     </div>
                     {openSection === s.key ? (
-                      <div className="border-t border-line px-1.5 pb-1.5">
-                        <ItemList section={s.key} items={list} config={config} setConfig={setConfig} />
+                      <div className="flex flex-col gap-2 border-t border-line px-2.5 pb-2 pt-2.5">
+                        <Field label="Título no currículo" htmlFor={`r-title-${s.key}`}>
+                          <Input
+                            id={`r-title-${s.key}`}
+                            value={config.titles[s.key] ?? ""}
+                            placeholder={defaultTitle}
+                            maxLength={SECTION_TITLE_MAX}
+                            onChange={(e) => {
+                              const titles = { ...config.titles };
+                              if (e.target.value.trim()) titles[s.key] = e.target.value;
+                              else delete titles[s.key];
+                              setConfig({ ...config, titles });
+                            }}
+                          />
+                        </Field>
+                        {countable ? <ItemList section={s.key} items={list} config={config} setConfig={setConfig} /> : null}
                       </div>
                     ) : null}
                   </li>
@@ -361,6 +377,7 @@ export function ResumeEditor({
                   value={config.skills.groupBy}
                   onChange={(e) => setConfig({ ...config, skills: { ...config.skills, groupBy: e.target.value as ResumeConfig["skills"]["groupBy"] } })}
                 >
+                  <option value="group">Grupos do perfil (ex.: Linguagens, Front-end)</option>
                   <option value="category">Categoria</option>
                   <option value="status">Comprovação</option>
                   <option value="none">Sem agrupamento</option>
@@ -376,6 +393,27 @@ export function ResumeEditor({
                 help="Aparecem sempre em grupo próprio, identificadas como em desenvolvimento — nunca como domínio."
                 checked={config.skills.includeLearning}
                 onChange={() => setConfig({ ...config, skills: { ...config.skills, includeLearning: !config.skills.includeLearning } })}
+              />
+            </div>
+          </Disclosure>
+
+          <Disclosure title="Formato">
+            <div className="flex flex-col gap-3">
+              <Field label="Datas" htmlFor="r-dates">
+                <Select
+                  id="r-dates"
+                  value={config.layout.dateStyle}
+                  onChange={(e) => setConfig({ ...config, layout: { ...config.layout, dateStyle: e.target.value as ResumeConfig["layout"]["dateStyle"] } })}
+                >
+                  <option value="month">Mês e ano (jan. 2024 – presente)</option>
+                  <option value="year">Somente o ano (2024 – presente)</option>
+                </Select>
+              </Field>
+              <Checkbox
+                label="Idiomas dentro de Certificações"
+                help="Uma linha “Idiomas: …” no fim da seção, que passa a se chamar “Certificações & idiomas”."
+                checked={config.layout.mergeLanguages}
+                onChange={() => setConfig({ ...config, layout: { ...config.layout, mergeLanguages: !config.layout.mergeLanguages } })}
               />
             </div>
           </Disclosure>
@@ -451,7 +489,7 @@ export function ResumeEditor({
         <div className="sticky top-4 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[13px] text-fg-subtle">
-              Pré-visualização · {RESUME_LOCALES.find((l) => l.value === language)?.label} · {template === "CLASSIC" ? "Clássico" : "Moderno"}
+              Pré-visualização · {RESUME_LOCALES.find((l) => l.value === language)?.label} · {TEMPLATE_INFO[template].label}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {dirty ? (

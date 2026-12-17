@@ -44,7 +44,8 @@ export function NewResumeForm({
           </Select>
         </Field>
         <Field label="Modelo" htmlFor="nr-template">
-          <Select id="nr-template" name="template" defaultValue={pickValue(state, "template", "CLASSIC")}>
+          <Select id="nr-template" name="template" defaultValue={pickValue(state, "template", "PROFESSIONAL")}>
+            <option value="PROFESSIONAL">Profissional</option>
             <option value="CLASSIC">Clássico (ATS)</option>
             <option value="MODERN">Moderno</option>
           </Select>

@@ -19,6 +19,19 @@ type Dict = {
   levels: Record<"BASIC" | "INTERMEDIATE" | "ADVANCED" | "EXPERT", string>;
   education: Record<string, string>;
   currentPeriod: string;
+  client: string;
+  site: string;
+  repository: string;
+  viewCredential: string;
+  live: string;
+  enrolled: string;
+  enrolledShort: string;
+  startedIn: (y: string) => string;
+  expectedEnd: (y: string) => string;
+  completedIn: (y: string) => string;
+  degreeIn: string;
+  certsAndLanguages: string;
+  nativeInline: string;
 };
 
 export const RESUME_I18N: Record<ResumeLocale, Dict> = {
@@ -32,7 +45,7 @@ export const RESUME_I18N: Record<ResumeLocale, Dict> = {
       languages: "Idiomas",
       certifications: "Certificações e cursos",
       awards: "Prêmios e competições",
-      activities: "Atividades extracurriculares",
+      activities: "Atividades e diferenciais",
       volunteering: "Voluntariado",
     },
     learning: "Em desenvolvimento",
@@ -62,6 +75,19 @@ export const RESUME_I18N: Record<ResumeLocale, Dict> = {
       OUTRO: "Formação",
     },
     currentPeriod: "Período atual",
+    client: "Cliente",
+    site: "Site",
+    repository: "Repositório",
+    viewCredential: "Ver credencial",
+    live: "em produção",
+    enrolled: "Cursando atualmente",
+    enrolledShort: "em curso",
+    startedIn: (y) => `início em ${y}`,
+    expectedEnd: (y) => `previsão de conclusão em ${y}`,
+    completedIn: (y) => `concluído em ${y}`,
+    degreeIn: "em",
+    certsAndLanguages: "Certificações & idiomas",
+    nativeInline: "nativo",
   },
   en: {
     sections: {
@@ -73,7 +99,7 @@ export const RESUME_I18N: Record<ResumeLocale, Dict> = {
       languages: "Languages",
       certifications: "Certifications & courses",
       awards: "Awards & competitions",
-      activities: "Extracurricular activities",
+      activities: "Activities & achievements",
       volunteering: "Volunteering",
     },
     learning: "Currently learning",
@@ -103,6 +129,19 @@ export const RESUME_I18N: Record<ResumeLocale, Dict> = {
       OUTRO: "Education",
     },
     currentPeriod: "Current year/term",
+    client: "Client",
+    site: "Website",
+    repository: "Repository",
+    viewCredential: "View credential",
+    live: "live",
+    enrolled: "Currently enrolled",
+    enrolledShort: "in progress",
+    startedIn: (y) => `started ${y}`,
+    expectedEnd: (y) => `expected completion ${y}`,
+    completedIn: (y) => `completed ${y}`,
+    degreeIn: "in",
+    certsAndLanguages: "Certifications & languages",
+    nativeInline: "native",
   },
   es: {
     sections: {
@@ -144,6 +183,19 @@ export const RESUME_I18N: Record<ResumeLocale, Dict> = {
       OUTRO: "Formación",
     },
     currentPeriod: "Curso actual",
+    client: "Cliente",
+    site: "Sitio web",
+    repository: "Repositorio",
+    viewCredential: "Ver credencial",
+    live: "en producción",
+    enrolled: "Cursando actualmente",
+    enrolledShort: "en curso",
+    startedIn: (y) => `inicio en ${y}`,
+    expectedEnd: (y) => `finalización prevista en ${y}`,
+    completedIn: (y) => `finalizado en ${y}`,
+    degreeIn: "en",
+    certsAndLanguages: "Certificaciones e idiomas",
+    nativeInline: "nativo",
   },
   it: {
     sections: {
@@ -185,6 +237,19 @@ export const RESUME_I18N: Record<ResumeLocale, Dict> = {
       OUTRO: "Formazione",
     },
     currentPeriod: "Anno in corso",
+    client: "Cliente",
+    site: "Sito",
+    repository: "Repository",
+    viewCredential: "Vedi credenziale",
+    live: "in produzione",
+    enrolled: "Attualmente iscritto",
+    enrolledShort: "in corso",
+    startedIn: (y) => `inizio ${y}`,
+    expectedEnd: (y) => `conclusione prevista ${y}`,
+    completedIn: (y) => `conseguito nel ${y}`,
+    degreeIn: "in",
+    certsAndLanguages: "Certificazioni e lingue",
+    nativeInline: "madrelingua",
   },
   fr: {
     sections: {
@@ -226,6 +291,19 @@ export const RESUME_I18N: Record<ResumeLocale, Dict> = {
       OUTRO: "Formation",
     },
     currentPeriod: "Année en cours",
+    client: "Client",
+    site: "Site",
+    repository: "Dépôt",
+    viewCredential: "Voir le certificat",
+    live: "en production",
+    enrolled: "En cours",
+    enrolledShort: "en cours",
+    startedIn: (y) => `début en ${y}`,
+    expectedEnd: (y) => `fin prévue en ${y}`,
+    completedIn: (y) => `obtenu en ${y}`,
+    degreeIn: "en",
+    certsAndLanguages: "Certifications et langues",
+    nativeInline: "langue maternelle",
   },
   de: {
     sections: {
@@ -267,6 +345,19 @@ export const RESUME_I18N: Record<ResumeLocale, Dict> = {
       OUTRO: "Ausbildung",
     },
     currentPeriod: "Aktuelles Jahr",
+    client: "Kunde",
+    site: "Website",
+    repository: "Repository",
+    viewCredential: "Nachweis ansehen",
+    live: "live",
+    enrolled: "Derzeit eingeschrieben",
+    enrolledShort: "laufend",
+    startedIn: (y) => `Beginn ${y}`,
+    expectedEnd: (y) => `voraussichtlicher Abschluss ${y}`,
+    completedIn: (y) => `abgeschlossen ${y}`,
+    degreeIn: "in",
+    certsAndLanguages: "Zertifikate & Sprachen",
+    nativeInline: "Muttersprache",
   },
 };
 

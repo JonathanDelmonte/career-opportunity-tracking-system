@@ -139,6 +139,12 @@ function FieldControl({
     case "url":
       control = <Input id={id} name={field.name} type="url" inputMode="url" placeholder={field.placeholder ?? "https://"} defaultValue={value} aria-invalid={invalid} />;
       break;
+    case "list": {
+      const raw = state && !state.ok && state.values && field.name in state.values ? state.values[field.name] : values[field.name];
+      const text = Array.isArray(raw) ? raw.join(", ") : raw == null ? "" : String(raw);
+      control = <Input id={id} name={field.name} defaultValue={text} placeholder={field.placeholder} aria-invalid={invalid} />;
+      break;
+    }
     default:
       control = <Input id={id} name={field.name} defaultValue={value} placeholder={field.placeholder} aria-invalid={invalid} />;
   }

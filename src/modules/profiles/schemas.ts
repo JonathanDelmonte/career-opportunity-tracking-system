@@ -92,6 +92,7 @@ const country = (requiredField = false) =>
     });
 
 const lines = z.array(z.string().max(500, "Cada linha pode ter até 500 caracteres")).max(25, "Máximo de 25 linhas");
+const list = z.array(z.string().trim().min(1).max(60, "Cada item pode ter até 60 caracteres")).max(30, "Máximo de 30 itens");
 const ids = z.array(z.string().max(40)).max(80);
 const enumOf = <T extends string>(values: readonly [T, ...T[]]) => z.enum(values, { error: "Selecione uma opção" });
 const optionalEnum = <T extends string>(values: readonly [T, ...T[]]) =>
@@ -137,31 +138,38 @@ export const collectionSchemas = {
       level: enumOf(["FUNDAMENTAL", "MEDIO", "TECNICO", "TECNOLOGO", "GRADUACAO", "POS_GRADUACAO", "MESTRADO", "DOUTORADO", "CURSO_LIVRE", "OUTRO"]),
       status: enumOf(["IN_PROGRESS", "COMPLETED", "INTERRUPTED", "PLANNED"]),
       institution: required(160),
+      degree: optional(80),
       course: optional(160),
       currentPeriod: optional(60),
       startDate: month(),
       endDate: month(),
       shift: optionalEnum(["MORNING", "AFTERNOON", "EVENING", "FULL_DAY", "FLEXIBLE"]),
       city: optional(100),
+      state: optional(60),
       countryCode: country(),
       description: optional(3000),
       highlights: lines,
-      translations: translationsSchema(["course", "description", "highlights"]),
+      translations: translationsSchema(["degree", "course", "description", "highlights"]),
     })
     .superRefine(notBefore("endDate", "startDate", "A conclusão deve ser posterior ao início")),
 
   experience: z
     .object({
-      type: enumOf(["EMPLOYMENT", "INTERNSHIP", "APPRENTICESHIP", "FREELANCE", "VOLUNTEER", "EXTRACURRICULAR", "RESEARCH", "OTHER"]),
+      type: enumOf(["EMPLOYMENT", "INTERNSHIP", "APPRENTICESHIP", "FREELANCE", "VOLUNTEER", "EXTRACURRICULAR", "EXTENSION", "RESEARCH", "OTHER"]),
       workMode: optionalEnum(["ONSITE", "HYBRID", "REMOTE"]),
       title: required(150),
       organization: required(150),
+      projectName: optional(150),
+      client: optional(150),
       location: optional(120),
       startDate: month(true),
       endDate: month(),
       isCurrent: z.boolean(),
       description: optional(4000),
       highlights: lines,
+      technologies: list,
+      url,
+      repositoryUrl: url,
       skillIds: ids,
       translations: translationsSchema(["title", "description", "highlights"]),
     })
@@ -176,6 +184,7 @@ export const collectionSchemas = {
     .object({
       name: required(80),
       category: enumOf(["TECHNICAL", "TOOL", "TECHNOLOGY", "SOFT", "DOMAIN", "OTHER"]),
+      group: optional(60),
       status: enumOf(["PROVEN", "PRACTICED", "LEARNING"]),
       level: optionalEnum(["BASIC", "INTERMEDIATE", "ADVANCED", "EXPERT"]),
       evidence: optional(1000),
@@ -204,8 +213,10 @@ export const collectionSchemas = {
       startDate: month(),
       endDate: month(),
       isOngoing: z.boolean(),
+      isLive: z.boolean(),
       description: optional(4000),
       highlights: lines,
+      technologies: list,
       skillIds: ids,
       translations: translationsSchema(["role", "description", "highlights"]),
     })

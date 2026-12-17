@@ -34,12 +34,14 @@ export interface ResumeSource {
     id: string;
     institution: string;
     level: string;
+    degree: string | null;
     course: string | null;
     status: string;
     currentPeriod: string | null;
     startDate: Date | null;
     endDate: Date | null;
     city: string | null;
+    state: string | null;
     countryCode: string | null;
     description: string | null;
     highlights: string[];
@@ -50,15 +52,20 @@ export interface ResumeSource {
     type: string;
     title: string;
     organization: string;
+    projectName: string | null;
+    client: string | null;
     location: string | null;
     startDate: Date;
     endDate: Date | null;
     isCurrent: boolean;
     description: string | null;
     highlights: string[];
+    technologies: string[];
+    url: string | null;
+    repositoryUrl: string | null;
     translations: Translations;
   }[];
-  skills: { id: string; name: string; category: string; status: string; level: string | null }[];
+  skills: { id: string; name: string; category: string; group: string | null; status: string; level: string | null }[];
   languages: { id: string; language: string; level: string; certificate: string | null }[];
   projects: {
     id: string;
@@ -69,8 +76,10 @@ export interface ResumeSource {
     startDate: Date | null;
     endDate: Date | null;
     isOngoing: boolean;
+    isLive: boolean;
     description: string | null;
     highlights: string[];
+    technologies: string[];
     translations: Translations;
   }[];
   certifications: {
@@ -86,22 +95,58 @@ export interface ResumeSource {
   }[];
 }
 
+export interface ResumeLink {
+  label: string;
+  href: string;
+}
+
 export interface ResumeEntry {
   id: string;
   title: string;
+  /** Projeto/produto (experiências) — exibido como "título — projeto". */
+  subtitle?: string;
+  /** Observação curta após o título, ex.: "em produção". */
+  note?: string;
+  /** Complemento do título no modelo Profissional, ex.: "em curso". */
+  titleSuffix?: string;
   org?: string;
+  /** Já rotulado: "Cliente: …". */
+  client?: string;
   period?: string;
   location?: string;
+  /** Situação da formação ("Cursando atualmente") e datas por extenso. */
+  status?: string;
+  statusDates?: string;
+  tech?: string[];
   text?: string;
   bullets: string[];
+  /** Linha complementar dos modelos Clássico/Moderno (URLs por extenso, carga horária). */
   extra?: string;
+  /** Links com rótulo curto (Site, Repositório, Ver credencial) — modelo Profissional. */
+  links?: ResumeLink[];
+}
+
+export interface ResumeLanguageItem {
+  id: string;
+  name: string;
+  /** "Nativo · TOEFL 100" ou "C2". */
+  level: string;
+  /** Versão curta para uso na mesma linha: "nativo", "C2". */
+  inline: string;
 }
 
 export type ResumeBlock =
   | { key: "summary"; title: string; kind: "text"; text: string }
-  | { key: Exclude<ResumeSection, "summary" | "skills" | "languages">; title: string; kind: "entries"; entries: ResumeEntry[] }
+  | {
+      key: Exclude<ResumeSection, "summary" | "skills" | "languages">;
+      title: string;
+      kind: "entries";
+      entries: ResumeEntry[];
+      /** Idiomas incorporados a esta seção (opção "Certificações & idiomas"). */
+      languages?: { label: string; items: ResumeLanguageItem[] };
+    }
   | { key: "skills"; title: string; kind: "skills"; groups: { label: string | null; items: string[] }[] }
-  | { key: "languages"; title: string; kind: "languages"; items: { id: string; name: string; level: string }[] };
+  | { key: "languages"; title: string; kind: "languages"; items: ResumeLanguageItem[] };
 
 export interface ResumeContact {
   field: ContactField;
@@ -201,11 +246,14 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
   const c = config.contact;
   if (p) {
     if (c.location) {
-      const loc = [p.city, p.state, p.countryOfResidence ? countryName(p.countryOfResidence, locale) : null].filter(Boolean).join(", ");
+      // Em currículos em português para quem mora no Brasil, o país é redundante ("Belo Horizonte, MG").
+      const showCountry = p.countryOfResidence && !(locale === "pt-BR" && p.countryOfResidence === "BR");
+      const loc = [p.city, p.state, showCountry ? countryName(p.countryOfResidence!, locale) : null].filter(Boolean).join(", ");
       if (loc) contacts.push({ field: "location", text: loc });
     }
-    if (c.email && p.contactEmail) contacts.push({ field: "email", text: p.contactEmail, href: `mailto:${p.contactEmail}` });
+    // Ordem usual em currículos brasileiros: cidade · telefone · e-mail.
     if (c.phone && p.phone) contacts.push({ field: "phone", text: p.phone, href: `tel:${p.phone.replace(/[^\d+]/g, "")}` });
+    if (c.email && p.contactEmail) contacts.push({ field: "email", text: p.contactEmail, href: `mailto:${p.contactEmail}` });
     const links: [ContactField, string | null][] = [
       ["linkedin", p.linkedinUrl],
       ["github", p.githubUrl],
@@ -232,10 +280,29 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
   }
 
   // ── Seções ──
+  const dateStyle = config.layout.dateStyle;
+  const period = (a: Date | null, b: Date | null, current: boolean) => formatPeriod(a, b, current, locale, dateStyle) || undefined;
+  const year = (x: Date) => (dateStyle === "year" ? String(x.getUTCFullYear()) : formatMonthYear(x, locale));
+  const titleOf = (key: ResumeSection) => config.titles[key] ?? d.sections[key];
+  const links = (pairs: [string, string | null | undefined][]): ResumeLink[] =>
+    pairs.filter((x): x is [string, string] => Boolean(x[1])).map(([label, href]) => ({ label, href }));
+
+  const languageItems: ResumeLanguageItem[] = ordered(src.languages.filter((l) => !hidden.has(l.id)), config.itemOrder.languages).map((l) => ({
+    id: l.id,
+    name: languageName(l.language, locale),
+    level: [l.level === "NATIVE" ? d.native : l.level, l.certificate].filter(Boolean).join(" · "),
+    inline: l.level === "NATIVE" ? d.nativeInline : l.level,
+  }));
+  const languagesVisible = config.sections.some((x) => x.key === "languages" && x.visible) && languageItems.length > 0;
+  const certsVisible =
+    config.sections.some((x) => x.key === "certifications" && x.visible) &&
+    src.certifications.some((x) => CERT_SECTIONS.certifications(x.kind) && !hidden.has(x.id));
+  const mergeLanguages = config.layout.mergeLanguages && languagesVisible && certsVisible;
+
   const blocks: ResumeBlock[] = [];
   for (const { key, visible } of config.sections) {
     if (!visible) continue;
-    const title = d.sections[key];
+    const title = titleOf(key);
     const order = config.itemOrder[key];
 
     if (key === "summary") {
@@ -246,16 +313,25 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
 
     if (key === "experience" || key === "volunteering" || key === "activities") {
       const items = ordered(src.experiences.filter((e) => ENTRY_SECTIONS[key](e.type) && !hidden.has(e.id)), order);
-      const entries = items.map((e) => {
+      const entries = items.map((e): ResumeEntry => {
         const label = `Experiência “${e.title}”`;
+        const urls = [e.url, e.repositoryUrl].filter((u): u is string => Boolean(u)).map(displayUrl);
         return {
           id: e.id,
           title: tr.pick(e.title, e.translations, "title", label),
+          subtitle: e.projectName ?? undefined,
           org: e.organization,
+          client: e.client ? `${d.client}: ${e.client}` : undefined,
           location: e.location ?? undefined,
-          period: formatPeriod(e.startDate, e.endDate, e.isCurrent, locale),
+          period: period(e.startDate, e.endDate, e.isCurrent),
+          tech: e.technologies.length ? e.technologies : undefined,
           text: tr.pick(e.description, e.translations, "description", label) ?? undefined,
           bullets: tr.pick(e.highlights, e.translations, "highlights", label),
+          extra: urls.length ? urls.join(" · ") : undefined,
+          links: links([
+            [d.site, e.url],
+            [d.repository, e.repositoryUrl],
+          ]),
         };
       });
       if (entries.length) blocks.push({ key, title, kind: "entries", entries });
@@ -264,24 +340,43 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
 
     if (key === "education") {
       const items = ordered(src.educations.filter((e) => !hidden.has(e.id)), order);
-      const entries = items.map((e) => {
+      const entries = items.map((e): ResumeEntry => {
         const label = `Formação “${e.course ?? e.institution}”`;
         const course = tr.pick(e.course, e.translations, "course", label);
+        const degree = tr.pick(e.degree, e.translations, "degree", label);
+        const title = course ? (degree ? `${degree} ${d.degreeIn} ${course}` : course) : (degree ?? d.education[e.level] ?? d.education.OUTRO!);
         const start = e.startDate ? formatMonthYear(e.startDate, locale) : null;
         const end = e.endDate ? formatMonthYear(e.endDate, locale) : null;
-        let period: string | undefined;
-        if (e.status === "IN_PROGRESS") period = [start, end ? `${end} (${d.expected})` : d.inProgress].filter(Boolean).join(" – ");
-        else period = [start, end].filter(Boolean).join(" – ") || undefined;
-        const loc = [e.city, e.countryCode ? countryName(e.countryCode, locale) : null].filter(Boolean).join(", ");
+        const inProgress = e.status === "IN_PROGRESS";
+        let periodText: string | undefined;
+        if (inProgress) periodText = [start, end ? `${end} (${d.expected})` : d.inProgress].filter(Boolean).join(" – ");
+        else periodText = [start, end].filter(Boolean).join(" – ") || undefined;
+        if (dateStyle === "year") {
+          const sy = e.startDate ? year(e.startDate) : null;
+          const ey = e.endDate ? year(e.endDate) : null;
+          periodText = inProgress ? [sy, ey ? `${ey} (${d.expected})` : d.inProgress].filter(Boolean).join(" – ") : [sy, ey].filter(Boolean).join(" – ") || undefined;
+        }
+        const statusDates = inProgress
+          ? [e.startDate ? d.startedIn(year(e.startDate)) : null, e.endDate ? d.expectedEnd(year(e.endDate)) : null].filter(Boolean).join(", ")
+          : e.status === "COMPLETED" && e.endDate
+            ? d.completedIn(year(e.endDate))
+            : periodText;
+        const place = locale === "pt-BR" ? [e.city, e.state].filter(Boolean).join("/") : [e.city, e.state].filter(Boolean).join(", ");
+        const loc = [place || null, e.countryCode && !(locale === "pt-BR" && e.countryCode === "BR") ? countryName(e.countryCode, locale) : null]
+          .filter(Boolean)
+          .join(", ");
         return {
           id: e.id,
-          title: course ? `${course}` : (d.education[e.level] ?? d.education.OUTRO!),
+          title,
+          titleSuffix: inProgress ? d.enrolledShort : undefined,
           org: e.institution,
           location: loc || undefined,
-          period,
+          period: periodText,
+          status: inProgress ? (e.currentPeriod && tr.same ? `${d.enrolled} (${e.currentPeriod})` : d.enrolled) : undefined,
+          statusDates: statusDates || undefined,
           text: tr.pick(e.description, e.translations, "description", label) ?? undefined,
           bullets: tr.pick(e.highlights, e.translations, "highlights", label),
-          extra: e.status === "IN_PROGRESS" && e.currentPeriod && tr.same ? `${d.currentPeriod}: ${e.currentPeriod}` : undefined,
+          extra: inProgress && e.currentPeriod && tr.same ? `${d.currentPeriod}: ${e.currentPeriod}` : undefined,
         };
       });
       if (entries.length) blocks.push({ key, title, kind: "entries", entries });
@@ -290,17 +385,23 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
 
     if (key === "projects") {
       const items = ordered(src.projects.filter((x) => !hidden.has(x.id)), order);
-      const entries = items.map((x) => {
+      const entries = items.map((x): ResumeEntry => {
         const label = `Projeto “${x.name}”`;
-        const links = [x.url, x.repositoryUrl].filter((u): u is string => Boolean(u)).map(displayUrl);
+        const urls = [x.url, x.repositoryUrl].filter((u): u is string => Boolean(u)).map(displayUrl);
         return {
           id: x.id,
           title: x.name,
+          note: x.isLive ? d.live : undefined,
           org: tr.pick(x.role, x.translations, "role", label) ?? undefined,
-          period: formatPeriod(x.startDate, x.endDate, x.isOngoing, locale) || undefined,
+          period: period(x.startDate, x.endDate, x.isOngoing),
+          tech: x.technologies.length ? x.technologies : undefined,
           text: tr.pick(x.description, x.translations, "description", label) ?? undefined,
           bullets: tr.pick(x.highlights, x.translations, "highlights", label),
-          extra: links.length ? links.join(" · ") : undefined,
+          extra: urls.length ? urls.join(" · ") : undefined,
+          links: links([
+            [d.site, x.url],
+            [d.repository, x.repositoryUrl],
+          ]),
         };
       });
       if (entries.length) blocks.push({ key, title, kind: "entries", entries });
@@ -309,7 +410,7 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
 
     if (key === "certifications" || key === "awards") {
       const items = ordered(src.certifications.filter((x) => CERT_SECTIONS[key](x.kind) && !hidden.has(x.id)), order);
-      const entries = items.map((x) => {
+      const entries = items.map((x): ResumeEntry => {
         const label = `Certificação “${x.name}”`;
         const extra = [x.workloadHours ? `${x.workloadHours} ${d.hours}` : null, x.credentialUrl ? displayUrl(x.credentialUrl) : null]
           .filter(Boolean)
@@ -318,12 +419,23 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
           id: x.id,
           title: tr.pick(x.name, x.translations, "name", label),
           org: x.issuer,
-          period: x.issueDate ? formatMonthYear(x.issueDate, locale) : undefined,
+          period: x.issueDate ? year(x.issueDate) : undefined,
           text: tr.pick(x.description, x.translations, "description", label) ?? undefined,
           bullets: [],
           extra: extra || undefined,
+          links: links([[d.viewCredential, x.credentialUrl]]),
         };
       });
+      if (key === "certifications" && mergeLanguages && entries.length) {
+        blocks.push({
+          key,
+          title: config.titles.certifications ?? d.certsAndLanguages,
+          kind: "entries",
+          entries,
+          languages: { label: titleOf("languages"), items: languageItems },
+        });
+        continue;
+      }
       if (entries.length) blocks.push({ key, title, kind: "entries", entries });
       continue;
     }
@@ -338,7 +450,17 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
       const established = visibleSkills.filter((s) => s.status !== "LEARNING");
       const learning = visibleSkills.filter((s) => s.status === "LEARNING");
       const groups: { label: string | null; items: string[] }[] = [];
-      if (config.skills.groupBy === "category") {
+      const categoryLabel = (c: string) => d.categories[c as keyof typeof d.categories] ?? d.categories.OTHER;
+      if (config.skills.groupBy === "group") {
+        // Grupos definidos no perfil ("Linguagens", "Front-end"…), na ordem em que aparecem.
+        const byLabel = new Map<string, string[]>();
+        for (const s of established) {
+          const lbl = s.group?.trim() || categoryLabel(s.category);
+          if (!byLabel.has(lbl)) byLabel.set(lbl, []);
+          byLabel.get(lbl)!.push(fmt(s));
+        }
+        for (const [label, items] of byLabel) groups.push({ label, items });
+      } else if (config.skills.groupBy === "category") {
         for (const cat of Object.keys(d.categories) as (keyof typeof d.categories)[]) {
           const items = established.filter((s) => s.category === cat).map(fmt);
           if (items.length) groups.push({ label: d.categories[cat], items });
@@ -358,12 +480,8 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
     }
 
     if (key === "languages") {
-      const items = ordered(src.languages.filter((l) => !hidden.has(l.id)), order).map((l) => ({
-        id: l.id,
-        name: languageName(l.language, locale),
-        level: [l.level === "NATIVE" ? d.native : l.level, l.certificate].filter(Boolean).join(" · "),
-      }));
-      if (items.length) blocks.push({ key, title, kind: "languages", items });
+      if (mergeLanguages) continue; // já incluídos em "Certificações & idiomas"
+      if (languageItems.length) blocks.push({ key, title, kind: "languages", items: languageItems });
     }
   }
 
@@ -388,13 +506,16 @@ export function resumeToPlainText(m: ResumeModel): string {
   for (const b of m.blocks) {
     out.push("", b.title.toUpperCase());
     if (b.kind === "text") out.push(b.text);
-    if (b.kind === "entries")
+    if (b.kind === "entries") {
       for (const e of b.entries) {
-        out.push([e.title, e.org, e.location, e.period].filter(Boolean).join(" — "));
+        out.push([e.subtitle ? `${e.title} — ${e.subtitle}` : e.title, e.org, e.client, e.location, e.period].filter(Boolean).join(" — "));
+        if (e.tech?.length) out.push(e.tech.join(", "));
         if (e.text) out.push(e.text);
         for (const bl of e.bullets) out.push(`• ${bl}`);
         if (e.extra) out.push(e.extra);
       }
+      if (b.languages) out.push(`${b.languages.label}: ${b.languages.items.map((i) => `${i.name} (${i.inline})`).join(", ")}`);
+    }
     if (b.kind === "skills") for (const g of b.groups) out.push(`${g.label ? `${g.label}: ` : ""}${g.items.join(", ")}`);
     if (b.kind === "languages") out.push(b.items.map((i) => `${i.name} (${i.level})`).join(", "));
   }

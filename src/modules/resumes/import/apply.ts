@@ -27,11 +27,19 @@ export const IMPORT_KINDS = ["skill", "language", "education", "experience", "pr
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 
 const DEFAULTS: Record<ImportKind, Record<string, unknown>> = {
-  skill: { level: null, evidence: null },
+  skill: { level: null, evidence: null, group: null },
   language: { certificate: null, notes: null },
-  education: { currentPeriod: null, shift: null, city: null, countryCode: null, description: null, highlights: [], translations: null },
-  experience: { workMode: null, location: null, description: null, highlights: [], skillIds: [], translations: null, isCurrent: false },
-  project: { role: null, url: null, repositoryUrl: null, description: null, highlights: [], skillIds: [], translations: null, isOngoing: false },
+  education: {
+    degree: null, currentPeriod: null, shift: null, city: null, state: null, countryCode: null, description: null, highlights: [], translations: null,
+  },
+  experience: {
+    workMode: null, projectName: null, client: null, location: null, description: null, highlights: [], technologies: [], url: null,
+    repositoryUrl: null, skillIds: [], translations: null, isCurrent: false,
+  },
+  project: {
+    role: null, url: null, repositoryUrl: null, isLive: false, technologies: [], description: null, highlights: [], skillIds: [], translations: null,
+    isOngoing: false,
+  },
   certification: { workloadHours: null, credentialId: null, credentialUrl: null, description: null, skillIds: [], translations: null },
 };
 

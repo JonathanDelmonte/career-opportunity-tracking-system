@@ -21,8 +21,9 @@ export async function loadProfileAggregate(userId: string, profileId: string) {
         orderBy: [{ isCurrent: "desc" }, { startDate: "desc" }],
         include: { skills: { select: { id: true, name: true } } },
       },
+      // Ordem de cadastro: é a ordem em que a pessoa listou (e a que o currículo usa por padrão).
       skills: {
-        orderBy: [{ status: "asc" }, { name: "asc" }],
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         include: { _count: { select: { experiences: true, projects: true, certifications: true } } },
       },
       languages: { orderBy: [{ level: "desc" }, { language: "asc" }] },

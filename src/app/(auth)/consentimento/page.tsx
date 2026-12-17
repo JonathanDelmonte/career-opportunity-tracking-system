@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { safeNext } from "@/lib/safe-next";
+import { requireUser } from "@/modules/auth/dal";
+import { logoutAction } from "@/modules/auth/actions";
+import { hasCurrentPrivacyConsent, PRIVACY_POLICY_VERSION } from "@/modules/auth/consent";
+import { PrivacyConsentForm } from "@/components/auth/forms";
+
+export const metadata: Metadata = { title: "Política de privacidade" };
+
+export default async function ConsentPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const user = await requireUser();
+  const { next } = await searchParams;
+  const target = safeNext(next);
+  if (await hasCurrentPrivacyConsent(user.id)) redirect(target);
+  const previous = await prisma.consent.findFirst({ where: { userId: user.id, kind: "privacy_policy" }, select: { id: true } });
+  return (
+    <>
+      <h1 className="text-xl font-semibold tracking-tight">Antes de continuar</h1>
+      <p className="mt-1 mb-6 text-sm text-fg-muted">
+        {previous
+          ? `A política de privacidade foi atualizada (versão ${PRIVACY_POLICY_VERSION}). Leia o que mudou e confirme para continuar.`
+          : `Olá, ${user.name.split(" ")[0]}. Sua conta foi criada pelo administrador desta instalação. Para usar o Farol, leia e aceite a política de privacidade (versão ${PRIVACY_POLICY_VERSION}).`}
+      </p>
+      <PrivacyConsentForm next={target} />
+      <form action={logoutAction} className="mt-6 text-center">
+        <button type="submit" className="text-[13px] text-fg-subtle hover:text-fg">
+          Sair sem aceitar
+        </button>
+      </form>
+    </>
+  );
+}

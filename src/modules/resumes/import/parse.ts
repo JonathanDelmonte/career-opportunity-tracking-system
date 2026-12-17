@@ -8,7 +8,7 @@
  * - Linhas que não puderam ser classificadas são devolvidas em `unclassified` (nada é descartado em silêncio).
  */
 import { LANGUAGE_NAMES } from "@/lib/locale-names";
-import { findPeriod, fold, isApproximate, isFuture, stripPeriod, toMonthValue, type ParsedPeriod } from "./dates";
+import { findPeriod, fold, isApproximate, isFuture, parseDateToken, stripPeriod, toMonthValue, type ParsedPeriod } from "./dates";
 
 // ───────────────────────── Tipos de saída ─────────────────────────
 
@@ -26,17 +26,28 @@ export type SectionKey =
   | "activities"
   | "ignored";
 
+export interface LinkRef {
+  /** Texto do link no arquivo ("Repositório", "Site", "Ver credencial" ou o próprio título). */
+  label: string;
+  url: string;
+}
+
 export interface ExperienceDraft {
-  type: "EMPLOYMENT" | "INTERNSHIP" | "APPRENTICESHIP" | "FREELANCE" | "VOLUNTEER" | "EXTRACURRICULAR" | "RESEARCH" | "OTHER";
+  type: "EMPLOYMENT" | "INTERNSHIP" | "APPRENTICESHIP" | "FREELANCE" | "VOLUNTEER" | "EXTRACURRICULAR" | "EXTENSION" | "RESEARCH" | "OTHER";
   workMode: "" | "ONSITE" | "HYBRID" | "REMOTE";
   title: string;
   organization: string;
+  projectName: string;
+  client: string;
   location: string;
   startDate: string;
   endDate: string;
   isCurrent: boolean;
   description: string;
   highlights: string[];
+  technologies: string[];
+  url: string;
+  repositoryUrl: string;
   approximateDates: boolean;
   source: string;
 }
@@ -45,8 +56,11 @@ export interface EducationDraft {
   level: "FUNDAMENTAL" | "MEDIO" | "TECNICO" | "TECNOLOGO" | "GRADUACAO" | "POS_GRADUACAO" | "MESTRADO" | "DOUTORADO" | "CURSO_LIVRE" | "OUTRO";
   status: "IN_PROGRESS" | "COMPLETED" | "INTERRUPTED" | "PLANNED";
   institution: string;
+  degree: string;
   course: string;
   currentPeriod: string;
+  city: string;
+  state: string;
   startDate: string;
   endDate: string;
   description: string;
@@ -61,6 +75,8 @@ export interface ProjectDraft {
   role: string;
   url: string;
   repositoryUrl: string;
+  isLive: boolean;
+  technologies: string[];
   startDate: string;
   endDate: string;
   isOngoing: boolean;
@@ -77,6 +93,7 @@ export interface CertificationDraft {
   issueDate: string;
   workloadHours: number | null;
   credentialUrl: string;
+  description: string;
   approximateDates: boolean;
   source: string;
 }
@@ -129,24 +146,98 @@ export interface ParsedResume {
 interface Line {
   text: string;
   bullet: boolean;
+  links?: LinkRef[];
 }
 
 const BULLET_RE = /^\s*(?:[•·▪◦●○■□➢➤►▶✓✔‣⁃∙*]|[-–—](?=\s))\s*/;
+const LONE_GLYPH = /^[•·▪◦●○■□➢➤►▶✓✔‣⁃∙*–—-]$/u;
+
+// Links vindos da extração: "Repositório <https://…>" (PDF: anotações; DOCX: hyperlinks).
+const LINK_MARK_RE = /<((?:https?:\/\/|mailto:)[^\s<>"]{3,500})>/gi;
+const LINK_WORDS =
+  /^(?:site|website|web site|pagina|link|links|demo|live|live demo|deploy|online|ver online|ver site|acessar|app|repositorio|repo|repository|codigo|codigo fonte|code|source|source code|github|gitlab|bitbucket|ver credencial|credencial|credential|view credential|show credential|ver certificado|certificado|certificate|verificar|verify|validar|portfolio|linkedin|lattes|behance|dribbble|e mail|email)$/;
+const LABEL_DELIM = /[·|\t•]|\.\s|\s[—–-]\s|:\s|;\s|,\s/g;
+
+function tidySeparators(s: string): string {
+  return s
+    .replace(/[ ]{2,}/g, " ")
+    .replace(/(?:\s*[·|]\s*){2,}/g, " · ")
+    .replace(/\t\s*[·|]\s*/g, "\t")
+    .replace(/\s*[·|]\s*\t/g, "\t")
+    .replace(/^[\s·|]+|[\s·|]+$/g, "")
+    .trim();
+}
+
+/** Separa os links do texto. Rótulos genéricos ("Site", "Repositório") saem do texto; títulos com link ficam. */
+export function takeLinks(text: string): { text: string; links: LinkRef[] } {
+  if (!text.includes("<")) return { text, links: [] };
+  const links: LinkRef[] = [];
+  let out = "";
+  let last = 0;
+  for (const m of text.matchAll(LINK_MARK_RE)) {
+    const before = text.slice(last, m.index);
+    let cut = 0;
+    for (const d of before.matchAll(LABEL_DELIM)) cut = d.index! + d[0].length;
+    const label = before.slice(cut).trim();
+    const generic = LINK_WORDS.test(fold(label).replace(/[-_]/g, " ").replace(/\s+/g, " "));
+    links.push({ label: label.slice(0, 120), url: m[1]! });
+    out += generic ? before.slice(0, cut) : before;
+    last = m.index! + m[0].length;
+  }
+  out += text.slice(last);
+  return { text: tidySeparators(out), links };
+}
 
 export function toLines(raw: string): Line[] {
-  return raw
+  const out: Line[] = [];
+  const rows = raw
     .replace(/\r\n?/g, "\n")
     .replace(/[\u00a0\u2007\u202f]/g, " ")
     .replace(/\u00ad/g, "")
     .split("\n")
-    .map((l) => l.replace(/\t+/g, "  ").replace(/[ ]{2,}/g, "  ").trim())
-    .filter((l) => l.length > 0)
-    .map((l) => {
-      const bullet = BULLET_RE.test(l) && l.replace(BULLET_RE, "").length > 0;
-      const text = (bullet ? l.replace(BULLET_RE, "") : l).replace(/\s{2,}/g, " ").trim();
-      return { text, bullet };
-    })
-    .filter((l) => l.text.length > 0);
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0 && !LONE_GLYPH.test(l));
+  for (const row of rows) {
+    const bullet = BULLET_RE.test(row) && row.replace(BULLET_RE, "").length > 0;
+    const { text, links } = takeLinks(bullet ? row.replace(BULLET_RE, "") : row);
+    // Coluna alinhada à direita (tabulação) vira separador " · ".
+    const flat = text.replace(/\s*\t+\s*/g, " · ").replace(/\s{2,}/g, " ").trim();
+    if (!flat) {
+      // Linha só com links ("Site · Repositório" isolados): pertencem à linha anterior.
+      const prev = out[out.length - 1];
+      if (prev && links.length) prev.links = [...(prev.links ?? []), ...links];
+      continue;
+    }
+    out.push({ text: flat, bullet, links });
+  }
+  return out;
+}
+
+export type LinkKind = "repository" | "credential" | "site" | "email" | "linkedin" | "github";
+
+const CREDENTIAL_HOSTS =
+  /(?:credly\.com|cert\.efset\.org|coursera\.org\/(?:verify|account\/accomplishments)|udemy\.com\/certificate|ude\.my\/|credential\.net|accredible\.com|badgr\.|alura\.com\.br\/certificate|learn\.microsoft\.com\/[^/]+\/users\/|verify\.)/i;
+
+function isRepoUrl(u: string): boolean {
+  const m = u.replace(/^https?:\/\//i, "").replace(/^www\./i, "").match(/^(?:github\.com|gitlab\.com|bitbucket\.org|codeberg\.org)\/(.+)$/i);
+  return Boolean(m && m[1]!.split("/").filter(Boolean).length >= 2);
+}
+
+export function linkKind(l: LinkRef): LinkKind {
+  const u = l.url.trim();
+  if (/^mailto:/i.test(u)) return "email";
+  const label = fold(l.label);
+  if (/linkedin\.com\//i.test(u)) return "linkedin";
+  if (/\b(reposit\w*|repo|codigo|code|source|github|gitlab|bitbucket)\b/.test(label)) return "repository";
+  if (/\b(credencia\w*|credential\w*|certificad\w*|certificate\w*|verifica\w*|verify|validar|badge)\b/.test(label)) return "credential";
+  if (isRepoUrl(u)) return "repository";
+  if (/^(?:https?:\/\/)?(?:www\.)?(?:github\.com|gitlab\.com)\/[^/]+\/?$/i.test(u)) return "github";
+  if (CREDENTIAL_HOSTS.test(u)) return "credential";
+  return "site";
+}
+
+function linksText(links: LinkRef[]): string[] {
+  return links.map((l) => `${l.label || "Link"}: ${l.url}`);
 }
 
 // ───────────────────────── Títulos de seção ─────────────────────────
@@ -210,6 +301,8 @@ const HEADINGS: Record<SectionKey, string[]> = {
   ],
   activities: [
     "atividades", "atividades extracurriculares", "atividades complementares", "extracurricular", "extracurricular activities",
+    "diferenciais", "atividades e diferenciais", "atividades e conquistas", "eventos", "eventos e atividades", "participacao em eventos",
+    "eventos e hackathons", "hackathons", "eventos academicos",
     "activities", "actividades", "actividades extracurriculares", "attivita", "attivita extracurricolari", "activites",
     "activites extrascolaires", "aktivitaten", "ausserschulische aktivitaten",
   ],
@@ -238,15 +331,55 @@ function normalizeHeading(text: string): string {
     .trim();
 }
 
-export function headingKey(line: Line): SectionKey | null {
-  if (line.bullet || line.text.length > 60) return null;
+export interface HeadingInfo {
+  key: SectionKey;
+  /** Complemento do título ("EXPERIÊNCIA — PROJETO DE EXTENSÃO" → "PROJETO DE EXTENSÃO"). */
+  qualifier: string;
+  /** Outras seções combinadas no mesmo título ("CERTIFICAÇÕES & IDIOMAS"). */
+  also: SectionKey[];
+}
+
+function wordCount(text: string): number {
+  return text.split(/\s+/).filter((w) => /\p{L}/u.test(w)).length;
+}
+
+export function headingInfo(line: Line): HeadingInfo | null {
+  if (line.bullet || line.text.length > 70) return null;
   const n = normalizeHeading(line.text);
   const direct = HEADING_MAP.get(n);
-  if (direct) return direct;
+  if (direct) return { key: direct, qualifier: "", also: [] };
+  const raw = line.text.trim();
+  const plain = !/\d/.test(raw) && !/[.;!?,]/.test(raw) && wordCount(raw) <= 8;
+  if (plain) {
+    // "EXPERIÊNCIA — PROJETO DE EXTENSÃO UNIVERSITÁRIA"
+    const dash = raw.match(/^(.{3,40}?)\s+[—–-]\s+(.{2,60})$/);
+    if (dash) {
+      const k = HEADING_MAP.get(normalizeHeading(dash[1]!));
+      const letters = raw.replace(/[^\p{L}]/gu, "");
+      const upper = letters.length > 0 && letters === letters.toUpperCase();
+      if (k && (upper || wordCount(raw) <= 5)) return { key: k, qualifier: dash[2]!.trim(), also: [] };
+    }
+    // "CERTIFICAÇÕES & IDIOMAS", "Atividades e diferenciais"
+    const parts = n.split(/\s+(?:&|\+|e|and|y|und|et|ed)\s+/);
+    if (parts.length >= 2 && parts.length <= 3) {
+      const keys = parts.map((part) => HEADING_MAP.get(part.trim()) ?? null);
+      if (keys[0] && keys.every((k, i) => k !== null || wordCount(parts[i]!) <= 2)) {
+        const also = [...new Set(keys.filter((k): k is SectionKey => k !== null && k !== keys[0]))];
+        return { key: keys[0], qualifier: "", also };
+      }
+    }
+  }
   // Títulos com letras espaçadas ("E X P E R I Ê N C I A", "RESU MO").
   const compact = n.replace(/[\s&'-]/g, "");
-  if (compact.length >= 4) return HEADING_MAP_NOSPACE.get(compact) ?? null;
+  if (compact.length >= 4) {
+    const k = HEADING_MAP_NOSPACE.get(compact);
+    if (k) return { key: k, qualifier: "", also: [] };
+  }
   return null;
+}
+
+export function headingKey(line: Line): SectionKey | null {
+  return headingInfo(line)?.key ?? null;
 }
 
 // ───────────────────────── Contatos ─────────────────────────
@@ -341,6 +474,7 @@ interface Entry {
   description: string[];
   bullets: string[];
   urls: string[];
+  links: LinkRef[];
   raw: string[];
 }
 
@@ -368,6 +502,7 @@ function reflow(lines: Line[]): Line[] {
     const urlOnly = findUrls(l.text).join(" ").length >= l.text.trim().length - 3;
     if (prev && !l.bullet && !urlOnly && /^\p{Ll}/u.test(l.text) && !/[.!?:]$/.test(prev.text)) {
       prev.text = `${prev.text} ${l.text}`;
+      if (l.links?.length) prev.links = [...(prev.links ?? []), ...l.links];
       continue;
     }
     out.push({ ...l });
@@ -388,6 +523,9 @@ function finishBody(entry: Entry, body: Line[]) {
   }
 }
 
+/** Linha de metadados no estilo "Organização · Cliente: X · 2024 – presente · React, Node.js". */
+const META_SPLIT = /\s+[·|]\s+/;
+
 export function splitEntries(lines: Line[]): { entries: Entry[]; preamble: string[] } {
   const anchors = lines.map((l, i) => ({ i, p: anchorPeriod(l) })).filter((a) => a.p !== null) as { i: number; p: ParsedPeriod }[];
   if (!anchors.length) return splitWithoutDates(lines);
@@ -398,7 +536,13 @@ export function splitEntries(lines: Line[]): { entries: Entry[]; preamble: strin
   for (const { i, p } of anchors) {
     const rest = stripPeriod(lines[i]!.text, p);
     if (rest.length >= 2) {
-      drafts.push({ start: i, anchor: i, header: [rest], period: p, headerAfter: false });
+      // Título numa linha e metadados (com o período) na seguinte.
+      const prev = i - 1 > boundary ? lines[i - 1] : undefined;
+      if (prev && META_SPLIT.test(rest) && isHeaderLike(prev) && !anchorPeriod(prev)) {
+        drafts.push({ start: i - 1, anchor: i, header: [prev.text, rest], period: p, headerAfter: false });
+      } else {
+        drafts.push({ start: i, anchor: i, header: [rest], period: p, headerAfter: false });
+      }
     } else {
       const back: string[] = [];
       let j = i - 1;
@@ -428,6 +572,7 @@ export function splitEntries(lines: Line[]): { entries: Entry[]; preamble: strin
       description: [],
       bullets: [],
       urls: [],
+      links: lines.slice(d.start, end).flatMap((l) => l.links ?? []),
       raw: [...lines.slice(d.start, d.anchor + 1).map((l) => l.text), ...header.filter((h) => !d.header.includes(h))],
     };
     finishBody(entry, body);
@@ -441,6 +586,7 @@ export function splitEntries(lines: Line[]): { entries: Entry[]; preamble: strin
 function splitWithoutDates(lines: Line[]): { entries: Entry[]; preamble: string[] } {
   const entries: Entry[] = [];
   let current: { entry: Entry; body: Line[] } | null = null;
+  const blank = (): Entry => ({ header: [], period: null, description: [], bullets: [], urls: [], links: [], raw: [] });
   const flush = () => {
     if (current) {
       finishBody(current.entry, current.body);
@@ -452,18 +598,75 @@ function splitWithoutDates(lines: Line[]): { entries: Entry[]; preamble: string[
     const startsNew = headerLike && (!current || current.body.length > 0 || current.entry.header.length >= 2);
     if (startsNew) {
       flush();
-      current = { entry: { header: [l.text], period: null, description: [], bullets: [], urls: [], raw: [l.text] }, body: [] };
+      current = { entry: { ...blank(), header: [l.text], raw: [l.text], links: [...(l.links ?? [])] }, body: [] };
     } else if (current && headerLike && current.body.length === 0) {
       current.entry.header.push(l.text);
       current.entry.raw.push(l.text);
+      current.entry.links.push(...(l.links ?? []));
     } else if (current) {
       current.body.push(l);
+      current.entry.links.push(...(l.links ?? []));
     } else {
-      current = { entry: { header: [], period: null, description: [], bullets: [], urls: [], raw: [] }, body: [l] };
+      current = { entry: { ...blank(), links: [...(l.links ?? [])] }, body: [l] };
     }
   }
   flush();
   return { entries, preamble: [] };
+}
+
+/** "React, Node.js, PostgreSQL" → lista de tecnologias; null quando a linha não parece uma lista técnica. */
+export function techList(text: string): string[] | null {
+  const t = text.trim().replace(/[.;]$/, "");
+  if (!t || t.length > 220 || /:\s/.test(t)) return null;
+  // Com vírgulas, elas são o separador e "Three.js / React Three Fiber" fica como a pessoa escreveu;
+  // sem vírgulas, aceita listas separadas por barras ("React / Node.js / PostgreSQL").
+  const items = t
+    .split(/[,;]/.test(t) ? /\s*[,;]\s*/ : /\s+[/|]\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (items.length < 2) return null;
+  if (items.some((i) => i.length > 40 || i.replace(/\s+\/\s+/g, "/").split(/\s+/).length > 3)) return null;
+  const hint = /[.#+]|^\p{Lu}[\p{L}\d]*(?:\s\p{Lu}[\p{L}\d]*){0,2}$|^[A-Z0-9]{2,6}$/u;
+  const techy = items.filter((i) => KNOWN_TECH.test(fold(i)) || KNOWN_TOOLS.test(fold(i)) || hint.test(i)).length;
+  return techy / items.length >= 0.6 ? [...new Set(items)] : null;
+}
+
+interface Meta {
+  org: string;
+  client: string;
+  location: string;
+  tech: string[];
+}
+
+function parseMeta(text: string): Meta {
+  const m: Meta = { org: "", client: "", location: "", tech: [] };
+  for (const raw of text.replace(/(?:\s*[·|]\s*){2,}/g, " · ").split(META_SPLIT)) {
+    const part = raw.replace(/^[\s·|]+|[\s·|]+$/g, "").trim();
+    if (!part) continue;
+    const client = part.match(/^(?:cliente|client|customer|cliente final)\s*:\s*(.+)$/i);
+    if (client) {
+      m.client = client[1]!.trim();
+      continue;
+    }
+    if (!m.location && (locationOf(part) || /^(remoto|remote|h[íi]brido|hybrid|presencial|on-?site|home office)$/i.test(part))) {
+      m.location = part;
+      continue;
+    }
+    const tech = techList(part);
+    if (tech) {
+      m.tech.push(...tech);
+      continue;
+    }
+    if (!m.org) m.org = part;
+  }
+  return m;
+}
+
+function pickLinks(links: LinkRef[], urls: string[]): { site: string; repo: string; credential: string } {
+  const of = (k: LinkKind) => links.find((l) => linkKind(l) === k)?.url ?? "";
+  const repo = of("repository") || urls.find(isRepoUrl) || "";
+  const site = of("site") || urls.find((u) => u !== repo && !isRepoUrl(u) && !/linkedin\.com|github\.com/i.test(u)) || "";
+  return { site, repo, credential: of("credential") };
 }
 
 const SPLIT_RE = /\s+(?:—|–|-|\||·|@|at|en|chez|bei|presso)\s+/i;
@@ -480,33 +683,76 @@ function has(text: string, re: RegExp): boolean {
 
 // ───────────────────────── Mapeadores ─────────────────────────
 
-function experienceFrom(e: Entry, section: SectionKey): ExperienceDraft {
+/** Tipo de experiência indicado no título da seção ("EXPERIÊNCIA — PROJETO DE EXTENSÃO"). */
+function typeFromQualifier(q: string): ExperienceDraft["type"] | null {
+  const f = fold(q);
+  if (!f) return null;
+  if (/\bextensao\b/.test(f)) return "EXTENSION";
+  if (/\b(voluntari\w*|volunteer\w*)\b/.test(f)) return "VOLUNTEER";
+  if (/\b(estagi\w*|internships?|practicas|tirocin\w*)\b/.test(f)) return "INTERNSHIP";
+  if (/\b(aprendiz\w*|apprentice\w*)\b/.test(f)) return "APPRENTICESHIP";
+  if (/\b(pesquisa|iniciacao cientifica|research)\b/.test(f)) return "RESEARCH";
+  if (/\b(freela\w*|freelanc\w*|autonom\w*)\b/.test(f)) return "FREELANCE";
+  if (/\b(extracurricular\w*|atividades?)\b/.test(f)) return "EXTRACURRICULAR";
+  return null;
+}
+
+function experienceFrom(e: Entry, section: SectionKey, qualifier = ""): ExperienceDraft {
   let title = "";
   let organization = "";
   let location = "";
-  if (e.header.length >= 2) {
-    [title, organization] = [e.header[0]!, e.header[1]!];
+  let projectName = "";
+  let client = "";
+  let technologies: string[] = [];
+  const header = [...e.header];
+  const description = [...e.description];
+  const metaIdx = header.findIndex((h, i) => i > 0 && META_SPLIT.test(h));
+  if (metaIdx > 0) {
+    // "Cargo — Projeto" + "Organização · Cliente: X · período · tecnologias"
+    const meta = parseMeta(header[metaIdx]!);
+    header.splice(metaIdx, 1);
+    client = meta.client;
+    technologies = meta.tech;
+    location = meta.location;
+    const [t, rest] = splitPair(header[0] ?? "");
+    title = t;
+    if (meta.org) {
+      organization = meta.org;
+      projectName = rest;
+    } else organization = rest || header[1] || "";
+  } else if (header.length >= 2) {
+    [title, organization] = [header[0]!, header[1]!];
     const [t2, o2] = splitPair(title);
     if (o2 && !organization) [title, organization] = [t2, o2];
-  } else if (e.header.length === 1) {
-    [title, organization] = splitPair(e.header[0]!);
+  } else if (header.length === 1) {
+    [title, organization] = splitPair(header[0]!);
   }
-  // "Empresa X — Juiz de Fora, MG"
+  // "Empresa X — Belo Horizonte, MG"
   const orgParts = organization.split(/\s+(?:—|–|-|\||·)\s+/);
   if (orgParts.length > 1 && locationOf(orgParts[orgParts.length - 1]!)) {
     location = orgParts.pop()!;
     organization = orgParts.join(" — ");
   }
-  const all = [title, organization, ...e.description, ...e.bullets].join(" ");
+  if (!technologies.length && description.length) {
+    const t = techList(description[0]!);
+    if (t) {
+      technologies = t;
+      description.shift();
+    }
+  }
+  const all = [title, organization, ...description, ...e.bullets].join(" ");
+  const fromQualifier = typeFromQualifier(qualifier);
   let type: ExperienceDraft["type"] =
-    section === "volunteering" ? "VOLUNTEER" : section === "activities" ? "EXTRACURRICULAR" : "EMPLOYMENT";
+    fromQualifier ?? (section === "volunteering" ? "VOLUNTEER" : section === "activities" ? "EXTRACURRICULAR" : "EMPLOYMENT");
   const tf = `${title} ${organization}`;
-  if (has(tf, /\b(estagi\w*|intern(ship)?|practicas|tirocin\w*|stagiaire|praktik\w*|trainee)\b/)) type = "INTERNSHIP";
-  else if (has(tf, /\b(jovem aprendiz|aprendiz\w*|apprentice\w*|apprendist\w*|apprenti\w*|azubi|auszubildende\w*)\b/)) type = "APPRENTICESHIP";
-  else if (has(tf, /\b(freela\w*|freelanc\w*|autonom\w*|self-employed)\b/)) type = "FREELANCE";
-  else if (has(tf, /\b(voluntari\w*|volunteer\w*|volontari\w*|benevol\w*|ehrenamt\w*)\b/)) type = "VOLUNTEER";
-  else if (has(tf, /\b(pesquisa\w*|iniciacao cientifica|research\w*|investigacion|ricerca|recherche|forschung)\b/)) type = "RESEARCH";
-  else if (has(tf, /\b(monitor\w*|extracurricular\w*)\b/)) type = "EXTRACURRICULAR";
+  if (!fromQualifier) {
+    if (has(tf, /\b(estagi\w*|intern(ship)?|practicas|tirocin\w*|stagiaire|praktik\w*|trainee)\b/)) type = "INTERNSHIP";
+    else if (has(tf, /\b(jovem aprendiz|aprendiz\w*|apprentice\w*|apprendist\w*|apprenti\w*|azubi|auszubildende\w*)\b/)) type = "APPRENTICESHIP";
+    else if (has(tf, /\b(freela\w*|freelanc\w*|autonom\w*|self-employed)\b/)) type = "FREELANCE";
+    else if (has(tf, /\b(voluntari\w*|volunteer\w*|volontari\w*|benevol\w*|ehrenamt\w*)\b/)) type = "VOLUNTEER";
+    else if (has(tf, /\b(pesquisa\w*|iniciacao cientifica|research\w*|investigacion|ricerca|recherche|forschung)\b/)) type = "RESEARCH";
+    else if (has(tf, /\b(monitor\w*|extracurricular\w*)\b/)) type = "EXTRACURRICULAR";
+  }
   const workMode: ExperienceDraft["workMode"] = has(all, /\b(remoto|remote|home office|teletrabalho|da remoto|teletravail|fernarbeit)\b/)
     ? "REMOTE"
     : has(all, /\b(hibrido|hybrid|ibrido|hybride)\b/)
@@ -515,20 +761,72 @@ function experienceFrom(e: Entry, section: SectionKey): ExperienceDraft {
         ? "ONSITE"
         : "";
   const p = e.period;
+  const { site, repo } = pickLinks(e.links, e.urls);
   return {
     type,
     workMode,
     title,
     organization,
+    projectName,
+    client,
     location,
     startDate: toMonthValue(p?.start ?? null),
     endDate: p?.current ? "" : toMonthValue(p?.end ?? null),
     isCurrent: Boolean(p?.current),
-    description: e.description.join("\n"),
+    description: description.join("\n"),
     highlights: e.bullets.slice(0, 25),
+    technologies: technologies.slice(0, 30),
+    url: site,
+    repositoryUrl: repo,
     approximateDates: isApproximate(p),
-    source: e.raw.join("\n"),
+    source: [...e.raw, ...linksText(e.links)].join("\n"),
   };
+}
+
+/** Atividade numa linha: "Evento 2024 (observação) — descrição (ORG)". */
+function activityFrom(l: Line): ExperienceDraft | null {
+  const text = l.text.trim();
+  const m = text.match(/^(.{3,140}?)\s+[—–]\s+(.+)$/);
+  let title = m ? m[1]!.trim() : text;
+  let description = m ? m[2]!.trim() : "";
+  if (!m && text.length > 140) {
+    const cut = text.match(/^(.{3,100}?)(?::\s|\.\s)(.+)$/);
+    if (!cut) return null;
+    title = cut[1]!.trim();
+    description = cut[2]!.trim();
+  }
+  const period = findPeriod(title) ?? (description ? findPeriod(description) : null);
+  const current = Boolean(period?.current) || has(title, /\b(em andamento|atualmente|em curso|ongoing|in progress|currently)\b/);
+  const start = period?.start ?? null;
+  const end = current ? null : (period?.end ?? (start && !isFuture(start) ? start : null));
+  const acronym = description.match(/\(([A-Z][A-Z0-9&.-]{1,15}(?:\s*[/,]\s*[A-Z][A-Z0-9&.-]{1,15}){0,3})\)/);
+  const organization = acronym?.[1] ?? splitParenthetical(title)[0].replace(/\b(19|20)\d{2}\b/g, "").trim();
+  const links = l.links ?? [];
+  const { site, repo } = pickLinks(links, findUrls(text));
+  return {
+    type: "EXTRACURRICULAR",
+    workMode: "",
+    title,
+    organization,
+    projectName: "",
+    client: "",
+    location: "",
+    startDate: toMonthValue(start),
+    endDate: toMonthValue(end),
+    isCurrent: current,
+    description,
+    highlights: [],
+    technologies: [],
+    url: site,
+    repositoryUrl: repo,
+    approximateDates: Boolean(start && start.month === null),
+    source: [text, ...linksText(links)].join("\n"),
+  };
+}
+
+function splitParenthetical(text: string): [string, string] {
+  const m = text.match(/^(.*?)\s*(\([^()]*\))\s*$/);
+  return m ? [m[1]!.trim(), m[2]!] : [text.trim(), ""];
 }
 
 const INSTITUTION_RE =
@@ -548,72 +846,213 @@ function educationLevel(text: string): EducationDraft["level"] {
   return "OUTRO";
 }
 
+const EDU_STATUS_SUFFIX =
+  /\s*(?:[—–-]\s*|\(\s*)(em curso|cursando(?: atualmente)?|em andamento|in progress|ongoing|en curso|in corso|en cours|conclu[íi]d[oa]|completo|completed|trancad[oa]|interrompid[oa])\s*\)?\s*$/i;
+const DEGREE_RE =
+  /^(bacharelado|licenciatura|tecn[óo]logo|curso t[ée]cnico|t[ée]cnico|especializa[çc][ãa]o|mestrado(?: profissional| acad[êe]mico)?|doutorado|mba|p[óo]s[- ]gradua[çc][ãa]o|bachelor(?:'s)?(?: of (?:science|arts|engineering))?|master(?:'s)?(?: of (?:science|arts|engineering|business administration))?|b\.?sc\.?|m\.?sc\.?|ph\.?d\.?|laurea(?: magistrale| triennale)?)\s+(?:em|in|de|en|of|di)\s+(.{3,})$/i;
+const YEAR_TOKEN = "((?:\\d{1,2}\\/)?(?:19|20)\\d{2})";
+const START_PHRASE = new RegExp(`\\b(?:in[íi]cio|ingresso|come[çc]o|started|start|desde|since)\\s*(?:em|in|:|-)?\\s*${YEAR_TOKEN}`, "i");
+const EXPECTED_PHRASE = new RegExp(
+  `\\b(?:previs[ãa]o(?: de (?:conclus[ãa]o|t[ée]rmino|formatura))?|conclus[ãa]o prevista|t[ée]rmino previsto|formatura prevista|expected(?: graduation| completion)?|graduation expected|previsto)\\s*(?:em|para|in|:|-)?\\s*${YEAR_TOKEN}`,
+  "i",
+);
+const DONE_PHRASE = new RegExp(`\\b(?:conclu[íi]d[oa]|conclus[ãa]o|formad[oa]|graduated|completed|finished|t[ée]rmino)\\s*(?:em|in|:|-)?\\s*${YEAR_TOKEN}`, "i");
+const IN_PROGRESS_RE = /\b(cursando|em curso|em andamento|in progress|currently enrolled|currently|en curso|in corso|en cours|laufend)\b/;
+
+function isEduPhrase(part: string): boolean {
+  const f = fold(part);
+  return IN_PROGRESS_RE.test(f) || START_PHRASE.test(part) || EXPECTED_PHRASE.test(part) || DONE_PHRASE.test(part) || /^(conclu\w*|completo|completed)$/.test(f);
+}
+
+/** "Instituição, Cidade/UF" → nome + local. */
+function splitPlace(p: string): { name: string; city: string; state: string } {
+  const idx = p.lastIndexOf(", ");
+  if (idx > 0) {
+    const loc = locationOf(p.slice(idx + 2));
+    if (loc) return { name: p.slice(0, idx).trim(), ...loc };
+  }
+  const dash = p.split(/\s+[—–-]\s+/);
+  if (dash.length > 1) {
+    const loc = locationOf(dash[dash.length - 1]!);
+    if (loc) return { name: dash.slice(0, -1).join(" — ").trim(), ...loc };
+  }
+  return { name: p.trim(), city: "", state: "" };
+}
+
 function educationFrom(e: Entry): EducationDraft {
+  const header = [...e.header];
+  const description = [...e.description];
+  // Metadados logo abaixo do título ("Instituição, Cidade/UF · Cursando atualmente · início em 2024").
+  if (header.length === 1 && description.length && META_SPLIT.test(description[0]!) && description[0]!.length <= 240) header.push(description.shift()!);
+  const all = [...header, ...description, ...e.bullets].join(" · ");
+  let statusHint: EducationDraft["status"] | null = null;
+  header[0] = (header[0] ?? "")
+    .replace(EDU_STATUS_SUFFIX, (_m, st: string) => {
+      const f = fold(st);
+      statusHint = /conclu|complet/.test(f) ? "COMPLETED" : /tranc|interromp/.test(f) ? "INTERRUPTED" : "IN_PROGRESS";
+      return "";
+    })
+    .trim();
+
   let institution = "";
   let course = "";
-  const [a, b] = e.header.length >= 2 ? [e.header[0]!, e.header[1]!] : splitPair(e.header[0] ?? "");
-  if (b) {
-    if (INSTITUTION_RE.test(fold(a)) && !INSTITUTION_RE.test(fold(b))) [institution, course] = [a, b];
-    else [course, institution] = [a, b];
-  } else if (INSTITUTION_RE.test(fold(a))) institution = a;
-  else course = a;
-  const all = [a, b, ...e.description, ...e.bullets].join(" ");
+  let city = "";
+  let state = "";
+  const metaIdx = header.findIndex((h, i) => i > 0 && META_SPLIT.test(h));
+  if (metaIdx > 0) {
+    for (const part of header[metaIdx]!.split(META_SPLIT)) {
+      const piece = part.trim();
+      if (!piece || isEduPhrase(piece) || institution) continue;
+      ({ name: institution, city, state } = splitPlace(piece));
+    }
+    header.splice(metaIdx, 1);
+    course = header[0] ?? "";
+  } else {
+    const [a, b] = header.length >= 2 ? [header[0]!, header[1]!] : splitPair(header[0] ?? "");
+    if (b) {
+      if (INSTITUTION_RE.test(fold(a)) && !INSTITUTION_RE.test(fold(b))) [institution, course] = [a, b];
+      else [course, institution] = [a, b];
+    } else if (INSTITUTION_RE.test(fold(a))) institution = a;
+    else course = a;
+    ({ name: institution, city, state } = institution ? splitPlace(institution) : { name: "", city: "", state: "" });
+  }
+
   const level = educationLevel(`${course} ${institution} ${all}`);
+  let degree = "";
+  const dm = course.match(DEGREE_RE);
+  if (dm) {
+    degree = dm[1]!;
+    course = dm[2]!.trim();
+  }
+
   const p = e.period;
+  let start = p?.start ?? null;
+  let end = p?.current ? null : (p?.end ?? null);
+  let expected = Boolean(p?.expected);
+  const sm = all.match(START_PHRASE);
+  if (sm && !start) start = parseDateToken(sm[1]!);
+  const em = all.match(EXPECTED_PHRASE);
+  if (em) {
+    const d = parseDateToken(em[1]!);
+    if (d && !end) {
+      end = d;
+      expected = true;
+    }
+  } else {
+    const dn = all.match(DONE_PHRASE);
+    if (dn && !end) end = parseDateToken(dn[1]!);
+  }
   let status: EducationDraft["status"] = "COMPLETED";
   if (has(all, /\b(trancad\w*|interrompid\w*|incomplet\w*|unfinished|interrupted|abandonad\w*)\b/)) status = "INTERRUPTED";
-  else if (p?.current || p?.expected || isFuture(p?.end ?? null) || has(all, /\b(cursando|em andamento|in progress|currently|en curso|in corso|en cours|laufend)\b/))
-    status = "IN_PROGRESS";
-  else if (!p?.end && !p?.start) status = has(all, /\b(conclu\w*|completed|graduated)\b/) ? "COMPLETED" : "IN_PROGRESS";
+  else if (statusHint === "IN_PROGRESS" || p?.current || expected || isFuture(end) || IN_PROGRESS_RE.test(fold(all))) status = "IN_PROGRESS";
+  else if (statusHint === "COMPLETED") status = "COMPLETED";
+  else if (!end && !start) status = has(all, /\b(conclu\w*|completed|graduated)\b/) ? "COMPLETED" : "IN_PROGRESS";
   const periodMatch = all.match(/(\d{1,2})\s*[ºo°ª]?\s*(ano|semestre|periodo|período|year|semester|anno|annee|année|semester)/i);
-  // Período "fim" de uma formação em andamento é a previsão de conclusão.
+  const approx = Boolean((start && start.month === null) || (end && end.month === null));
   return {
     level,
     status,
     institution,
+    degree,
     course: level === "MEDIO" && fold(course) === "ensino medio" ? "" : course,
     currentPeriod: periodMatch ? periodMatch[0] : "",
-    startDate: toMonthValue(p?.start ?? null),
-    endDate: p?.current ? "" : toMonthValue(p?.end ?? null),
-    description: e.description.join("\n"),
+    city,
+    state,
+    startDate: toMonthValue(start),
+    endDate: toMonthValue(end),
+    description: description.join("\n"),
     highlights: e.bullets.slice(0, 25),
-    approximateDates: isApproximate(p),
-    source: e.raw.join("\n"),
+    approximateDates: approx,
+    source: [...e.raw, ...linksText(e.links)].join("\n"),
   };
 }
 
+const LIVE_RE = /\s*\((?:em produ[çc][ãa]o|no ar|online|publicado|live|in production|deployed)\)\s*/i;
+const ROLE_RE =
+  /\b(desenvolvedor\w*|developer|dev|l[íi]der|lead|designer|engenheir\w*|engineer|analista|analyst|autor\w*|author|mantenedor\w*|maintainer|contribu\w*|criador\w*|creator|fundador\w*|founder|programador\w*|programmer|tech lead|product owner|scrum master)\b/i;
+
 function projectFrom(e: Entry): ProjectDraft {
-  const [name, second] = e.header.length >= 2 ? [e.header[0]!, e.header[1]!] : splitPair(e.header[0] ?? "");
-  const urls = [...e.urls, ...findUrls([name, second].join(" "))];
-  const repo = urls.find((u) => /github\.com|gitlab\.com|bitbucket\.org/i.test(u)) ?? "";
-  const url = urls.find((u) => u !== repo) ?? "";
-  const all = [name, second, ...e.description, ...e.bullets].join(" ");
+  const header = [...e.header];
+  const description = [...e.description];
+  let technologies: string[] = [];
+  const techIdx = header.findIndex((h, i) => i > 0 && techList(h));
+  if (techIdx > 0) {
+    technologies = techList(header[techIdx]!)!;
+    header.splice(techIdx, 1);
+  } else if (description.length && techList(description[0]!)) {
+    technologies = techList(description.shift()!)!;
+  }
+  let name = header[0] ?? "";
+  const second = header[1] ?? "";
+  let role = second && !findUrls(second).length && second.length <= 120 ? second : "";
+  if (!second) {
+    const [a, b] = splitPair(name);
+    if (b && ROLE_RE.test(b) && b.split(/\s+/).length <= 6) {
+      name = a;
+      role = b;
+    }
+  }
+  const isLive = header.some((h) => LIVE_RE.test(h));
+  name = name.replace(LIVE_RE, " ").replace(URL_RE, "").replace(/\s{2,}/g, " ").trim() || name;
+  const urls = [...e.urls, ...findUrls(header.join(" "))];
+  const { site, repo } = pickLinks(e.links, urls);
+  const all = [name, second, ...description, ...e.bullets].join(" ");
   let kind: ProjectDraft["kind"] = "PERSONAL";
+  if (has(all, /\b(cliente real|para (?:o |um )?cliente|entregue (?:ao|para o?) cliente|client work|for a client|freela\w*|freelanc\w*|contratad\w*)\b/)) kind = "PROFESSIONAL";
   if (has(all, /\b(tcc|academico|academic|universidade|faculdade|university|escola|school|trabalho de conclusao)\b/)) kind = "ACADEMIC";
   if (has(all, /\b(open source|open-source|codigo aberto)\b/)) kind = "OPEN_SOURCE";
   if (has(all, /\b(hackathon|competicao|olimpiada|competition|torneio|maratona)\b/)) kind = "COMPETITION";
   if (has(all, /\b(voluntari\w*|volunteer\w*)\b/)) kind = "VOLUNTEER";
   const p = e.period;
-  const role = second && !findUrls(second).length && second.length <= 120 ? second : "";
   return {
     kind,
-    name: name.replace(URL_RE, "").trim() || name,
+    name,
     role,
-    url,
+    url: site,
     repositoryUrl: repo,
+    isLive,
+    technologies: technologies.slice(0, 30),
     startDate: toMonthValue(p?.start ?? null),
     endDate: p?.current ? "" : toMonthValue(p?.end ?? null),
     isOngoing: Boolean(p?.current),
-    description: e.description.join("\n"),
+    description: description.join("\n"),
     highlights: e.bullets.slice(0, 25),
     approximateDates: isApproximate(p),
-    source: e.raw.join("\n"),
+    source: [...e.raw, ...linksText(e.links)].join("\n"),
   };
 }
 
 const HOURS_RE = /\(?\b(\d{1,4})\s*(?:h\b|hrs?\b|horas\b|hours\b|ore\b|heures\b|stunden\b|std\.?)\)?/i;
 
-function certificationFrom(text: string, section: SectionKey): CertificationDraft {
+const KNOWN_ISSUERS = [
+  "Amazon Web Services", "AWS Educate", "AWS Skill Builder", "AWS", "Google Cloud", "Google", "Microsoft Learn", "Microsoft", "Cisco Networking Academy",
+  "Cisco", "Oracle Next Education", "Oracle", "IBM", "Meta", "Coursera", "Udemy", "Alura", "Rocketseat", "DIO", "Fundação Bradesco", "SENAI", "SENAC",
+  "SEBRAE", "Santander", "Cambridge", "ETS", "TOEFL", "IELTS", "EF SET", "Duolingo", "FIAP", "Harvard", "Stanford", "freeCodeCamp", "HackerRank",
+  "Kaggle", "Linux Foundation", "CompTIA", "PMI", "Scrum.org", "Salesforce", "Adobe", "HubSpot", "Escola Virtual Gov", "ENAP", "FGV", "Insper",
+  "Data Science Academy", "Cubos Academy", "Trybe", "Origamid", "Fundação Estudar",
+].map((name) => ({ name, key: ` ${fold(name)} ` }));
+
+/** Emissor deduzido do nome ("EF SET English Certificate" → "EF SET"), só quando o arquivo não o separa. */
+function issuerFromName(name: string): string {
+  const f = ` ${fold(name)} `;
+  const hit = [...KNOWN_ISSUERS].sort((a, b) => b.key.length - a.key.length).find((i) => f.includes(i.key));
+  if (hit) return hit.name;
+  const lead = name.match(/^((?:[A-Z][A-Z0-9&.]{1,9}\s+){0,2}[A-Z][A-Z0-9&.]{1,9})\s+\p{Lu}\p{Ll}/u);
+  return lead ? lead[1]! : "";
+}
+
+/** Trecho que descreve o resultado (nível, nota, colocação) e não o emissor. */
+function looksLikeDetail(s: string): boolean {
+  const f = fold(s);
+  return (
+    /\b[abc][12]\b/.test(f) ||
+    /\d+\s*\/\s*\d+|\d+\s*%/.test(f) ||
+    /\b(nota|score|pontua\w*|proficien\w*|aprovad\w*|nivel|level|grade|medalha|medal|lugar|place|colocad\w*|finalista|finalist)\b/.test(f) ||
+    /^\p{Ll}/u.test(s.trim())
+  );
+}
+
+function certificationFrom(text: string, section: SectionKey, links: LinkRef[] = []): CertificationDraft {
   const hours = text.match(HOURS_RE);
   const period = findPeriod(text);
   let rest = stripPeriod(text, period);
@@ -621,22 +1060,53 @@ function certificationFrom(text: string, section: SectionKey): CertificationDraf
   const urls = findUrls(rest);
   for (const u of urls) rest = rest.replace(u, " ");
   rest = rest.replace(/\(\s*\)/g, " ").replace(/\s{2,}/g, " ").replace(/[\s,;:–—|-]+$/g, "").trim();
-  const by = rest.split(/\s+(?:—|–|-|\||·|pela|pelo|by|from|por|emitido por|issued by|de la|von|par)\s+/i);
-  const name = (by[0] ?? rest).replace(/[,;:]$/, "").trim();
-  const issuer = by.slice(1).join(" — ").replace(/^[,;:\s]+|[,;:\s]+$/g, "").trim();
+  const parts = rest
+    .split(/\s+(?:—|–|-|\||·|pela|pelo|by|from|por|emitido por|issued by|de la|von|par)\s+/i)
+    .map((x) => x.replace(/^[,;:\s]+|[,;:\s]+$/g, "").trim())
+    .filter(Boolean);
+  const name = (parts[0] ?? rest).replace(/[,;:]$/, "").trim();
+  const others = parts.slice(1);
+  let issuer = others.filter((x) => !looksLikeDetail(x)).join(" — ");
+  const description = others
+    .filter(looksLikeDetail)
+    .join(" — ")
+    .replace(/[.\s]+$/, "");
+  if (!issuer) issuer = issuerFromName(name);
   const kind: CertificationDraft["kind"] =
     section === "awards" ? (has(text, /\b(hackathon|olimpiada|competition|competicao|torneio)\b/) ? "COMPETITION" : "AWARD") : section === "courses" ? "COURSE" : "CERTIFICATION";
   const date = period?.end ?? period?.start ?? null;
+  const credential = links.find((l) => linkKind(l) === "credential")?.url ?? (links.length === 1 ? links[0]!.url : "");
   return {
     kind,
     name,
     issuer,
     issueDate: toMonthValue(date),
     workloadHours: hours ? Number(hours[1]) : null,
-    credentialUrl: urls[0] ?? "",
+    credentialUrl: credential || urls[0] || "",
+    description,
     approximateDates: Boolean(date && date.month === null),
-    source: text,
+    source: [text, ...linksText(links)].join("\n"),
   };
+}
+
+/** "Emissor: curso A; curso B; curso C." vira um item por curso. */
+function certificationsFrom(text: string, section: SectionKey, links: LinkRef[]): CertificationDraft[] {
+  const group = text.match(/^([^:;]{2,50}):\s+(.+)$/);
+  if (group) {
+    const items = group[2]!
+      .replace(/\.\s*$/, "")
+      .split(/\s*;\s*|\s+·\s+|\s+\|\s+/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (items.length >= 2) {
+      const issuer = group[1]!.trim();
+      return items.map((it) => {
+        const c = certificationFrom(it, section);
+        return { ...c, issuer: c.issuer && c.issuer !== issuerFromName(c.name) ? c.issuer : issuer, source: text };
+      });
+    }
+  }
+  return [certificationFrom(text, section, links)];
 }
 
 // ───────────────────────── Competências e idiomas ─────────────────────────
@@ -746,6 +1216,19 @@ function parseLanguages(lines: Line[]): LanguageDraft[] {
   return out;
 }
 
+const LANG_LABEL_RE = /^(?:idiomas?|l[íi]nguas?|languages?|idiomi|lingue|langues|sprachen|sprachkenntnisse)\s*:\s*/i;
+const LEVEL_HINT = /\b([abc][12]|nativ\w*|fluente|fluent|avancad\w*|advanced|intermediari\w*|intermediate|basic\w*|beginner|iniciante|proficien\w*)\b/;
+
+/** Linha de idiomas dentro de outra seção ("Idiomas: Português (nativo), Inglês (C2)."). */
+function languageLine(l: Line, also: SectionKey[]): string | null {
+  const m = l.text.match(LANG_LABEL_RE);
+  if (m) return l.text.slice(m[0].length);
+  if (!also.includes("languages")) return null;
+  const f = fold(l.text).trim();
+  const starts = LANGUAGE_LOOKUP.some(([name]) => f === name || new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[\\s(:–—-]|$)`).test(f));
+  return starts && LEVEL_HINT.test(f) ? l.text : null;
+}
+
 // ───────────────────────── Orquestração ─────────────────────────
 
 export function parseResumeText(raw: string): ParsedResume {
@@ -754,18 +1237,19 @@ export function parseResumeText(raw: string): ParsedResume {
   const warnings: string[] = [];
 
   // 1. Seções
-  const sections: { key: SectionKey; lines: Line[] }[] = [];
+  type Section = HeadingInfo & { lines: Line[] };
+  const sections: Section[] = [];
   const header: Line[] = [];
-  let current: { key: SectionKey; lines: Line[] } | null = null;
+  let current: Section | null = null;
   for (const l of lines) {
-    const key = headingKey(l);
-    if (key) {
-      current = { key, lines: [] };
+    const info = headingInfo(l);
+    if (info) {
+      current = { ...info, lines: [] };
       sections.push(current);
     } else if (current) current.lines.push(l);
     else header.push(l);
   }
-  const sectionsFound = [...new Set(sections.map((s) => s.key))];
+  const sectionsFound = [...new Set(sections.flatMap((s) => [s.key, ...s.also]))];
   if (!sections.length) warnings.push("Nenhum título de seção foi reconhecido. Os itens precisarão ser cadastrados manualmente a partir do texto não classificado.");
 
   // 2. Cabeçalho e contatos
@@ -786,6 +1270,14 @@ export function parseResumeText(raw: string): ParsedResume {
   }
   const headerUrls = findUrls(header.map((l) => l.text).join(" ")).filter((u) => !/linkedin\.com|github\.com/i.test(u));
   personal.websiteUrl = headerUrls[0] ?? "";
+  // Links do cabeçalho com rótulo ("LinkedIn", "Portfólio") em vez do endereço escrito.
+  for (const link of header.flatMap((l) => l.links ?? [])) {
+    const k = linkKind(link);
+    if (k === "linkedin" && !personal.linkedinUrl) personal.linkedinUrl = link.url;
+    else if (k === "github" && !personal.githubUrl) personal.githubUrl = link.url;
+    else if (k === "email" && !personal.contactEmail) personal.contactEmail = link.url.replace(/^mailto:/i, "").split("?")[0]!.toLowerCase();
+    else if ((k === "site" || k === "repository") && !personal.websiteUrl) personal.websiteUrl = link.url;
+  }
 
   let nameIdx = header.findIndex((l) => looksLikeName(l.text));
   if (nameIdx === -1 && header[0] && looksLikeName(header[0].text.split(/\s[|·–—-]\s/)[0] ?? "")) nameIdx = 0;
@@ -837,9 +1329,27 @@ export function parseResumeText(raw: string): ParsedResume {
         result.personal.summary = [result.personal.summary, paragraph].filter(Boolean).join("\n").slice(0, 2500);
         break;
       }
-      case "experience":
-      case "volunteering":
       case "activities": {
+        // Atividades em uma linha cada ("• Evento 2024 — descrição"): um item por linha.
+        const flowed = reflow(s.lines);
+        if (flowed.length && flowed.filter((l) => l.bullet).length >= flowed.length / 2) {
+          for (const l of flowed) {
+            const a = activityFrom(l);
+            if (a) result.experiences.push(a);
+            else unclassified.push(l.text);
+          }
+          break;
+        }
+        const { entries, preamble } = splitEntries(s.lines);
+        unclassified.push(...preamble);
+        for (const e of entries) {
+          if (!e.header.length && !e.period) unclassified.push(...e.raw);
+          else result.experiences.push(experienceFrom(e, s.key, s.qualifier));
+        }
+        break;
+      }
+      case "experience":
+      case "volunteering": {
         const { entries, preamble } = splitEntries(s.lines);
         unclassified.push(...preamble);
         for (const e of entries) {
@@ -847,7 +1357,7 @@ export function parseResumeText(raw: string): ParsedResume {
             unclassified.push(...e.raw);
             continue;
           }
-          result.experiences.push(experienceFrom(e, s.key));
+          result.experiences.push(experienceFrom(e, s.key, s.qualifier));
         }
         break;
       }
@@ -879,15 +1389,33 @@ export function parseResumeText(raw: string): ParsedResume {
       case "courses":
       case "awards": {
         for (const l of reflow(s.lines)) {
-          const c = certificationFrom(l.text, s.key);
-          if (c.name.length >= 3) result.certifications.push(c);
-          else unclassified.push(l.text);
+          const lang = languageLine(l, s.also);
+          if (lang !== null) {
+            const langs = parseLanguages([{ text: lang, bullet: false }]);
+            if (langs.length) {
+              result.languages.push(...langs);
+              continue;
+            }
+          }
+          for (const c of certificationsFrom(l.text, s.key, l.links ?? [])) {
+            if (c.name.length >= 3) result.certifications.push(c);
+            else unclassified.push(l.text);
+          }
         }
         break;
       }
-      case "skills":
-        result.skills.push(...parseSkills(s.lines));
+      case "skills": {
+        const skillLines: Line[] = [];
+        for (const l of s.lines) {
+          // "Idiomas: Inglês (C1)" dentro de competências vai para idiomas.
+          const m = l.text.match(LANG_LABEL_RE);
+          const langs = m ? parseLanguages([{ text: l.text.slice(m[0].length), bullet: false }]) : [];
+          if (langs.length) result.languages.push(...langs);
+          else skillLines.push(l);
+        }
+        result.skills.push(...parseSkills(skillLines));
         break;
+      }
       case "languages": {
         const langs = parseLanguages(s.lines);
         result.languages.push(...langs);
@@ -899,6 +1427,14 @@ export function parseResumeText(raw: string): ParsedResume {
         break;
     }
   }
+
+  // Idiomas repetidos (ex.: seção própria e linha "Idiomas:" em certificações)
+  const seenLangs = new Set<string>();
+  result.languages = result.languages.filter((l) => {
+    if (seenLangs.has(l.language)) return false;
+    seenLangs.add(l.language);
+    return true;
+  });
 
   // Deduplica competências entre grupos
   const seenSkills = new Set<string>();

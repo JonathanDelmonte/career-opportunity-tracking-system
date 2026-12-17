@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
-import { loginAction, signupAction, verifySecondFactorAction } from "@/modules/auth/actions";
+import { acceptPrivacyAction, loginAction, signupAction, verifySecondFactorAction } from "@/modules/auth/actions";
 import { Field, Input, Checkbox } from "@/components/ui/field";
 import { FormMessage, SubmitButton, errorsFor, pickValue } from "@/components/ui/form-controls";
 
@@ -121,6 +121,33 @@ export function VerifyForm({ next }: { next: string }) {
       <FormMessage state={state} />
       <SubmitButton pendingLabel="Verificando…" className="w-full">
         Verificar
+      </SubmitButton>
+    </form>
+  );
+}
+
+export function PrivacyConsentForm({ next }: { next: string }) {
+  const [state, action] = useActionState(acceptPrivacyAction, undefined);
+  return (
+    <form action={action} className="flex flex-col gap-4">
+      <input type="hidden" name="next" value={next} />
+      <div>
+        <Checkbox
+          name="accept"
+          label={
+            <>
+              Li e aceito a{" "}
+              <Link href="/privacidade" target="_blank" className="text-accent hover:underline">
+                política de privacidade
+              </Link>
+            </>
+          }
+        />
+        {errorsFor(state, "accept") ? <p className="mt-1 text-xs text-danger">{errorsFor(state, "accept")![0]}</p> : null}
+      </div>
+      <FormMessage state={state} />
+      <SubmitButton pendingLabel="Registrando…" className="w-full">
+        Aceitar e continuar
       </SubmitButton>
     </form>
   );

@@ -5,7 +5,7 @@ import { RESUME_LOCALE_VALUES } from "@/lib/languages";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { NotFoundError, assertProfileOwner } from "@/modules/profiles/access";
 import { loadProfileAggregate, type ProfileAggregate } from "@/modules/profiles/aggregate";
-import { defaultResumeConfig, normalizeResumeConfig, type ResumeConfig } from "./config";
+import { RESUME_TEMPLATES, asTemplate, defaultResumeConfig, normalizeResumeConfig, type ResumeConfig, type ResumeTemplateKey } from "./config";
 import { buildResumeModel, type ResumeModel, type ResumeSource } from "./model";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -43,12 +43,14 @@ export function toResumeSource(p: ProfileAggregate): ResumeSource {
       id: e.id,
       institution: e.institution,
       level: e.level,
+      degree: e.degree,
       course: e.course,
       status: e.status,
       currentPeriod: e.currentPeriod,
       startDate: e.startDate,
       endDate: e.endDate,
       city: e.city,
+      state: e.state,
       countryCode: e.countryCode,
       description: e.description,
       highlights: e.highlights,
@@ -59,15 +61,20 @@ export function toResumeSource(p: ProfileAggregate): ResumeSource {
       type: e.type,
       title: e.title,
       organization: e.organization,
+      projectName: e.projectName,
+      client: e.client,
       location: e.location,
       startDate: e.startDate,
       endDate: e.endDate,
       isCurrent: e.isCurrent,
       description: e.description,
       highlights: e.highlights,
+      technologies: e.technologies,
+      url: e.url,
+      repositoryUrl: e.repositoryUrl,
       translations: e.translations,
     })),
-    skills: p.skills.map((s) => ({ id: s.id, name: s.name, category: s.category, status: s.status, level: s.level })),
+    skills: p.skills.map((s) => ({ id: s.id, name: s.name, category: s.category, group: s.group, status: s.status, level: s.level })),
     languages: p.languages.map((l) => ({ id: l.id, language: l.language, level: l.level, certificate: l.certificate })),
     projects: p.projects.map((x) => ({
       id: x.id,
@@ -78,8 +85,10 @@ export function toResumeSource(p: ProfileAggregate): ResumeSource {
       startDate: x.startDate,
       endDate: x.endDate,
       isOngoing: x.isOngoing,
+      isLive: x.isLive,
       description: x.description,
       highlights: x.highlights,
+      technologies: x.technologies,
       translations: x.translations,
     })),
     certifications: p.certifications.map((c) => ({
@@ -142,7 +151,7 @@ export async function currentModel(userId: string, resumeId: string) {
 export const resumeMetaSchema = z.object({
   title: z.string().trim().min(1, "Informe um título").max(100),
   language: z.enum(RESUME_LOCALE_VALUES),
-  template: z.enum(["CLASSIC", "MODERN"]),
+  template: z.enum(RESUME_TEMPLATES),
   targetArea: z
     .string()
     .trim()
@@ -228,7 +237,7 @@ export interface VersionContent {
   config: ResumeConfig;
   title: string;
   language: string;
-  template: "CLASSIC" | "MODERN";
+  template: ResumeTemplateKey;
 }
 
 /**
@@ -299,7 +308,7 @@ export async function restoreVersion(userId: string, resumeId: string, versionId
     data: {
       config: normalizeResumeConfig(content.config),
       language: (RESUME_LOCALE_VALUES as string[]).includes(content.language) ? content.language : resume.language,
-      template: content.template === "MODERN" ? "MODERN" : "CLASSIC",
+      template: asTemplate(content.template),
     },
   });
   await audit({

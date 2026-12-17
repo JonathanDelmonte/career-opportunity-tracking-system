@@ -45,7 +45,7 @@ export async function createProfile(userId: string, input: z.output<typeof creat
         title: "Currículo mestre",
         kind: "MASTER",
         language: "pt-BR",
-        template: "CLASSIC",
+        template: "PROFESSIONAL",
         config: defaultResumeConfig(),
       },
     });

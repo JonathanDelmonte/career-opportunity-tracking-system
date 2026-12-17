@@ -11,3 +11,6 @@ next-env.d.ts
 *.tsbuildinfo
 test-results/
 e2e-artifacts/
+
+# Testes locais com dados pessoais reais — nunca versionar
+tests/local/

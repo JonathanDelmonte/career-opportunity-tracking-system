@@ -11,7 +11,8 @@ import { createSession, invalidateUserSessions } from "./session-store";
 import { LOCK_AFTER_CONSECUTIVE, LOCK_DURATION_MS, tooManyLoginFailures, tooManySecondFactorFailures } from "./rate-limit";
 import { consumeRecoveryCode, generateRecoveryCodes, newTotpSecret, otpauthUri, verifyTotp } from "./totp";
 
-export const PRIVACY_POLICY_VERSION = "2026-12";
+export { PRIVACY_POLICY_VERSION } from "./consent";
+import { PRIVACY_POLICY_VERSION } from "./consent";
 
 export type AuthResult =
   | { ok: true; userId: string; token: string; expiresAt: Date; twoFactorPending: boolean }
@@ -71,6 +72,51 @@ export async function registerUser(input: unknown, meta: RequestMeta): Promise<A
 
   const session = await createSession(user.id, meta);
   return { ok: true, userId: user.id, token: session.token, expiresAt: session.expiresAt, twoFactorPending: false };
+}
+
+const accountSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome (mínimo de 2 caracteres)").max(120),
+  email: z.string().trim().toLowerCase().email("E-mail inválido").max(254),
+  password: z.string(),
+  admin: z.boolean().default(false),
+});
+
+export type CreateAccountResult =
+  | { ok: true; userId: string; role: "ADMIN" | "USER" }
+  | { ok: false; error: string };
+
+/**
+ * Cria uma conta por um canal administrativo (linha de comando), mesmo com o cadastro público
+ * fechado. Não abre sessão e NÃO registra o aceite da política de privacidade: a própria pessoa
+ * aceita no primeiro acesso (ver /consentimento). A primeira conta da instalação é sempre ADMIN.
+ */
+export async function createAccount(input: unknown, meta: RequestMeta): Promise<CreateAccountResult> {
+  const parsed = accountSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues.map((i) => i.message).join(" ") };
+  const { name, email, password, admin } = parsed.data;
+
+  const problem = passwordProblem(password, { email, name });
+  if (problem) return { ok: false, error: `Senha fraca: ${problem}` };
+
+  const exists = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (exists) return { ok: false, error: "Já existe uma conta com este e-mail." };
+
+  const firstUser = (await prisma.user.count()) === 0;
+  const role = admin || firstUser ? "ADMIN" : "USER";
+  const user = await prisma.user.create({
+    data: { name, email, passwordHash: await hashPassword(password), role },
+    select: { id: true },
+  });
+
+  await audit({ action: "auth.register", userId: user.id, ...meta, metadata: { firstUser, via: "cli", role } });
+  await notify({
+    userId: user.id,
+    type: "system",
+    title: "Bem-vindo ao Farol",
+    body: "Sua conta foi criada pelo administrador desta instalação. Revise seu perfil e suas informações; o currículo principal é montado a partir delas.",
+    link: "/perfis",
+  });
+  return { ok: true, userId: user.id, role };
 }
 
 const loginSchema = z.object({

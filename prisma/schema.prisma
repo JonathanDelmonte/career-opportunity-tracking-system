@@ -139,8 +139,8 @@ model Profile {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  owner              User                @relation("ProfileOwner", fields: [userId], references: [id], onDelete: Cascade)
-  activeFor          User[]              @relation("ActiveProfile")
+  owner              User                 @relation("ProfileOwner", fields: [userId], references: [id], onDelete: Cascade)
+  activeFor          User[]               @relation("ActiveProfile")
   personal           PersonalInformation?
   preferences        ProfilePreferences?
   nationalities      Nationality[]
@@ -308,6 +308,8 @@ model Education {
   profileId     String
   institution   String
   level         EducationLevel
+  // Grau por extenso, como aparece no currículo: "Bacharelado", "Licenciatura", "Técnico"...
+  degree        String?
   course        String?
   status        EducationStatus @default(IN_PROGRESS)
   currentPeriod String?
@@ -315,6 +317,7 @@ model Education {
   startDate     DateTime?       @db.Date
   endDate       DateTime?       @db.Date
   city          String?
+  state         String?
   countryCode   String?
   description   String?
   highlights    String[]        @default([])
@@ -334,26 +337,34 @@ enum ExperienceType {
   FREELANCE
   VOLUNTEER
   EXTRACURRICULAR
+  EXTENSION
   RESEARCH
   OTHER
 }
 
 model Experience {
-  id           String         @id @default(cuid())
-  profileId    String
-  type         ExperienceType
-  title        String
-  organization String
-  location     String?
-  workMode     WorkMode?
-  startDate    DateTime       @db.Date
-  endDate      DateTime?      @db.Date
-  isCurrent    Boolean        @default(false)
-  description  String?
-  highlights   String[]       @default([])
-  translations Json?
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  id            String         @id @default(cuid())
+  profileId     String
+  type          ExperienceType
+  title         String
+  organization  String
+  // Produto/projeto em que atuou (ex.: "Sistema de Gestão Escolar") e cliente atendido
+  projectName   String?
+  client        String?
+  location      String?
+  workMode      WorkMode?
+  startDate     DateTime       @db.Date
+  endDate       DateTime?      @db.Date
+  isCurrent     Boolean        @default(false)
+  description   String?
+  highlights    String[]       @default([])
+  // Tecnologias na ordem em que devem aparecer no currículo
+  technologies  String[]       @default([])
+  url           String?
+  repositoryUrl String?
+  translations  Json?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
   skills  Skill[]
@@ -391,6 +402,8 @@ model Skill {
   profileId String
   name      String
   category  SkillCategory
+  // Grupo exibido no currículo (ex.: "Linguagens", "Front-end"); vazio = usa a categoria
+  group     String?
   status    SkillStatus
   level     SkillLevel?
   evidence  String?
@@ -452,7 +465,10 @@ model Project {
   startDate     DateTime?   @db.Date
   endDate       DateTime?   @db.Date
   isOngoing     Boolean     @default(false)
+  // Publicado e em uso (ex.: site no ar para um cliente)
+  isLive        Boolean     @default(false)
   highlights    String[]    @default([])
+  technologies  String[]    @default([])
   translations  Json?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
@@ -526,6 +542,7 @@ enum ResumeKind {
 enum ResumeTemplate {
   CLASSIC
   MODERN
+  PROFESSIONAL
 }
 
 model Resume {
@@ -535,7 +552,7 @@ model Resume {
   kind         ResumeKind
   language     String         @default("pt-BR")
   targetArea   String?
-  template     ResumeTemplate @default(CLASSIC)
+  template     ResumeTemplate @default(PROFESSIONAL)
   // Composição sobre os dados do perfil: ordem/visibilidade de seções e itens,
   // textos específicos e campos de contato exibidos (validado por Zod).
   config       Json

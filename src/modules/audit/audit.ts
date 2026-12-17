@@ -35,7 +35,8 @@ export type AuditAction =
   | "document.download"
   | "document.delete"
   | "account.export"
-  | "account.delete";
+  | "account.delete"
+  | "consent.privacy_policy.accept";
 
 export interface RequestMeta {
   ipAddress?: string | null;
@@ -107,6 +108,7 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "document.delete": "Documento excluído",
   "account.export": "Dados exportados",
   "account.delete": "Conta excluída",
+  "consent.privacy_policy.accept": "Política de privacidade aceita",
 };
 
 export const ENTITY_LABELS: Record<string, string> = {

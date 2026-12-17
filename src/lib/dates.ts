@@ -83,7 +83,7 @@ export function formatMonthYear(date: Date, locale: string): string {
 }
 
 const PRESENT: Record<string, string> = {
-  pt: "atual",
+  pt: "presente",
   en: "Present",
   es: "actualidad",
   it: "presente",
@@ -101,10 +101,12 @@ export function formatPeriod(
   end: Date | null | undefined,
   isCurrent: boolean,
   locale: string,
+  style: "month" | "year" = "month",
 ): string {
-  const s = start ? formatMonthYear(start, locale) : null;
-  const e = isCurrent ? presentLabel(locale) : end ? formatMonthYear(end, locale) : null;
-  if (s && e) return `${s} – ${e}`;
+  const fmt = (d: Date) => (style === "year" ? String(d.getUTCFullYear()) : formatMonthYear(d, locale));
+  const s = start ? fmt(start) : null;
+  const e = isCurrent ? presentLabel(locale) : end ? fmt(end) : null;
+  if (s && e) return s === e ? s : `${s} – ${e}`;
   return s ?? e ?? "";
 }
 

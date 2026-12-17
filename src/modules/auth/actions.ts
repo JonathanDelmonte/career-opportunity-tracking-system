@@ -7,7 +7,8 @@ import { fail, success, str, bool, type FormState } from "@/lib/forms";
 import { safeNext } from "@/lib/safe-next";
 import { audit } from "@/modules/audit/audit";
 import { requestMeta } from "@/modules/audit/request-meta";
-import { clearSessionCookie, getSession, requireSession, setSessionCookie } from "./dal";
+import { clearSessionCookie, getSession, requireSession, requireUser, setSessionCookie } from "./dal";
+import { acceptPrivacyPolicy } from "./consent";
 import { invalidateSession, invalidateUserSessions } from "./session-store";
 import {
   beginTotpEnrollment,
@@ -31,6 +32,15 @@ export async function signupAction(_prev: FormState, fd: FormData): Promise<Form
   if (!r.ok) return fail(r.error, r.fieldErrors, { name, email });
   await setSessionCookie(r.token, r.expiresAt);
   redirect("/perfis/novo?boas-vindas=1");
+}
+
+/** Aceite da política no primeiro acesso (contas criadas pelo administrador) ou após uma nova versão. */
+export async function acceptPrivacyAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!bool(fd, "accept")) return fail("Para continuar, confirme que leu e aceita a política de privacidade.", { accept: ["Obrigatório"] });
+  await acceptPrivacyPolicy(user.id, await requestMeta());
+  revalidatePath("/", "layout");
+  redirect(safeNext(str(fd, "next")));
 }
 
 export async function loginAction(_prev: FormState, fd: FormData): Promise<FormState> {

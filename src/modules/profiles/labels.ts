@@ -36,7 +36,8 @@ export const EXPERIENCE_TYPE_LABELS = {
   APPRENTICESHIP: "Jovem Aprendiz",
   FREELANCE: "Freelance / autônomo",
   VOLUNTEER: "Voluntariado",
-  EXTRACURRICULAR: "Atividade extracurricular",
+  EXTRACURRICULAR: "Atividade (hackathon, evento, programa)",
+  EXTENSION: "Projeto de extensão universitária",
   RESEARCH: "Pesquisa / iniciação científica",
   OTHER: "Outro",
 } as const;

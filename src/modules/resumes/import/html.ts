@@ -12,8 +12,34 @@ function decodeEntities(s: string): string {
   });
 }
 
+const LINK_OPEN = "\u0001";
+const LINK_CLOSE = "\u0002";
+
+function comparable(u: string): string {
+  return u
+    .trim()
+    .replace(/^mailto:/i, "")
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/[/#?]+$/, "")
+    .replace(/\s+/g, "")
+    .toLowerCase();
+}
+
+/** `<a href="https://…">Repositório</a>` → `Repositório <https://…>` (só http, https e mailto; nada se o endereço já está no rótulo). */
+function keepLinks(html: string): string {
+  return html.replace(/<a\s[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, inner: string) => {
+    const url = decodeEntities(href).trim();
+    const label = decodeEntities(inner.replace(/<[^>]+>/g, ""));
+    if (!/^(?:https?:\/\/|mailto:)[^\s<>"]{3,500}$/i.test(url)) return inner;
+    const target = comparable(url);
+    if (!target || comparable(label).includes(target) || (/^mailto:/i.test(url) && label.includes("@"))) return inner;
+    return `${inner} ${LINK_OPEN}${url}${LINK_CLOSE}`;
+  });
+}
+
 export function htmlToText(html: string): string {
-  const text = html
+  const text = keepLinks(html)
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
     .replace(/<li[^>]*>/gi, "\n• ")
     .replace(/<br\s*\/?>/gi, "\n")
@@ -21,6 +47,8 @@ export function htmlToText(html: string): string {
     .replace(/<(td|th)[^>]*>/gi, "  ")
     .replace(/<[^>]+>/g, "");
   return decodeEntities(text)
+    .replaceAll(LINK_OPEN, "<")
+    .replaceAll(LINK_CLOSE, ">")
     .split("\n")
     .map((l) => l.replace(/[ \t]+$/g, ""))
     .join("\n")

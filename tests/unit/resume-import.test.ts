@@ -52,7 +52,7 @@ describe("títulos de seção", () => {
 
 const CV_PT = `MARIA DA SILVA SOUZA
 Estudante de Análise e Desenvolvimento de Sistemas
-Juiz de Fora - MG | (32) 98888-7777 | maria.souza@email.com | linkedin.com/in/mariasouza | github.com/mariasouza
+Belo Horizonte - MG | (31) 98888-7777 | maria.souza@email.com | linkedin.com/in/mariasouza | github.com/mariasouza
 
 OBJETIVO
 Busco estágio em desenvolvimento de software, com interesse em aprender e contribuir com projetos web.
@@ -104,10 +104,10 @@ describe("leitura de currículo em português", () => {
   it("extrai dados pessoais sem inventar", () => {
     expect(r.personal.fullName).toBe("Maria da Silva Souza");
     expect(r.personal.contactEmail).toBe("maria.souza@email.com");
-    expect(r.personal.phone).toBe("(32) 98888-7777");
+    expect(r.personal.phone).toBe("(31) 98888-7777");
     expect(r.personal.linkedinUrl).toContain("linkedin.com/in/mariasouza");
     expect(r.personal.githubUrl).toContain("github.com/mariasouza");
-    expect(r.personal.city).toBe("Juiz de Fora");
+    expect(r.personal.city).toBe("Belo Horizonte");
     expect(r.personal.state).toBe("MG");
     expect(r.personal.headline).toBe("Estudante de Análise e Desenvolvimento de Sistemas");
     expect(r.personal.summary).toContain("Busco estágio");

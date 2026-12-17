@@ -48,7 +48,14 @@ describe("entradas de formulário", () => {
 describe("formatPeriod", () => {
   it("formata em português e inglês", () => {
     const s = parseMonthInput("2024-03");
-    expect(formatPeriod(s, null, true, "pt-BR")).toMatch(/^mar\.? 2024 – atual$/);
+    expect(formatPeriod(s, null, true, "pt-BR")).toMatch(/^mar\.? 2024 – presente$/);
     expect(formatPeriod(s, parseMonthInput("2025-01"), false, "en")).toBe("Mar 2024 – Jan 2025");
+  });
+
+  it("mostra só o ano quando pedido e não repete datas iguais", () => {
+    const s = parseMonthInput("2024-03");
+    expect(formatPeriod(s, null, true, "pt-BR", "year")).toBe("2024 – presente");
+    expect(formatPeriod(s, parseMonthInput("2024-11"), false, "pt-BR", "year")).toBe("2024");
+    expect(formatPeriod(s, parseMonthInput("2026-06"), false, "en", "year")).toBe("2024 – 2026");
   });
 });

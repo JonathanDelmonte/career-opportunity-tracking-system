@@ -89,7 +89,12 @@ export function AppShell({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
-  useEffect(() => setMobileOpen(false), [pathname]);
+  // Fecha o menu móvel ao navegar (ajuste de estado durante a renderização, sem efeito em cascata).
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    setMobileOpen(false);
+  }
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? "hidden" : "";
     return () => {
