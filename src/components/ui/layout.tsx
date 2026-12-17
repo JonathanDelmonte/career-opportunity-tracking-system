@@ -54,7 +54,8 @@ export function Panel({
           {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
         </div>
       ) : null}
-      <div className={cn("p-5", bodyClassName)}>{children}</div>
+      {/* bodyClassName substitui o espaçamento padrão (cn não resolve conflitos entre classes do Tailwind). */}
+      <div className={bodyClassName ?? "p-5"}>{children}</div>
     </section>
   );
 }

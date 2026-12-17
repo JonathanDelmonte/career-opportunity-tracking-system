@@ -17,6 +17,8 @@ export function Meter({
 }) {
   const v = Math.max(0, Math.min(100, Math.round(value)));
   const fill = { accent: "fill-accent", success: "fill-success", warning: "fill-warning" }[tone];
+  // O trilho é um passo mais claro da mesma cor: o estado se lê na barra inteira.
+  const track = { accent: "fill-accent/15", success: "fill-success/15", warning: "fill-warning/15" }[tone];
   return (
     <svg
       role="meter"
@@ -28,7 +30,7 @@ export function Meter({
       preserveAspectRatio="none"
       viewBox="0 0 100 6"
     >
-      <rect x="0" y="0" width="100" height="6" rx="3" className="fill-white/[0.07]" />
+      <rect x="0" y="0" width="100" height="6" rx="3" className={track} />
       {v > 0 ? <rect x="0" y="0" width={v} height="6" rx="3" className={fill} /> : null}
     </svg>
   );

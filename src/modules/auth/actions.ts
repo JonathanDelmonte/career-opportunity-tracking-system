@@ -20,7 +20,6 @@ import {
   verifySecondFactor,
 } from "./service";
 
-
 export async function signupAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const meta = await requestMeta();
   const name = str(fd, "name");

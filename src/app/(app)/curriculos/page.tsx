@@ -5,6 +5,7 @@ import { requireUser } from "@/modules/auth/dal";
 import { listResumesForUser } from "@/modules/resumes/service";
 import { resolveActiveProfileId } from "@/modules/profiles/access";
 import { RESUME_LOCALES } from "@/lib/languages";
+import { TEMPLATE_INFO } from "@/modules/resumes/config";
 import { formatRelative } from "@/lib/dates";
 import { PageHeader, Panel, EmptyState } from "@/components/ui/layout";
 import { Badge } from "@/components/ui/badge";
@@ -67,7 +68,7 @@ export default async function ResumesPage() {
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <Badge tone={KIND[r.kind].tone}>{KIND[r.kind].label}</Badge>
                           <Badge>{RESUME_LOCALES.find((l) => l.value === r.language)?.label ?? r.language}</Badge>
-                          <Badge>{r.template === "CLASSIC" ? "Clássico" : "Moderno"}</Badge>
+                          <Badge>{TEMPLATE_INFO[r.template].label}</Badge>
                           {r.targetArea ? <Badge tone="blue">{r.targetArea}</Badge> : null}
                           <span className="text-[11px] text-fg-subtle">
                             {r._count.versions} {r._count.versions === 1 ? "versão" : "versões"} · editado {formatRelative(r.updatedAt)}
