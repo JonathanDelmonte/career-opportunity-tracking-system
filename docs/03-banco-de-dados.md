@@ -47,11 +47,12 @@ Competências se ligam a experiências, projetos e certificações por relaçõe
 | `Resume` | Título, tipo (principal, variação, personalizado), idioma, área-alvo, modelo visual, configuração | Um perfil pode ter vários |
 | `ResumeVersion` | Número, rótulo, origem (instantâneo manual, exportação, personalização por IA), conteúdo congelado, hash | `[resumeId, number]` único; o hash evita versões duplicadas |
 | `Document` | Tipo, nome, MIME, tamanho, chave de armazenamento, notas | `storageKey` único; o arquivo fica criptografado no armazenamento |
+| `StoredFile` | Chave de armazenamento, conteúdo cifrado (`bytea`), tamanho | Usado só pelo driver `database` (padrão na Vercel). Sem chave estrangeira: o serviço de documentos apaga o arquivo junto com o documento, o perfil ou a conta ([ADR 0008](adr/0008-arquivos-no-banco-na-hospedagem-gratuita.md)) |
 
 ### Unicidade e índices
 
 - Únicos: `User.email`, `Nationality[profileId, countryCode]`, `Skill[profileId, name]`, `LanguageSkill[profileId, language]`, `ResumeVersion[resumeId, number]` e `Document.storageKey`.
-- Índices por `profileId` em todas as coleções do perfil, por `userId` nas sessões e nos perfis, e índices compostos na auditoria (`[userId, createdAt]`, `[action, createdAt]`, `[subject, action, createdAt]` e `[ipAddress, action, createdAt]`). Os dois últimos sustentam o limite de tentativas de login sem Redis.
+- Índices por `profileId` em todas as coleções do perfil, por `userId` nas sessões e nos perfis, e índices compostos na auditoria (`[userId, createdAt]`, `[action, createdAt]`, `[subject, action, createdAt]` e `[ipAddress, action, createdAt]`). Eles sustentam o limite de tentativas de login e de códigos de convite errados, sem Redis.
 
 ## Entidades sugeridas e como foram tratadas
 

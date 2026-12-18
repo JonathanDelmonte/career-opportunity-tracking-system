@@ -26,7 +26,11 @@ flowchart LR
 3. **Acesso a dados** (`src/modules/auth/dal.ts` e `src/modules/profiles/access.ts`): `requireUser()` valida a sessão no banco a cada requisição, e `assertProfileOwner()` garante que o perfil pertence à conta. Um recurso de outra conta responde como inexistente (404), sem revelar que existe.
 4. **Serviços** (`src/modules/*/service.ts`) concentram as regras de negócio, as transações, a criptografia de campos, a auditoria e as notificações.
 5. **Prisma** (`src/lib/db.ts`) faz o acesso ao PostgreSQL com o adaptador `pg`.
-6. **Armazenamento** (`src/modules/documents/storage.ts`) é uma interface com `put`, `get` e `delete`. Cada arquivo é criptografado antes de ser gravado, e a gravação é atômica (arquivo temporário seguido de renomeação). Hoje existe o driver de disco local; um driver compatível com S3 é o próximo passo para hospedagem serverless.
+6. **Armazenamento** (`src/modules/documents/storage.ts`) é uma interface com `put`, `get`, `delete` e a recifragem usada na rotação de chaves. Cada arquivo é criptografado antes de ser gravado. Há dois drivers, escolhidos por `STORAGE_DRIVER`:
+   - `local`, o padrão em servidor próprio: disco, com gravação atômica (arquivo temporário seguido de renomeação);
+   - `database`, o padrão na Vercel, que não tem disco permanente: tabela `StoredFile` no PostgreSQL, gravada com um único `upsert` ([ADR 0008](adr/0008-arquivos-no-banco-na-hospedagem-gratuita.md)).
+
+   Um driver compatível com S3 (Cloudflare R2, MinIO) pode entrar depois sem mudar os módulos.
 
 ## Estrutura de pastas
 

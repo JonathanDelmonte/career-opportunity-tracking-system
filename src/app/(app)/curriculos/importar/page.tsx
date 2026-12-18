@@ -6,6 +6,7 @@ import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access"
 import { EmptyState, Notice, PageHeader } from "@/components/ui/layout";
 import { ButtonLink } from "@/components/ui/button";
 import { ImportWizard } from "@/components/resumes/import-wizard";
+import { maxUploadBytes, megabytesLabel } from "@/modules/documents/limits";
 
 export const metadata: Metadata = { title: "Importar currículo" };
 
@@ -48,7 +49,11 @@ export default async function ImportResumePage({ searchParams }: { searchParams:
             Layouts em várias colunas ou com tabelas podem sair fora de ordem, e PDFs digitalizados (imagem) não são lidos porque não há OCR.
             A extração assistida por IA entra na fase 3, apenas com um provedor que você configurar.
           </Notice>
-          <ImportWizard profiles={profiles.map((p) => ({ id: p.id, label: p.label }))} defaultProfileId={defaultId} />
+          <ImportWizard
+            profiles={profiles.map((p) => ({ id: p.id, label: p.label }))}
+            defaultProfileId={defaultId}
+            limit={{ bytes: maxUploadBytes(), label: megabytesLabel(maxUploadBytes()) }}
+          />
         </div>
       )}
     </>

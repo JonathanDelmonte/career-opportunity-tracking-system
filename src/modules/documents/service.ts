@@ -6,11 +6,10 @@ import type { DocumentKind } from "@/generated/prisma/client";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { assertProfileOwner, NotFoundError } from "@/modules/profiles/access";
 import { FILE_KIND_INFO, sanitizeFileName, sniffFile, type FileKind } from "./sniff";
+import { maxUploadBytes, megabytesLabel, storageQuotaBytes } from "./limits";
 import { newStorageKey, storage } from "./storage";
 
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_DOCUMENTS_PER_PROFILE = 200;
-export const MAX_BYTES_PER_USER = 500 * 1024 * 1024;
 
 export const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
   RESUME_IMPORT: "Currículo importado",
@@ -47,7 +46,8 @@ export async function storeDocument(params: {
   const { userId, profileId, kind, data, meta } = params;
   await assertProfileOwner(userId, profileId);
   if (data.length === 0) throw new DocumentRuleError("O arquivo está vazio.");
-  if (data.length > MAX_FILE_BYTES) throw new DocumentRuleError("O arquivo excede o limite de 10 MB.");
+  const maxBytes = maxUploadBytes();
+  if (data.length > maxBytes) throw new DocumentRuleError(`O arquivo excede o limite de ${megabytesLabel(maxBytes)}.`);
   const type = sniffFile(data);
   if (!type || !ALLOWED_BY_KIND[kind].includes(type)) {
     const allowed = ALLOWED_BY_KIND[kind].map((k) => FILE_KIND_INFO[k].label).join(", ");
@@ -58,7 +58,9 @@ export async function storeDocument(params: {
     prisma.document.aggregate({ where: { profile: { userId } }, _sum: { sizeBytes: true } }),
   ]);
   if (count >= MAX_DOCUMENTS_PER_PROFILE) throw new DocumentRuleError(`Limite de ${MAX_DOCUMENTS_PER_PROFILE} documentos por perfil atingido.`);
-  if ((used._sum.sizeBytes ?? 0) + data.length > MAX_BYTES_PER_USER) throw new DocumentRuleError("Espaço de armazenamento da conta esgotado (500 MB).");
+  const quota = storageQuotaBytes();
+  if ((used._sum.sizeBytes ?? 0) + data.length > quota)
+    throw new DocumentRuleError(`Espaço de armazenamento da conta esgotado (${megabytesLabel(quota)}).`);
 
   const info = FILE_KIND_INFO[type];
   const base = sanitizeFileName(params.fileName.replace(/\.[a-z0-9]{1,5}$/i, ""), "documento");

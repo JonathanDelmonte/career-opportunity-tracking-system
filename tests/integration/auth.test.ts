@@ -63,9 +63,9 @@ describe("criação de contas pela linha de comando", () => {
 
 describe("cadastro público", () => {
   it("fica aberto só para a primeira conta quando ALLOW_REGISTRATION está desligado", async () => {
-    expect(await registrationOpen()).toEqual({ open: true, firstUser: true });
+    expect(await registrationOpen()).toEqual({ open: true, firstUser: true, inviteRequired: false });
     await makeUser("ana@example.com");
-    expect(await registrationOpen()).toEqual({ open: false, firstUser: false });
+    expect(await registrationOpen()).toEqual({ open: false, firstUser: false, inviteRequired: false });
 
     const r = await registerUser(
       { name: "Bruno Teste", email: "bruno@example.com", password: PASSWORD, acceptPrivacy: true },

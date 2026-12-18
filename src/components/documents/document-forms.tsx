@@ -6,17 +6,21 @@ import { deleteDocumentAction, uploadDocumentAction } from "@/modules/documents/
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { ConfirmSubmit, FormMessage, SubmitButton, errorsFor } from "@/components/ui/form-controls";
 import { Notice } from "@/components/ui/layout";
+import { useFileSizeLimit, type UploadLimit } from "@/components/ui/file-limit";
 
 export function UploadDocumentForm({
   profiles,
   defaultProfileId,
   kinds,
+  limit,
 }: {
   profiles: { id: string; label: string }[];
   defaultProfileId: string;
   kinds: { value: string; label: string; formats: string }[];
+  limit: UploadLimit;
 }) {
   const [state, action] = useActionState(uploadDocumentAction, undefined);
+  const size = useFileSizeLimit(limit);
   const [kind, setKind] = useState("CERTIFICATE");
   const current = kinds.find((k) => k.value === kind);
   return (
@@ -45,12 +49,18 @@ export function UploadDocumentForm({
           automaticamente.
         </Notice>
       ) : null}
-      <Field label="Arquivo" htmlFor="doc-file" error={errorsFor(state, "file")} hint="Até 10 MB. O tipo é verificado pelo conteúdo do arquivo.">
+      <Field
+        label="Arquivo"
+        htmlFor="doc-file"
+        error={size.error ? [size.error] : errorsFor(state, "file")}
+        hint={`Até ${limit.label}. O tipo é verificado pelo conteúdo do arquivo.`}
+      >
         <Input
           id="doc-file"
           name="file"
           type="file"
           required
+          onChange={size.onChange}
           accept=".pdf,.docx,.png,.jpg,.jpeg"
           className="h-auto py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-white/[0.08] file:px-2.5 file:py-1 file:text-[13px] file:text-fg"
         />
@@ -59,7 +69,7 @@ export function UploadDocumentForm({
         <Textarea id="doc-notes" name="notes" rows={2} maxLength={500} />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pendingLabel="Enviando…">
+        <SubmitButton pendingLabel="Enviando…" disabled={Boolean(size.error)}>
           <Upload aria-hidden /> Guardar documento
         </SubmitButton>
         <FormMessage state={state} />

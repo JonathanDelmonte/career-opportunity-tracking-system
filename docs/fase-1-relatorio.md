@@ -5,7 +5,7 @@ Dezembro de 2026.
 ## O que foi desenvolvido
 
 **Contas e acesso**
-- Cadastro, em que a primeira conta vira administradora e o cadastro fica fechado em seguida.
+- Cadastro, em que a primeira conta vira administradora. Depois dela, o cadastro fica fechado ou passa a exigir código de convite.
 - Login com Argon2id, limite de tentativas e bloqueio temporário.
 - Verificação em duas etapas (TOTP) com códigos de recuperação.
 - Sessões no banco, que a pessoa pode ver e encerrar.
@@ -94,18 +94,37 @@ Correções feitas durante a verificação:
 
 ## Quais limitações permanecem
 
-- **Armazenamento só em disco local.** A hospedagem serverless precisa do driver compatível com S3 ou R2, que ainda não existe.
+- **Arquivos no banco na Vercel:** até 4 MB por arquivo e 100 MB por conta. Volumes maiores vão precisar do driver compatível com S3 ou R2, que ainda não existe.
 - **Sem envio de e-mail.** A redefinição de senha é feita pelo administrador com `npm run user:reset`.
-- **Sem implantação.** A aplicação ainda não está hospedada. Falta escolher o cenário (ver [07 — Custos](07-custos.md)).
+- **Implantação pendente do lado do dono.** O código está pronto para a Vercel com banco Neon, sem custo (ver [10 — Implantação gratuita](10-implantacao-gratuita.md)). Criar as contas nesses serviços e conectar o repositório depende de quem é dono do projeto. O plano gratuito da Vercel é só para uso pessoal.
+- **Sem backup automático na hospedagem gratuita.** O `pg_dump` periódico e a exportação de dados de cada pessoa são manuais.
 - **O teste de ponta a ponta não está versionado:** foi executado por um script fora do repositório. Ele vai virar uma suíte Playwright no repositório.
 - **A importação de currículo é heurística.** Ela funciona bem com currículos de texto, mas a revisão antes de aplicar é obrigatória. PDFs escaneados como imagem não são lidos, porque não há OCR.
 - **As fases 2 a 7 não começaram:** operações, conectores, IA, candidaturas, eventos, inteligência de mercado e integrações externas.
 
 ## Quais são os próximos passos
 
-1. Escolher a hospedagem: gratuita e pessoal (Vercel, Neon e R2), comercial ou VPS própria.
-2. Implementar o driver S3/R2 ou o Docker, conforme a escolha, e implantar com backups.
-3. Criar as contas na instalação definitiva e preencher os perfis.
+1. Publicar na Vercel com Neon seguindo o [passo a passo](10-implantacao-gratuita.md).
+2. Criar as contas com o código de convite e preencher os perfis.
+3. Automatizar o backup do banco de produção.
 4. Versionar a suíte de ponta a ponta (Playwright).
 5. Importar um perfil a partir de um arquivo `farol-export/1`.
 6. Iniciar a Fase 2: operações, primeiros conectores (Adzuna, Jooble, Remotive, Arbeitnow, Himalayas e quadros de ATS), normalização, deduplicação, fila e histórico.
+
+## Atualização: hospedagem gratuita
+
+Feita depois do fechamento da fase, em dezembro de 2026, para publicar o Farol na Vercel com banco Neon, sem custo.
+
+**O que foi desenvolvido**
+- Driver de armazenamento `database`: os arquivos ficam na tabela `StoredFile`, criptografados como no disco ([ADR 0008](adr/0008-arquivos-no-banco-na-hospedagem-gratuita.md)). Na Vercel, ele é o padrão.
+- Limites ajustados à Vercel: 4 MB por arquivo e 100 MB por conta. O formulário confere o tamanho antes do envio.
+- Build próprio para a Vercel (`npm run vercel-build`): confere as variáveis obrigatórias, aplica as migrações só em produção, pela conexão direta da Neon, e executa o build do Next.js.
+- Código de convite (`INVITE_CODE`) no cadastro, com limite de tentativas erradas. Em produção, a primeira conta não pode mais ser criada sem o código, porque o endereço é público.
+- Passo a passo em [10 — Implantação gratuita](10-implantacao-gratuita.md).
+
+**Verificação**
+- `npm run typecheck` e `npm run lint` sem erros.
+- 106 testes aprovados: 69 unitários (9 arquivos) e 37 de integração (8 arquivos). Os novos cobrem o driver `database` (criptografia, adulteração, exclusão de documento, perfil e conta, rotação de chave), os limites, o código de convite e as variáveis de ambiente.
+- Simulação da Vercel neste ambiente: build com `VERCEL=1` num banco descartável, HTTPS na frente, limite de 4,5 MB por requisição e uma pasta de armazenamento impossível de criar. Foram 27 de 27 verificações aprovadas, sem erros no navegador: cadastro com convite, conta administradora, cookie seguro, perfil, PDF com as fontes, DOCX, arquivo de 4,6 MB barrado antes do envio, documento de 3,9 MB guardado criptografado no banco e baixado sem alteração, segunda conta com o convite, acesso cruzado (404), exclusões e histórico.
+- O deploy real na Vercel ainda não foi feito: depende das contas do dono do projeto.
+

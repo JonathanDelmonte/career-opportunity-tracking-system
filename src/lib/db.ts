@@ -1,11 +1,19 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { env } from "./env";
+import { logger } from "./logger";
 
 const globalForPrisma = globalThis as unknown as { __farolPrisma?: PrismaClient };
 
 function createClient() {
-  const adapter = new PrismaPg({ connectionString: env().DATABASE_URL });
+  const adapter = new PrismaPg(
+    { connectionString: env().DATABASE_URL },
+    {
+      // Bancos serverless (Neon) encerram conexões ociosas ao suspender; o pool descarta a
+      // conexão e abre outra na próxima consulta. Registrar ajuda a diagnosticar.
+      onPoolError: (err) => logger.warn({ err: err.message }, "conexão ociosa com o banco foi encerrada"),
+    },
+  );
   return new PrismaClient({ adapter });
 }
 

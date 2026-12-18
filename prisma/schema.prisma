@@ -616,3 +616,13 @@ model Document {
 
   @@index([profileId])
 }
+
+/// Arquivos guardados no próprio banco (driver de armazenamento "database"), para hospedagem sem
+/// disco permanente, como a Vercel. O conteúdo chega aqui já criptografado (AES-256-GCM).
+model StoredFile {
+  key       String   @id
+  data      Bytes
+  sizeBytes Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

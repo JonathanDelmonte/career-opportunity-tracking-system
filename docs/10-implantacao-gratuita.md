@@ -1,0 +1,132 @@
+# 10 — Implantação gratuita (Vercel + Neon)
+
+Este guia publica o Farol sem custo, para uso pessoal: a aplicação fica na **Vercel** (plano Hobby) e o banco na **Neon** (plano Free), contratada pela própria Vercel. Os arquivos (documentos e currículos importados) ficam no próprio banco, criptografados. Não é preciso outro serviço.
+
+O plano Hobby da Vercel é **só para uso pessoal e não comercial**. Para vender o Farol, veja os cenários B e C em [07 — Custos](07-custos.md).
+
+## O que o projeto já faz sozinho
+
+- **Build:** o `vercel.json` manda usar `npm run vercel-build` ([scripts/vercel-build.mjs](../scripts/vercel-build.mjs)). Esse script confere `DATABASE_URL`, `MASTER_KEY` e `INVITE_CODE` e interrompe o build com uma mensagem clara se faltar algo. Em produção, ele aplica as migrações (`prisma migrate deploy`) antes do `next build`.
+- **Conexões:** a aplicação usa `DATABASE_URL`, que passa pelo pooler da Neon. As migrações usam `DATABASE_URL_UNPOOLED`, a conexão direta, como o Prisma exige.
+- **Região:** as funções rodam em São Paulo (`gru1`), perto do banco se ele também estiver em São Paulo.
+- **Arquivos:** sem disco permanente, os arquivos vão para a tabela `StoredFile`. Cada arquivo é criptografado com AES-256-GCM antes de sair da aplicação, como no disco.
+- **Limites:** até 4 MB por arquivo, porque a Vercel limita cada requisição e cada resposta a 4,5 MB. Até 100 MB de arquivos por conta, porque o plano gratuito da Neon tem 1 GB por projeto para tudo. A tela avisa antes do envio se o arquivo for grande demais.
+- **HTTPS:** cookies seguros (`__Host-`), HSTS e `upgrade-insecure-requests` ficam ativos.
+- **Primeira conta protegida:** o endereço da Vercel é público. Por isso, em produção, a primeira conta só pode ser criada com o código de convite (`INVITE_CODE`).
+
+## Passo a passo
+
+Tempo estimado: 15 minutos.
+
+### 1. Conta na Vercel
+
+Entre em [vercel.com](https://vercel.com), clique em **Sign Up**, escolha o plano **Hobby** e entre com o GitHub.
+
+### 2. Importar o repositório
+
+1. No painel, clique em **Add New → Project**.
+2. Autorize o acesso ao repositório do Farol e clique em **Import**.
+3. A Vercel reconhece o Next.js. Não altere os comandos de build: eles vêm do `vercel.json`.
+4. Abra **Environment Variables** e cadastre as duas variáveis abaixo, antes de clicar em **Deploy**:
+
+| Nome | Valor |
+| --- | --- |
+| `MASTER_KEY` | Chave de 32 bytes em base64, gerada por você (veja [como gerar](#como-gerar-a-master_key)) |
+| `INVITE_CODE` | Um código de convite com 12 caracteres ou mais, que só você e as pessoas convidadas vão saber. Exemplo do formato: `farol-convite-2026-xyz` |
+
+5. Clique em **Deploy**. **Este primeiro build vai falhar** com a mensagem "DATABASE_URL não está definido", porque o banco ainda não existe. Isso é esperado. Siga para o passo 3.
+
+### 3. Criar e conectar o banco Neon
+
+1. No projeto, abra a aba **Storage** e clique em **Create Database**. Escolha **Neon** e clique em **Continue**. Se a Neon não aparecer ali, use **Marketplace → Neon → Install**.
+2. Escolha o plano **Free**.
+3. Região: **São Paulo** (`aws-sa-east-1`), se estiver na lista. Se não estiver, escolha a mais próxima e veja [Trocar a região](#trocar-a-região).
+4. Se houver um campo de prefixo para as variáveis, deixe **em branco**. A aplicação espera os nomes `DATABASE_URL` e `DATABASE_URL_UNPOOLED`.
+5. Conecte o banco ao projeto do Farol, pelo menos no ambiente **Production**. A opção de criar um ramo de banco para cada prévia é opcional e vem desmarcada; pode deixar assim.
+
+A integração cria as variáveis `DATABASE_URL` (com pooler), `DATABASE_URL_UNPOOLED` (direta) e outras que o Farol não usa.
+
+### 4. Publicar de novo
+
+Variáveis novas só valem a partir do próximo deploy. Abra **Deployments**, clique nos três pontos do último deploy e escolha **Redeploy**.
+
+No registro do build devem aparecer "Aplicando migrações do banco" e "All migrations have been successfully applied", e depois o build do Next.js.
+
+### 5. Primeiro acesso
+
+1. Abra o endereço do projeto (algo como `https://nome-do-projeto.vercel.app`).
+2. Em **Entrar**, clique em **Criar conta**.
+3. Preencha o código de convite, nome, e-mail e uma senha **nova**, e aceite a política de privacidade.
+4. Essa primeira conta vira a administradora. Em seguida, crie o seu perfil.
+5. Recomendado: ative a verificação em duas etapas em **Configurações → Segurança**.
+
+### 6. Outras pessoas
+
+Quem tiver o mesmo código de convite cria uma conta comum em **Criar conta**. Outra opção é criar mais perfis dentro da sua própria conta.
+
+Para fechar o cadastro depois, apague `INVITE_CODE` em **Settings → Environment Variables** e faça **Redeploy**. Com o cadastro fechado, novas contas só podem ser criadas pela linha de comando (veja abaixo).
+
+## Como gerar a MASTER_KEY
+
+Use uma das opções. O resultado é um texto de 44 caracteres terminado em `=`.
+
+- Terminal (Linux, macOS ou Git Bash no Windows):
+
+  ```bash
+  openssl rand -base64 32
+  ```
+
+- Com Node.js instalado:
+
+  ```bash
+  node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+  ```
+
+- No navegador: abra o console das ferramentas de desenvolvedor (F12), cole o comando abaixo e tecle Enter. A chave é gerada no seu computador, sem ir para nenhum site.
+
+  ```js
+  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+  ```
+
+Guarde uma cópia num gerenciador de senhas. **Sem a chave, os dados criptografados não podem ser lidos**, nem com o banco intacto. Nunca coloque a chave no repositório e nunca a envie por chat ou e-mail.
+
+## Limites e cuidados
+
+- **Vercel Hobby:** uso pessoal e não comercial. Cada requisição e cada resposta tem até 4,5 MB, e cada função roda por até 300 segundos.
+- **Neon Free:** 1 GB por projeto (dados e arquivos), 100 horas de computação por mês e 5 GB de transferência por mês. O banco desliga após 5 minutos sem uso, então o primeiro acesso depois de uma pausa demora alguns segundos a mais.
+- **Prévias:** deploys de outros ramos (prévias) usam o mesmo banco da produção, a não ser que você ative os ramos de banco da Neon. Por isso o build só aplica migrações em produção. Evite testar exclusões numa prévia.
+- **Backups:** faça cópias periódicas com `pg_dump` usando a conexão direta (veja [09 — Operação](09-operacao.md#backups)). Cada pessoa também pode exportar os próprios dados em **Configurações → Privacidade e dados**.
+
+## Comandos da linha de comando com o banco da Neon
+
+Os comandos `user:create`, `user:reset` e `keys:rotate` rodam no seu computador, com o código do repositório:
+
+1. Copie `DATABASE_URL` e `MASTER_KEY` para um arquivo `.env` na pasta do projeto. A string de conexão também aparece no painel da Neon, em **Connect**. O `.env` nunca é versionado.
+2. Rode, por exemplo:
+
+   ```bash
+   npm run user:reset -- --email pessoa@exemplo.com --password
+   ```
+
+Apague o `.env` do computador quando terminar, se ele não for seu de uso diário.
+
+## Trocar a região
+
+Mantenha a aplicação e o banco na mesma região: cada página faz várias consultas, e a distância soma tempo a cada uma. Se o banco ficou fora de São Paulo, troque `"regions": ["gru1"]` no `vercel.json` pela região da Vercel mais próxima do banco. Por exemplo, `iad1` (Washington) para um banco em `aws-us-east-1`. Depois, faça um novo deploy.
+
+## Problemas comuns
+
+| Sintoma | Causa e solução |
+| --- | --- |
+| Build: "DATABASE_URL não está definido" | O banco ainda não foi conectado ao projeto. Siga o passo 3 e faça **Redeploy** |
+| Build: "MASTER_KEY ausente ou inválida" | Cadastre a chave (44 caracteres, base64) e faça **Redeploy** |
+| Build: "INVITE_CODE precisa ter pelo menos 12 caracteres" | Use um código mais longo e faça **Redeploy** |
+| Tela "Cadastro aguardando configuração" | Não há `INVITE_CODE`. Cadastre o código e faça **Redeploy** |
+| "Código de convite inválido" | Confira maiúsculas, minúsculas e espaços. Depois de 10 tentativas erradas do mesmo endereço, aguarde 15 minutos |
+| "O arquivo tem X MB; o limite é 4 MB" | Comprima o PDF ou envie uma versão menor |
+| Erro ao abrir páginas logo após o deploy | Veja **Logs** no projeto da Vercel. Uma `MASTER_KEY` trocada depois do primeiro uso impede a leitura dos dados antigos: volte a chave original |
+
+## Fontes
+
+- Neon: [integração gerenciada pela Vercel](https://neon.com/docs/guides/vercel-managed-integration), [planos](https://neon.com/docs/introduction/plans) e [regiões](https://neon.com/docs/introduction/regions)
+- Vercel: [limites das funções](https://vercel.com/docs/functions/limitations) e [preços](https://vercel.com/pricing)

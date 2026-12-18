@@ -62,12 +62,41 @@ export function LoginForm({ next }: { next: string }) {
   );
 }
 
-export function SignupForm() {
+export function SignupForm({ inviteRequired }: { inviteRequired: boolean }) {
   const [state, action] = useActionState(signupAction, undefined);
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
+      {inviteRequired ? (
+        <Field
+          label="Código de convite"
+          htmlFor="inviteCode"
+          error={errorsFor(state, "inviteCode")}
+          hint="Peça o código a quem administra esta instalação."
+        >
+          <Input
+            id="inviteCode"
+            name="inviteCode"
+            required
+            maxLength={200}
+            autoFocus
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            defaultValue={pickValue(state, "inviteCode", "")}
+          />
+        </Field>
+      ) : null}
       <Field label="Nome" htmlFor="name" error={errorsFor(state, "name")}>
-        <Input id="name" name="name" autoComplete="name" required maxLength={120} autoFocus defaultValue={pickValue(state, "name", "")} />
+        <Input
+          id="name"
+          name="name"
+          autoComplete="name"
+          required
+          maxLength={120}
+          autoFocus={!inviteRequired}
+          defaultValue={pickValue(state, "name", "")}
+        />
       </Field>
       <Field label="E-mail" htmlFor="email" error={errorsFor(state, "email")}>
         <Input id="email" name="email" type="email" autoComplete="email" required defaultValue={pickValue(state, "email", "")} />

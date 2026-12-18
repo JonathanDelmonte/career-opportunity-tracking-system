@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 
 export type AuditAction =
   | "auth.register"
+  | "auth.register.invite_failed"
   | "auth.login"
   | "auth.login.failed"
   | "auth.login.locked"
@@ -77,6 +78,7 @@ export async function audit(entry: AuditEntry): Promise<void> {
 
 export const ACTION_LABELS: Record<AuditAction, string> = {
   "auth.register": "Conta criada",
+  "auth.register.invite_failed": "Código de convite inválido no cadastro",
   "auth.login": "Login realizado",
   "auth.login.failed": "Tentativa de login falhou",
   "auth.login.locked": "Login bloqueado temporariamente",

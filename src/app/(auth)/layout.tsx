@@ -28,14 +28,14 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
         <p className="text-xs text-fg-subtle">Uso pessoal · LGPD · Exportação e exclusão de dados a qualquer momento</p>
       </div>
-      <div className="flex min-h-dvh items-center justify-center px-5 py-12">
+      <main className="flex min-h-dvh items-center justify-center px-5 py-12">
         <div className="w-full max-w-[380px] animate-rise">
           <div className="mb-8 lg:hidden">
             <Logo />
           </div>
           {children}
         </div>
-      </div>
+      </main>
     </div>
   );
 }

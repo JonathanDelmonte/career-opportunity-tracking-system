@@ -7,7 +7,8 @@ import { fail, str, success, type FormState } from "@/lib/forms";
 import { audit } from "@/modules/audit/audit";
 import { requestMeta } from "@/modules/audit/request-meta";
 import { requireUser } from "@/modules/auth/dal";
-import { DocumentRuleError, MAX_FILE_BYTES, storeDocument } from "@/modules/documents/service";
+import { maxUploadBytes, megabytesLabel } from "@/modules/documents/limits";
+import { DocumentRuleError, storeDocument } from "@/modules/documents/service";
 import { NotFoundError } from "@/modules/profiles/access";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { applyImport, importPayloadSchema, PERSONAL_IMPORT_FIELDS, type ApplyResult, type PersonalImportField } from "./apply";
@@ -40,7 +41,9 @@ export async function parseResumeImportAction(_prev: FormState<ImportReviewData>
   const keepOriginal = fd.get("keepOriginal") === "on";
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return fail("Selecione um arquivo PDF ou DOCX.", { file: ["Selecione um arquivo"] });
-  if (file.size > MAX_FILE_BYTES) return fail("O arquivo excede o limite de 10 MB.", { file: ["Máximo de 10 MB"] });
+  const maxBytes = maxUploadBytes();
+  if (file.size > maxBytes)
+    return fail(`O arquivo excede o limite de ${megabytesLabel(maxBytes)}.`, { file: [`Máximo de ${megabytesLabel(maxBytes)}`] });
 
   const recent = await prisma.auditLog.count({
     where: { userId: user.id, action: "resume.import.parse", createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },

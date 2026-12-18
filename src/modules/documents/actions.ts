@@ -6,7 +6,8 @@ import { requestMeta } from "@/modules/audit/request-meta";
 import { requireUser } from "@/modules/auth/dal";
 import { NotFoundError } from "@/modules/profiles/access";
 import type { DocumentKind } from "@/generated/prisma/client";
-import { DOCUMENT_KIND_LABELS, DocumentRuleError, MAX_FILE_BYTES, deleteDocument, storeDocument } from "./service";
+import { maxUploadBytes, megabytesLabel } from "./limits";
+import { DOCUMENT_KIND_LABELS, DocumentRuleError, deleteDocument, storeDocument } from "./service";
 
 export async function uploadDocumentAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
@@ -16,7 +17,9 @@ export async function uploadDocumentAction(_prev: FormState, fd: FormData): Prom
   const file = fd.get("file");
   if (!(kind in DOCUMENT_KIND_LABELS)) return fail("Selecione o tipo de documento.", { kind: ["Selecione o tipo"] });
   if (!(file instanceof File) || file.size === 0) return fail("Selecione um arquivo.", { file: ["Selecione um arquivo"] });
-  if (file.size > MAX_FILE_BYTES) return fail("O arquivo excede o limite de 10 MB.", { file: ["Máximo de 10 MB"] });
+  const maxBytes = maxUploadBytes();
+  if (file.size > maxBytes)
+    return fail(`O arquivo excede o limite de ${megabytesLabel(maxBytes)}.`, { file: [`Máximo de ${megabytesLabel(maxBytes)}`] });
   try {
     await storeDocument({
       userId: user.id,

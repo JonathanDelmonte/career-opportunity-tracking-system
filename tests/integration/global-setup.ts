@@ -12,7 +12,9 @@ export default function setup() {
   const prismaCli = require.resolve("prisma/build/index.js");
   try {
     execFileSync(process.execPath, [prismaCli, "migrate", "deploy"], {
-      env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL },
+      // As duas variáveis: a CLI prefere DATABASE_URL_UNPOOLED, e um valor vindo do ambiente ou do
+      // .env nunca pode desviar as migrações de teste para outro banco.
+      env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL, DATABASE_URL_UNPOOLED: TEST_DATABASE_URL },
       stdio: "pipe",
     });
   } catch (err) {

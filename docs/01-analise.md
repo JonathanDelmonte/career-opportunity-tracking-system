@@ -8,7 +8,7 @@ O Farol encontra, analisa e organiza oportunidades profissionais e educacionais 
 
 - **Agora:** uso pessoal, com poucas contas. Há perfis de adultos e de adolescentes, por isso as regras para menores fazem parte da base.
 - **Arquitetura multiusuário desde o início:** cada conta isola seus dados e pode ter vários perfis independentes. O perfil de um familiar pode ficar na conta do responsável (relação "familiar"), ou cada pessoa pode ter a própria conta.
-- **Produto:** o código já separa os dados por conta e tem papéis (administrador e usuário) e cadastro controlado (`ALLOW_REGISTRATION`). Para vender o produto ainda faltam cobrança, termos de uso, e-mail transacional e hospedagem comercial (ver [07 — Custos](07-custos.md)).
+- **Produto:** o código já separa os dados por conta e tem papéis (administrador e usuário) e cadastro controlado (código de convite `INVITE_CODE` ou `ALLOW_REGISTRATION`). Para vender o produto ainda faltam cobrança, termos de uso, e-mail transacional e hospedagem comercial (ver [07 — Custos](07-custos.md)).
 
 ## Requisitos por área
 
@@ -43,7 +43,7 @@ As páginas das fases futuras já existem na navegação. Elas informam claramen
 | Dependência | Para quê | Situação |
 | --- | --- | --- |
 | PostgreSQL 14+ | Todos os dados | Obrigatória. Local, Docker, Neon, Supabase ou outro |
-| Armazenamento de arquivos | Documentos e currículos importados, sempre criptografados | Disco local hoje; armazenamento compatível com S3 (ex.: Cloudflare R2) necessário em hospedagem serverless |
+| Armazenamento de arquivos | Documentos e currículos importados, sempre criptografados | Disco local em servidor próprio; o próprio banco na Vercel. Armazenamento compatível com S3 (ex.: Cloudflare R2) fica como opção para volumes maiores |
 | Provedores de IA | Fase 3 | Exigem chave de API própria. Assinaturas de chat não dão créditos de API |
 | Fontes de vagas e eventos | Fases 2 e 5 | Algumas são abertas; outras exigem chave gratuita ou paga (ver [06](06-fontes-e-integracoes.md)) |
 | E-mail transacional | Redefinição de senha por e-mail, alertas | Ainda não configurado; a redefinição é feita pelo administrador (`npm run user:reset`) |
@@ -58,12 +58,12 @@ Estas limitações vêm das próprias fontes, não do código. O Farol as trata 
 3. **Enviar uma candidatura por API exige credenciais da empresa contratante** nos ATS que publicam vagas abertamente (Greenhouse, Lever e similares). Por isso a Fase 4 será de **modo assistido**: o Farol prepara currículo, carta e respostas, abre o formulário oficial, e a pessoa confere e envia. Não haverá contorno de CAPTCHA nem envio em massa.
 4. **Eventos:** a busca pública do Eventbrite foi descontinuada; a API do Meetup exige assinatura Pro; a do Sympla atende só organizadores. Detalhes em [06](06-fontes-e-integracoes.md).
 5. **IA:** assinaturas como ChatGPT Plus, Claude Pro ou Gemini não incluem créditos de API. Os níveis gratuitos de API têm limites baixos. No caso do Gemini, os termos do nível gratuito permitem usar o conteúdo enviado para melhorar produtos, inclusive com revisão humana. Por isso o nível gratuito não é adequado para dados de currículo (ver [07 — Custos](07-custos.md)).
-6. **Hospedagem serverless** (ex.: Vercel) não tem disco persistente. Os arquivos precisam de armazenamento compatível com S3. Além disso, o plano gratuito da Vercel é só para uso pessoal e não comercial.
+6. **Hospedagem serverless** (ex.: Vercel) não tem disco persistente, e cada requisição tem no máximo 4,5 MB. Por isso, lá os arquivos ficam no próprio banco, com até 4 MB por arquivo e 100 MB por conta (ver [10 — Implantação gratuita](10-implantacao-gratuita.md)). Volumes maiores vão precisar de armazenamento compatível com S3. Além disso, o plano gratuito da Vercel é só para uso pessoal e não comercial.
 7. **Adolescentes:** o tratamento de dados de menores exige atenção ao melhor interesse (LGPD, art. 14) e às regras do ECA Digital (Lei 15.211/2025). O Farol registra a autorização do responsável por perfil e restringe as categorias de oportunidade conforme a idade (ver [05](05-elegibilidade.md)).
 
 ## Premissas adotadas
 
-- A primeira conta criada vira administradora da instalação. Depois dela, o cadastro fica fechado por padrão.
+- A primeira conta criada vira administradora da instalação. Depois dela, o cadastro fica fechado, a não ser que haja um código de convite. Num endereço público, a primeira conta também exige o código de convite.
 - A idade nunca é digitada: é calculada a partir da data de nascimento sempre que necessária.
 - O currículo principal é a fonte da verdade. Variações e versões personalizadas são cópias, e a IA nunca altera o principal.
 - Cidadania europeia dá direito de trabalhar na UE, no EEE e na Suíça. Ela não comprova domínio do idioma local, que é avaliado separadamente em cada vaga.

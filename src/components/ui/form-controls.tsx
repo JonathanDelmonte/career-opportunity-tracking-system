@@ -13,16 +13,17 @@ export function SubmitButton({
   variant = "primary",
   size = "md",
   className,
+  disabled,
   ...props
 }: ComponentProps<"button"> & { pendingLabel?: string; variant?: ButtonVariant; size?: ButtonSize }) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
-      disabled={pending || props.disabled}
-      aria-disabled={pending}
-      className={buttonClass(variant, size, className)}
       {...props}
+      disabled={pending || disabled}
+      aria-disabled={pending || disabled}
+      className={buttonClass(variant, size, className)}
     >
       {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
       {pending && pendingLabel ? pendingLabel : children}

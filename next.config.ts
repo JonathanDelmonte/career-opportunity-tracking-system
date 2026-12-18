@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Bibliotecas Node-only usadas em geração/leitura de documentos.
   serverExternalPackages: ["@react-pdf/renderer", "@node-rs/argon2", "mammoth", "unpdf", "pino"],
+  // Fontes lidas do disco na geração do PDF. O rastreamento já as encontra; isto garante que
+  // continuem no pacote da função (Vercel e saída standalone) se o código mudar.
+  outputFileTracingIncludes: {
+    "/api/v1/resumes/*/export": ["./assets/fonts/**/*"],
+  },
   experimental: {
     serverActions: {
       // Importação de currículos e documentos (validado também no servidor).

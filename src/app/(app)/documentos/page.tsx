@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Download, FileText, FolderLock } from "lucide-react";
 import { requireUser } from "@/modules/auth/dal";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
-import { ALLOWED_BY_KIND, DOCUMENT_KIND_LABELS, formatBytes, listDocuments, MAX_BYTES_PER_USER } from "@/modules/documents/service";
+import { ALLOWED_BY_KIND, DOCUMENT_KIND_LABELS, formatBytes, listDocuments } from "@/modules/documents/service";
+import { maxUploadBytes, megabytesLabel, storageQuotaBytes } from "@/modules/documents/limits";
 import { FILE_KIND_INFO } from "@/modules/documents/sniff";
 import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -59,7 +60,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                 </Link>
               ))}
               <span className="ml-auto text-xs text-fg-subtle num">
-                {formatBytes(used)} de {formatBytes(MAX_BYTES_PER_USER)} usados
+                {formatBytes(used)} de {megabytesLabel(storageQuotaBytes())} usados
               </span>
             </div>
             {docs.length === 0 ? (
@@ -102,6 +103,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                 profiles={profiles.map((p) => ({ id: p.id, label: p.label }))}
                 defaultProfileId={filter ?? activeId ?? profiles[0]!.id}
                 kinds={kinds}
+                limit={{ bytes: maxUploadBytes(), label: megabytesLabel(maxUploadBytes()) }}
               />
             </Panel>
           </div>

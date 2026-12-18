@@ -13,6 +13,7 @@ Esta pasta reúne a análise, as decisões e a operação da plataforma. Cada do
 | [07 — Custos](07-custos.md) | Hospedagem, armazenamento e IA, com cenários e estimativas |
 | [08 — Roteiro](08-roteiro.md) | Fases 1 a 7 com critérios de aceite |
 | [09 — Operação](09-operacao.md) | Variáveis de ambiente, comandos, backups, rotação de chaves, testes e implantação |
+| [10 — Implantação gratuita](10-implantacao-gratuita.md) | Passo a passo para publicar na Vercel com banco Neon, sem custo, para uso pessoal |
 | [Relatório da Fase 1](fase-1-relatorio.md) | O que foi entregue, como testar, limitações e próximos passos |
 | [Decisões de arquitetura (ADRs)](adr/README.md) | Registro das decisões e de suas consequências |
 

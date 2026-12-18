@@ -41,7 +41,8 @@ export function proxy(request: NextRequest) {
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
-  const https = (process.env.APP_URL ?? "").startsWith("https://");
+  // Na Vercel o acesso é sempre por HTTPS, mesmo sem APP_URL definido.
+  const https = (process.env.APP_URL ?? "").startsWith("https://") || Boolean(process.env.VERCEL);
   const csp = buildCsp(nonce, isDev, https);
 
   const requestHeaders = new Headers(request.headers);

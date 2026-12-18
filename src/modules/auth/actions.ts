@@ -24,11 +24,12 @@ export async function signupAction(_prev: FormState, fd: FormData): Promise<Form
   const meta = await requestMeta();
   const name = str(fd, "name");
   const email = str(fd, "email");
+  const inviteCode = str(fd, "inviteCode");
   const r = await registerUser(
-    { name, email, password: String(fd.get("password") ?? ""), acceptPrivacy: bool(fd, "acceptPrivacy") },
+    { name, email, inviteCode, password: String(fd.get("password") ?? ""), acceptPrivacy: bool(fd, "acceptPrivacy") },
     meta,
   );
-  if (!r.ok) return fail(r.error, r.fieldErrors, { name, email });
+  if (!r.ok) return fail(r.error, r.fieldErrors, { name, email, inviteCode });
   await setSessionCookie(r.token, r.expiresAt);
   redirect("/perfis/novo?boas-vindas=1");
 }

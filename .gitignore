@@ -5,7 +5,8 @@ coverage/
 storage/
 src/generated/
 .env
-.env.*.local
+.env*.local
+.vercel/
 *.log
 next-env.d.ts
 *.tsbuildinfo

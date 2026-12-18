@@ -11,3 +11,4 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0005](0005-sem-redis-na-fase-1.md) | Sem Redis na primeira versão | Aceita |
 | [0006](0006-conectores-somente-fontes-oficiais.md) | Conectores só com fontes oficiais ou abertas | Aceita |
 | [0007](0007-ia-multiprovedor-com-chaves-do-usuario.md) | IA com vários provedores e chaves de cada conta | Proposta (Fase 3) |
+| [0008](0008-arquivos-no-banco-na-hospedagem-gratuita.md) | Arquivos no próprio banco na hospedagem gratuita | Aceita |

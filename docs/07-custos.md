@@ -6,7 +6,7 @@ Preços verificados em dezembro de 2026, em dólar ou euro, sem impostos. Confir
 
 - Poucas contas e poucos perfis.
 - O banco deve ficar abaixo de 500 MB por anos: perfis, currículos, versões e auditoria são texto.
-- Os arquivos (certificados, históricos, currículos importados) somam algumas centenas de MB, com limite de 500 MB por conta.
+- Os arquivos (certificados, históricos, currículos importados) somam dezenas a algumas centenas de MB. O limite é de 500 MB por conta em servidor próprio e de 100 MB por conta quando os arquivos ficam no banco (cenário A).
 - A IA (Fase 3) faz algumas centenas de análises por mês e algumas dezenas de currículos e cartas.
 
 ## Hospedagem: três cenários
@@ -18,9 +18,10 @@ Preços verificados em dezembro de 2026, em dólar ou euro, sem impostos. Confir
 | Aplicação | Vercel Hobby | Só uso pessoal e **não comercial**. Se passar dos limites, o recurso fica pausado até o próximo ciclo de 30 dias |
 | Banco | Neon Free | 1 GB por projeto, 100 horas de computação (CU-hora) por projeto por mês, desligamento automático após 5 minutos sem uso (a primeira consulta depois disso é mais lenta) |
 | Banco (alternativa) | Supabase Free | 500 MB por projeto, 2 projetos ativos, **pausa após 1 semana sem uso** |
-| Arquivos | Cloudflare R2 | 10 GB-mês grátis e saída de dados sempre gratuita |
+| Arquivos | No próprio banco (Neon) | Entram no 1 GB do banco: até 4 MB por arquivo e 100 MB por conta |
+| Arquivos (opção futura) | Cloudflare R2 | 10 GB-mês grátis e saída de dados sempre gratuita, para quando os arquivos não couberem no banco |
 
-**Pendente no código:** um driver de armazenamento compatível com S3 (para o R2), porque a Vercel não tem disco persistente. As tarefas agendadas das operações (Fase 2) também vão depender do agendador da hospedagem.
+**Pronto no código:** o build, as migrações e o armazenamento de arquivos no banco para a Vercel. O passo a passo está em [10 — Implantação gratuita](10-implantacao-gratuita.md). **Pendente:** as tarefas agendadas das operações (Fase 2) vão depender do agendador da hospedagem; o driver para R2 só será necessário se os arquivos crescerem.
 
 ### B. Produto comercial: cerca de US$ 27 a 45 por mês, mais IA
 
@@ -46,9 +47,11 @@ Tudo numa máquina só: aplicação, PostgreSQL e arquivos em disco. O driver de
 | Custo mensal | US$ 0 | ~US$ 27–45 | ~€ 6 |
 | Uso comercial | Não | Sim | Sim |
 | Manutenção | Mínima | Mínima | Sistema, backups e atualizações |
-| Falta no código | Driver S3/R2 | Driver S3/R2 | Docker e implantação |
+| Falta no código | Nada para começar | Driver S3/R2 (recomendado) | Docker e implantação |
 
 **Recomendação para agora:** o cenário A, para uso pessoal, com Neon em vez de Supabase, porque o Supabase pausa o projeto após uma semana sem uso. O mesmo código migra para B ou C quando o Farol virar produto.
+
+**Transferência de dados:** o plano gratuito da Neon inclui 5 GB de transferência por mês. Com os arquivos no banco, cada download de documento conta nesse total, o que não pesa no uso pessoal.
 
 ## IA (Fase 3)
 
@@ -83,8 +86,8 @@ Existem níveis gratuitos (Gemini, Groq, OpenRouter, Mistral), com limites baixo
 ## Fontes
 
 - Supabase: [supabase.com/pricing](https://supabase.com/pricing)
-- Neon: [neon.com/pricing](https://neon.com/pricing) e [plano gratuito](https://neon.com/docs/introduction/free-plan)
-- Vercel: [vercel.com/pricing](https://vercel.com/pricing) e [uso justo](https://vercel.com/docs/limits/fair-use-guidelines)
+- Neon: [neon.com/pricing](https://neon.com/pricing), [planos](https://neon.com/docs/introduction/plans) e [plano gratuito](https://neon.com/docs/introduction/free-plan)
+- Vercel: [vercel.com/pricing](https://vercel.com/pricing), [uso justo](https://vercel.com/docs/limits/fair-use-guidelines) e [limites das funções](https://vercel.com/docs/functions/limitations)
 - Cloudflare R2: [preços](https://developers.cloudflare.com/r2/pricing/)
 - Hetzner: [reajuste de preços](https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/)
 - Anthropic: [preços da API](https://www.anthropic.com/pricing)

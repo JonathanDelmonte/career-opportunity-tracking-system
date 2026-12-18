@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import QRCode from "qrcode";
 import { prisma } from "@/lib/db";
@@ -8,7 +9,13 @@ import { notify } from "@/modules/notifications/service";
 import { fieldErrorsFrom, type FieldErrors } from "@/lib/forms";
 import { hashPassword, passwordProblem, verifyDummy, verifyPassword } from "./password";
 import { createSession, invalidateUserSessions } from "./session-store";
-import { LOCK_AFTER_CONSECUTIVE, LOCK_DURATION_MS, tooManyLoginFailures, tooManySecondFactorFailures } from "./rate-limit";
+import {
+  LOCK_AFTER_CONSECUTIVE,
+  LOCK_DURATION_MS,
+  tooManyInviteFailures,
+  tooManyLoginFailures,
+  tooManySecondFactorFailures,
+} from "./rate-limit";
 import { consumeRecoveryCode, generateRecoveryCodes, newTotpSecret, otpauthUri, totpSecretContext, verifyTotp } from "./totp";
 
 export { PRIVACY_POLICY_VERSION } from "./consent";
@@ -31,21 +38,58 @@ const registerSchema = z.object({
   acceptPrivacy: z.literal(true, { error: "É necessário aceitar a política de privacidade" }),
 });
 
-export async function registrationOpen(): Promise<{ open: boolean; firstUser: boolean }> {
+export type RegistrationState = { open: boolean; firstUser: boolean; inviteRequired: boolean };
+
+/**
+ * Quem pode criar conta pela página de cadastro:
+ *  - INVITE_CODE definido: quem tiver o código, inclusive a primeira conta (que vira administradora);
+ *  - ALLOW_REGISTRATION=true (sem INVITE_CODE): qualquer pessoa;
+ *  - nenhum dos dois: só a primeira conta, e só fora de produção. Em produção o endereço é público
+ *    e quem chegasse primeiro viraria administrador; ali a primeira conta exige INVITE_CODE ou a
+ *    linha de comando (npm run user:create).
+ */
+export async function registrationOpen(): Promise<RegistrationState> {
   const users = await prisma.user.count();
-  return { open: users === 0 || env().ALLOW_REGISTRATION, firstUser: users === 0 };
+  const { INVITE_CODE, ALLOW_REGISTRATION, NODE_ENV } = env();
+  const firstUser = users === 0;
+  if (INVITE_CODE) return { open: true, firstUser, inviteRequired: true };
+  return { open: ALLOW_REGISTRATION || (firstUser && NODE_ENV !== "production"), firstUser, inviteRequired: false };
+}
+
+const inviteSchema = z.object({ inviteCode: z.string().max(200).optional() });
+
+/** Compara em tempo constante (resumos SHA-256 têm sempre o mesmo tamanho). */
+function inviteCodeMatches(typed: string, expected: string): boolean {
+  const digest = (v: string) => createHash("sha256").update(v.normalize("NFC")).digest();
+  return timingSafeEqual(digest(typed), digest(expected));
+}
+
+/** Confere o código de convite antes de qualquer outra validação. Devolve o erro, ou null se o código confere. */
+async function inviteProblem(input: unknown, expected: string, meta: RequestMeta): Promise<AuthResult | null> {
+  if (await tooManyInviteFailures(meta.ipAddress))
+    return { ok: false, error: "Muitas tentativas com código de convite inválido. Aguarde 15 minutos e tente de novo." };
+  const typed = inviteSchema.safeParse(input).data?.inviteCode?.trim() ?? "";
+  if (!typed) return { ok: false, error: "Informe o código de convite.", fieldErrors: { inviteCode: ["Informe o código de convite."] } };
+  if (inviteCodeMatches(typed, expected)) return null;
+  await audit({ action: "auth.register.invite_failed", ...meta });
+  return { ok: false, error: "Código de convite inválido.", fieldErrors: { inviteCode: ["Código de convite inválido."] } };
 }
 
 export async function registerUser(input: unknown, meta: RequestMeta): Promise<AuthResult> {
+  const { open, firstUser, inviteRequired } = await registrationOpen();
+  if (!open) return { ok: false, error: "O cadastro de novas contas está fechado nesta instalação." };
+  const inviteCode = env().INVITE_CODE;
+  if (inviteRequired && inviteCode) {
+    const invalid = await inviteProblem(input, inviteCode, meta);
+    if (invalid) return invalid;
+  }
+
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Revise os campos destacados.", fieldErrors: fieldErrorsFrom(parsed.error) };
   const { name, email, password } = parsed.data;
 
   const problem = passwordProblem(password, { email, name });
   if (problem) return { ok: false, error: "Senha fraca.", fieldErrors: { password: [problem] } };
-
-  const { open, firstUser } = await registrationOpen();
-  if (!open) return { ok: false, error: "O cadastro de novas contas está fechado nesta instalação." };
 
   const exists = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (exists) return { ok: false, error: "Não foi possível criar a conta com este e-mail." };
@@ -61,7 +105,7 @@ export async function registerUser(input: unknown, meta: RequestMeta): Promise<A
     },
   });
 
-  await audit({ action: "auth.register", userId: user.id, ...meta, metadata: { firstUser } });
+  await audit({ action: "auth.register", userId: user.id, ...meta, metadata: { firstUser, invite: inviteRequired } });
   await notify({
     userId: user.id,
     type: "system",

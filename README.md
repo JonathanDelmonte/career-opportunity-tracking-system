@@ -14,6 +14,8 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 > - exportação e exclusão de dados (LGPD).
 >
 > Busca de oportunidades, IA, candidaturas e eventos chegam nas fases 2 a 7. Nada disso é simulado na interface. Veja o [relatório da Fase 1](docs/fase-1-relatorio.md).
+>
+> **Hospedagem gratuita:** o projeto está pronto para a Vercel com banco Neon, para uso pessoal. Veja o [passo a passo](docs/10-implantacao-gratuita.md).
 
 ## Stack
 
@@ -25,7 +27,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 
 ## Rodando localmente
 
-Requisitos: Node.js 22+ e um PostgreSQL 14+ (local, Docker, Neon, Supabase...).
+Requisitos: Node.js 22 e um PostgreSQL 14+ (local, Docker, Neon, Supabase...).
 
 ```bash
 npm install
@@ -40,7 +42,7 @@ npm run db:deploy
 npm run dev
 ```
 
-Abra http://localhost:3000. O primeiro cadastro vira a conta administradora. As outras contas são criadas com `npm run user:create`, a menos que `ALLOW_REGISTRATION=true`.
+Abra http://localhost:3000. O primeiro cadastro vira a conta administradora. As outras contas são criadas com `npm run user:create`, a menos que haja um código de convite (`INVITE_CODE`) ou `ALLOW_REGISTRATION=true`. Em produção, a primeira conta também exige o código de convite ou o `user:create`.
 
 ## Scripts
 
@@ -48,6 +50,7 @@ Abra http://localhost:3000. O primeiro cadastro vira a conta administradora. As 
 | --- | --- |
 | `npm run dev` | Servidor de desenvolvimento |
 | `npm run build` / `npm start` | Build e servidor de produção |
+| `npm run vercel-build` | Build usado pela Vercel: confere as variáveis, aplica as migrações em produção e executa o build |
 | `npm run typecheck` | Verificação de tipos |
 | `npm run lint` | ESLint |
 | `npm test` | Testes unitários |
@@ -84,6 +87,7 @@ A pasta [docs/](docs/README.md) reúne:
 - custos de operação;
 - roteiro;
 - operação (backups, rotação de chaves, implantação);
+- implantação gratuita na Vercel com Neon;
 - decisões de arquitetura (ADRs).
 
 ## Roteiro

@@ -25,18 +25,28 @@ import { buttonClass } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
 import { FormMessage, SubmitButton } from "@/components/ui/form-controls";
 import { Notice, Panel } from "@/components/ui/layout";
+import { useFileSizeLimit, type UploadLimit } from "@/components/ui/file-limit";
 
 // ───────────────────────── Envio ─────────────────────────
 
-export function ImportWizard({ profiles, defaultProfileId }: { profiles: { id: string; label: string }[]; defaultProfileId: string }) {
+export function ImportWizard({
+  profiles,
+  defaultProfileId,
+  limit,
+}: {
+  profiles: { id: string; label: string }[];
+  defaultProfileId: string;
+  limit: UploadLimit;
+}) {
   const [state, action] = useActionState(parseResumeImportAction, undefined);
+  const size = useFileSizeLimit(limit);
   const review = state?.ok ? state.data : undefined;
 
   return (
     <div className="flex flex-col gap-6">
       <Panel
         title="1. Arquivo"
-        description="PDF com texto selecionável ou DOCX, até 10 MB. A leitura é feita no servidor do Farol, sem envio a serviços externos."
+        description={`PDF com texto selecionável ou DOCX, até ${limit.label}. A leitura é feita no servidor do Farol, sem envio a serviços externos.`}
       >
         <form action={action} className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
@@ -49,12 +59,13 @@ export function ImportWizard({ profiles, defaultProfileId }: { profiles: { id: s
                 ))}
               </Select>
             </Field>
-            <Field label="Currículo" htmlFor="imp-file" error={!state?.ok ? state?.fieldErrors?.file : undefined}>
+            <Field label="Currículo" htmlFor="imp-file" error={size.error ? [size.error] : !state?.ok ? state?.fieldErrors?.file : undefined}>
               <Input
                 id="imp-file"
                 name="file"
                 type="file"
                 required
+                onChange={size.onChange}
                 accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 className="h-auto py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-white/[0.08] file:px-2.5 file:py-1 file:text-[13px] file:text-fg"
               />
@@ -67,7 +78,7 @@ export function ImportWizard({ profiles, defaultProfileId }: { profiles: { id: s
             help="Fica criptografado e pode ser excluído a qualquer momento."
           />
           <div className="flex flex-wrap items-center gap-3">
-            <SubmitButton pendingLabel="Lendo arquivo…">
+            <SubmitButton pendingLabel="Lendo arquivo…" disabled={Boolean(size.error)}>
               <Upload aria-hidden /> Ler currículo
             </SubmitButton>
             {!state?.ok ? <FormMessage state={state} /> : null}

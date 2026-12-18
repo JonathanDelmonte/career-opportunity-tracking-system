@@ -8,8 +8,9 @@ Contas, 2FA, sessões, auditoria, consentimento, perfis completos, regras de ele
 
 ## Itens de base antes da Fase 2
 
-- Driver de armazenamento compatível com S3 (Cloudflare R2), para hospedagem serverless.
-- Implantação no ambiente escolhido (ver [07 — Custos](07-custos.md)), com backups.
+- ✅ Implantação gratuita na Vercel com banco Neon e arquivos no próprio banco (ver [10 — Implantação gratuita](10-implantacao-gratuita.md)).
+- Backups automáticos do banco de produção.
+- Driver de armazenamento compatível com S3 (Cloudflare R2), para quando os arquivos não couberem mais no banco.
 - Testes de ponta a ponta (Playwright) versionados no repositório.
 - Importação do perfil a partir de um arquivo `farol-export/1`, para mudar de instalação sem redigitar.
 

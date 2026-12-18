@@ -13,7 +13,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const target = safeNext(next);
   const session = await getSession();
   if (session && !session.twoFactorPending) redirect(target);
-  const { open: canRegister } = await registrationOpen();
+  const { open, firstUser } = await registrationOpen();
+  // Sem nenhuma conta, o link leva às instruções de como liberar o primeiro cadastro.
+  const canRegister = open || firstUser;
   return (
     <>
       <h1 className="text-xl font-semibold tracking-tight">Entrar</h1>
