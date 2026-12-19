@@ -28,7 +28,11 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Bandeiras dos seletores de país: mudam raramente e aparecem em dezenas de itens por tela.
+      { source: "/flags/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] },
+    ];
   },
 };
 

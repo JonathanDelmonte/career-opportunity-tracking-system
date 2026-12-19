@@ -11,7 +11,7 @@ import { PageHeader, Panel, EmptyState } from "@/components/ui/layout";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { NewResumeForm, ResumeRowActions } from "@/components/resumes/resume-list-forms";
-import { ProfileAvatar } from "@/components/shell/profile-switcher";
+import { ProfileAvatar } from "@/components/profiles/profile-avatar";
 
 export const metadata: Metadata = { title: "Currículos" };
 

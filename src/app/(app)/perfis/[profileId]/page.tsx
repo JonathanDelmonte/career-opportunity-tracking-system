@@ -1,23 +1,121 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { CheckCircle2, Circle, ShieldAlert, FileText, ArrowRight } from "lucide-react";
-import { getProfile } from "@/modules/profiles/loader";
-import { profileCompleteness } from "@/modules/profiles/completeness";
-import { eligibilityFor, workRightsFor } from "@/modules/profiles/derived";
+import { ArrowRight, ChevronRight, FileText, PartyPopper, Plus, ShieldAlert } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { countryName, countryOptions } from "@/lib/countries";
+import { countryOptions } from "@/lib/countries";
 import { formatRelative } from "@/lib/dates";
-import { Panel, Notice } from "@/components/ui/layout";
-import { Meter } from "@/components/ui/meter";
-import { Badge } from "@/components/ui/badge";
-import { Select } from "@/components/ui/field";
-import { buttonClass } from "@/components/ui/button";
-import { EligibilityList } from "@/components/profiles/eligibility-panel";
-import { WorkRightsPanel } from "@/components/profiles/work-rights-panel";
+import { languageName } from "@/lib/languages";
+import { cn } from "@/lib/utils";
+import { getProfile } from "@/modules/profiles/loader";
+import { nextSteps, profileCompleteness, type CompletenessItem } from "@/modules/profiles/completeness";
+import { eligibilityFor, workRightsFor } from "@/modules/profiles/derived";
+import { sectionSummaries, type SectionSummary } from "@/modules/profiles/overview";
+import { Notice } from "@/components/ui/layout";
+import { ButtonLink } from "@/components/ui/button";
+import { ProgressRing } from "@/components/ui/progress-ring";
+import { CountrySwitch } from "@/components/profiles/country-switch";
+import { EligibilityPanel } from "@/components/profiles/eligibility-panel";
+import { SECTIONS, sectionHref } from "@/components/profiles/sections";
+import { WorkRightsList } from "@/components/profiles/work-rights-panel";
 
 export const metadata: Metadata = { title: "Perfil" };
 
-const EVAL_COUNTRIES = ["BR", "IT", "DE", "FR", "ES", "PT", "NL", "BE", "IE", "SE", "DK", "US", "GB", "CA"];
+/** Países com regras de idade e trabalho cadastradas. */
+const RULE_COUNTRIES = ["BR", "IT", "DE", "FR", "ES", "PT", "NL", "BE", "IE", "SE", "DK", "US", "GB", "CA"];
+
+const sectionOf = (slug: string) => SECTIONS.find((s) => s.slug === slug.split("#")[0]) ?? SECTIONS[0]!;
+
+function Card({ title, action, children, className }: { title: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cn("surface min-w-0 p-5 sm:p-6", className)}>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold tracking-tight text-fg">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const MoreLink = ({ href, children }: { href: string; children: ReactNode }) => (
+  <Link href={href} className="shrink-0 rounded text-[13px] text-fg-muted hover:text-fg">
+    {children}
+  </Link>
+);
+
+function Progress({ score, steps }: { score: number; steps: CompletenessItem[] }) {
+  return (
+    <section className="surface p-5 sm:p-6" aria-labelledby="h-progresso">
+      <div className="flex items-center gap-5">
+        <ProgressRing value={score} label="Perfil preenchido" />
+        <div className="min-w-0">
+          <h2 id="h-progresso" className="text-lg font-semibold leading-snug tracking-tight text-fg">
+            {steps.length ? "Deixe o perfil completo" : "Perfil completo"}
+          </h2>
+          <p className="mt-1 text-sm leading-snug text-fg-subtle">
+            {steps.length
+              ? `${steps.length === 1 ? "Falta 1 item" : `Faltam ${steps.length} itens`}${steps.length > 3 ? ". Comece por estes:" : "."}`
+              : "Está tudo preenchido. É só manter atualizado."}
+          </p>
+        </div>
+      </div>
+      {steps.length ? (
+        <ol className="mt-5 flex flex-col gap-2">
+          {steps.slice(0, 3).map((s) => {
+            const Icon = sectionOf(s.section).icon;
+            return (
+              <li key={s.key}>
+                <Link href={s.href} className="group flex items-center gap-3.5 rounded-xl bg-white/[0.03] p-3 transition-colors hover:bg-white/[0.06]">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
+                    <Icon className="size-[18px]" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-fg">{s.label}</span>
+                    <span className="mt-0.5 block text-[13px] leading-snug text-fg-subtle">{s.why}</span>
+                  </span>
+                  <ArrowRight className="size-4 shrink-0 text-fg-subtle transition-[color,transform] group-hover:translate-x-0.5 group-hover:text-accent" aria-hidden />
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+    </section>
+  );
+}
+
+function SectionTile({ profileId, summary }: { profileId: string; summary: SectionSummary }) {
+  const { label, icon: Icon } = sectionOf(summary.slug);
+  const filled = summary.detail !== "";
+  return (
+    <Link
+      href={sectionHref(profileId, summary.slug)}
+      className={cn(
+        "group flex h-full items-center gap-3.5 rounded-2xl border p-4 transition-colors",
+        filled ? "border-line bg-ink-900 hover:border-white/[0.16] hover:bg-ink-850" : "border-dashed border-white/[0.12] hover:border-accent/50 hover:bg-white/[0.02]",
+      )}
+    >
+      <span
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-xl [&_svg]:size-[18px]",
+          filled ? "bg-accent/10 text-accent" : "bg-white/[0.04] text-fg-subtle",
+        )}
+      >
+        <Icon aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-fg">{label}</span>
+        <span className={cn("mt-0.5 line-clamp-2 text-[13px] leading-snug", summary.incomplete ? "text-warning" : "text-fg-subtle")}>{filled ? summary.detail : "Adicionar"}</span>
+      </span>
+      {filled ? (
+        <ChevronRight className="size-4 shrink-0 text-fg-subtle transition-colors group-hover:text-fg" aria-hidden />
+      ) : (
+        <Plus className="size-4 shrink-0 text-fg-subtle transition-colors group-hover:text-accent" aria-hidden />
+      )}
+    </Link>
+  );
+}
 
 export default async function ProfileOverviewPage({
   params,
@@ -29,167 +127,119 @@ export default async function ProfileOverviewPage({
   const { profileId } = await params;
   const sp = await searchParams;
   const p = await getProfile(profileId);
-  const completeness = profileCompleteness(p);
-  const pending = completeness.items.filter((i) => !i.done);
+  const { score, items } = profileCompleteness(p);
   const residence = p.personal?.countryOfResidence ?? "BR";
-  const evalCountry = sp.pais && /^[A-Z]{2}$/.test(sp.pais) ? sp.pais : residence;
-  const elig = eligibilityFor(p, evalCountry);
+  const country = sp.pais && /^[A-Z]{2}$/.test(sp.pais) ? sp.pais : residence;
+  const { input, results, priorities } = eligibilityFor(p, country);
   const rights = workRightsFor(p);
   const resumes = await prisma.resume.findMany({
     where: { profileId: p.id },
     orderBy: [{ kind: "asc" }, { updatedAt: "desc" }],
     select: { id: true, title: true, kind: true, language: true, updatedAt: true },
   });
-  const skillCounts = {
-    PROVEN: p.skills.filter((s) => s.status === "PROVEN").length,
-    PRACTICED: p.skills.filter((s) => s.status === "PRACTICED").length,
-    LEARNING: p.skills.filter((s) => s.status === "LEARNING").length,
-  };
-  const countryChoices = countryOptions().filter((c) => EVAL_COUNTRIES.includes(c.value) || c.value === residence);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="@container flex flex-col gap-6">
       {sp.criado ? (
-        <Notice tone="success" icon={<CheckCircle2 />} title="Perfil criado">
-          Um currículo mestre foi criado automaticamente. Complete as seções abaixo — o currículo é montado a partir delas.
+        <Notice tone="success" icon={<PartyPopper />} title="Perfil criado">
+          O currículo já existe e se monta sozinho com o que você preencher aqui.
         </Notice>
       ) : null}
-
       {p.isMinor && !p.personal?.guardianConsentAt ? (
-        <Notice tone="warning" icon={<ShieldAlert />} title="Perfil de menor de idade">
-          Registre o responsável legal e a autorização dele: o tratamento deve atender ao melhor interesse do adolescente (LGPD art. 14), e
-          contratos de aprendizagem e estágio exigem a participação do responsável.{" "}
-          <Link href={`/perfis/${p.id}/dados#responsavel`} className="text-fg underline underline-offset-2">
+        <Notice tone="warning" icon={<ShieldAlert />} title="Falta a autorização do responsável">
+          Registre o responsável legal e a autorização dele. Os dados devem ser usados no melhor interesse do adolescente (LGPD, art. 14), e contratos de
+          estágio e aprendizagem precisam da participação do responsável.
+          <ButtonLink href={`/perfis/${p.id}/dados#responsavel`} size="sm" className="mt-3 flex w-fit">
             Registrar autorização
-          </Link>
+          </ButtonLink>
         </Notice>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Panel
-            title="Prontidão do perfil"
-            description="Quanto do perfil está preenchido para gerar currículos e, na fase 3, calcular compatibilidade."
-            actions={<span className="text-xl font-semibold tracking-tight text-fg num">{completeness.score}%</span>}
-          >
-            <Meter value={completeness.score} label="Prontidão do perfil" tone={completeness.score >= 80 ? "success" : "accent"} />
-            {pending.length ? (
-              <ul className="mt-4 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
-                {completeness.items.map((i) => (
-                  <li key={i.key}>
-                    <Link href={i.href} className="group flex items-center gap-2 text-[13px]">
-                      {i.done ? (
-                        <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden />
-                      ) : (
-                        <Circle className="size-4 shrink-0 text-fg-subtle" aria-hidden />
-                      )}
-                      <span className={i.done ? "text-fg-subtle" : "text-fg-muted group-hover:text-fg"}>{i.label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-[13px] text-fg-muted">Tudo preenchido. Mantenha as informações atualizadas.</p>
-            )}
-          </Panel>
+      <Progress score={score} steps={nextSteps(items)} />
 
-          <Panel
-            title="Elegibilidade por tipo de oportunidade"
-            description={
-              p.age === null
-                ? "Informe a data de nascimento para avaliar as regras por idade."
-                : `Regras legais para ${p.age} anos em ${countryName(evalCountry)}. A avaliação considera idade e matrícula escolar — nunca o texto das vagas.`
-            }
-            actions={
-              <form className="flex items-center gap-2" method="get">
-                <label htmlFor="pais" className="sr-only">
-                  País da oportunidade
-                </label>
-                <Select id="pais" name="pais" defaultValue={evalCountry} className="h-8 w-40 text-[13px]">
-                  {countryChoices.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </Select>
-                <button type="submit" className={buttonClass("secondary", "sm")}>
-                  Avaliar
-                </button>
-              </form>
-            }
-          >
-            {elig.input.enrolled === null ? (
-              <p className="mb-3 text-xs text-fg-subtle">
-                Matrícula escolar não informada — cadastre a formação atual para avaliar estágio e aprendizagem com precisão.
-              </p>
-            ) : null}
-            <EligibilityList results={elig.results} priorities={elig.priorities} />
-          </Panel>
-        </div>
+      <section aria-label="Seções do perfil">
+        <ul className="grid gap-3 @md:grid-cols-2">
+          {sectionSummaries(p, items).map((s) => (
+            <li key={s.slug} className="min-w-0">
+              <SectionTile profileId={p.id} summary={s} />
+            </li>
+          ))}
+        </ul>
+      </section>
 
-        <div className="flex min-w-0 flex-col gap-6">
-          <Panel title="Onde pode trabalhar" description="Derivado das nacionalidades e autorizações cadastradas.">
-            <WorkRightsPanel summary={rights} />
-          </Panel>
-
-          <Panel title="Conteúdo do perfil">
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
-              {[
-                ["Formações", p.educations.length, "formacao"],
-                ["Experiências", p.experiences.length, "experiencias"],
-                ["Projetos", p.projects.length, "projetos"],
-                ["Certificações", p.certifications.length, "certificacoes"],
-                ["Idiomas", p.languages.length, "idiomas"],
-                ["Instruções", p.instructions.length, "instrucoes"],
-              ].map(([label, n, slug]) => (
-                <div key={slug as string}>
-                  <dt className="text-fg-subtle">{label}</dt>
-                  <dd>
-                    <Link href={`/perfis/${p.id}/${slug}`} className="text-base font-semibold text-fg num hover:text-accent">
-                      {n}
-                    </Link>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <div className="mt-4 border-t border-line pt-4">
-              <p className="mb-2 text-[13px] text-fg-subtle">Competências</p>
-              <div className="flex flex-wrap gap-1.5">
-                <Badge tone="success">{skillCounts.PROVEN} comprovadas</Badge>
-                <Badge tone="blue">{skillCounts.PRACTICED} praticadas</Badge>
-                <Badge tone="warning">{skillCounts.LEARNING} em desenvolvimento</Badge>
-              </div>
-            </div>
-          </Panel>
-
-          <Panel
-            title="Currículos"
-            actions={
-              <Link href="/curriculos" className="text-xs text-fg-subtle hover:text-fg">
-                Todos
-              </Link>
-            }
-            bodyClassName="p-2"
-          >
-            <ul>
-              {resumes.map((r) => (
+      <div className="grid gap-6 @2xl:grid-cols-2">
+        <Card title="Onde dá para trabalhar" action={rights.rights.length ? <MoreLink href={`/perfis/${p.id}/nacionalidades`}>Ver detalhes</MoreLink> : null}>
+          {rights.rights.length ? (
+            <WorkRightsList summary={rights} />
+          ) : (
+            <p className="text-sm leading-relaxed text-fg-subtle">
+              <Link href={`/perfis/${p.id}/nacionalidades`} className="text-accent underline-offset-2 hover:underline">
+                Informe a nacionalidade
+              </Link>{" "}
+              para ver em quais países dá para trabalhar sem visto.
+            </p>
+          )}
+        </Card>
+        <Card title="Currículos">
+          {resumes.length ? (
+            <ul className="-mx-2 flex flex-col gap-1">
+              {resumes.slice(0, 4).map((r) => (
                 <li key={r.id}>
-                  <Link href={`/curriculos/${r.id}`} className="group flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-white/[0.03]">
-                    <FileText className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+                  <Link href={`/curriculos/${r.id}`} className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-white/[0.04]">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] text-fg-muted">
+                      <FileText className="size-4" aria-hidden />
+                    </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-fg">{r.title}</span>
-                      <span className="block text-[11px] text-fg-subtle">
-                        {r.kind === "MASTER" ? "Mestre" : "Variante"} · {r.language} · editado {formatRelative(r.updatedAt)}
+                      <span className="block truncate text-sm text-fg">{r.title}</span>
+                      <span className="block truncate text-[13px] text-fg-subtle">
+                        {r.kind === "MASTER" ? "Principal" : "Variação"} · {languageName(r.language)} · {formatRelative(r.updatedAt)}
                       </span>
                     </span>
-                    <ArrowRight className="size-3.5 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+                    <ChevronRight className="size-4 shrink-0 text-fg-subtle group-hover:text-fg" aria-hidden />
                   </Link>
                 </li>
               ))}
             </ul>
-          </Panel>
-        </div>
+          ) : (
+            <p className="text-sm text-fg-subtle">Nenhum currículo neste perfil.</p>
+          )}
+        </Card>
       </div>
+
+      <section className="surface p-5 sm:p-6" aria-labelledby="h-regras">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h2 id="h-regras" className="text-base font-semibold tracking-tight text-fg">
+              {p.age === null ? "O que a lei permite" : `O que a lei permite aos ${p.age} anos`}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-fg-subtle">Tipos de vaga, conforme a idade, os estudos e o país.</p>
+          </div>
+          {p.age === null ? null : (
+            <CountrySwitch key={country} value={country} options={countryOptions().filter((c) => RULE_COUNTRIES.includes(c.value) || c.value === residence || c.value === country)} />
+          )}
+        </div>
+        {p.age === null ? (
+          <p className="text-sm text-fg-subtle">
+            <Link href={`/perfis/${p.id}/dados`} className="text-accent underline-offset-2 hover:underline">
+              Informe a data de nascimento
+            </Link>{" "}
+            para ver as regras.
+          </p>
+        ) : (
+          <>
+            <EligibilityPanel results={results} priorities={priorities} />
+            {input.enrolled === null ? (
+              <p className="mt-5 text-[13px] text-fg-subtle">
+                Para estágio e aprendizagem a resposta depende dos estudos.{" "}
+                <Link href={`/perfis/${p.id}/formacao`} className="text-accent underline-offset-2 hover:underline">
+                  Adicione a formação
+                </Link>
+                .
+              </p>
+            ) : null}
+          </>
+        )}
+      </section>
     </div>
   );
 }

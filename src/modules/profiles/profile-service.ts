@@ -9,6 +9,7 @@ import { storage } from "@/modules/documents/storage";
 import { defaultResumeConfig } from "@/modules/resumes/config";
 import { assertProfileOwner } from "./access";
 import { piiContext } from "./aggregate";
+import { labelFromName } from "./naming";
 import { createProfileSchema, guardianSchema, personalSchema, preferencesSchema, profileSettingsSchema } from "./schemas";
 
 export const MAX_PROFILES_PER_USER = 10;
@@ -63,7 +64,7 @@ export async function updatePersonal(
   input: z.output<typeof personalSchema>,
   meta: RequestMeta,
 ) {
-  await assertProfileOwner(userId, profileId);
+  const profile = await assertProfileOwner(userId, profileId);
   const { contactEmail, phone, address, translations, ...plain } = input;
   const data = {
     ...plain,
@@ -71,11 +72,17 @@ export async function updatePersonal(
     phoneEnc: encryptOptional(phone, piiContext(profileId, "phone")),
     addressEnc: encryptOptional(address, piiContext(profileId, "address")),
   };
-  await prisma.personalInformation.upsert({
-    where: { profileId },
-    create: { profileId, ...data, translations: translations ?? Prisma.DbNull },
-    update: { ...data, translations: translations ?? Prisma.DbNull },
-  });
+  const previous = await prisma.personalInformation.findUnique({ where: { profileId }, select: { fullName: true } });
+  // Quem nunca deu um apelido ao perfil vê o nome corrigido também no menu.
+  const label = previous && profile.label === labelFromName(previous.fullName) ? labelFromName(input.fullName) : profile.label;
+  await prisma.$transaction([
+    prisma.personalInformation.upsert({
+      where: { profileId },
+      create: { profileId, ...data, translations: translations ?? Prisma.DbNull },
+      update: { ...data, translations: translations ?? Prisma.DbNull },
+    }),
+    prisma.profile.update({ where: { id: profileId }, data: { label } }),
+  ]);
   await audit({ action: "profile.update", userId, profileId, entityType: "personal", ...meta });
 }
 
@@ -152,6 +159,12 @@ export async function activateProfile(userId: string, profileId: string, meta: R
   await assertProfileOwner(userId, profileId);
   await prisma.user.update({ where: { id: userId }, data: { activeProfileId: profileId } });
   await audit({ action: "profile.activate", userId, profileId, entityType: "profile", entityId: profileId, ...meta });
+}
+
+/** Abrir um perfil já é passar a usá-lo. Diferente da troca pelo menu, não vira registro de atividade. */
+export async function followProfile(userId: string, profileId: string) {
+  await assertProfileOwner(userId, profileId);
+  await prisma.user.update({ where: { id: userId }, data: { activeProfileId: profileId } });
 }
 
 /** Exclusão definitiva: arquivos criptografados primeiro, depois o perfil (cascata no banco). */

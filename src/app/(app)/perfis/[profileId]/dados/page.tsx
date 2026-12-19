@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import { ShieldCheck, UserCheck } from "lucide-react";
+import { IdCard, ShieldCheck, UserCheck } from "lucide-react";
 import { getProfile } from "@/modules/profiles/loader";
 import { translationLangsFor } from "@/modules/profiles/derived";
 import { revokeGuardianAction } from "@/modules/profiles/actions";
 import { toDateInput, formatDateTime } from "@/lib/dates";
-import { Panel, Notice } from "@/components/ui/layout";
+import { Notice } from "@/components/ui/layout";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmSubmit } from "@/components/ui/form-controls";
 import { GuardianForm, PersonalForm } from "@/components/profiles/profile-forms";
+import { SectionHeader } from "@/components/profiles/section-header";
 
 export const metadata: Metadata = { title: "Dados pessoais" };
 
@@ -44,37 +45,43 @@ export default async function Page({ params }: { params: Promise<{ profileId: st
   const showGuardian = p.isMinor || Boolean(per?.guardianName);
 
   return (
-    <div className="flex flex-col gap-6">
-      <Panel>
-        <PersonalForm profileId={p.id} values={values} age={p.age} langs={translationLangsFor(p)} />
-      </Panel>
+    <>
+      <SectionHeader icon={<IdCard />} title="Dados pessoais" description="Quem é a pessoa, como falar com ela e como ela se apresenta." />
+      <PersonalForm profileId={p.id} values={values} langs={translationLangsFor(p)} />
 
       {showGuardian ? (
-        <Panel
-          id="responsavel"
-          title="Responsável legal"
-          description="Para menores de 18 anos. O tratamento de dados deve atender ao melhor interesse do adolescente (LGPD art. 14), e contratos de aprendizagem e estágio exigem a participação do responsável."
-          actions={per?.guardianConsentAt ? <Badge tone="success">Autorização registrada</Badge> : <Badge tone="warning">Pendente</Badge>}
-        >
-          {per?.guardianConsentAt ? (
-            <Notice tone="success" icon={<UserCheck />} className="mb-5">
-              <span className="text-fg">{per.guardianName}</span> autorizou em {formatDateTime(per.guardianConsentAt)}.
-              <form action={revokeGuardianAction} className="mt-2">
-                <input type="hidden" name="_profileId" value={p.id} />
-                <ConfirmSubmit confirmLabel="Confirmar revogação" variant="secondary">
-                  Revogar autorização
-                </ConfirmSubmit>
-              </form>
-            </Notice>
-          ) : null}
-          <GuardianForm profileId={p.id} values={{ guardianName: per?.guardianName, guardianContact: per?.guardianContact }} />
-        </Panel>
+        <section id="responsavel" aria-labelledby="h-responsavel" className="surface mt-8 scroll-mt-20 p-5 sm:p-6">
+          <div className="@container">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h3 id="h-responsavel" className="text-base font-semibold tracking-tight text-fg">
+                Responsável legal
+              </h3>
+              {per?.guardianConsentAt ? <Badge tone="success">Autorizado</Badge> : <Badge tone="warning">Falta autorizar</Badge>}
+            </div>
+            <p className="mb-5 mt-0.5 max-w-2xl text-[13px] leading-relaxed text-fg-subtle">
+              Para menores de 18 anos. Os dados devem ser usados no melhor interesse do adolescente (LGPD, art. 14), e contratos de estágio e aprendizagem
+              exigem a participação do responsável.
+            </p>
+            {per?.guardianConsentAt ? (
+              <Notice tone="success" icon={<UserCheck />} className="mb-5">
+                <span className="text-fg">{per.guardianName}</span> autorizou em {formatDateTime(per.guardianConsentAt)}.
+                <form action={revokeGuardianAction} className="mt-2">
+                  <input type="hidden" name="_profileId" value={p.id} />
+                  <ConfirmSubmit confirmLabel="Confirmar revogação" variant="secondary">
+                    Revogar autorização
+                  </ConfirmSubmit>
+                </form>
+              </Notice>
+            ) : null}
+            <GuardianForm profileId={p.id} values={{ guardianName: per?.guardianName, guardianContact: per?.guardianContact }} />
+          </div>
+        </section>
       ) : null}
 
-      <p className="flex items-center gap-2 text-xs text-fg-subtle">
-        <ShieldCheck className="size-3.5" aria-hidden /> Contato, endereço e dados do responsável são criptografados. Nada é compartilhado com
-        terceiros.
+      <p className="mt-5 flex items-start gap-2 text-[13px] leading-snug text-fg-subtle">
+        <ShieldCheck className="mt-px size-4 shrink-0 text-success" aria-hidden /> Contato, endereço e dados do responsável ficam criptografados. Nada é
+        compartilhado com terceiros.
       </p>
-    </div>
+    </>
   );
 }

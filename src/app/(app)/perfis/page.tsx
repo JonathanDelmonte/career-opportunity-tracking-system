@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus, UsersRound, ArrowUpRight } from "lucide-react";
+import { ChevronRight, Plus, UsersRound } from "lucide-react";
 import { requireUser } from "@/modules/auth/dal";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { listProfiles } from "@/modules/profiles/access";
 import { profileCompleteness } from "@/modules/profiles/completeness";
 import { RELATION_LABELS } from "@/modules/profiles/labels";
-import { countryName } from "@/lib/countries";
+import { profileNames } from "@/modules/profiles/naming";
 import { PageHeader, EmptyState, Notice } from "@/components/ui/layout";
 import { ButtonLink } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Meter } from "@/components/ui/meter";
-import { ProfileAvatar } from "@/components/shell/profile-switcher";
+import { OriginLine } from "@/components/profiles/origin-line";
+import { ProfileAvatar } from "@/components/profiles/profile-avatar";
 
 export const metadata: Metadata = { title: "Perfis" };
 
@@ -24,13 +24,14 @@ export default async function ProfilesPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader
-        eyebrow="Perfis"
         title="Perfis"
-        description="Perfis independentes para você e sua família. A idade é calculada automaticamente e define as regras de elegibilidade."
+        description="Um perfil por pessoa: o seu e os de quem você ajuda. Dados e currículos nunca se misturam."
         actions={
-          <ButtonLink href="/perfis/novo" variant="primary" size="sm">
-            <Plus aria-hidden /> Novo perfil
-          </ButtonLink>
+          profiles.length ? (
+            <ButtonLink href="/perfis/novo" variant="accent">
+              <Plus aria-hidden /> Novo perfil
+            </ButtonLink>
+          ) : null
         }
       />
       {sp.excluido ? (
@@ -43,10 +44,10 @@ export default async function ProfilesPage({ searchParams }: { searchParams: Pro
           <EmptyState
             icon={<UsersRound />}
             title="Nenhum perfil ainda"
-            description="Crie seu perfil para cadastrar formação, experiências e competências e gerar currículos."
+            description="Comece pelo nome. Formação, experiências e o resto você completa aos poucos."
             action={
-              <ButtonLink href="/perfis/novo" variant="primary" size="sm">
-                Criar perfil
+              <ButtonLink href="/perfis/novo" variant="accent">
+                <Plus aria-hidden /> Criar perfil
               </ButtonLink>
             }
           />
@@ -54,42 +55,31 @@ export default async function ProfilesPage({ searchParams }: { searchParams: Pro
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {profiles.map((p) => {
-            const c = profileCompleteness(p);
-            const location = [p.personal?.city, p.personal?.countryOfResidence ? countryName(p.personal.countryOfResidence) : null]
-              .filter(Boolean)
-              .join(", ");
+            const { score } = profileCompleteness(p);
+            const { name, nickname } = profileNames({ label: p.label, fullName: p.personal?.fullName });
+            const about = [
+              nickname,
+              p.relation === "SELF" ? null : RELATION_LABELS[p.relation],
+              p.age === null ? null : `${p.age} anos${p.isMinor ? " (menor de idade)" : ""}`,
+            ].filter(Boolean);
             return (
-              <li key={p.id}>
-                <Link
-                  href={`/perfis/${p.id}`}
-                  className="group surface flex h-full flex-col gap-4 p-5 transition-colors hover:border-line-strong hover:bg-ink-850"
-                >
-                  <div className="flex items-start gap-3">
-                    <ProfileAvatar name={p.personal?.fullName ?? p.label} accent={p.accentColor} />
+              <li key={p.id} className="min-w-0">
+                <Link href={`/perfis/${p.id}`} className="group surface flex h-full flex-col gap-5 p-5 transition-colors hover:border-white/[0.16] hover:bg-ink-850 sm:p-6">
+                  <div className="flex items-center gap-4">
+                    <ProfileAvatar name={name} accent={p.accentColor} size="lg" className="size-14 rounded-xl text-lg" />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h2 className="truncate text-sm font-semibold text-fg">{p.label}</h2>
-                        <ArrowUpRight className="size-3.5 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-                      </div>
-                      <p className="truncate text-[13px] text-fg-muted">{p.personal?.fullName}</p>
+                      <h2 className="break-words text-base font-semibold leading-snug tracking-tight text-fg">{name}</h2>
+                      {about.length ? <p className="mt-0.5 text-[13px] leading-snug text-fg-subtle">{about.join(" · ")}</p> : null}
+                      <OriginLine profile={p} className="mt-2 text-[13px] leading-snug text-fg-subtle" />
                     </div>
-                    <Badge>{RELATION_LABELS[p.relation]}</Badge>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {p.age !== null ? <Badge tone={p.isMinor ? "warning" : "neutral"}>{p.age} anos{p.isMinor ? " · menor" : ""}</Badge> : <Badge>Idade não informada</Badge>}
-                    {location ? <Badge>{location}</Badge> : null}
-                    {p.nationalities.map((n) => (
-                      <Badge key={n.id} tone="blue">
-                        {countryName(n.countryCode)}
-                      </Badge>
-                    ))}
+                    <ChevronRight className="size-5 shrink-0 text-fg-subtle transition-[color,transform] group-hover:translate-x-0.5 group-hover:text-fg" aria-hidden />
                   </div>
                   <div className="mt-auto">
-                    <div className="mb-1.5 flex items-center justify-between text-xs">
-                      <span className="text-fg-subtle">Prontidão do perfil</span>
-                      <span className="text-fg-muted num">{c.score}%</span>
+                    <div className="mb-2 flex items-center justify-between text-[13px]">
+                      <span className="text-fg-subtle">Perfil preenchido</span>
+                      <span className="num font-medium text-fg">{score}%</span>
                     </div>
-                    <Meter value={c.score} label={`Prontidão do perfil ${p.label}`} tone={c.score >= 80 ? "success" : "accent"} />
+                    <Meter value={score} label={`Perfil de ${name} preenchido`} tone={score === 100 ? "success" : "accent"} />
                   </div>
                 </Link>
               </li>

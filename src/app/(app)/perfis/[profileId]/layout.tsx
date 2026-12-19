@@ -1,52 +1,61 @@
 import type { ReactNode } from "react";
+import { FileText } from "lucide-react";
+import { prisma } from "@/lib/db";
 import { getProfile } from "@/modules/profiles/loader";
 import { RELATION_LABELS } from "@/modules/profiles/labels";
-import { countryName } from "@/lib/countries";
-import { Badge } from "@/components/ui/badge";
-import { ProfileNav } from "@/components/profiles/profile-nav";
-import { ProfileAvatar } from "@/components/shell/profile-switcher";
+import { profileNames } from "@/modules/profiles/naming";
+import { ButtonLink } from "@/components/ui/button";
+import { OriginLine } from "@/components/profiles/origin-line";
+import { NextSection, ProfileNav } from "@/components/profiles/profile-nav";
+import { ProfileAvatar } from "@/components/profiles/profile-avatar";
 
 export default async function ProfileLayout({ children, params }: { children: ReactNode; params: Promise<{ profileId: string }> }) {
   const { profileId } = await params;
   const p = await getProfile(profileId);
-  const name = p.personal?.fullName ?? p.label;
-  const location = [p.personal?.city, p.personal?.state, p.personal?.countryOfResidence ? countryName(p.personal.countryOfResidence) : null]
-    .filter(Boolean)
-    .join(", ");
+  const master = await prisma.resume.findFirst({ where: { profileId: p.id, kind: "MASTER" }, select: { id: true } });
+  const { name, nickname } = profileNames({ label: p.label, fullName: p.personal?.fullName });
+  const about = [
+    nickname,
+    p.relation === "SELF" ? null : RELATION_LABELS[p.relation],
+    p.age === null ? null : `${p.age} anos${p.isMinor ? " (menor de idade)" : ""}`,
+  ].filter(Boolean);
+
   return (
     <>
-      <header className="mb-5 flex flex-wrap items-center gap-4">
-        <ProfileAvatar name={name} accent={p.accentColor} />
+      <header className="mb-6 flex items-center gap-4 lg:mb-9">
+        <ProfileAvatar name={name} accent={p.accentColor} size="lg" className="max-sm:size-13 max-sm:rounded-xl max-sm:text-base" />
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium uppercase tracking-[0.08em] text-fg-subtle">{p.label}</p>
-          <h1 className="truncate text-[22px] font-semibold tracking-tight text-fg">{name}</h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <Badge>{RELATION_LABELS[p.relation]}</Badge>
-            {p.age !== null ? (
-              <Badge tone={p.isMinor ? "warning" : "neutral"}>
-                {p.age} anos{p.isMinor ? " · menor de idade" : ""}
-              </Badge>
-            ) : (
-              <Badge tone="warning">Data de nascimento não informada</Badge>
-            )}
-            {location ? <Badge>{location}</Badge> : null}
+          <h1 className="break-words text-xl font-semibold leading-tight tracking-tight text-fg sm:text-2xl">{name}</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm leading-snug text-fg-muted">
+            {about.length ? <p>{about.join(" · ")}</p> : null}
+            <OriginLine profile={p} />
           </div>
         </div>
+        {master ? (
+          <ButtonLink href={`/curriculos/${master.id}`} aria-label="Ver currículo" className="max-sm:size-10 max-sm:px-0">
+            <FileText aria-hidden /> <span className="max-sm:hidden">Ver currículo</span>
+          </ButtonLink>
+        ) : null}
       </header>
-      <ProfileNav
-        profileId={p.id}
-        counts={{
-          formacao: p.educations.length,
-          experiencias: p.experiences.length,
-          projetos: p.projects.length,
-          competencias: p.skills.length,
-          idiomas: p.languages.length,
-          certificacoes: p.certifications.length,
-          nacionalidades: p.nationalities.length,
-          instrucoes: p.instructions.length,
-        }}
-      />
-      {children}
+      <div className="lg:grid lg:grid-cols-[188px_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[208px_minmax(0,1fr)] xl:gap-12">
+        <ProfileNav
+          profileId={p.id}
+          counts={{
+            formacao: p.educations.length,
+            experiencias: p.experiences.length,
+            projetos: p.projects.length,
+            competencias: p.skills.length,
+            idiomas: p.languages.length,
+            certificacoes: p.certifications.length,
+            nacionalidades: p.nationalities.length,
+            instrucoes: p.instructions.length,
+          }}
+        />
+        <div className="min-w-0">
+          {children}
+          <NextSection profileId={p.id} />
+        </div>
+      </div>
     </>
   );
 }

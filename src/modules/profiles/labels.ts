@@ -7,7 +7,7 @@ export const EDUCATION_LEVEL_LABELS = {
   MEDIO: "Ensino médio",
   TECNICO: "Curso técnico",
   TECNOLOGO: "Tecnólogo",
-  GRADUACAO: "Graduação (bacharelado/licenciatura)",
+  GRADUACAO: "Graduação",
   POS_GRADUACAO: "Pós-graduação / especialização",
   MESTRADO: "Mestrado",
   DOUTORADO: "Doutorado",
@@ -56,9 +56,9 @@ export const SKILL_CATEGORY_LABELS = {
 export const SKILL_STATUS_LABELS = { PROVEN: "Comprovada", PRACTICED: "Praticada", LEARNING: "Em desenvolvimento" } as const;
 
 export const SKILL_STATUS_HELP = {
-  PROVEN: "Há evidência verificável: certificado, projeto publicado ou experiência profissional.",
-  PRACTICED: "Usada em projetos ou atividades reais, sem comprovação formal.",
-  LEARNING: "Ainda em estudo. Nunca é apresentada como domínio nos currículos.",
+  PROVEN: "Tenho como provar: certificado, projeto publicado ou experiência profissional.",
+  PRACTICED: "Já usei em projetos ou atividades reais, sem comprovação formal.",
+  LEARNING: "Ainda estou estudando. Nunca aparece como domínio nos currículos.",
 } as const;
 
 export const SKILL_LEVEL_LABELS = { BASIC: "Básico", INTERMEDIATE: "Intermediário", ADVANCED: "Avançado", EXPERT: "Especialista" } as const;
@@ -71,6 +71,17 @@ export const LANGUAGE_LEVEL_LABELS = {
   C1: "C1 — Avançado",
   C2: "C2 — Proficiente",
   NATIVE: "Nativo",
+} as const;
+
+/** O que a pessoa consegue fazer em cada nível do Quadro Europeu (CEFR), em linguagem comum. */
+export const LANGUAGE_LEVEL_HELP = {
+  A1: "Entende e usa frases bem simples do dia a dia.",
+  A2: "Conversa sobre assuntos conhecidos, com frases curtas.",
+  B1: "Se vira em viagens e fala de trabalho e interesses.",
+  B2: "Conversa com fluidez e participa de reuniões.",
+  C1: "Usa o idioma com facilidade no trabalho e nos estudos.",
+  C2: "Entende e escreve praticamente tudo, com precisão.",
+  NATIVE: "Língua materna ou domínio equivalente.",
 } as const;
 
 export const PROJECT_KIND_LABELS = {
@@ -102,8 +113,8 @@ export const WORK_AUTH_BASIS_LABELS = {
   TEMPORARY_RESIDENCE: "Residência temporária",
   WORK_VISA: "Visto de trabalho",
   STUDENT_VISA: "Visto de estudante",
-  WORKING_HOLIDAY: "Working holiday",
-  OTHER: "Outra",
+  WORKING_HOLIDAY: "Férias e trabalho (working holiday)",
+  OTHER: "Outra autorização",
 } as const;
 
 export const CONTRACT_TYPE_LABELS = {

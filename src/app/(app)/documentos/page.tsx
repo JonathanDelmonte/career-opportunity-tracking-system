@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/layout";
 import { DeleteDocumentButton, UploadDocumentForm } from "@/components/documents/document-forms";
-import { ProfileAvatar } from "@/components/shell/profile-switcher";
+import { ProfileAvatar } from "@/components/profiles/profile-avatar";
 
 export const metadata: Metadata = { title: "Documentos" };
 

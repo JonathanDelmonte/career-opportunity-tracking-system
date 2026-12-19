@@ -187,7 +187,8 @@ function evaluateBrazil(category: OpportunityCategory, input: EligibilityInput):
           legalBasis: [LEGAL.LEI_VOLUNTARIADO, LEGAL.ECA, LEGAL.CF_7_XXXIII],
           needsGuardian: true,
         });
-      return result(category, "ELIGIBLE", "Sem restrição legal por idade (termo de adesão exigido pela Lei 9.608/1998).", {
+      return result(category, "ELIGIBLE", "Sem restrição legal por idade.", {
+        conditions: ["O voluntariado exige um termo de adesão assinado (Lei 9.608/1998)."],
         legalBasis: [LEGAL.LEI_VOLUNTARIADO],
       });
     }

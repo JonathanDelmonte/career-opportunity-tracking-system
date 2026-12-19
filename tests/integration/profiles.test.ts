@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { assertProfileOwner, listProfiles, NotFoundError, resolveActiveProfileId } from "@/modules/profiles/access";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
-import { deleteProfile, updatePersonal } from "@/modules/profiles/profile-service";
+import { deleteProfile, followProfile, updatePersonal } from "@/modules/profiles/profile-service";
 import { getResumeForUser } from "@/modules/resumes/service";
 import { META, makeProfile, makeUser, personalInput, resetDatabase } from "./helpers";
 
@@ -28,6 +28,49 @@ describe("criação de perfil", () => {
     const agg = await loadProfileAggregate(userId, minor.id);
     expect(agg.age === 15 || agg.age === 16).toBe(true);
     expect(agg.isMinor).toBe(true);
+  });
+});
+
+describe("nome do perfil no menu", () => {
+  const labelOf = async (id: string) => (await prisma.profile.findUniqueOrThrow({ where: { id } })).label;
+
+  it("nasce com o nome da pessoa e acompanha a correção desse nome", async () => {
+    const userId = await makeUser("ana@example.com");
+    const profile = await makeProfile(userId, { label: "" });
+    expect(await labelOf(profile.id)).toBe("Ana Beatriz Teste");
+
+    await updatePersonal(userId, profile.id, personalInput({ fullName: "Ana Beatriz Souza" }), META);
+    expect(await labelOf(profile.id)).toBe("Ana Beatriz Souza");
+  });
+
+  it("um apelido escolhido pela pessoa não muda quando o nome é corrigido", async () => {
+    const userId = await makeUser("ana@example.com");
+    const profile = await makeProfile(userId, { label: "Trabalho" });
+    await updatePersonal(userId, profile.id, personalInput({ fullName: "Ana Beatriz Souza" }), META);
+    expect(await labelOf(profile.id)).toBe("Trabalho");
+  });
+});
+
+describe("perfil em uso", () => {
+  const activeOf = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id } })).activeProfileId;
+
+  it("passa a ser o perfil aberto, sem virar registro de atividade", async () => {
+    const userId = await makeUser("ana@example.com");
+    const first = await makeProfile(userId);
+    const second = await makeProfile(userId, { fullName: "Caio Teste" });
+    expect(await activeOf(userId)).toBe(second.id);
+
+    await followProfile(userId, first.id);
+    expect(await activeOf(userId)).toBe(first.id);
+    expect(await prisma.auditLog.count({ where: { userId, action: "profile.activate" } })).toBe(0);
+  });
+
+  it("nunca passa a ser o perfil de outra conta", async () => {
+    const ana = await makeUser("ana@example.com");
+    const bruno = await makeUser("bruno@example.com");
+    const profile = await makeProfile(ana);
+    await expect(followProfile(bruno, profile.id)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await activeOf(bruno)).toBeNull();
   });
 });
 

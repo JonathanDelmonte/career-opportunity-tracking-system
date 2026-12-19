@@ -13,7 +13,7 @@
 
   --color-fg: #e8ebf0;
   --color-fg-muted: #a0a8b4;
-  --color-fg-subtle: #6b7482;
+  --color-fg-subtle: #818b99; /* 5,6:1 sobre o fundo dos painéis (mínimo AA: 4,5) */
 
   --color-accent: #3ad6e8;
   --color-accent-strong: #19bdd2;
@@ -30,6 +30,8 @@
 
   --animate-fade-in: fade-in 180ms ease-out both;
   --animate-rise: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-drawer: drawer 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 
   @keyframes fade-in {
     from { opacity: 0; }
@@ -38,6 +40,14 @@
   @keyframes rise {
     from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes drawer {
+    from { opacity: 0.4; transform: translateX(32px); }
+    to { opacity: 1; transform: none; }
   }
 }
 
@@ -81,7 +91,8 @@
 
 @layer components {
   .surface {
-    @apply bg-ink-900 border border-line rounded-xl;
+    @apply bg-ink-900 border border-line rounded-2xl;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03);
   }
   .hairline {
     @apply border-line;
@@ -101,7 +112,7 @@
 
 @layer components {
   .select-chevron {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%236b7482' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23818b99' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
     background-position: right 0.55rem center;
     background-size: 14px;
   }
@@ -116,4 +127,18 @@
     background-position: center;
     background-repeat: no-repeat;
   }
+}
+
+/* Fora das camadas de propósito: precisa vencer o azul que o navegador aplica ao preencher sozinho. */
+input:-webkit-autofill,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-fg);
+  caret-color: var(--color-fg);
+  box-shadow: inset 0 0 0 100px var(--color-ink-850);
+}
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill:focus {
+  box-shadow: inset 0 0 0 100px var(--color-ink-850), 0 0 0 3px rgb(58 214 232 / 0.15);
 }

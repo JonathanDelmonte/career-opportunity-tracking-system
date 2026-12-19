@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { Settings2, Trash2 } from "lucide-react";
 import { getProfile } from "@/modules/profiles/loader";
-import { Panel } from "@/components/ui/layout";
+import { Disclosure } from "@/components/ui/disclosure";
 import { DeleteProfileForm, ProfileSettingsForm } from "@/components/profiles/profile-forms";
+import { SectionHeader } from "@/components/profiles/section-header";
 
 export const metadata: Metadata = { title: "Configurações do perfil" };
 
@@ -9,20 +11,16 @@ export default async function Page({ params }: { params: Promise<{ profileId: st
   const { profileId } = await params;
   const p = await getProfile(profileId);
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <Panel title="Perfil">
-        <ProfileSettingsForm
-          profileId={p.id}
-          values={{ label: p.label, relation: p.relation, accentColor: p.accentColor, primaryLanguage: p.primaryLanguage }}
-        />
-      </Panel>
-      <Panel
-        title="Excluir perfil"
-        description="Remove definitivamente dados pessoais, formação, experiências, competências, currículos (com versões) e documentos criptografados deste perfil. Não pode ser desfeito."
-        className="border-danger/20"
-      >
+    <>
+      <SectionHeader icon={<Settings2 />} title="Configurações" description="Como o perfil aparece e em que idioma ele é escrito." />
+      <ProfileSettingsForm
+        profileId={p.id}
+        name={p.personal?.fullName ?? p.label}
+        values={{ label: p.label, relation: p.relation, accentColor: p.accentColor, primaryLanguage: p.primaryLanguage }}
+      />
+      <Disclosure icon={<Trash2 />} title="Excluir este perfil" summary="Apaga os dados, os currículos e os documentos dele" className="mt-8">
         <DeleteProfileForm profileId={p.id} label={p.label} />
-      </Panel>
-    </div>
+      </Disclosure>
+    </>
   );
 }

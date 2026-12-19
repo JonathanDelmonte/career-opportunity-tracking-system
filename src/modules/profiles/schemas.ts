@@ -4,9 +4,11 @@ import { parseDateInput, parseMonthInput } from "@/lib/dates";
 import { isCountryCode } from "@/lib/countries";
 import { LANGUAGE_CODES, TRANSLATION_LANGS } from "@/lib/languages";
 import type { CollectionKind } from "./fields";
+import { LABEL_MAX, labelFromName } from "./naming";
 
-const text = (max: number) => z.string().trim().max(max, `Máximo de ${max} caracteres`);
-const required = (max = 200) => text(max).min(1, "Campo obrigatório");
+const REQUIRED = "Preencha este campo";
+const text = (max: number) => z.string({ error: REQUIRED }).trim().max(max, `Máximo de ${max} caracteres`);
+const required = (max = 200) => text(max).min(1, REQUIRED);
 const optional = (max = 200) =>
   text(max)
     .nullable()
@@ -197,7 +199,7 @@ export const collectionSchemas = {
     }),
 
   language: z.object({
-    language: z.string().refine((v) => LANGUAGE_CODES.includes(v), "Selecione o idioma"),
+    language: z.string({ error: "Selecione o idioma" }).refine((v) => LANGUAGE_CODES.includes(v), "Selecione o idioma"),
     level: enumOf(["A1", "A2", "B1", "B2", "C1", "C2", "NATIVE"]),
     certificate: optional(160),
     notes: optional(300),
@@ -276,16 +278,19 @@ export const collectionSchemas = {
 
 // ───── Formulários de registro único ─────
 
-export const createProfileSchema = z.object({
-  label: required(60),
-  relation: enumOf(["SELF", "FAMILY", "OTHER"]),
-  fullName: required(160),
-  birthDate: birthDate(),
-  countryOfResidence: country(),
-  state: optional(60),
-  city: optional(100),
-  nationalities: z.array(z.string()).max(5).transform((arr) => [...new Set(arr.filter(isCountryCode).map((c) => c.toUpperCase()))]),
-});
+export const createProfileSchema = z
+  .object({
+    label: optional(LABEL_MAX),
+    relation: enumOf(["SELF", "FAMILY", "OTHER"]),
+    fullName: required(160),
+    birthDate: birthDate(),
+    countryOfResidence: country(),
+    state: optional(60),
+    city: optional(100),
+    nationalities: z.array(z.string()).max(5).transform((arr) => [...new Set(arr.filter(isCountryCode).map((c) => c.toUpperCase()))]),
+  })
+  // O formulário não pergunta o nome do perfil: ele nasce com o nome da pessoa e pode ser trocado depois.
+  .transform((v) => ({ ...v, label: v.label ?? labelFromName(v.fullName) }));
 
 export const personalSchema = z.object({
   fullName: required(160),
@@ -362,7 +367,7 @@ export const preferencesSchema = z
   });
 
 export const profileSettingsSchema = z.object({
-  label: required(60),
+  label: required(LABEL_MAX),
   relation: enumOf(["SELF", "FAMILY", "OTHER"]),
   accentColor: z.enum(["cyan", "violet", "amber", "emerald", "rose", "sky"]),
   primaryLanguage: z.enum(["pt-BR", "en", "es", "it", "fr", "de"]),

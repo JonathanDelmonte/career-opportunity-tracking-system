@@ -26,6 +26,8 @@ export interface WorkRight {
   formalities: string[];
   legalBasis: LegalRef[];
   validUntil?: Date | null;
+  /** Só quando vem de um visto ou residência informado no perfil. */
+  authorization?: { basis: string; restrictions: string | null };
 }
 
 export interface NotCovered {
@@ -161,6 +163,7 @@ export function deriveWorkRights(
       formalities: [],
       legalBasis: [],
       validUntil: a.validUntil,
+      authorization: { basis: a.basis, restrictions: a.restrictions },
     });
   }
 

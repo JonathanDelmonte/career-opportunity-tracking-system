@@ -4,11 +4,13 @@ import Link from "next/link";
 import { ArrowRight, Circle, FileDown, Plus, Upload, UsersRound } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatRelative } from "@/lib/dates";
+import { placeText } from "@/lib/place";
 import { RESUME_LOCALES } from "@/lib/languages";
 import { requireUser } from "@/modules/auth/dal";
 import { resolveActiveProfileId } from "@/modules/profiles/access";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
-import { profileCompleteness, type CompletenessItem } from "@/modules/profiles/completeness";
+import { nextSteps, profileCompleteness } from "@/modules/profiles/completeness";
+import { profileNames } from "@/modules/profiles/naming";
 import { formatBytes } from "@/modules/documents/service";
 import { TEMPLATE_INFO } from "@/modules/resumes/config";
 import { PLATFORM_MODULES } from "@/modules/platform/modules";
@@ -21,25 +23,6 @@ import { ActivityList } from "@/components/activity/activity-list";
 export const metadata: Metadata = { title: "Painel" };
 
 const KIND = { MASTER: { label: "Mestre", tone: "accent" }, VARIANT: { label: "Variante", tone: "neutral" }, TAILORED: { label: "Personalizado", tone: "blue" } } as const;
-
-/** Por que cada pendência do perfil importa (texto dos próximos passos). */
-const WHY: Record<string, string> = {
-  birthDate: "A idade é sempre calculada a partir dela e define as regras legais aplicáveis.",
-  location: "Usada nas buscas por região e no cabeçalho do currículo.",
-  contact: "Aparece no currículo e nas candidaturas.",
-  phone: "Aparece no cabeçalho do currículo.",
-  links: "LinkedIn, GitHub ou portfólio no cabeçalho do currículo.",
-  headline: "A linha logo abaixo do nome no currículo.",
-  summary: "O resumo do topo do currículo (80 caracteres ou mais).",
-  nationality: "Define onde você pode trabalhar sem visto, como no caso da cidadania europeia.",
-  education: "Base do currículo e das regras de estágio e aprendizagem.",
-  experience: "Base do currículo e, na fase 3, da análise de compatibilidade.",
-  skills: "Usadas no currículo e na comparação com os requisitos das vagas.",
-  languages: "Idiomas e níveis, que pesam em oportunidades no exterior.",
-  preferences: "Áreas e cargos desejados orientam as buscas da fase 2.",
-  instructions: "Regras que a IA deve seguir ao gerar documentos (fase 3).",
-  guardian: "Obrigatória para perfis de menores de idade.",
-};
 
 type Step = { key: string; label: string; detail: string; href: string };
 
@@ -62,7 +45,7 @@ export default async function DashboardPage() {
   const activeId = await resolveActiveProfileId(user.id, user.activeProfileId);
   const now = new Date();
 
-  const [profile, profiles, resumes, docs, unread, notifications, recent] = await Promise.all([
+  const [profile, profiles, resumes, docs, unread, recent] = await Promise.all([
     activeId ? loadProfileAggregate(user.id, activeId) : null,
     prisma.profile.findMany({ where: { userId: user.id }, select: { id: true, label: true } }),
     activeId
@@ -82,7 +65,6 @@ export default async function DashboardPage() {
       : [],
     activeId ? prisma.document.aggregate({ where: { profileId: activeId }, _count: { _all: true }, _sum: { sizeBytes: true } }) : null,
     prisma.notification.count({ where: { userId: user.id, readAt: null } }),
-    prisma.notification.count({ where: { userId: user.id } }),
     prisma.auditLog.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
@@ -119,11 +101,9 @@ export default async function DashboardPage() {
   const master = resumes.find((r) => r.kind === "MASTER");
   const variants = resumes.length - (master ? 1 : 0);
 
-  const steps: Step[] = completeness.items
-    .filter((i) => !i.done)
-    .sort((a: CompletenessItem, b: CompletenessItem) => b.weight - a.weight)
+  const steps: Step[] = nextSteps(completeness.items)
     .slice(0, 3)
-    .map((i) => ({ key: i.key, label: i.label, detail: WHY[i.key] ?? "Complete no perfil.", href: i.href }));
+    .map((i) => ({ key: i.key, label: i.label, detail: i.why, href: i.href }));
   if (!user.totpEnabled)
     steps.push({
       key: "2fa",
@@ -139,10 +119,12 @@ export default async function DashboardPage() {
       href: `/curriculos/${master.id}`,
     });
 
-  const place = [profile.personal?.city, profile.personal?.state].filter(Boolean).join(", ");
-  const summary = [profile.personal?.fullName ?? profile.label, profile.age !== null ? `${profile.age} anos` : null, place || null]
-    .filter(Boolean)
-    .join(" · ");
+  const { name, nickname } = profileNames({ label: profile.label, fullName: profile.personal?.fullName });
+  const about = [
+    nickname,
+    profile.age !== null ? `${profile.age} anos` : null,
+    placeText(profile.personal && { city: profile.personal.city, state: profile.personal.state, country: profile.personal.countryOfResidence }),
+  ].filter(Boolean);
   const docCount = docs?._count._all ?? 0;
 
   return (
@@ -152,8 +134,8 @@ export default async function DashboardPage() {
         title={`Olá, ${firstName}`}
         description={
           <>
-            Perfil ativo: <span className="text-fg">{profile.label}</span>
-            {summary ? <> — {summary}</> : null}
+            Perfil ativo: <span className="text-fg">{name}</span>
+            {about.length ? ` · ${about.join(" · ")}` : null}
           </>
         }
         actions={
@@ -164,8 +146,8 @@ export default async function DashboardPage() {
       />
 
       <section aria-label="Resumo" className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-4">
-        <Figure label="Prontidão do perfil" value={`${completeness.score}%`} href={`/perfis/${profile.id}`}>
-          <Meter value={completeness.score} label="Prontidão do perfil" tone={completeness.score >= 80 ? "success" : "accent"} className="mt-1" />
+        <Figure label="Perfil preenchido" value={`${completeness.score}%`} href={`/perfis/${profile.id}`}>
+          <Meter value={completeness.score} label="Perfil preenchido" tone={completeness.score >= 80 ? "success" : "accent"} className="mt-1" />
         </Figure>
         <Figure
           label="Currículos"
@@ -177,24 +159,24 @@ export default async function DashboardPage() {
           label="Documentos"
           value={docCount}
           href="/documentos"
-          detail={docCount ? `${formatBytes(docs?._sum.sizeBytes ?? 0)} criptografados` : "Nenhum arquivo enviado"}
+          detail={docCount ? `${formatBytes(docs?._sum.sizeBytes ?? 0)} criptografados` : "Nenhum arquivo"}
         />
         <Figure
-          label="Notificações não lidas"
+          label="Notificações"
           value={unread}
           href="/notificacoes"
-          detail={notifications ? `${notifications} no total` : "Nenhuma notificação"}
+          detail={unread ? (unread === 1 ? "não lida" : "não lidas") : "Tudo lido"}
         />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <Panel title="Próximos passos" description="O que mais falta, com base nos dados reais do perfil e da conta.">
+          <Panel title="Próximos passos" description="O que mais falta no perfil e na conta.">
             {steps.length ? (
               <ol className="flex flex-col divide-y divide-line">
                 {steps.slice(0, 5).map((s) => (
-                  <li key={s.key}>
-                    <Link href={s.href} className="group flex items-start gap-3 py-3 first:pt-0">
+                  <li key={s.key} className="py-3.5 first:pt-0 last:pb-0">
+                    <Link href={s.href} className="group flex items-start gap-3">
                       <Circle className="mt-0.5 size-4 shrink-0 text-fg-subtle group-hover:text-accent" aria-hidden />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13px] font-medium text-fg">{s.label}</span>

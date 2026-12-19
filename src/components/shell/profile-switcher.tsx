@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
-import { activateProfileAction } from "@/modules/profiles/actions";
-import { cn, initials } from "@/lib/utils";
+import { activateProfileAction, followProfileAction } from "@/modules/profiles/actions";
+import { profileNames } from "@/modules/profiles/naming";
+import { cn } from "@/lib/utils";
+import { ProfileAvatar } from "@/components/profiles/profile-avatar";
 
 export interface SwitcherProfile {
   id: string;
@@ -15,26 +17,14 @@ export interface SwitcherProfile {
   accentColor: string;
 }
 
-export const ACCENT_DOT: Record<string, string> = {
-  cyan: "bg-accent",
-  violet: "bg-[#a78bfa]",
-  amber: "bg-warning",
-  emerald: "bg-success",
-  rose: "bg-danger",
-  sky: "bg-blue",
-};
-
-export function ProfileAvatar({ name, accent, size = "md" }: { name: string; accent: string; size?: "sm" | "md" }) {
+/** Segunda linha: o apelido, se houver; senão, a idade. */
+function Who({ profile, detailed }: { profile: SwitcherProfile; detailed?: boolean }) {
+  const { name, nickname } = profileNames(profile);
+  const detail = [nickname, profile.age === null ? null : `${profile.age} anos`].filter(Boolean).join(" · ");
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "relative inline-flex shrink-0 items-center justify-center rounded-lg border border-line-strong bg-ink-700 font-semibold text-fg",
-        size === "md" ? "size-8 text-xs" : "size-6 text-[10px]",
-      )}
-    >
-      {initials(name)}
-      <span className={cn("absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-2 ring-ink-900", ACCENT_DOT[accent] ?? "bg-accent")} />
+    <span className="min-w-0 flex-1">
+      <span className={cn("block truncate text-[13px] text-fg", detailed && "font-medium")}>{name}</span>
+      {detail ? <span className="block truncate text-xs text-fg-subtle">{detail}</span> : null}
     </span>
   );
 }
@@ -43,7 +33,14 @@ export function ProfileSwitcher({ profiles, activeId }: { profiles: SwitcherProf
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
-  const active = profiles.find((p) => p.id === activeId) ?? null;
+  // Na página de um perfil, o menu mostra esse perfil, e ele passa a ser o ativo no resto do site.
+  const viewedId = pathname.startsWith("/perfis/") ? profiles.find((p) => p.id === pathname.split("/")[2])?.id : undefined;
+  const currentId = viewedId ?? activeId;
+  const active = profiles.find((p) => p.id === currentId) ?? null;
+
+  useEffect(() => {
+    if (viewedId && viewedId !== activeId) startTransition(() => followProfileAction(viewedId));
+  }, [viewedId, activeId]);
 
   useEffect(() => {
     if (!open) return;
@@ -79,14 +76,14 @@ export function ProfileSwitcher({ profiles, activeId }: { profiles: SwitcherProf
         aria-expanded={open}
         className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-ink-850 px-2.5 py-2 text-left transition-colors hover:border-line-strong hover:bg-ink-800"
       >
-        {active ? <ProfileAvatar name={active.fullName ?? active.label} accent={active.accentColor} /> : null}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-medium text-fg">{active?.label ?? "Selecione um perfil"}</span>
-          <span className="block truncate text-[11px] text-fg-subtle">
-            {active?.fullName ?? ""}
-            {active?.age != null ? ` · ${active.age} anos` : ""}
-          </span>
-        </span>
+        {active ? (
+          <>
+            <ProfileAvatar name={active.fullName ?? active.label} accent={active.accentColor} />
+            <Who profile={active} detailed />
+          </>
+        ) : (
+          <span className="min-w-0 flex-1 text-[13px] text-fg">Selecione um perfil</span>
+        )}
         <ChevronsUpDown className="size-4 shrink-0 text-fg-subtle" aria-hidden />
       </button>
 
@@ -103,12 +100,12 @@ export function ProfileSwitcher({ profiles, activeId }: { profiles: SwitcherProf
               <button
                 type="submit"
                 role="option"
-                aria-selected={p.id === activeId}
+                aria-selected={p.id === currentId}
                 className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-white/[0.05]"
               >
                 <ProfileAvatar name={p.fullName ?? p.label} accent={p.accentColor} size="sm" />
-                <span className="min-w-0 flex-1 truncate text-[13px] text-fg">{p.label}</span>
-                {p.id === activeId ? <Check className="size-4 text-accent" aria-hidden /> : null}
+                <Who profile={p} />
+                {p.id === currentId ? <Check className="size-4 text-accent" aria-hidden /> : null}
               </button>
             </form>
           ))}

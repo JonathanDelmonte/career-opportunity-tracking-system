@@ -14,6 +14,7 @@ import {
   activateProfile,
   createProfile,
   deleteProfile,
+  followProfile,
   ProfileLimitError,
   revokeGuardianConsent,
   saveGuardian,
@@ -53,7 +54,7 @@ async function guard<T>(fn: () => Promise<T>, values?: Record<string, unknown>):
 export async function createProfileAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
   const raw = {
-    label: str(fd, "label"),
+    label: optStr(fd, "label"),
     relation: str(fd, "relation"),
     fullName: str(fd, "fullName"),
     birthDate: optStr(fd, "birthDate"),
@@ -179,6 +180,18 @@ export async function activateProfileAction(fd: FormData): Promise<void> {
   }
   refresh();
   redirect(safeNext(str(fd, "next"), "/painel"));
+}
+
+/** Chamada pelo menu quando a página aberta é de um perfil diferente do ativo. */
+export async function followProfileAction(profileId: string): Promise<void> {
+  const user = await requireUser();
+  try {
+    await followProfile(user.id, profileId);
+  } catch (err) {
+    if (!(err instanceof NotFoundError)) throw err;
+    return;
+  }
+  refresh();
 }
 
 export async function deleteProfileAction(_prev: FormState, fd: FormData): Promise<FormState> {

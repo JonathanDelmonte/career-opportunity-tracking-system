@@ -11,6 +11,7 @@ import {
   SHIFT_LABELS,
   SKILL_CATEGORY_LABELS,
   SKILL_LEVEL_LABELS,
+  SKILL_STATUS_HELP,
   SKILL_STATUS_LABELS,
   WORK_AUTH_BASIS_LABELS,
   WORK_MODE_LABELS,
@@ -29,6 +30,8 @@ export type FieldType =
   | "number"
   | "skills"
   | "country"
+  /** País mostrado pela nacionalidade ("Brasileira"). */
+  | "nationality"
   | "language"
   /** Lista curta separada por vírgulas (ex.: tecnologias). */
   | "list";
@@ -42,16 +45,30 @@ export interface FieldSpec {
   help?: string;
   width?: "full" | "half" | "third";
   rows?: number;
-  options?: { value: string; label: string }[];
+  options?: { value: string; label: string; description?: string }[];
   allowEmpty?: boolean;
   min?: number;
   max?: number;
+  /** `chips`: todas as opções à vista; `cards`: com a explicação de cada uma; `scale`: régua de níveis. */
+  display?: "chips" | "cards" | "scale";
+  /** Só aparece quando outro campo tem este valor. `keep`: continua visível se já houver algo salvo. */
+  showWhen?: { field: string; is: string | boolean; keep?: boolean };
+  /** Valor inicial de um item novo. */
+  initial?: string | boolean;
 }
 
 export interface TranslatableSpec {
   name: string;
   label: string;
   type: "text" | "textarea" | "lines";
+}
+
+/** Bloco do formulário. Todo campo de `fields` precisa estar em exatamente um bloco (ver fields.test.ts). */
+export interface FormGroup {
+  title?: string;
+  /** Recolhido até ter algo preenchido. O resumo diz o que há dentro. */
+  more?: string;
+  fields: string[];
 }
 
 export interface CollectionSpec {
@@ -62,6 +79,7 @@ export interface CollectionSpec {
   addLabel: string;
   emptyText: string;
   fields: FieldSpec[];
+  groups: FormGroup[];
   translatable?: TranslatableSpec[];
 }
 
@@ -81,26 +99,31 @@ export type CollectionKind = (typeof COLLECTION_KINDS)[number];
 export const COLLECTIONS: Record<CollectionKind, CollectionSpec> = {
   education: {
     kind: "education",
-    title: "Formação acadêmica",
+    title: "Formação",
     singular: "formação",
-    description: "Ensino médio, técnico, graduação, pós e cursos livres. O turno ajuda a avaliar compatibilidade de jornada.",
+    description: "Escola, curso técnico, faculdade, pós e cursos livres.",
     addLabel: "Adicionar formação",
-    emptyText: "Nenhuma formação cadastrada.",
+    emptyText: "Onde você estudou ou estuda?",
     fields: [
-      { name: "level", label: "Nível", type: "select", required: true, options: options(EDUCATION_LEVEL_LABELS), width: "half" },
-      { name: "status", label: "Situação", type: "select", required: true, options: options(EDUCATION_STATUS_LABELS), width: "half" },
+      { name: "level", label: "Nível", type: "select", required: true, options: options(EDUCATION_LEVEL_LABELS), width: "full" },
+      { name: "course", label: "Curso", type: "text", placeholder: "Ex.: Engenharia de Software", width: "full" },
       { name: "institution", label: "Instituição", type: "text", required: true, placeholder: "Ex.: Universidade Federal de Minas Gerais (UFMG)", width: "full" },
-      { name: "degree", label: "Grau", type: "text", placeholder: "Ex.: Bacharelado, Licenciatura, Técnico", width: "third" },
-      { name: "course", label: "Curso", type: "text", placeholder: "Ex.: Engenharia de Software · Ensino Médio", width: "third" },
-      { name: "currentPeriod", label: "Período atual", type: "text", placeholder: "Ex.: 2º ano · 5º período", width: "third" },
-      { name: "startDate", label: "Início", type: "month", width: "third" },
-      { name: "endDate", label: "Conclusão (ou prevista)", type: "month", width: "third" },
-      { name: "shift", label: "Turno", type: "select", options: options(SHIFT_LABELS), allowEmpty: true, width: "third" },
-      { name: "city", label: "Cidade", type: "text", width: "third" },
-      { name: "state", label: "Estado / região", type: "text", placeholder: "Ex.: MG", width: "third" },
-      { name: "countryCode", label: "País", type: "country", allowEmpty: true, width: "third" },
+      { name: "status", label: "Situação", type: "select", display: "chips", required: true, options: options(EDUCATION_STATUS_LABELS), width: "full" },
+      { name: "startDate", label: "Início", type: "month", width: "half" },
+      { name: "endDate", label: "Conclusão (ou prevista)", type: "month", width: "half" },
+      { name: "currentPeriod", label: "Período atual", type: "text", placeholder: "Ex.: 2º ano, 5º período", width: "full", showWhen: { field: "status", is: "IN_PROGRESS", keep: true } },
+      { name: "shift", label: "Turno das aulas", type: "select", display: "chips", options: options(SHIFT_LABELS), allowEmpty: true, width: "full", help: "Ajuda a saber se a jornada de uma vaga cabe na rotina." },
+      { name: "degree", label: "Grau", type: "text", placeholder: "Ex.: Bacharelado, Licenciatura, Técnico", width: "full" },
+      { name: "highlights", label: "Destaques", type: "lines", placeholder: "Ex.: TCC sobre acessibilidade, nota máxima", width: "full" },
       { name: "description", label: "Descrição", type: "textarea", rows: 3, width: "full" },
-      { name: "highlights", label: "Destaques", type: "lines", help: "Um por linha: TCC, disciplinas relevantes, prêmios, média.", width: "full" },
+      { name: "city", label: "Cidade", type: "text", width: "half" },
+      { name: "state", label: "Estado ou região", type: "text", placeholder: "Ex.: MG", width: "half" },
+      { name: "countryCode", label: "País", type: "country", allowEmpty: true, width: "full" },
+    ],
+    groups: [
+      { fields: ["level", "course", "institution"] },
+      { title: "Situação e período", fields: ["status", "startDate", "endDate", "currentPeriod", "shift"] },
+      { more: "Grau, destaques, descrição e cidade", fields: ["degree", "highlights", "description", "city", "state", "countryCode"] },
     ],
     translatable: [
       { name: "degree", label: "Grau", type: "text" },
@@ -113,29 +136,35 @@ export const COLLECTIONS: Record<CollectionKind, CollectionSpec> = {
     kind: "experience",
     title: "Experiências",
     singular: "experiência",
-    description: "Empregos, estágios, projetos de extensão, freelas, voluntariado e atividades como hackathons e programas — apenas experiências reais.",
+    description: "Empregos, estágios, freelas, voluntariado, extensão, hackathons. Só o que for real.",
     addLabel: "Adicionar experiência",
-    emptyText: "Nenhuma experiência cadastrada.",
+    emptyText: "O que você já fez?",
     fields: [
-      { name: "type", label: "Tipo", type: "select", required: true, options: options(EXPERIENCE_TYPE_LABELS), width: "half" },
-      { name: "workMode", label: "Modalidade", type: "select", options: options(WORK_MODE_LABELS), allowEmpty: true, width: "half" },
-      { name: "title", label: "Cargo / função / atividade", type: "text", required: true, placeholder: "Ex.: Desenvolvedor Front-end · Hackathon Cidade 2026", width: "half" },
-      { name: "organization", label: "Organização / instituição", type: "text", required: true, placeholder: "Ex.: Universidade · Associação organizadora", width: "half" },
-      { name: "projectName", label: "Projeto / produto", type: "text", placeholder: "Ex.: Sistema de Gestão Escolar", width: "half" },
-      { name: "client", label: "Cliente", type: "text", placeholder: "Se atendeu um cliente específico", width: "half" },
-      { name: "location", label: "Local", type: "text", placeholder: "Cidade, UF ou país", width: "full" },
-      { name: "startDate", label: "Início", type: "month", required: true, width: "third" },
-      { name: "endDate", label: "Término", type: "month", width: "third" },
-      { name: "isCurrent", label: "Atual", type: "checkbox", help: "Ainda estou nesta posição", width: "third" },
-      { name: "description", label: "Descrição", type: "textarea", rows: 3, width: "full" },
-      { name: "highlights", label: "Realizações", type: "lines", help: "Uma por linha, com resultados concretos quando possível.", width: "full" },
-      { name: "technologies", label: "Tecnologias", type: "list", placeholder: "Next.js, React, TypeScript", help: "Separadas por vírgula, na ordem em que devem aparecer.", width: "full" },
-      { name: "url", label: "Link (site ou demonstração)", type: "url", width: "half" },
-      { name: "repositoryUrl", label: "Repositório", type: "url", width: "half" },
-      { name: "skillIds", label: "Competências utilizadas", type: "skills", width: "full" },
+      { name: "type", label: "Tipo", type: "select", required: true, options: options(EXPERIENCE_TYPE_LABELS), width: "full" },
+      { name: "title", label: "Cargo ou função", type: "text", required: true, placeholder: "Ex.: Desenvolvedor Front-end", width: "full" },
+      { name: "organization", label: "Empresa ou instituição", type: "text", required: true, placeholder: "Ex.: Universidade, Associação, nome da empresa", width: "full" },
+      { name: "isCurrent", label: "Estou aqui atualmente", type: "checkbox", width: "full" },
+      { name: "startDate", label: "Início", type: "month", required: true, width: "half" },
+      { name: "endDate", label: "Término", type: "month", width: "half", showWhen: { field: "isCurrent", is: false } },
+      { name: "description", label: "Em poucas palavras, o que era", type: "textarea", rows: 3, width: "full" },
+      { name: "highlights", label: "O que você realizou", type: "lines", placeholder: "Ex.: Criei o site usado por 300 alunos", help: "Com números e resultados, quando houver.", width: "full" },
+      { name: "technologies", label: "Tecnologias", type: "list", placeholder: "Ex.: React, TypeScript", help: "Aperte Enter a cada uma. A ordem é a do currículo.", width: "full" },
+      { name: "workMode", label: "Modalidade", type: "select", display: "chips", options: options(WORK_MODE_LABELS), allowEmpty: true, width: "full" },
+      { name: "location", label: "Local", type: "text", placeholder: "Cidade, estado ou país", width: "full" },
+      { name: "projectName", label: "Projeto ou produto", type: "text", placeholder: "Ex.: Sistema de Gestão Escolar", width: "half" },
+      { name: "client", label: "Cliente", type: "text", placeholder: "Se foi para um cliente", width: "half" },
+      { name: "url", label: "Link do trabalho", type: "url", placeholder: "site ou demonstração", width: "half" },
+      { name: "repositoryUrl", label: "Código (repositório)", type: "url", placeholder: "github.com/…", width: "half" },
+      { name: "skillIds", label: "Competências que você usou", type: "skills", width: "full" },
+    ],
+    groups: [
+      { fields: ["type", "title", "organization"] },
+      { title: "Período", fields: ["isCurrent", "startDate", "endDate"] },
+      { title: "O que você fez", fields: ["description", "highlights", "technologies"] },
+      { more: "Modalidade, local, projeto, links e competências", fields: ["workMode", "location", "projectName", "client", "url", "repositoryUrl", "skillIds"] },
     ],
     translatable: [
-      { name: "title", label: "Cargo / função", type: "text" },
+      { name: "title", label: "Cargo ou função", type: "text" },
       { name: "description", label: "Descrição", type: "textarea" },
       { name: "highlights", label: "Realizações", type: "lines" },
     ],
@@ -144,53 +173,78 @@ export const COLLECTIONS: Record<CollectionKind, CollectionSpec> = {
     kind: "skill",
     title: "Competências",
     singular: "competência",
-    description: "Classifique cada competência com honestidade: comprovada, praticada ou em desenvolvimento.",
+    description: "O que você sabe fazer, dito com honestidade.",
     addLabel: "Adicionar competência",
-    emptyText: "Nenhuma competência cadastrada.",
+    emptyText: "O que você sabe fazer?",
     fields: [
-      { name: "name", label: "Nome", type: "text", required: true, placeholder: "Ex.: TypeScript, Excel, Comunicação", width: "half" },
-      { name: "category", label: "Categoria", type: "select", required: true, options: options(SKILL_CATEGORY_LABELS), width: "half" },
-      { name: "group", label: "Grupo no currículo", type: "text", placeholder: "Ex.: Linguagens, Front-end, Ferramentas & Práticas", help: "Competências do mesmo grupo aparecem juntas; vazio usa a categoria.", width: "full" },
-      { name: "status", label: "Situação", type: "select", required: true, options: options(SKILL_STATUS_LABELS), width: "half" },
-      { name: "level", label: "Nível", type: "select", options: options(SKILL_LEVEL_LABELS), allowEmpty: true, width: "half" },
-      { name: "evidence", label: "Evidência", type: "textarea", rows: 2, help: "Obrigatória para competências comprovadas: link, certificado, projeto ou experiência.", width: "full" },
+      { name: "name", label: "Competência", type: "text", required: true, placeholder: "Ex.: TypeScript, Excel, Comunicação", width: "full" },
+      { name: "category", label: "Categoria", type: "select", required: true, options: options(SKILL_CATEGORY_LABELS), width: "full" },
+      {
+        name: "status",
+        label: "Qual é a sua situação com ela?",
+        type: "select",
+        display: "cards",
+        required: true,
+        options: options(SKILL_STATUS_LABELS).map((o) => ({ ...o, description: SKILL_STATUS_HELP[o.value as keyof typeof SKILL_STATUS_HELP] })),
+        width: "full",
+      },
+      {
+        name: "evidence",
+        label: "O que comprova?",
+        type: "textarea",
+        rows: 2,
+        placeholder: "Ex.: certificado, link de um projeto ou onde você usou",
+        help: "Obrigatório para competências comprovadas.",
+        width: "full",
+        showWhen: { field: "status", is: "PROVEN", keep: true },
+      },
+      { name: "level", label: "Nível", type: "select", display: "chips", options: options(SKILL_LEVEL_LABELS), allowEmpty: true, width: "full" },
+      { name: "group", label: "Grupo no currículo", type: "text", placeholder: "Ex.: Linguagens, Front-end, Ferramentas", help: "As do mesmo grupo aparecem juntas. Vazio, vale a categoria.", width: "full" },
     ],
+    groups: [{ fields: ["name", "category"] }, { fields: ["status", "evidence", "level"] }, { more: "Grupo no currículo", fields: ["group"] }],
   },
   language: {
     kind: "language",
     title: "Idiomas",
     singular: "idioma",
-    description: "Use a escala do Quadro Europeu (CEFR). Cidadania não implica domínio do idioma local.",
+    description: "Inclua também a sua língua materna.",
     addLabel: "Adicionar idioma",
-    emptyText: "Nenhum idioma cadastrado.",
+    emptyText: "Quais idiomas você fala?",
     fields: [
-      { name: "language", label: "Idioma", type: "language", required: true, width: "half" },
-      { name: "level", label: "Nível", type: "select", required: true, options: options(LANGUAGE_LEVEL_LABELS), width: "half" },
+      { name: "language", label: "Idioma", type: "language", required: true, width: "full" },
+      { name: "level", label: "Nível", type: "select", display: "scale", required: true, options: options(LANGUAGE_LEVEL_LABELS), width: "full" },
       { name: "certificate", label: "Certificado", type: "text", placeholder: "Ex.: TOEFL iBT 95 (2025)", width: "full" },
       { name: "notes", label: "Observações", type: "text", width: "full" },
     ],
+    groups: [{ fields: ["language", "level"] }, { more: "Certificado e observações", fields: ["certificate", "notes"] }],
   },
   project: {
     kind: "project",
     title: "Projetos",
     singular: "projeto",
-    description: "Projetos pessoais, acadêmicos, profissionais e de código aberto.",
+    description: "Pessoais, acadêmicos, profissionais e de código aberto.",
     addLabel: "Adicionar projeto",
-    emptyText: "Nenhum projeto cadastrado.",
+    emptyText: "O que você já construiu?",
     fields: [
-      { name: "name", label: "Nome", type: "text", required: true, width: "half" },
-      { name: "kind", label: "Tipo", type: "select", required: true, options: options(PROJECT_KIND_LABELS), width: "half" },
+      { name: "name", label: "Nome do projeto", type: "text", required: true, width: "full" },
+      { name: "kind", label: "Tipo", type: "select", display: "chips", required: true, options: options(PROJECT_KIND_LABELS), width: "full" },
       { name: "role", label: "Seu papel", type: "text", placeholder: "Ex.: Desenvolvedor front-end", width: "full" },
-      { name: "url", label: "Link (site ou demonstração)", type: "url", width: "half" },
-      { name: "repositoryUrl", label: "Repositório", type: "url", width: "half" },
-      { name: "startDate", label: "Início", type: "month", width: "third" },
-      { name: "endDate", label: "Término", type: "month", width: "third" },
-      { name: "isOngoing", label: "Em andamento", type: "checkbox", width: "third" },
-      { name: "isLive", label: "Em produção", type: "checkbox", help: "Publicado e em uso (ex.: site no ar para um cliente)", width: "full" },
-      { name: "description", label: "Descrição", type: "textarea", rows: 3, width: "full" },
-      { name: "highlights", label: "Destaques", type: "lines", width: "full" },
-      { name: "technologies", label: "Tecnologias", type: "list", placeholder: "Next.js, React, Three.js", help: "Separadas por vírgula, na ordem em que devem aparecer.", width: "full" },
+      { name: "description", label: "O que é o projeto", type: "textarea", rows: 3, width: "full" },
+      { name: "highlights", label: "Destaques", type: "lines", placeholder: "Ex.: Mais de 1.000 acessos no primeiro mês", width: "full" },
+      { name: "technologies", label: "Tecnologias", type: "list", placeholder: "Ex.: Next.js, Three.js", help: "Aperte Enter a cada uma. A ordem é a do currículo.", width: "full" },
+      { name: "url", label: "Link do projeto", type: "url", placeholder: "site ou demonstração", width: "half" },
+      { name: "repositoryUrl", label: "Código (repositório)", type: "url", placeholder: "github.com/…", width: "half" },
+      { name: "isLive", label: "Está no ar, em uso", type: "checkbox", width: "half" },
+      { name: "isOngoing", label: "Ainda em andamento", type: "checkbox", width: "half" },
+      { name: "startDate", label: "Início", type: "month", width: "half" },
+      { name: "endDate", label: "Término", type: "month", width: "half", showWhen: { field: "isOngoing", is: false } },
       { name: "skillIds", label: "Competências envolvidas", type: "skills", width: "full" },
+    ],
+    groups: [
+      { fields: ["name", "kind", "role"] },
+      { title: "Sobre o projeto", fields: ["description", "highlights", "technologies"] },
+      { title: "Links e período", fields: ["url", "repositoryUrl", "isLive", "isOngoing", "startDate", "endDate"] },
+      { more: "Competências envolvidas", fields: ["skillIds"] },
     ],
     translatable: [
       { name: "role", label: "Seu papel", type: "text" },
@@ -202,20 +256,24 @@ export const COLLECTIONS: Record<CollectionKind, CollectionSpec> = {
     kind: "certification",
     title: "Certificações e cursos",
     singular: "certificação ou curso",
-    description: "Certificações, cursos complementares, prêmios e competições.",
-    addLabel: "Adicionar certificação ou curso",
-    emptyText: "Nenhuma certificação ou curso cadastrado.",
+    description: "Certificados, cursos complementares, prêmios e olimpíadas.",
+    addLabel: "Adicionar certificação",
+    emptyText: "Tem algum certificado, curso ou prêmio?",
     fields: [
-      { name: "kind", label: "Tipo", type: "select", required: true, options: options(CERTIFICATION_KIND_LABELS), width: "half" },
-      { name: "name", label: "Nome", type: "text", required: true, width: "half" },
-      { name: "issuer", label: "Emissor / instituição", type: "text", required: true, width: "half" },
-      { name: "workloadHours", label: "Carga horária (h)", type: "number", min: 1, max: 10000, width: "half" },
-      { name: "issueDate", label: "Emissão", type: "month", width: "half" },
-      { name: "expiryDate", label: "Validade", type: "month", width: "half" },
-      { name: "credentialId", label: "ID da credencial", type: "text", width: "half" },
+      { name: "kind", label: "Tipo", type: "select", display: "chips", required: true, options: options(CERTIFICATION_KIND_LABELS), width: "full" },
+      { name: "name", label: "Nome", type: "text", required: true, placeholder: "Ex.: AWS Cloud Practitioner", width: "full" },
+      { name: "issuer", label: "Quem emitiu", type: "text", required: true, placeholder: "Ex.: Amazon, Alura, Senai", width: "full" },
+      { name: "issueDate", label: "Data de emissão", type: "month", width: "half" },
+      { name: "workloadHours", label: "Carga horária", type: "number", min: 1, max: 10000, placeholder: "em horas", width: "half" },
       { name: "credentialUrl", label: "Link de verificação", type: "url", width: "half" },
+      { name: "credentialId", label: "Código da credencial", type: "text", width: "half" },
+      { name: "expiryDate", label: "Validade", type: "month", width: "half" },
       { name: "description", label: "Descrição", type: "textarea", rows: 2, width: "full" },
-      { name: "skillIds", label: "Competências comprovadas", type: "skills", width: "full" },
+      { name: "skillIds", label: "Competências que comprova", type: "skills", width: "full" },
+    ],
+    groups: [
+      { fields: ["kind", "name", "issuer", "issueDate", "workloadHours"] },
+      { more: "Link, código, validade, descrição e competências", fields: ["credentialUrl", "credentialId", "expiryDate", "description", "skillIds"] },
     ],
     translatable: [
       { name: "name", label: "Nome", type: "text" },
@@ -226,47 +284,50 @@ export const COLLECTIONS: Record<CollectionKind, CollectionSpec> = {
     kind: "nationality",
     title: "Nacionalidades",
     singular: "nacionalidade",
-    description: "Cidadanias reconhecidas. Os direitos de trabalho decorrentes são calculados automaticamente.",
+    description: "Suas cidadanias. Com elas, o Farol mostra onde você pode trabalhar sem visto.",
     addLabel: "Adicionar nacionalidade",
-    emptyText: "Nenhuma nacionalidade cadastrada.",
+    emptyText: "Qual é a sua nacionalidade?",
     fields: [
-      { name: "countryCode", label: "País", type: "country", required: true, width: "half" },
-      { name: "recognizedAt", label: "Reconhecida em", type: "date", width: "half" },
-      { name: "isPrimary", label: "Principal", type: "checkbox", width: "third" },
-      { name: "hasPassport", label: "Passaporte", type: "checkbox", help: "Possui passaporte válido", width: "third" },
-      { name: "hasIdCard", label: "Documento de identidade", type: "checkbox", help: "Ex.: carta d'identità", width: "third" },
+      { name: "countryCode", label: "Nacionalidade", type: "nationality", required: true, width: "full" },
+      { name: "isPrimary", label: "É a principal", type: "checkbox", width: "full" },
+      { name: "hasPassport", label: "Tenho passaporte válido", type: "checkbox", width: "full" },
+      { name: "hasIdCard", label: "Tenho documento de identidade do país", type: "checkbox", help: "Ex.: RG, carta d'identità", width: "full" },
+      { name: "recognizedAt", label: "Reconhecida em", type: "date", help: "Se foi reconhecida depois do nascimento.", width: "full" },
       { name: "notes", label: "Observações", type: "text", width: "full" },
     ],
+    groups: [{ fields: ["countryCode", "isPrimary", "hasPassport", "hasIdCard"] }, { more: "Data de reconhecimento e observações", fields: ["recognizedAt", "notes"] }],
   },
   workAuthorization: {
     kind: "workAuthorization",
-    title: "Autorizações de trabalho declaradas",
+    title: "Vistos e residências",
     singular: "autorização",
-    description: "Vistos e residências que não decorrem de cidadania.",
-    addLabel: "Adicionar autorização",
-    emptyText: "Nenhuma autorização declarada.",
+    description: "Permissões de trabalho que não vêm de uma cidadania.",
+    addLabel: "Adicionar visto",
+    emptyText: "Tem visto ou residência em outro país?",
     fields: [
-      { name: "countryCode", label: "País", type: "country", required: true, width: "half" },
-      { name: "basis", label: "Tipo", type: "select", required: true, options: options(WORK_AUTH_BASIS_LABELS), width: "half" },
+      { name: "countryCode", label: "País", type: "country", required: true, width: "full" },
+      { name: "basis", label: "Tipo", type: "select", display: "chips", required: true, options: options(WORK_AUTH_BASIS_LABELS), width: "full" },
       { name: "validFrom", label: "Válida desde", type: "date", width: "half" },
       { name: "validUntil", label: "Válida até", type: "date", width: "half" },
       { name: "restrictions", label: "Restrições", type: "text", placeholder: "Ex.: até 20 h semanais", width: "full" },
       { name: "notes", label: "Observações", type: "text", width: "full" },
     ],
+    groups: [{ fields: ["countryCode", "basis", "validFrom", "validUntil"] }, { more: "Restrições e observações", fields: ["restrictions", "notes"] }],
   },
   instruction: {
     kind: "instruction",
-    title: "Instruções permanentes",
+    title: "Instruções para a IA",
     singular: "instrução",
-    description: "Orientações que a IA deverá considerar ao preparar currículos, cartas e respostas (fase 3).",
-    addLabel: "Adicionar instrução",
-    emptyText: "Nenhuma instrução cadastrada.",
+    description: "O que a IA deve sempre considerar ao escrever currículos, cartas e respostas por você.",
+    addLabel: "Nova instrução",
+    emptyText: "Nenhuma instrução ainda",
     fields: [
-      { name: "title", label: "Título", type: "text", required: true, placeholder: "Ex.: Interesse em tecnologia", width: "half" },
-      { name: "scope", label: "Aplicar em", type: "select", required: true, options: options(INSTRUCTION_SCOPE_LABELS), width: "half" },
-      { name: "content", label: "Instrução", type: "textarea", required: true, rows: 5, width: "full" },
-      { name: "isActive", label: "Ativa", type: "checkbox", width: "full" },
+      { name: "title", label: "Título", type: "text", required: true, placeholder: "Ex.: Interesse em tecnologia", width: "full" },
+      { name: "content", label: "O que a IA deve considerar", type: "textarea", required: true, rows: 6, width: "full" },
+      { name: "scope", label: "Onde usar", type: "select", display: "chips", required: true, options: options(INSTRUCTION_SCOPE_LABELS), width: "full", initial: "ALL" },
+      { name: "isActive", label: "Ativa", type: "checkbox", help: "Desligue para guardar sem usar.", width: "full", initial: true },
     ],
+    groups: [{ fields: ["title", "content", "scope", "isActive"] }],
   },
 };
 

@@ -1,7 +1,9 @@
 // Converte entidades do perfil em itens de exibição + valores de formulário (serializáveis).
 import { formatPeriod, formatDate, toDateInput, toMonthInput } from "@/lib/dates";
 import { countryName } from "@/lib/countries";
+import { nationalityName } from "@/lib/country-search";
 import { languageName } from "@/lib/languages";
+import { dict } from "@/modules/resumes/i18n";
 import type { ProfileAggregate } from "./aggregate";
 import type { CollectionKind } from "./fields";
 import {
@@ -10,10 +12,8 @@ import {
   EDUCATION_STATUS_LABELS,
   EXPERIENCE_TYPE_LABELS,
   INSTRUCTION_SCOPE_LABELS,
-  LANGUAGE_LEVEL_LABELS,
   PROJECT_KIND_LABELS,
   SHIFT_LABELS,
-  SKILL_CATEGORY_LABELS,
   SKILL_LEVEL_LABELS,
   SKILL_STATUS_LABELS,
   WORK_AUTH_BASIS_LABELS,
@@ -26,11 +26,16 @@ export interface EntityItem {
   id: string;
   title: string;
   subtitle?: string;
-  meta?: string;
+  /** "mar 2024 – atual" */
+  period?: string;
+  /** Detalhes curtos, em uma linha só (tipo, modalidade, local…). */
+  facts?: string[];
+  /** Só o que merece destaque (atual, expirada…). */
   badges?: { label: string; tone: Tone }[];
   body?: string;
   bullets?: string[];
   chips?: string[];
+  links?: { label: string; href: string }[];
   values: Record<string, unknown>;
 }
 
@@ -46,11 +51,26 @@ function flatTranslations(t: unknown): Record<string, string> {
   return out;
 }
 
-function translatedLangs(t: unknown): string[] {
-  return t && typeof t === "object" ? Object.keys(t as object) : [];
+/** ["Traduzido: EN, IT"], ou vazio. */
+function translated(t: unknown): string[] {
+  const langs = t && typeof t === "object" ? Object.keys(t as object) : [];
+  return langs.length ? [`Traduzido: ${langs.map((l) => l.toUpperCase()).join(", ")}`] : [];
+}
+
+const present = (...parts: (string | null | undefined | false)[]): string[] => parts.filter((v): v is string => Boolean(v));
+
+function links(...pairs: [label: string, href: string | null][]): EntityItem["links"] {
+  return pairs.flatMap(([label, href]) => (href ? [{ label, href }] : []));
 }
 
 const L = "pt-BR";
+
+/** "Desde …", "Até …" ou "… – …". */
+function validity(from: Date | null, until: Date | null): string | undefined {
+  if (from && until) return `${formatDate(from)} – ${formatDate(until)}`;
+  if (from) return `Desde ${formatDate(from)}`;
+  return until ? `Até ${formatDate(until)}` : undefined;
+}
 
 /** Tecnologias declaradas primeiro, depois competências vinculadas, sem repetir. */
 function uniqueChips(...lists: string[][]): string[] {
@@ -69,17 +89,19 @@ export function presentCollection(kind: CollectionKind, p: ProfileAggregate): En
       return p.educations.map((e) => ({
         id: e.id,
         title: e.course ? (e.degree ? `${e.degree} em ${e.course}` : e.course) : (e.degree ?? EDUCATION_LEVEL_LABELS[e.level]),
-        subtitle: [e.institution, [e.city, e.state].filter(Boolean).join("/") || null, e.countryCode ? countryName(e.countryCode) : null]
-          .filter(Boolean)
-          .join(" · "),
-        meta: formatPeriod(e.startDate, e.endDate, false, L) || undefined,
-        badges: [
-          { label: EDUCATION_LEVEL_LABELS[e.level], tone: "neutral" as Tone },
-          { label: EDUCATION_STATUS_LABELS[e.status], tone: (e.status === "IN_PROGRESS" ? "accent" : "neutral") as Tone },
-          ...(e.shift ? [{ label: SHIFT_LABELS[e.shift], tone: "neutral" as Tone }] : []),
-          ...translatedLangs(e.translations).map((l) => ({ label: l.toUpperCase(), tone: "blue" as Tone })),
-        ],
-        body: e.currentPeriod ? `Período atual: ${e.currentPeriod}` : (e.description ?? undefined),
+        subtitle: e.institution,
+        period: (e.status === "IN_PROGRESS" && !e.endDate && e.startDate ? `Desde ${formatPeriod(e.startDate, null, false, L)}` : formatPeriod(e.startDate, e.endDate, false, L)) || undefined,
+        facts: present(
+          EDUCATION_LEVEL_LABELS[e.level],
+          e.currentPeriod,
+          e.shift && SHIFT_LABELS[e.shift],
+          [e.city, e.state].filter(Boolean).join("/"),
+          e.countryCode && countryName(e.countryCode),
+          ...translated(e.translations),
+        ),
+        badges:
+          e.status === "COMPLETED" ? [] : [{ label: EDUCATION_STATUS_LABELS[e.status], tone: (e.status === "IN_PROGRESS" ? "accent" : "neutral") as Tone }],
+        body: e.description ?? undefined,
         bullets: e.highlights,
         values: {
           level: e.level,
@@ -103,14 +125,11 @@ export function presentCollection(kind: CollectionKind, p: ProfileAggregate): En
       return p.experiences.map((e) => ({
         id: e.id,
         title: e.projectName ? `${e.title} — ${e.projectName}` : e.title,
-        subtitle: [e.organization, e.client ? `Cliente: ${e.client}` : null, e.location].filter(Boolean).join(" · "),
-        meta: formatPeriod(e.startDate, e.endDate, e.isCurrent, L),
-        badges: [
-          { label: EXPERIENCE_TYPE_LABELS[e.type], tone: "neutral" as Tone },
-          ...(e.workMode ? [{ label: WORK_MODE_LABELS[e.workMode], tone: "neutral" as Tone }] : []),
-          ...(e.isCurrent ? [{ label: "Atual", tone: "accent" as Tone }] : []),
-          ...translatedLangs(e.translations).map((l) => ({ label: l.toUpperCase(), tone: "blue" as Tone })),
-        ],
+        subtitle: present(e.organization, e.client && `Cliente: ${e.client}`).join(" · "),
+        period: formatPeriod(e.startDate, e.endDate, e.isCurrent, L),
+        facts: present(EXPERIENCE_TYPE_LABELS[e.type], e.workMode && WORK_MODE_LABELS[e.workMode], e.location, ...translated(e.translations)),
+        badges: e.isCurrent ? [{ label: "Atual", tone: "accent" as Tone }] : [],
+        links: links(["Ver trabalho", e.url], ["Código", e.repositoryUrl]),
         body: e.description ?? undefined,
         bullets: e.highlights,
         chips: uniqueChips(e.technologies, e.skills.map((s) => s.name)),
@@ -136,20 +155,11 @@ export function presentCollection(kind: CollectionKind, p: ProfileAggregate): En
       }));
     case "skill":
       return p.skills.map((s) => {
-        const uses = s._count.experiences + s._count.projects + s._count.certifications;
         return {
           id: s.id,
           title: s.name,
-          subtitle: s.group ? `${s.group} · ${SKILL_CATEGORY_LABELS[s.category]}` : SKILL_CATEGORY_LABELS[s.category],
-          badges: [
-            {
-              label: SKILL_STATUS_LABELS[s.status],
-              tone: (s.status === "PROVEN" ? "success" : s.status === "PRACTICED" ? "blue" : "warning") as Tone,
-            },
-            ...(s.level ? [{ label: SKILL_LEVEL_LABELS[s.level], tone: "neutral" as Tone }] : []),
-          ],
-          meta: uses ? `${uses} ${uses === 1 ? "vínculo" : "vínculos"}` : undefined,
-          body: s.evidence ?? undefined,
+          subtitle: s.group ?? dict(L).categories[s.category],
+          facts: present(SKILL_STATUS_LABELS[s.status], s.level && SKILL_LEVEL_LABELS[s.level]),
           values: { name: s.name, category: s.category, group: s.group, status: s.status, level: s.level, evidence: s.evidence },
         };
       });
@@ -158,7 +168,6 @@ export function presentCollection(kind: CollectionKind, p: ProfileAggregate): En
         id: l.id,
         title: languageName(l.language),
         subtitle: l.certificate ?? undefined,
-        badges: [{ label: LANGUAGE_LEVEL_LABELS[l.level], tone: (l.level === "NATIVE" ? "accent" : "neutral") as Tone }],
         body: l.notes ?? undefined,
         values: { language: l.language, level: l.level, certificate: l.certificate, notes: l.notes },
       }));
@@ -166,14 +175,14 @@ export function presentCollection(kind: CollectionKind, p: ProfileAggregate): En
       return p.projects.map((pr) => ({
         id: pr.id,
         title: pr.name,
-        subtitle: [pr.role, pr.url ?? pr.repositoryUrl].filter(Boolean).join(" · ") || undefined,
-        meta: formatPeriod(pr.startDate, pr.endDate, pr.isOngoing, L) || undefined,
+        subtitle: pr.role ?? undefined,
+        period: formatPeriod(pr.startDate, pr.endDate, pr.isOngoing, L) || undefined,
+        facts: present(PROJECT_KIND_LABELS[pr.kind], ...translated(pr.translations)),
         badges: [
-          { label: PROJECT_KIND_LABELS[pr.kind], tone: "neutral" as Tone },
+          ...(pr.isLive ? [{ label: "No ar", tone: "success" as Tone }] : []),
           ...(pr.isOngoing ? [{ label: "Em andamento", tone: "accent" as Tone }] : []),
-          ...(pr.isLive ? [{ label: "Em produção", tone: "success" as Tone }] : []),
-          ...translatedLangs(pr.translations).map((l) => ({ label: l.toUpperCase(), tone: "blue" as Tone })),
         ],
+        links: links(["Ver projeto", pr.url], ["Código", pr.repositoryUrl]),
         body: pr.description ?? undefined,
         bullets: pr.highlights,
         chips: uniqueChips(pr.technologies, pr.skills.map((s) => s.name)),
@@ -200,13 +209,11 @@ export function presentCollection(kind: CollectionKind, p: ProfileAggregate): En
         return {
           id: c.id,
           title: c.name,
-          subtitle: [c.issuer, c.workloadHours ? `${c.workloadHours} h` : null].filter(Boolean).join(" · "),
-          meta: c.issueDate ? formatPeriod(c.issueDate, null, false, L) : undefined,
-          badges: [
-            { label: CERTIFICATION_KIND_LABELS[c.kind], tone: "neutral" as Tone },
-            ...(expired ? [{ label: "Expirada", tone: "warning" as Tone }] : []),
-            ...(c.credentialUrl ? [{ label: "Verificável", tone: "success" as Tone }] : []),
-          ],
+          subtitle: c.issuer,
+          period: c.issueDate ? formatPeriod(c.issueDate, null, false, L) : undefined,
+          facts: present(CERTIFICATION_KIND_LABELS[c.kind], c.workloadHours ? `${c.workloadHours} h` : null, ...translated(c.translations)),
+          badges: expired ? [{ label: "Expirada", tone: "warning" as Tone }] : [],
+          links: links(["Verificar credencial", c.credentialUrl]),
           body: c.description ?? undefined,
           chips: c.skills.map((s) => s.name),
           values: {
@@ -227,13 +234,10 @@ export function presentCollection(kind: CollectionKind, p: ProfileAggregate): En
     case "nationality":
       return p.nationalities.map((n) => ({
         id: n.id,
-        title: countryName(n.countryCode),
-        subtitle: n.recognizedAt ? `Reconhecida em ${formatDate(n.recognizedAt)}` : undefined,
-        badges: [
-          ...(n.isPrimary ? [{ label: "Principal", tone: "accent" as Tone }] : []),
-          ...(n.hasPassport ? [{ label: "Passaporte", tone: "neutral" as Tone }] : []),
-          ...(n.hasIdCard ? [{ label: "Identidade", tone: "neutral" as Tone }] : []),
-        ],
+        title: nationalityName(n.countryCode),
+        subtitle: countryName(n.countryCode),
+        facts: present(n.hasPassport && "Passaporte", n.hasIdCard && "Identidade", n.recognizedAt && `Reconhecida em ${formatDate(n.recognizedAt)}`),
+        badges: n.isPrimary && p.nationalities.length > 1 ? [{ label: "Principal", tone: "accent" as Tone }] : [],
         body: n.notes ?? undefined,
         values: {
           countryCode: n.countryCode,
@@ -249,10 +253,7 @@ export function presentCollection(kind: CollectionKind, p: ProfileAggregate): En
         id: w.id,
         title: countryName(w.countryCode),
         subtitle: WORK_AUTH_BASIS_LABELS[w.basis],
-        meta:
-          w.validFrom || w.validUntil
-            ? [w.validFrom ? formatDate(w.validFrom) : "…", w.validUntil ? formatDate(w.validUntil) : "sem prazo"].join(" – ")
-            : undefined,
+        period: validity(w.validFrom, w.validUntil),
         badges: w.validUntil && w.validUntil < new Date() ? [{ label: "Expirada", tone: "warning" as Tone }] : [],
         body: [w.restrictions, w.notes].filter(Boolean).join(" · ") || undefined,
         values: {
@@ -268,10 +269,8 @@ export function presentCollection(kind: CollectionKind, p: ProfileAggregate): En
       return p.instructions.map((i) => ({
         id: i.id,
         title: i.title,
-        badges: [
-          { label: INSTRUCTION_SCOPE_LABELS[i.scope], tone: "neutral" as Tone },
-          { label: i.isActive ? "Ativa" : "Inativa", tone: (i.isActive ? "success" : "neutral") as Tone },
-        ],
+        facts: [INSTRUCTION_SCOPE_LABELS[i.scope]],
+        badges: i.isActive ? [] : [{ label: "Desligada", tone: "neutral" as Tone }],
         body: i.content,
         values: { title: i.title, scope: i.scope, content: i.content, isActive: i.isActive },
       }));

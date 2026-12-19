@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
-import { Languages, ChevronDown } from "lucide-react";
+import { useActionState, useRef, useState, type KeyboardEvent } from "react";
+import { Building2, Check, House, Languages, Laptop } from "lucide-react";
 import {
   deleteProfileAction,
   saveGuardianAction,
@@ -9,145 +9,111 @@ import {
   updatePreferencesAction,
   updateProfileSettingsAction,
 } from "@/modules/profiles/actions";
-import { CONTRACT_TYPE_LABELS, SALARY_PERIOD_LABELS, SHIFT_LABELS, WORK_MODE_LABELS } from "@/modules/profiles/labels";
-import { countryOptions } from "@/lib/countries";
+import { CONTRACT_TYPE_LABELS, SALARY_PERIOD_LABELS, SHIFT_LABELS, WORK_MODE_LABELS, options } from "@/modules/profiles/labels";
+import { LABEL_MAX } from "@/modules/profiles/naming";
 import { languageName } from "@/lib/languages";
 import { cn } from "@/lib/utils";
-import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
-import { FormMessage, SubmitButton, errorsFor, pickBool, pickList, pickValue } from "@/components/ui/form-controls";
-import { CountryMultiSelect } from "./country-multi";
+import { ChoiceGroup, MultiChoice, Switch } from "@/components/ui/choice";
+import { DateField } from "@/components/ui/date-field";
+import { Disclosure } from "@/components/ui/disclosure";
+import { Checkbox, Field, Input, Textarea } from "@/components/ui/field";
+import { FormMessage, SubmitButton, errorsFor, pickValue } from "@/components/ui/form-controls";
+import { TagInput } from "@/components/ui/list-input";
+import { FormCard, SaveForm } from "@/components/ui/save-form";
+import { CountriesPicker } from "./country-fields";
+import { LocationFields } from "./location-fields";
+import { ProfileAvatar } from "./profile-avatar";
+import { TranslationTabs } from "./translation-tabs";
 
 type Values = Record<string, unknown>;
 
-function useCountries() {
-  return useMemo(() => countryOptions(), []);
-}
+const text = (values: Values, name: string) => (values[name] == null ? "" : String(values[name]));
+const list = (values: Values, name: string) => (values[name] as string[] | undefined) ?? [];
 
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-x-8 gap-y-4 border-t border-line pt-6 first:border-t-0 first:pt-0 lg:grid-cols-[220px_minmax(0,1fr)]">
-      <div>
-        <h3 className="text-sm font-medium text-fg">{title}</h3>
-        {description ? <p className="mt-1 text-xs leading-relaxed text-fg-subtle">{description}</p> : null}
-      </div>
-      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
-    </div>
-  );
-}
-
-export function PersonalForm({ profileId, values, age, langs }: { profileId: string; values: Values; age: number | null; langs: string[] }) {
+export function PersonalForm({ profileId, values, langs }: { profileId: string; values: Values; langs: string[] }) {
   const [state, action] = useActionState(updatePersonalAction, undefined);
-  const countries = useCountries();
-  const [lang, setLang] = useState(langs[0] ?? "en");
-  const v = (name: string) => pickValue(state, name, values[name]);
   const e = (name: string) => errorsFor(state, name);
-  const filled = langs.filter((l) => v(`tr.${l}.headline`) || v(`tr.${l}.summary`));
+  // Campo de texto comum: volta ao valor enviado se o servidor recusar.
+  const field = (name: string) => ({
+    id: name,
+    name,
+    defaultValue: pickValue(state, name, values[name]),
+    "aria-invalid": e(name) ? true : undefined,
+    "aria-describedby": `${name}-msg`,
+  });
+  const translated = langs.filter((l) => values[`tr.${l}.headline`] || values[`tr.${l}.summary`]);
 
   return (
-    <form action={action} className="flex flex-col gap-6" noValidate>
+    <SaveForm action={action} state={state}>
       <input type="hidden" name="_profileId" value={profileId} />
-      <Section title="Identificação" description="A idade nunca é digitada: é calculada a partir da data de nascimento.">
-        <Field label="Nome completo" htmlFor="fullName" required error={e("fullName")} className="sm:col-span-2">
-          <Input id="fullName" name="fullName" defaultValue={v("fullName")} maxLength={160} required />
+      <FormCard title="Identificação">
+        <Field label="Nome completo" htmlFor="fullName" required error={e("fullName")} className="@md:col-span-2">
+          <Input {...field("fullName")} maxLength={160} required autoComplete="off" />
         </Field>
-        <Field label="Nome preferido" htmlFor="preferredName" error={e("preferredName")} hint="Opcional. Ex.: como prefere ser chamado.">
-          <Input id="preferredName" name="preferredName" defaultValue={v("preferredName")} maxLength={80} />
+        <Field label="Como prefere ser chamado(a)" htmlFor="preferredName" error={e("preferredName")} hint="Opcional. No currículo entra o nome completo.">
+          <Input {...field("preferredName")} maxLength={80} autoComplete="off" />
         </Field>
-        <Field label="Data de nascimento" htmlFor="birthDate" error={e("birthDate")} hint={age !== null ? `Idade calculada: ${age} anos.` : undefined}>
-          <Input id="birthDate" name="birthDate" type="date" defaultValue={v("birthDate")} />
+        <Field label="Data de nascimento" htmlFor="birthDate" error={e("birthDate")}>
+          <DateField id="birthDate" name="birthDate" title="Data de nascimento" purpose="birth" defaultValue={text(values, "birthDate")} invalid={Boolean(e("birthDate"))} />
         </Field>
-      </Section>
+      </FormCard>
 
-      <Section title="Residência" description="Usada para elegibilidade e, na fase 2, para priorizar oportunidades próximas.">
-        <Field label="País" htmlFor="countryOfResidence" error={e("countryOfResidence")}>
-          <Select id="countryOfResidence" name="countryOfResidence" defaultValue={v("countryOfResidence")}>
-            <option value="">—</option>
-            {countries.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </Select>
+      <FormCard title="Onde mora">
+        <LocationFields state={state} defaults={{ country: text(values, "countryOfResidence"), state: text(values, "state"), city: text(values, "city") }} />
+        <Field label="Endereço" htmlFor="address" error={e("address")} hint="Opcional. Nunca vai para o currículo.">
+          <Input {...field("address")} maxLength={300} autoComplete="off" />
         </Field>
-        <Field label="Estado / região" htmlFor="state" error={e("state")}>
-          <Input id="state" name="state" defaultValue={v("state")} maxLength={60} />
-        </Field>
-        <Field label="Cidade" htmlFor="city" error={e("city")}>
-          <Input id="city" name="city" defaultValue={v("city")} maxLength={100} />
-        </Field>
-        <Field label="Endereço" htmlFor="address" error={e("address")} hint="Opcional e criptografado. Não é incluído nos currículos." className="sm:col-span-2">
-          <Input id="address" name="address" defaultValue={v("address")} maxLength={300} autoComplete="off" />
-        </Field>
-      </Section>
+      </FormCard>
 
-      <Section title="Contato" description="E-mail, telefone e endereço são criptografados no banco (AES-256-GCM).">
-        <Field label="E-mail de contato" htmlFor="contactEmail" error={e("contactEmail")}>
-          <Input id="contactEmail" name="contactEmail" type="email" defaultValue={v("contactEmail")} maxLength={254} autoComplete="off" />
+      <FormCard title="Contato e links" description="Aparecem no topo do currículo.">
+        <Field label="E-mail" htmlFor="contactEmail" error={e("contactEmail")}>
+          <Input {...field("contactEmail")} type="email" inputMode="email" maxLength={254} autoComplete="off" placeholder="nome@exemplo.com" />
         </Field>
-        <Field label="Telefone" htmlFor="phone" error={e("phone")} hint="Com DDI e DDD. Ex.: +55 32 99999-0000">
-          <Input id="phone" name="phone" type="tel" defaultValue={v("phone")} maxLength={40} autoComplete="off" />
+        <Field label="Telefone" htmlFor="phone" error={e("phone")}>
+          <Input {...field("phone")} type="tel" inputMode="tel" maxLength={40} autoComplete="off" placeholder="+55 32 99999-0000" />
         </Field>
         <Field label="LinkedIn" htmlFor="linkedinUrl" error={e("linkedinUrl")}>
-          <Input id="linkedinUrl" name="linkedinUrl" type="url" placeholder="linkedin.com/in/…" defaultValue={v("linkedinUrl")} />
+          <Input {...field("linkedinUrl")} type="url" inputMode="url" autoComplete="off" placeholder="linkedin.com/in/…" />
         </Field>
         <Field label="GitHub" htmlFor="githubUrl" error={e("githubUrl")}>
-          <Input id="githubUrl" name="githubUrl" type="url" placeholder="github.com/…" defaultValue={v("githubUrl")} />
+          <Input {...field("githubUrl")} type="url" inputMode="url" autoComplete="off" placeholder="github.com/…" />
         </Field>
         <Field label="Portfólio" htmlFor="portfolioUrl" error={e("portfolioUrl")}>
-          <Input id="portfolioUrl" name="portfolioUrl" type="url" defaultValue={v("portfolioUrl")} />
+          <Input {...field("portfolioUrl")} type="url" inputMode="url" autoComplete="off" placeholder="Behance, Dribbble, seu site…" />
         </Field>
-        <Field label="Site pessoal" htmlFor="websiteUrl" error={e("websiteUrl")}>
-          <Input id="websiteUrl" name="websiteUrl" type="url" defaultValue={v("websiteUrl")} />
+        <Field label="Outro site" htmlFor="websiteUrl" error={e("websiteUrl")}>
+          <Input {...field("websiteUrl")} type="url" inputMode="url" autoComplete="off" />
         </Field>
-      </Section>
+      </FormCard>
 
-      <Section title="Apresentação" description="Base do currículo mestre. Cada currículo pode sobrescrever o título e o resumo.">
-        <Field label="Título profissional" htmlFor="headline" error={e("headline")} className="sm:col-span-2" hint="Ex.: Estudante de Ciência da Computação · Desenvolvedor front-end júnior">
-          <Input id="headline" name="headline" defaultValue={v("headline")} maxLength={160} />
+      <FormCard title="Apresentação" description="Abre o currículo. Cada currículo pode ter a sua própria versão.">
+        <Field label="Título profissional" htmlFor="headline" error={e("headline")} hint="Ex.: Estudante de Computação e desenvolvedor front-end júnior" className="@md:col-span-2">
+          <Input {...field("headline")} maxLength={160} autoComplete="off" />
         </Field>
-        <Field label="Resumo profissional" htmlFor="summary" error={e("summary")} className="sm:col-span-2" hint="3 a 5 frases, apenas com fatos reais. Até 2.500 caracteres.">
-          <Textarea id="summary" name="summary" rows={6} defaultValue={v("summary")} maxLength={2500} />
+        <Field label="Resumo profissional" htmlFor="summary" error={e("summary")} hint="De 3 a 5 frases, só com fatos reais." className="@md:col-span-2">
+          <Textarea {...field("summary")} rows={6} maxLength={2500} />
         </Field>
-        <details className="group rounded-lg border border-line bg-ink-850/50 sm:col-span-2" open={filled.length > 0 || undefined}>
-          <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-[13px] text-fg-muted hover:text-fg">
-            <Languages className="size-4" aria-hidden /> Traduções do título e do resumo
-            {filled.length ? <span className="text-xs text-fg-subtle">({filled.map((l) => l.toUpperCase()).join(", ")})</span> : null}
-            <ChevronDown className="ml-auto size-4 transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <div className="border-t border-line p-3">
-            <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Idioma">
-              {langs.map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  role="tab"
-                  aria-selected={lang === l}
-                  onClick={() => setLang(l)}
-                  className={cn("h-7 rounded-md px-2.5 text-xs", lang === l ? "bg-white/[0.08] text-fg" : "text-fg-subtle hover:text-fg")}
-                >
-                  {languageName(l)}
-                </button>
-              ))}
-            </div>
-            {langs.map((l) => (
-              <div key={l} hidden={lang !== l} className="flex flex-col gap-3">
-                <Field label={`Título (${l.toUpperCase()})`} htmlFor={`tr.${l}.headline`}>
-                  <Input id={`tr.${l}.headline`} name={`tr.${l}.headline`} defaultValue={v(`tr.${l}.headline`)} maxLength={160} />
+        <Disclosure
+          icon={<Languages />}
+          title="Traduções"
+          summary={translated.length ? translated.map((l) => languageName(l)).join(", ") : "Só para currículos em outros idiomas"}
+          className="@md:col-span-2"
+        >
+          <TranslationTabs langs={langs} initial={translated[0]}>
+            {(l) => (
+              <>
+                <Field label="Título profissional" htmlFor={`tr.${l}.headline`}>
+                  <Input {...field(`tr.${l}.headline`)} maxLength={160} autoComplete="off" />
                 </Field>
-                <Field label={`Resumo (${l.toUpperCase()})`} htmlFor={`tr.${l}.summary`}>
-                  <Textarea id={`tr.${l}.summary`} name={`tr.${l}.summary`} rows={5} defaultValue={v(`tr.${l}.summary`)} />
+                <Field label="Resumo profissional" htmlFor={`tr.${l}.summary`}>
+                  <Textarea {...field(`tr.${l}.summary`)} rows={5} />
                 </Field>
-              </div>
-            ))}
-          </div>
-        </details>
-      </Section>
-
-      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
-        <SubmitButton pendingLabel="Salvando…">Salvar dados pessoais</SubmitButton>
-        <FormMessage state={state} />
-      </div>
-    </form>
+              </>
+            )}
+          </TranslationTabs>
+        </Disclosure>
+      </FormCard>
+    </SaveForm>
   );
 }
 
@@ -155,13 +121,13 @@ export function GuardianForm({ profileId, values }: { profileId: string; values:
   const [state, action] = useActionState(saveGuardianAction, undefined);
   const v = (name: string) => pickValue(state, name, values[name]);
   return (
-    <form action={action} className="flex flex-col gap-4" noValidate>
+    <form action={action} className="flex flex-col gap-5" noValidate>
       <input type="hidden" name="_profileId" value={profileId} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nome do responsável legal" htmlFor="guardianName" required error={errorsFor(state, "guardianName")}>
-          <Input id="guardianName" name="guardianName" defaultValue={v("guardianName")} maxLength={160} />
+      <div className="grid gap-x-4 gap-y-5 @md:grid-cols-2">
+        <Field label="Nome do responsável" htmlFor="guardianName" required error={errorsFor(state, "guardianName")}>
+          <Input id="guardianName" name="guardianName" defaultValue={v("guardianName")} maxLength={160} autoComplete="off" />
         </Field>
-        <Field label="Contato do responsável" htmlFor="guardianContact" error={errorsFor(state, "guardianContact")} hint="Opcional e criptografado.">
+        <Field label="Contato do responsável" htmlFor="guardianContact" error={errorsFor(state, "guardianContact")} hint="Opcional. Guardado com criptografia.">
           <Input id="guardianContact" name="guardianContact" defaultValue={v("guardianContact")} maxLength={200} autoComplete="off" />
         </Field>
       </div>
@@ -171,10 +137,10 @@ export function GuardianForm({ profileId, values }: { profileId: string; values:
           label="Declaro ser o responsável legal (ou agir com a autorização dele) e autorizo o tratamento dos dados deste perfil para cadastro, geração de currículos e busca de oportunidades, no melhor interesse do adolescente."
           help="A autorização fica registrada com data e versão e pode ser revogada a qualquer momento."
         />
-        {errorsFor(state, "consent") ? <p className="mt-1 text-xs text-danger">{errorsFor(state, "consent")![0]}</p> : null}
+        {errorsFor(state, "consent") ? <p className="mt-1.5 text-[13px] text-danger">{errorsFor(state, "consent")![0]}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton size="sm" pendingLabel="Registrando…">
+        <SubmitButton variant="accent" pendingLabel="Registrando…">
           Registrar autorização
         </SubmitButton>
         <FormMessage state={state} />
@@ -183,99 +149,104 @@ export function GuardianForm({ profileId, values }: { profileId: string; values:
   );
 }
 
-function CheckGroup({ name, labels, selected, label }: { name: string; labels: Record<string, string>; selected: string[]; label: string }) {
-  return (
-    <fieldset className="sm:col-span-2">
-      <legend className="mb-2 text-[13px] font-medium text-fg-muted">{label}</legend>
-      <div className="flex flex-wrap gap-1.5">
-        {Object.entries(labels).map(([value, text]) => (
-          <label key={value} className="cursor-pointer">
-            <input type="checkbox" name={name} value={value} defaultChecked={selected.includes(value)} className="peer sr-only" />
-            <span className="inline-flex h-8 items-center rounded-lg border border-line-strong bg-ink-850 px-3 text-[13px] text-fg-muted transition-colors hover:border-white/25 peer-checked:border-accent/50 peer-checked:bg-accent/10 peer-checked:text-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
-              {text}
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
+const WORK_MODES = [
+  { value: "ONSITE", label: WORK_MODE_LABELS.ONSITE, icon: <Building2 className="size-4" aria-hidden /> },
+  { value: "HYBRID", label: WORK_MODE_LABELS.HYBRID, icon: <House className="size-4" aria-hidden /> },
+  { value: "REMOTE", label: WORK_MODE_LABELS.REMOTE, icon: <Laptop className="size-4" aria-hidden /> },
+];
+const AREAS = ["Tecnologia", "Design", "Marketing", "Administração", "Vendas", "Finanças", "Engenharia", "Saúde", "Educação", "Logística"];
+const CURRENCIES = [
+  { value: "BRL", label: "R$ Real" },
+  { value: "EUR", label: "€ Euro" },
+  { value: "USD", label: "US$ Dólar" },
+  { value: "GBP", label: "£ Libra" },
+  { value: "CHF", label: "CHF Franco" },
+];
 
 export function PreferencesForm({ profileId, values, isMinor }: { profileId: string; values: Values; isMinor: boolean }) {
   const [state, action] = useActionState(updatePreferencesAction, undefined);
-  const v = (name: string) => pickValue(state, name, values[name]);
-  const l = (name: string) => pickList(state, name, (values[name] as string[] | undefined) ?? []);
+  const [moving, setMoving] = useState(Boolean(values.openToRelocation));
   const e = (name: string) => errorsFor(state, name);
+  const number = (name: string) => ({
+    id: name,
+    name,
+    type: "number",
+    inputMode: "numeric" as const,
+    defaultValue: pickValue(state, name, values[name]),
+    "aria-invalid": e(name) ? true : undefined,
+    "aria-describedby": `${name}-msg`,
+  });
+  const wide = "@md:col-span-2";
   return (
-    <form action={action} className="flex flex-col gap-6" noValidate>
+    <SaveForm action={action} state={state}>
       <input type="hidden" name="_profileId" value={profileId} />
-      <Section title="Objetivos" description="Usados na fase 2 para sugerir operações de busca e, na fase 3, na análise de compatibilidade.">
-        <Field label="Cargos desejados" htmlFor="desiredRoles" error={e("desiredRoles")} hint="Um por linha. Ex.: Desenvolvedor front-end">
-          <Textarea id="desiredRoles" name="desiredRoles" rows={4} defaultValue={v("desiredRoles")} />
+      <FormCard title="O que procura">
+        <Field label="Cargos" htmlFor="desiredRoles" error={e("desiredRoles")} hint="Aperte Enter a cada um." className={wide}>
+          <TagInput id="desiredRoles" name="desiredRoles" separator={"\n"} defaultValue={list(values, "desiredRoles")} placeholder="Ex.: Desenvolvedor front-end" invalid={Boolean(e("desiredRoles"))} />
         </Field>
-        <Field label="Áreas de interesse" htmlFor="desiredAreas" error={e("desiredAreas")} hint="Uma por linha. Ex.: Tecnologia, Design">
-          <Textarea id="desiredAreas" name="desiredAreas" rows={4} defaultValue={v("desiredAreas")} />
+        <Field label="Áreas" htmlFor="desiredAreas" error={e("desiredAreas")} className={wide}>
+          <TagInput
+            id="desiredAreas"
+            name="desiredAreas"
+            separator={"\n"}
+            defaultValue={list(values, "desiredAreas")}
+            placeholder="Digite ou escolha abaixo"
+            suggestions={AREAS}
+            invalid={Boolean(e("desiredAreas"))}
+          />
         </Field>
-        <CheckGroup name="workModes" label="Modalidades" labels={WORK_MODE_LABELS} selected={l("workModes")} />
-        <CheckGroup name="contractTypes" label="Tipos de contrato" labels={CONTRACT_TYPE_LABELS} selected={l("contractTypes")} />
-      </Section>
+      </FormCard>
 
-      <Section
-        title="Disponibilidade"
-        description={isMinor ? "Para menores de 18 anos, a jornada legal é limitada e o trabalho noturno (22h–5h) é proibido." : "Ajuda a filtrar oportunidades incompatíveis com sua rotina."}
+      <FormCard
+        title="Como quer trabalhar"
+        description={isMinor ? "Antes dos 18 anos a lei limita a jornada e proíbe o trabalho noturno (das 22h às 5h)." : "Marque tudo o que serve."}
       >
-        <Field label="Disponível a partir de" htmlFor="availableFrom" error={e("availableFrom")}>
-          <Input id="availableFrom" name="availableFrom" type="date" defaultValue={v("availableFrom")} />
+        <Field label="Modalidade" htmlFor="workModes" group className={wide}>
+          <MultiChoice id="workModes" name="workModes" label="Modalidade" options={WORK_MODES} defaultValue={list(values, "workModes")} />
         </Field>
-        <Field label="Horas semanais (máximo)" htmlFor="weeklyHoursMax" error={e("weeklyHoursMax")}>
-          <Input id="weeklyHoursMax" name="weeklyHoursMax" type="number" min={1} max={60} inputMode="numeric" defaultValue={v("weeklyHoursMax")} />
+        <Field label="Tipo de contrato" htmlFor="contractTypes" group className={wide}>
+          <MultiChoice id="contractTypes" name="contractTypes" label="Tipo de contrato" options={options(CONTRACT_TYPE_LABELS)} defaultValue={list(values, "contractTypes")} />
         </Field>
-        <CheckGroup name="availableShifts" label="Turnos disponíveis" labels={SHIFT_LABELS} selected={l("availableShifts")} />
-      </Section>
+        <Field label="Turnos em que pode" htmlFor="availableShifts" group className={wide}>
+          <MultiChoice id="availableShifts" name="availableShifts" label="Turnos em que pode" options={options(SHIFT_LABELS)} defaultValue={list(values, "availableShifts")} />
+        </Field>
+        <Field label="Máximo de horas por semana" htmlFor="weeklyHoursMax" error={e("weeklyHoursMax")}>
+          <Input {...number("weeklyHoursMax")} min={1} max={60} placeholder="Ex.: 30" />
+        </Field>
+        <Field label="Pode começar em" htmlFor="availableFrom" error={e("availableFrom")} hint="Vazio: pode começar já.">
+          <DateField id="availableFrom" name="availableFrom" title="Pode começar em" defaultValue={text(values, "availableFrom")} invalid={Boolean(e("availableFrom"))} />
+        </Field>
+      </FormCard>
 
-      <Section title="Mudança e mobilidade" description="Use os atalhos para selecionar a União Europeia inteira de uma vez.">
-        <div className="sm:col-span-2">
-          <Checkbox name="openToRelocation" label="Aceito me mudar para outra cidade ou país" defaultChecked={pickBool(state, "openToRelocation", Boolean(values.openToRelocation))} />
-        </div>
-        <Field label="Países de interesse para mudança" className="sm:col-span-2" error={e("relocationCountries")}>
-          <CountryMultiSelect name="relocationCountries" defaultValue={l("relocationCountries")} />
+      <FormCard title="Mudança">
+        <Switch
+          name="openToRelocation"
+          label="Aceito me mudar para outra cidade ou país"
+          defaultChecked={Boolean(values.openToRelocation)}
+          onChange={setMoving}
+          className={wide}
+        />
+        {/* Só escondido, nunca desmontado: os países já escolhidos continuam salvos se a pessoa desligar a mudança. */}
+        <Field label="Países que interessam" htmlFor="relocationCountries" group error={e("relocationCountries")} className={cn(wide, !moving && "hidden")}>
+          <CountriesPicker id="relocationCountries" name="relocationCountries" defaultValue={list(values, "relocationCountries")} />
         </Field>
-      </Section>
+      </FormCard>
 
-      <Section title="Remuneração" description="Opcional. Faixa pretendida — nunca é incluída automaticamente em currículos.">
-        <Field label="Mínimo" htmlFor="salaryMin" error={e("salaryMin")}>
-          <Input id="salaryMin" name="salaryMin" type="number" min={0} inputMode="numeric" defaultValue={v("salaryMin")} />
+      <FormCard title="Salário" description="Opcional. Nunca entra no currículo.">
+        <Field label="A partir de" htmlFor="salaryMin" error={e("salaryMin")}>
+          <Input {...number("salaryMin")} min={0} placeholder="Ex.: 2500" />
         </Field>
-        <Field label="Máximo" htmlFor="salaryMax" error={e("salaryMax")}>
-          <Input id="salaryMax" name="salaryMax" type="number" min={0} inputMode="numeric" defaultValue={v("salaryMax")} />
+        <Field label="Até" htmlFor="salaryMax" error={e("salaryMax")}>
+          <Input {...number("salaryMax")} min={0} />
         </Field>
-        <Field label="Moeda" htmlFor="salaryCurrency" error={e("salaryCurrency")}>
-          <Select id="salaryCurrency" name="salaryCurrency" defaultValue={v("salaryCurrency")}>
-            <option value="">—</option>
-            {["BRL", "EUR", "USD", "GBP", "CHF"].map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </Select>
+        <Field label="Moeda" htmlFor="salaryCurrency" group error={e("salaryCurrency")} className={wide}>
+          <ChoiceGroup id="salaryCurrency" name="salaryCurrency" label="Moeda" options={CURRENCIES} defaultValue={text(values, "salaryCurrency")} clearable />
         </Field>
-        <Field label="Período" htmlFor="salaryPeriod" error={e("salaryPeriod")}>
-          <Select id="salaryPeriod" name="salaryPeriod" defaultValue={v("salaryPeriod")}>
-            <option value="">—</option>
-            {Object.entries(SALARY_PERIOD_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </Select>
+        <Field label="Período" htmlFor="salaryPeriod" group error={e("salaryPeriod")} className={wide}>
+          <ChoiceGroup id="salaryPeriod" name="salaryPeriod" label="Período" options={options(SALARY_PERIOD_LABELS)} defaultValue={text(values, "salaryPeriod")} clearable />
         </Field>
-      </Section>
-
-      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
-        <SubmitButton pendingLabel="Salvando…">Salvar preferências</SubmitButton>
-        <FormMessage state={state} />
-      </div>
-    </form>
+      </FormCard>
+    </SaveForm>
   );
 }
 
@@ -288,52 +259,78 @@ const ACCENTS = [
   { value: "rose", className: "bg-danger", label: "Rosa" },
 ];
 
-export function ProfileSettingsForm({ profileId, values }: { profileId: string; values: Values }) {
-  const [state, action] = useActionState(updateProfileSettingsAction, undefined);
-  const v = (name: string) => pickValue(state, name, values[name]);
+function ColorChoice({ id, name, value, onChange }: { id: string; name: string; value: string; onChange: (value: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const onKeyDown = (e: KeyboardEvent, index: number) => {
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    const next = (index + by + ACCENTS.length) % ACCENTS.length;
+    onChange(ACCENTS[next]!.value);
+    ref.current?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
+  };
   return (
-    <form action={action} className="flex flex-col gap-5" noValidate>
+    <div ref={ref} id={id} role="radiogroup" aria-label="Cor do perfil" className="flex flex-wrap gap-2.5">
+      <input type="hidden" name={name} value={value} />
+      {ACCENTS.map((a, i) => (
+        <button
+          key={a.value}
+          type="button"
+          role="radio"
+          aria-checked={value === a.value}
+          aria-label={a.label}
+          title={a.label}
+          tabIndex={value === a.value ? 0 : -1}
+          onClick={() => onChange(a.value)}
+          onKeyDown={(e) => onKeyDown(e, i)}
+          className={cn(
+            "inline-flex size-10 items-center justify-center rounded-full text-ink-950 transition sm:size-9",
+            "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
+            a.className,
+            value === a.value ? "ring-2 ring-fg ring-offset-2 ring-offset-ink-900" : "opacity-70 hover:opacity-100",
+          )}
+        >
+          {value === a.value ? <Check className="size-4" strokeWidth={3} aria-hidden /> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const RELATIONS = [
+  { value: "SELF", label: "Meu" },
+  { value: "FAMILY", label: "De um familiar" },
+  { value: "OTHER", label: "De outra pessoa" },
+];
+const BASE_LANGUAGES = ["pt-BR", "en", "es", "it", "fr", "de"].map((value) => ({ value, label: languageName(value) }));
+
+export function ProfileSettingsForm({ profileId, values, name }: { profileId: string; values: Values; name: string }) {
+  const [state, action] = useActionState(updateProfileSettingsAction, undefined);
+  const [accent, setAccent] = useState(text(values, "accentColor") || "cyan");
+  const wide = "@md:col-span-2";
+  return (
+    <SaveForm action={action} state={state}>
       <input type="hidden" name="_profileId" value={profileId} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nome do perfil" htmlFor="label" required error={errorsFor(state, "label")}>
-          <Input id="label" name="label" defaultValue={v("label")} maxLength={60} />
+      <FormCard title="Aparência" description="Como este perfil aparece no menu e nas listas.">
+        <div className={cn("flex flex-wrap items-center gap-x-6 gap-y-4", wide)}>
+          <ProfileAvatar name={name} accent={accent} size="lg" />
+          <Field label="Cor" htmlFor="accentColor" group>
+            <ColorChoice id="accentColor" name="accentColor" value={accent} onChange={setAccent} />
+          </Field>
+        </div>
+        <Field label="Nome no menu" htmlFor="label" required error={errorsFor(state, "label")} hint="Um apelido também serve. O currículo usa sempre o nome completo." className={wide}>
+          <Input id="label" name="label" defaultValue={pickValue(state, "label", values.label)} maxLength={LABEL_MAX} autoComplete="off" aria-describedby="label-msg" />
         </Field>
-        <Field label="Relação" htmlFor="relation" error={errorsFor(state, "relation")}>
-          <Select id="relation" name="relation" defaultValue={v("relation")}>
-            <option value="SELF">Meu perfil</option>
-            <option value="FAMILY">Familiar</option>
-            <option value="OTHER">Outra pessoa</option>
-          </Select>
+      </FormCard>
+      <FormCard title="Sobre este perfil">
+        <Field label="De quem é" htmlFor="relation" group error={errorsFor(state, "relation")} className={wide}>
+          <ChoiceGroup id="relation" name="relation" label="De quem é" options={RELATIONS} defaultValue={text(values, "relation")} />
         </Field>
-        <Field label="Idioma-base dos textos" htmlFor="primaryLanguage" hint="Idioma em que você escreve os textos do perfil. Os demais viram traduções.">
-          <Select id="primaryLanguage" name="primaryLanguage" defaultValue={v("primaryLanguage")}>
-            {["pt-BR", "en", "es", "it", "fr", "de"].map((l) => (
-              <option key={l} value={l}>
-                {languageName(l)}
-              </option>
-            ))}
-          </Select>
+        <Field label="Idioma em que você escreve" htmlFor="primaryLanguage" group hint="Os textos do perfil são nesse idioma. Os outros entram como tradução." className={wide}>
+          <ChoiceGroup id="primaryLanguage" name="primaryLanguage" label="Idioma em que você escreve" options={BASE_LANGUAGES} defaultValue={text(values, "primaryLanguage")} />
         </Field>
-        <fieldset>
-          <legend className="mb-2 text-[13px] font-medium text-fg-muted">Cor de identificação</legend>
-          <div className="flex gap-2">
-            {ACCENTS.map((a) => (
-              <label key={a.value} className="cursor-pointer" title={a.label}>
-                <input type="radio" name="accentColor" value={a.value} defaultChecked={v("accentColor") === a.value} className="peer sr-only" />
-                <span className={cn("block size-7 rounded-full ring-offset-2 ring-offset-ink-900 transition peer-checked:ring-2 peer-checked:ring-fg peer-focus-visible:ring-2 peer-focus-visible:ring-accent", a.className)} />
-                <span className="sr-only">{a.label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton size="sm" pendingLabel="Salvando…">
-          Salvar configurações
-        </SubmitButton>
-        <FormMessage state={state} />
-      </div>
-    </form>
+      </FormCard>
+    </SaveForm>
   );
 }
 
@@ -342,22 +339,27 @@ export function DeleteProfileForm({ profileId, label }: { profileId: string; lab
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <input type="hidden" name="_profileId" value={profileId} />
+      <p className="max-w-xl text-sm leading-relaxed text-fg-muted">
+        Apaga de vez os dados pessoais, a formação, as experiências, as competências, os currículos (com todas as versões) e os documentos deste perfil. Não dá
+        para desfazer.
+      </p>
       <Field
         label={
           <>
-            Digite <span className="font-mono text-fg">{label}</span> para confirmar
+            Para confirmar, digite <span className="font-semibold text-fg">{label}</span>
           </>
         }
         htmlFor="confirmation"
         error={errorsFor(state, "confirmation")}
+        className="max-w-sm"
       >
-        <Input id="confirmation" name="confirmation" autoComplete="off" className="max-w-sm" />
+        <Input id="confirmation" name="confirmation" autoComplete="off" />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton variant="danger" size="sm" pendingLabel="Excluindo…">
-          Excluir perfil definitivamente
+        <SubmitButton variant="danger" pendingLabel="Excluindo…">
+          Excluir perfil para sempre
         </SubmitButton>
-        <FormMessage state={state} />
+        {state?.fieldErrors ? null : <FormMessage state={state} />}
       </div>
     </form>
   );
