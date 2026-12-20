@@ -55,9 +55,12 @@ export function success<T>(message?: string, data?: T): FormState<T> {
 
 // ───── Leitura de FormData ─────
 
+/** O banco recusa o caractere nulo, que às vezes vem junto quando se cola um texto. */
+export const withoutNull = (v: string): string => v.replaceAll("\0", "");
+
 export function str(fd: FormData, key: string): string {
   const v = fd.get(key);
-  return typeof v === "string" ? v.trim() : "";
+  return typeof v === "string" ? withoutNull(v).trim() : "";
 }
 
 export function optStr(fd: FormData, key: string): string | null {
@@ -69,7 +72,7 @@ export function strList(fd: FormData, key: string): string[] {
   return fd
     .getAll(key)
     .filter((v): v is string => typeof v === "string")
-    .map((v) => v.trim())
+    .map((v) => withoutNull(v).trim())
     .filter(Boolean);
 }
 

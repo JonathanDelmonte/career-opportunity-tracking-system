@@ -8,29 +8,15 @@
  * - Linhas que não puderam ser classificadas são devolvidas em `unclassified` (nada é descartado em silêncio).
  */
 import { LANGUAGE_NAMES } from "@/lib/locale-names";
-import { findPeriod, fold, isApproximate, isFuture, parseDateToken, stripPeriod, toMonthValue, type ParsedPeriod } from "./dates";
+import { EMAIL_RE, findUrls, isContact, phoneIn, URL_RE } from "./contacts";
+import { findPeriod, fold, isApproximate, isDuration, isFuture, parseDateToken, stripPeriod, toMonthValue, type ParsedPeriod } from "./dates";
+import type { SectionKey } from "./headings";
+import { splitSections, toLines, type Line, type LinkRef, type Section } from "./lines";
+import { comparableUrl } from "./pdf-layout";
+import { isFullName, readPerson } from "./person";
+import { isJobTitle, isName, isOrganization, isPlace, isRole, isSentence, labelOf, locationOf, placeOf, tidyJobTitle, upperFirst } from "./shape";
 
 // ───────────────────────── Tipos de saída ─────────────────────────
-
-export type SectionKey =
-  | "summary"
-  | "experience"
-  | "education"
-  | "projects"
-  | "skills"
-  | "languages"
-  | "certifications"
-  | "courses"
-  | "volunteering"
-  | "awards"
-  | "activities"
-  | "ignored";
-
-export interface LinkRef {
-  /** Texto do link no arquivo ("Repositório", "Site", "Ver credencial" ou o próprio título). */
-  label: string;
-  url: string;
-}
 
 export interface ExperienceDraft {
   type: "EMPLOYMENT" | "INTERNSHIP" | "APPRENTICESHIP" | "FREELANCE" | "VOLUNTEER" | "EXTRACURRICULAR" | "EXTENSION" | "RESEARCH" | "OTHER";
@@ -66,6 +52,10 @@ export interface EducationDraft {
   description: string;
   highlights: string[];
   approximateDates: boolean;
+  /** O nível não está escrito: foi deduzido de a instituição ser uma faculdade. */
+  guessedLevel: boolean;
+  /** O arquivo não diz se terminou, nem quando. */
+  guessedStatus: boolean;
   source: string;
 }
 
@@ -141,77 +131,7 @@ export interface ParsedResume {
   lineCount: number;
 }
 
-// ───────────────────────── Linhas ─────────────────────────
-
-interface Line {
-  text: string;
-  bullet: boolean;
-  links?: LinkRef[];
-}
-
-const BULLET_RE = /^\s*(?:[•·▪◦●○■□➢➤►▶✓✔‣⁃∙*]|[-–—](?=\s))\s*/;
-const LONE_GLYPH = /^[•·▪◦●○■□➢➤►▶✓✔‣⁃∙*–—-]$/u;
-
-// Links vindos da extração: "Repositório <https://…>" (PDF: anotações; DOCX: hyperlinks).
-const LINK_MARK_RE = /<((?:https?:\/\/|mailto:)[^\s<>"]{3,500})>/gi;
-const LINK_WORDS =
-  /^(?:site|website|web site|pagina|link|links|demo|live|live demo|deploy|online|ver online|ver site|acessar|app|repositorio|repo|repository|codigo|codigo fonte|code|source|source code|github|gitlab|bitbucket|ver credencial|credencial|credential|view credential|show credential|ver certificado|certificado|certificate|verificar|verify|validar|portfolio|linkedin|lattes|behance|dribbble|e mail|email)$/;
-const LABEL_DELIM = /[·|\t•]|\.\s|\s[—–-]\s|:\s|;\s|,\s/g;
-
-function tidySeparators(s: string): string {
-  return s
-    .replace(/[ ]{2,}/g, " ")
-    .replace(/(?:\s*[·|]\s*){2,}/g, " · ")
-    .replace(/\t\s*[·|]\s*/g, "\t")
-    .replace(/\s*[·|]\s*\t/g, "\t")
-    .replace(/^[\s·|]+|[\s·|]+$/g, "")
-    .trim();
-}
-
-/** Separa os links do texto. Rótulos genéricos ("Site", "Repositório") saem do texto; títulos com link ficam. */
-export function takeLinks(text: string): { text: string; links: LinkRef[] } {
-  if (!text.includes("<")) return { text, links: [] };
-  const links: LinkRef[] = [];
-  let out = "";
-  let last = 0;
-  for (const m of text.matchAll(LINK_MARK_RE)) {
-    const before = text.slice(last, m.index);
-    let cut = 0;
-    for (const d of before.matchAll(LABEL_DELIM)) cut = d.index! + d[0].length;
-    const label = before.slice(cut).trim();
-    const generic = LINK_WORDS.test(fold(label).replace(/[-_]/g, " ").replace(/\s+/g, " "));
-    links.push({ label: label.slice(0, 120), url: m[1]! });
-    out += generic ? before.slice(0, cut) : before;
-    last = m.index! + m[0].length;
-  }
-  out += text.slice(last);
-  return { text: tidySeparators(out), links };
-}
-
-export function toLines(raw: string): Line[] {
-  const out: Line[] = [];
-  const rows = raw
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u00a0\u2007\u202f]/g, " ")
-    .replace(/\u00ad/g, "")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !LONE_GLYPH.test(l));
-  for (const row of rows) {
-    const bullet = BULLET_RE.test(row) && row.replace(BULLET_RE, "").length > 0;
-    const { text, links } = takeLinks(bullet ? row.replace(BULLET_RE, "") : row);
-    // Coluna alinhada à direita (tabulação) vira separador " · ".
-    const flat = text.replace(/\s*\t+\s*/g, " · ").replace(/\s{2,}/g, " ").trim();
-    if (!flat) {
-      // Linha só com links ("Site · Repositório" isolados): pertencem à linha anterior.
-      const prev = out[out.length - 1];
-      if (prev && links.length) prev.links = [...(prev.links ?? []), ...links];
-      continue;
-    }
-    out.push({ text: flat, bullet, links });
-  }
-  return out;
-}
+// ───────────────────────── Links ─────────────────────────
 
 export type LinkKind = "repository" | "credential" | "site" | "email" | "linkedin" | "github";
 
@@ -238,207 +158,6 @@ export function linkKind(l: LinkRef): LinkKind {
 
 function linksText(links: LinkRef[]): string[] {
   return links.map((l) => `${l.label || "Link"}: ${l.url}`);
-}
-
-// ───────────────────────── Títulos de seção ─────────────────────────
-
-const HEADINGS: Record<SectionKey, string[]> = {
-  summary: [
-    "resumo", "resumo profissional", "perfil", "perfil profissional", "sobre mim", "sobre", "objetivo", "objetivos",
-    "objetivo profissional", "apresentacao", "summary", "professional summary", "profile", "professional profile", "about",
-    "about me", "objective", "career objective", "resumen", "resumen profesional", "perfil profesional", "sobre mi",
-    "objetivo profesional", "profilo", "profilo professionale", "sommario", "riepilogo", "chi sono", "obiettivo",
-    "obiettivo professionale", "profil", "profil professionnel", "a propos", "a propos de moi", "objectif", "resume",
-    "zusammenfassung", "uber mich", "kurzprofil", "berufsziel", "personliches profil",
-  ],
-  experience: [
-    "experiencia", "experiencias", "experiencia profissional", "experiencias profissionais", "historico profissional",
-    "atuacao profissional", "experiencia de trabalho", "experience", "experiences", "work experience", "professional experience",
-    "employment", "employment history", "work history", "career history", "experiencia laboral", "experiencia profesional",
-    "esperienza", "esperienze", "esperienza professionale", "esperienze professionali", "esperienze lavorative",
-    "esperienza lavorativa", "experience professionnelle", "experiences professionnelles", "parcours professionnel",
-    "berufserfahrung", "berufliche erfahrung", "praxiserfahrung", "erfahrung", "werdegang", "beruflicher werdegang",
-  ],
-  education: [
-    "formacao", "formacao academica", "formacao escolar", "educacao", "escolaridade", "historico academico", "education",
-    "academic background", "academic history", "formacion", "formacion academica", "educacion", "estudios", "istruzione",
-    "formazione", "istruzione e formazione", "titoli di studio", "formation", "formations", "parcours academique", "etudes",
-    "ausbildung", "bildung", "schulbildung", "akademischer werdegang", "bildungsweg", "studium", "schulische ausbildung",
-  ],
-  skills: [
-    "competencias", "competencias tecnicas", "habilidades", "habilidades tecnicas", "conhecimentos", "conhecimentos tecnicos",
-    "ferramentas", "tecnologias", "skills", "technical skills", "core skills", "key skills", "competencies", "tools",
-    "technologies", "hard skills", "soft skills", "skills & tools", "skills and tools", "aptitudes", "conocimientos",
-    "competenze", "competenze tecniche", "capacita", "conoscenze", "competences", "competences techniques", "savoir faire",
-    "outils", "kenntnisse", "fahigkeiten", "fachkenntnisse", "it kenntnisse", "edv kenntnisse", "kompetenzen",
-    "competencias e habilidades", "habilidades e competencias",
-  ],
-  languages: [
-    "idiomas", "linguas", "languages", "language skills", "lenguas", "idiomi", "lingue", "conoscenze linguistiche",
-    "langues", "competences linguistiques", "sprachen", "sprachkenntnisse",
-  ],
-  certifications: [
-    "certificacoes", "certificados", "certificacoes e cursos", "certifications", "certificates", "licenses & certifications",
-    "licenses and certifications", "licencas e certificados", "certificaciones", "certificazioni", "attestati", "certificats",
-    "zertifikate", "zertifizierungen",
-  ],
-  courses: [
-    "cursos", "cursos complementares", "cursos e certificacoes", "formacao complementar", "cursos extracurriculares",
-    "cursos livres", "courses", "training", "trainings", "formacion complementaria", "corsi", "formations complementaires",
-    "weiterbildung", "weiterbildungen", "kurse", "fortbildungen",
-  ],
-  projects: [
-    "projetos", "projetos pessoais", "projetos academicos", "portfolio", "projects", "personal projects", "academic projects",
-    "proyectos", "progetti", "projets", "projekte",
-  ],
-  volunteering: [
-    "voluntariado", "trabalho voluntario", "experiencia voluntaria", "volunteering", "volunteer experience", "volunteer work",
-    "volontariato", "benevolat", "engagement benevole", "ehrenamt", "ehrenamtliches engagement", "ehrenamtliche tatigkeit",
-  ],
-  awards: [
-    "premios", "premiacoes", "conquistas", "reconhecimentos", "honors", "awards", "honors & awards", "honors and awards",
-    "achievements", "logros", "premi", "riconoscimenti", "prix", "distinctions", "auszeichnungen", "preise",
-  ],
-  activities: [
-    "atividades", "atividades extracurriculares", "atividades complementares", "extracurricular", "extracurricular activities",
-    "diferenciais", "atividades e diferenciais", "atividades e conquistas", "eventos", "eventos e atividades", "participacao em eventos",
-    "eventos e hackathons", "hackathons", "eventos academicos",
-    "activities", "actividades", "actividades extracurriculares", "attivita", "attivita extracurricolari", "activites",
-    "activites extrascolaires", "aktivitaten", "ausserschulische aktivitaten",
-  ],
-  ignored: [
-    "referencias", "references", "interesses", "interests", "hobbies", "informacoes adicionais", "additional information",
-    "dados pessoais", "personal information", "personal details", "contato", "contatos", "contact", "informacoes pessoais",
-    "intereses", "interessi", "centres d'interet", "interessen", "hobbys", "publicacoes", "publications",
-  ],
-};
-
-const HEADING_MAP = new Map<string, SectionKey>();
-const HEADING_MAP_NOSPACE = new Map<string, SectionKey>();
-for (const [key, list] of Object.entries(HEADINGS) as [SectionKey, string[]][]) {
-  for (const h of list) {
-    HEADING_MAP.set(h, key);
-    HEADING_MAP_NOSPACE.set(h.replace(/[\s&'-]/g, ""), key);
-  }
-}
-
-function normalizeHeading(text: string): string {
-  return fold(text)
-    .replace(/[:：.•·|_*#=]+$/g, "")
-    .replace(/^[\s:•·|_*#=-]+/g, "")
-    .replace(/[-/]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-export interface HeadingInfo {
-  key: SectionKey;
-  /** Complemento do título ("EXPERIÊNCIA — PROJETO DE EXTENSÃO" → "PROJETO DE EXTENSÃO"). */
-  qualifier: string;
-  /** Outras seções combinadas no mesmo título ("CERTIFICAÇÕES & IDIOMAS"). */
-  also: SectionKey[];
-}
-
-function wordCount(text: string): number {
-  return text.split(/\s+/).filter((w) => /\p{L}/u.test(w)).length;
-}
-
-export function headingInfo(line: Line): HeadingInfo | null {
-  if (line.bullet || line.text.length > 70) return null;
-  const n = normalizeHeading(line.text);
-  const direct = HEADING_MAP.get(n);
-  if (direct) return { key: direct, qualifier: "", also: [] };
-  const raw = line.text.trim();
-  const plain = !/\d/.test(raw) && !/[.;!?,]/.test(raw) && wordCount(raw) <= 8;
-  if (plain) {
-    // "EXPERIÊNCIA — PROJETO DE EXTENSÃO UNIVERSITÁRIA"
-    const dash = raw.match(/^(.{3,40}?)\s+[—–-]\s+(.{2,60})$/);
-    if (dash) {
-      const k = HEADING_MAP.get(normalizeHeading(dash[1]!));
-      const letters = raw.replace(/[^\p{L}]/gu, "");
-      const upper = letters.length > 0 && letters === letters.toUpperCase();
-      if (k && (upper || wordCount(raw) <= 5)) return { key: k, qualifier: dash[2]!.trim(), also: [] };
-    }
-    // "CERTIFICAÇÕES & IDIOMAS", "Atividades e diferenciais"
-    const parts = n.split(/\s+(?:&|\+|e|and|y|und|et|ed)\s+/);
-    if (parts.length >= 2 && parts.length <= 3) {
-      const keys = parts.map((part) => HEADING_MAP.get(part.trim()) ?? null);
-      if (keys[0] && keys.every((k, i) => k !== null || wordCount(parts[i]!) <= 2)) {
-        const also = [...new Set(keys.filter((k): k is SectionKey => k !== null && k !== keys[0]))];
-        return { key: keys[0], qualifier: "", also };
-      }
-    }
-  }
-  // Títulos com letras espaçadas ("E X P E R I Ê N C I A", "RESU MO").
-  const compact = n.replace(/[\s&'-]/g, "");
-  if (compact.length >= 4) {
-    const k = HEADING_MAP_NOSPACE.get(compact);
-    if (k) return { key: k, qualifier: "", also: [] };
-  }
-  return null;
-}
-
-export function headingKey(line: Line): SectionKey | null {
-  return headingInfo(line)?.key ?? null;
-}
-
-// ───────────────────────── Contatos ─────────────────────────
-
-const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-const PHONE_RE = /(?:\+\s?\d{1,3}[\s.-]?)?(?:\(?\d{2,3}\)?[\s.-]?)?\d{4,5}[\s.-]?\d{4}\b/;
-const URL_RE =
-  /\b(?:https?:\/\/)?(?:www\.)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|dev|io|me|net|org|br|app|site|tech|xyz|page|eu|it|de|pt|es|fr|co|info|blog|online|portfolio|vercel\.app|github\.io)(?:\.[a-z]{2})?(?:\/[^\s,;)]*)?/i;
-
-function findUrls(text: string): string[] {
-  const withoutEmails = text.replace(new RegExp(EMAIL_RE.source, "g"), " ");
-  const out: string[] = [];
-  const re = new RegExp(URL_RE.source, "gi");
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(withoutEmails))) out.push(m[0].replace(/[.,;:]+$/, ""));
-  return out;
-}
-
-function phoneIn(text: string): string | null {
-  const m = text.match(PHONE_RE);
-  if (!m) return null;
-  const digits = m[0].replace(/\D/g, "");
-  if (digits.length < 8 || digits.length > 15) return null;
-  // Evita confundir períodos ("2019 - 2021") com telefone.
-  if (/^(19|20)\d{2}(19|20)\d{2}$/.test(digits)) return null;
-  return m[0].trim();
-}
-
-function isContactLine(text: string): boolean {
-  return EMAIL_RE.test(text) || Boolean(phoneIn(text)) || /linkedin\.com|github\.com/i.test(text);
-}
-
-const BR_STATES = new Set("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" "));
-
-function locationOf(piece: string): { city: string; state: string } | null {
-  const m = piece.trim().match(/^([\p{L}][\p{L} .'’-]{1,60}?)\s*(?:,|-|–|\/)\s*([A-Z]{2})(?:\s*(?:,|-|–)\s*[\p{L} ]{2,40})?$/u);
-  if (m && BR_STATES.has(m[2]!)) return { city: m[1]!.trim(), state: m[2]! };
-  return null;
-}
-
-const NAME_PARTICLES = new Set(["de", "da", "do", "das", "dos", "e", "di", "del", "della", "van", "von", "der", "la", "le", "du"]);
-
-function looksLikeName(text: string): boolean {
-  if (text.length < 4 || text.length > 70) return false;
-  if (isContactLine(text) || findUrls(text).length) return false;
-  if (/\d/.test(text)) return false;
-  const words = text.split(/\s+/);
-  if (words.length < 2 || words.length > 7) return false;
-  return words.every((w) => /^[\p{L}][\p{L}'’.-]*$/u.test(w)) && /\p{Lu}/u.test(text);
-}
-
-function tidyName(text: string): string {
-  const isAllCaps = text === text.toUpperCase();
-  if (!isAllCaps) return text.trim();
-  return text
-    .toLowerCase()
-    .split(/\s+/)
-    .map((w, i) => (i > 0 && NAME_PARTICLES.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
-    .join(" ");
 }
 
 // ───────────────────────── Idioma do documento ─────────────────────────
@@ -470,16 +189,30 @@ export function detectLanguage(text: string): string | null {
 
 interface Entry {
   header: string[];
+  /** Veio com rótulo ("Cargo:", "Empresa:"): `header` é exatamente [título, organização]. */
+  labeled?: boolean;
   period: ParsedPeriod | null;
+  /** O que acompanhava a data sem ser título: cidade, modalidade, situação do curso. */
+  details: string[];
   description: string[];
   bullets: string[];
+  technologies: string[];
   urls: string[];
   links: LinkRef[];
   raw: string[];
 }
 
+const newEntry = (): Entry => ({ header: [], period: null, details: [], description: [], bullets: [], technologies: [], urls: [], links: [], raw: [] });
+
 function isHeaderLike(line: Line): boolean {
-  return !line.bullet && line.text.length <= 100 && !/[.;!?]$/.test(line.text) && !/^\p{Ll}/u.test(line.text);
+  if (line.opens) return true;
+  return !line.bullet && line.text.length <= 100 && !/[.;!?]$/.test(line.text) && !/^\p{Ll}/u.test(line.text) && !labelOf(line.text);
+}
+
+/** A linha sem a data. "Período:" é só o rótulo dela. */
+function undated(line: Line, period: ParsedPeriod): string {
+  const tag = labelOf(line.text);
+  return stripPeriod(tag?.label === "period" ? tag.value : line.text, period);
 }
 
 function anchorPeriod(line: Line): ParsedPeriod | null {
@@ -487,12 +220,15 @@ function anchorPeriod(line: Line): ParsedPeriod | null {
   const p = findPeriod(line.text);
   if (!p) return null;
   const isRange = Boolean(p.end || p.current);
-  const rest = stripPeriod(line.text, p);
+  const rest = undated(line, p);
   // Uma data isolada só vale como âncora se a linha for curta (evita frases do corpo do texto).
-  if (!isRange && rest.length > 60) return null;
+  if (!isRange && !line.opens && rest.length > 60) return null;
   if (rest.length > 140) return null;
   return p;
 }
+
+/** Pode ser o título de uma entrada: não é data, frase nem item de lista. */
+const isTitle = (line: Line): boolean => isHeaderLike(line) && !anchorPeriod(line) && (line.opens || !isSentence(line.text));
 
 /** Junta linhas quebradas pelo PDF: continuação de frase e de marcador. */
 function reflow(lines: Line[]): Line[] {
@@ -510,83 +246,261 @@ function reflow(lines: Line[]): Line[] {
   return out;
 }
 
+/** "React, TypeScript e Figma" de uma linha "Tecnologias: …"; nulo se for uma frase. */
+function labeledTech(value: string): string[] | null {
+  const items = value
+    .replace(/\.$/, "")
+    .split(/\s*[,;|•·]\s*|\s+(?:e|and|y|und|et)\s+(?=[^,;|•·]+$)/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return items.length && items.every((x) => x.length <= 40 && x.split(/\s+/).length <= 4) ? items : null;
+}
+
 function finishBody(entry: Entry, body: Line[]) {
-  for (const l of reflow(body)) {
-    entry.raw.push(l.text);
+  reflow(body).forEach((l, i) => {
     const urls = findUrls(l.text);
     if (urls.length && l.text.replace(urls.join(" "), "").trim().length < 4) {
       entry.urls.push(...urls);
-      continue;
+      return;
     }
-    if (l.bullet) entry.bullets.push(l.text);
-    else entry.description.push(l.text);
-  }
+    const tag = labelOf(l.text);
+    const tech = tag?.label === "technologies" ? labeledTech(tag.value) : i === 0 || !l.bullet ? techList(l.text) : null;
+    if (tech) entry.technologies.push(...tech);
+    else if (tag?.label === "place" && isPlace(tag.value)) entry.details.push(tag.value);
+    else {
+      const text = tag?.label === "activities" ? upperFirst(tag.value) : l.text;
+      if (text) (l.bullet ? entry.bullets : entry.description).push(text);
+    }
+  });
+  // Lista cujos marcadores se perderam na extração: linhas soltas, cada uma com a sua maiúscula.
+  if (!entry.bullets.length && entry.description.length > 1 && entry.description.every((t) => t.length <= 240 && /^[\p{Lu}\d"“]/u.test(t) && !t.endsWith(":")))
+    entry.bullets = entry.description.splice(0);
 }
 
 /** Linha de metadados no estilo "Organização · Cliente: X · 2024 – presente · React, Node.js". */
 const META_SPLIT = /\s+[·|]\s+/;
 
-export function splitEntries(lines: Line[]): { entries: Entry[]; preamble: string[] } {
-  const anchors = lines.map((l, i) => ({ i, p: anchorPeriod(l) })).filter((a) => a.p !== null) as { i: number; p: ParsedPeriod }[];
-  if (!anchors.length) return splitWithoutDates(lines);
+/** Ao lado da data, mas sem ser título: cidade, modalidade ou situação do curso. */
+const isDetail = (text: string): boolean => text.split(META_SPLIT).every((part) => isPlace(part) || isEduPhrase(part));
 
-  type Draft = { start: number; anchor: number; header: string[]; period: ParsedPeriod; headerAfter: boolean };
+/**
+ * No PDF do LinkedIn, a empresa com vários cargos aparece uma vez só, com o tempo total embaixo:
+ * "Loja Serra Verde", "2 anos 2 meses", e depois cada cargo. Aqui ela volta para cima de cada um.
+ */
+function repeatEmployer(lines: Line[]): Line[] {
+  const out: Line[] = [];
+  let employer: Line | undefined;
+  lines.forEach((l, i) => {
+    if (isDuration(l.text)) {
+      employer = out.at(-1);
+      return;
+    }
+    const above = lines[i - 1];
+    const next = lines[i + 1];
+    if (employer && above && next && !isDuration(above.text) && isTitle(l) && anchorPeriod(next)) {
+      if (isTitle(above) && !isPlace(above.text)) employer = undefined;
+      else out.push({ text: employer.text, bullet: false });
+    }
+    out.push(l);
+  });
+  return out;
+}
+
+/** Só a data, com ou sem rótulo: "03/2022 a 08/2024", "Período: 2022 – 2024". */
+function isDateOnly(text: string): boolean {
+  const value = labelOf(text)?.value ?? text;
+  const period = findPeriod(value);
+  return period !== null && stripPeriod(value, period).length < 2;
+}
+
+const unmark = (l: Line): Line => ({ ...l, bullet: false, mark: undefined });
+
+/** "Agenda Escolar: aplicativo para provas" → o nome e o que ele é; nulo quando o resto não é uma descrição. */
+function splitDescribed(text: string): [string, string] | null {
+  const [, name = "", about = ""] = text.match(/^(.{2,60}?)(?:\s+[–—-]|:)\s+(.+)$/) ?? [];
+  const isLink = findUrls(about).join(" ").length >= about.length - 3;
+  return name && !isLink && !isSentence(name) && (/^\p{Ll}/u.test(about) || isSentence(about)) ? [name, about] : null;
+}
+
+/** Já traz os dois lados: "Cargo – Empresa", "Curso, Instituição". */
+const isWhole = (text: string): boolean => Boolean(splitPair(text)[1] || splitSchool(text)[1] || splitRole(text));
+
+/** Traz os dois lados, um cargo, uma empresa ou um nível de ensino. */
+const isNamed = (text: string): boolean => Boolean(splitPair(text)[1]) || isRole(text) || isOrganization(text) || INSTITUTION_RE.test(fold(text)) || educationLevel(text) !== "OUTRO";
+
+/**
+ * Marcador na primeira linha da seção marca os próprios itens ("• Loja Aurora – Vendedora"), e não o que
+ * há dentro deles. Devolve as linhas de cada um; nulo quando os marcadores estão no lugar de costume.
+ */
+function splitMarked(lines: Line[]): Line[][] | null {
+  const [first] = lines;
+  if (!first?.bullet) return null;
+  const marked = lines.filter((l) => l.bullet && l.mark === first.mark);
+  const label = labelOf(first.text)?.label;
+  const isRange = (p: ParsedPeriod | null) => Boolean(p?.end || p?.current);
+  const hasRange = isRange(findPeriod(first.text));
+  const hasDate = marked.some((l) => findPeriod(l.text));
+  const opens = (l: Line): boolean => {
+    const tag = labelOf(l.text);
+    if (tag) return tag.label === label;
+    const period = findPeriod(l.text);
+    const title = stripPeriod(l.text, period);
+    const isDescribed = splitDescribed(title) !== null;
+    if (title.length < 2 || (isSentence(title) && !isDescribed)) return false;
+    return hasRange ? isRange(period) : period !== null || !hasDate || isNamed(title) || (isDescribed && splitDescribed(first.text) !== null);
+  };
+  // Até a data e os rótulos têm o mesmo marcador: ele não separa nada.
+  if (marked.some((l) => isDateOnly(l.text) || (l !== first && labelOf(l.text) && labelOf(l.text)!.label !== label))) return [lines.map(unmark)];
+  if (!opens(first)) return null;
+
+  const groups: Line[][] = [];
+  for (const l of lines) {
+    if (!marked.includes(l) || !opens(l)) {
+      groups.at(-1)!.push(l);
+      continue;
+    }
+    // "Vendedora na Loja Aurora (2022 a 2024): atendimento e caixa."
+    const [, head = "", rest = ""] = l.text.match(/^([^:]{5,120}):\s+(.{10,})$/) ?? [];
+    const period = findPeriod(head);
+    const isProse = period !== null && !labelOf(l.text) && stripPeriod(head, period).length >= 2;
+    groups.push([{ ...unmark(l), text: (isProse ? head : l.text).replace(/\.$/, ""), opens: true }]);
+    if (isProse) groups.at(-1)!.push({ text: upperFirst(rest), bullet: false });
+  }
+  return groups.map((group) => {
+    // "◦ Vendedora" e "◦ 03/2022 a 08/2024" ainda são o cabeçalho: ele vai até a data.
+    const date = group.some(anchorPeriod) ? -1 : group.findIndex((l) => isDateOnly(l.text));
+    return group.map((l, i) => (l.bullet && (i <= date || labelOf(l.text)) ? unmark(l) : l));
+  });
+}
+
+/** Acha as entradas de uma seção. Sem rótulos, cada data marca uma; sem datas, vale o desenho das linhas. */
+export function splitEntries(source: Line[]): { entries: Entry[]; preamble: string[] } {
+  const groups = splitMarked(source);
+  if (groups) {
+    const parts = groups.map(splitEntries);
+    return { entries: parts.flatMap((p) => p.entries), preamble: parts.flatMap((p) => p.preamble) };
+  }
+  const labeled = splitLabeled(source);
+  if (labeled) return { entries: labeled, preamble: [] };
+  if (!source.some(anchorPeriod)) return splitWithoutDates(source);
+  const lines = repeatEmployer(source);
+  const anchors = lines.map((l, i) => ({ i, p: anchorPeriod(l) })).filter((a) => a.p !== null) as { i: number; p: ParsedPeriod }[];
+
+  // Com marcadores, linha sem marcador é cabeçalho. Sem eles, os itens se confundem com títulos:
+  // quem diz quantas linhas vêm antes da data é a primeira entrada, que não tem itens acima.
+  const marked = lines.some((l) => l.bullet);
+  let height = 2;
+  let titleAbove = marked;
+  type Draft = { start: number; anchor: number; header: string[]; period: ParsedPeriod; details: string[]; headerAfter: boolean };
   const drafts: Draft[] = [];
   let boundary = -1;
-  for (const { i, p } of anchors) {
-    const rest = stripPeriod(lines[i]!.text, p);
-    if (rest.length >= 2) {
-      // Título numa linha e metadados (com o período) na seguinte.
-      const prev = i - 1 > boundary ? lines[i - 1] : undefined;
-      if (prev && META_SPLIT.test(rest) && isHeaderLike(prev) && !anchorPeriod(prev)) {
-        drafts.push({ start: i - 1, anchor: i, header: [prev.text, rest], period: p, headerAfter: false });
-      } else {
-        drafts.push({ start: i, anchor: i, header: [rest], period: p, headerAfter: false });
+  anchors.forEach(({ i, p }, k) => {
+    const above = (max: number): string[] => {
+      const out: string[] = [];
+      for (let j = i - 1; j > boundary && out.length < max && isTitle(lines[j]!); j--) {
+        if (out.length && !marked && height < 2 && (splitPair(out[0]!)[1] || !isName(lines[j]!.text))) break;
+        out.unshift(lines[j]!.text);
       }
+      return out;
+    };
+    const rest = undated(lines[i]!, p);
+    const alone = rest.length < 2 || isDetail(rest);
+    let header: string[];
+    if (alone) {
+      header = above(2);
+      if (k === 0 && header.length) height = header.length;
     } else {
-      const back: string[] = [];
-      let j = i - 1;
-      while (j > boundary && back.length < 2 && isHeaderLike(lines[j]!) && !anchorPeriod(lines[j]!)) {
-        back.unshift(lines[j]!.text);
-        j--;
-      }
-      drafts.push({ start: j + 1, anchor: i, header: back, period: p, headerAfter: back.length === 0 });
+      // Título numa linha; empresa ou metadados com o período na seguinte (ou a empresa antes do cargo).
+      const parts = rest.split(/\s+[·|—–-]\s+/);
+      const prev = i - 1 > boundary ? lines[i - 1]!.text : "";
+      const missing = !parts.some(isRole) || (parts.length === 1 && !isRole(prev));
+      // Se a seção já começa com a data na linha do título, a empresa que aparece acima é a da entrada anterior.
+      const title = missing && (k === 0 || titleAbove || (anchors[0]!.i > 0 && (isOrganization(prev) || isRole(prev)))) ? above(1) : [];
+      if (k === 0) titleAbove = title.length > 0;
+      header = [...title, rest];
     }
+    const own = alone ? header.length : header.length - 1;
+    drafts.push({ start: i - own, anchor: i, header, period: p, details: alone && rest.length >= 2 ? rest.split(META_SPLIT) : [], headerAfter: header.length === 0 });
     boundary = i;
-  }
+  });
 
-  const entries: Entry[] = [];
-  drafts.forEach((d, k) => {
+  const entries = drafts.map((d, k) => {
     const end = k + 1 < drafts.length ? drafts[k + 1]!.start : lines.length;
     const body = lines.slice(d.anchor + 1, end);
     const header = [...d.header];
-    // Data primeiro ("2020 – 2022" / "Cargo" / "Empresa"): o cabeçalho vem depois.
-    if (d.headerAfter) {
-      while (header.length < 2 && body.length && isHeaderLike(body[0]!)) header.push(body.shift()!.text);
-    } else if (header.length === 1 && body.length && isHeaderLike(body[0]!) && body[0]!.text.length <= 90) {
-      header.push(body.shift()!.text);
-    }
-    const entry: Entry = {
-      header,
-      period: d.period,
-      description: [],
-      bullets: [],
-      urls: [],
-      links: lines.slice(d.start, end).flatMap((l) => l.links ?? []),
-      raw: [...lines.slice(d.start, d.anchor + 1).map((l) => l.text), ...header.filter((h) => !d.header.includes(h))],
+    const details = [...d.details];
+    const takePlace = () => {
+      if (body.length && !body[0]!.bullet && isPlace(body[0]!.text)) details.push(body.shift()!.text);
     };
+    const completes = () => Boolean(body.length && isHeaderLike(body[0]!) && body[0]!.text.length <= 90 && !isWhole(header[0]!) && isName(body[0]!.text));
+    takePlace();
+    // Data primeiro ("2020 – 2022" / "Cargo" / "Empresa"): o cabeçalho vem depois.
+    if (d.headerAfter && body.length && isHeaderLike(body[0]!)) header.push(body.shift()!.text);
+    if (header.length === 1 && completes()) {
+      header.push(body.shift()!.text);
+      takePlace();
+    }
+    const own = lines.slice(d.start, end);
+    const entry: Entry = { ...newEntry(), header, period: d.period, details, links: own.flatMap((l) => l.links ?? []), raw: own.map((l) => l.text) };
     finishBody(entry, body);
-    entries.push(entry);
+    return entry;
   });
 
   const preamble = lines.slice(0, drafts[0]!.start).map((l) => l.text);
   return { entries, preamble };
 }
 
+/** "Empresa: X", "Cargo: Y", "Período: Z", em linhas separadas ou na mesma. Nulo se a seção não usa rótulos. */
+function splitLabeled(lines: Line[]): Entry[] | null {
+  const rows = lines.flatMap((l) => {
+    const parts = l.bullet ? [l.text] : l.text.split(/\s*(?:[|·;]|\s[–—-]\s)\s*(?=[\p{L} ]{3,40}:\s)/u);
+    return parts.length > 1 && parts.every((p) => labelOf(p)) ? parts.map((text, i) => ({ ...l, text, links: i ? [] : l.links })) : [l];
+  });
+  const labelAt = (i: number) => (rows[i] && !rows[i]!.bullet ? (labelOf(rows[i]!.text)?.label ?? null) : null);
+  if (!rows.some((_, i) => labelAt(i) === "title" || labelAt(i) === "organization")) return null;
+
+  type Draft = { title: string; organization: string; body: Line[]; entry: Entry };
+  const drafts: Draft[] = [];
+  let cur: Draft | undefined;
+  const open = () => {
+    cur = { title: "", organization: "", body: [], entry: { ...newEntry(), labeled: true } };
+    drafts.push(cur);
+    return cur;
+  };
+  const named = (d: Draft, text: string) => (isRole(text) ? (d.title = text) : (d.organization = text));
+  rows.forEach((l, i) => {
+    const tag = l.bullet ? null : labelOf(l.text);
+    const period = tag && tag.label !== "period" ? null : tag ? findPeriod(tag.value) : anchorPeriod(l);
+    let d = cur;
+    if (tag?.label === "title" || tag?.label === "organization") {
+      if (!d || d[tag.label] || d.body.length) d = open();
+      d[tag.label] = tag.value.replace(/\.$/, "");
+    } else if (period) {
+      const rest = tag ? "" : stripPeriod(l.text, period);
+      const name = rest.length >= 2 && !isDetail(rest);
+      if (!d || d.entry.period || (name && (d.body.length || d.organization))) d = open();
+      d.entry.period = period;
+      if (name) named(d, rest);
+      else if (rest) d.entry.details.push(rest);
+    } else if (!tag && isTitle(l) && (labelAt(i + 1) === "title" || labelAt(i + 1) === "period")) {
+      // Empresa solta, com o "Cargo:" logo abaixo.
+      if (!d || d.organization || d.body.length) d = open();
+      named(d, l.text);
+    } else if (tag?.label === "place" || tag?.label === "status") (d ??= open()).entry.details.push(tag.value);
+    else (d ??= open()).body.push(l);
+    d.entry.raw.push(l.text);
+    d.entry.links.push(...(l.links ?? []));
+  });
+  return drafts.map(({ title, organization, body, entry }) => {
+    entry.header = [title, organization];
+    finishBody(entry, body);
+    return entry;
+  });
+}
+
 function splitWithoutDates(lines: Line[]): { entries: Entry[]; preamble: string[] } {
   const entries: Entry[] = [];
   let current: { entry: Entry; body: Line[] } | null = null;
-  const blank = (): Entry => ({ header: [], period: null, description: [], bullets: [], urls: [], links: [], raw: [] });
   const flush = () => {
     if (current) {
       finishBody(current.entry, current.body);
@@ -594,21 +508,21 @@ function splitWithoutDates(lines: Line[]): { entries: Entry[]; preamble: string[
     }
   };
   for (const l of lines) {
-    const headerLike = isHeaderLike(l) && !(findUrls(l.text).length && l.text.split(/\s+/).length === 1);
-    const startsNew = headerLike && (!current || current.body.length > 0 || current.entry.header.length >= 2);
-    if (startsNew) {
+    const loneUrl = findUrls(l.text).length > 0 && l.text.split(/\s+/).length === 1;
+    const title = isTitle(l) && !loneUrl && !(current && techList(l.text));
+    const [above = "", second] = current?.entry.header ?? [];
+    // "Vendedora – Loja Aurora" já está completo: "Caixa – Mercado Central", embaixo, é outro item.
+    const isFull = second !== undefined || (isWhole(above) && isNamed(l.text) && !isPlace(l.text));
+    if (title && (!current || current.body.length > 0 || isFull)) {
       flush();
-      current = { entry: { ...blank(), header: [l.text], raw: [l.text], links: [...(l.links ?? [])] }, body: [] };
-    } else if (current && headerLike && current.body.length === 0) {
-      current.entry.header.push(l.text);
-      current.entry.raw.push(l.text);
-      current.entry.links.push(...(l.links ?? []));
-    } else if (current) {
+      current = { entry: { ...newEntry(), header: [l.text] }, body: [] };
+    } else if (title && current) current.entry.header.push(l.text);
+    else {
+      current ??= { entry: newEntry(), body: [] };
       current.body.push(l);
-      current.entry.links.push(...(l.links ?? []));
-    } else {
-      current = { entry: { ...blank(), links: [...(l.links ?? [])] }, body: [l] };
     }
+    current.entry.raw.push(l.text);
+    current.entry.links.push(...(l.links ?? []));
   }
   flush();
   return { entries, preamble: [] };
@@ -648,8 +562,8 @@ function parseMeta(text: string): Meta {
       m.client = client[1]!.trim();
       continue;
     }
-    if (!m.location && (locationOf(part) || /^(remoto|remote|h[íi]brido|hybrid|presencial|on-?site|home office)$/i.test(part))) {
-      m.location = part;
+    if (isPlace(part)) {
+      m.location ||= placeOf(part) ?? "";
       continue;
     }
     const tech = techList(part);
@@ -697,50 +611,50 @@ function typeFromQualifier(q: string): ExperienceDraft["type"] | null {
   return null;
 }
 
+/** "Cargo, Empresa", "Empresa, cargo" e "Cargo na Empresa": só separa quando os dois lados deixam claro o que são. */
+function splitRole(text: string): [string, string] | null {
+  const m = text.match(/^(.{3,60}?)(?:,\s+|\s+n[ao]s?\s+)(.{2,80})$/i);
+  if (m && isRole(m[1]!) && isName(m[2]!) && !isRole(m[2]!)) return [m[1]!, m[2]!];
+  const [company = "", role = "", ...more] = text.split(/,\s+/);
+  return !more.length && isOrganization(company) && isRole(role) ? [role, company] : null;
+}
+
 function experienceFrom(e: Entry, section: SectionKey, qualifier = ""): ExperienceDraft {
   let title = "";
   let organization = "";
-  let location = "";
   let projectName = "";
   let client = "";
-  let technologies: string[] = [];
+  let technologies = e.technologies;
+  const places = [...e.details];
   const header = [...e.header];
-  const description = [...e.description];
   const metaIdx = header.findIndex((h, i) => i > 0 && META_SPLIT.test(h));
-  if (metaIdx > 0) {
+  if (e.labeled) [title, organization] = [header[0] ?? "", header[1] ?? ""];
+  else if (metaIdx > 0) {
     // "Cargo — Projeto" + "Organização · Cliente: X · período · tecnologias"
     const meta = parseMeta(header[metaIdx]!);
-    header.splice(metaIdx, 1);
+    places.push(...header.splice(metaIdx, 1)[0]!.split(META_SPLIT));
     client = meta.client;
-    technologies = meta.tech;
-    location = meta.location;
+    technologies = [...meta.tech, ...technologies];
     const [t, rest] = splitPair(header[0] ?? "");
     title = t;
     if (meta.org) {
       organization = meta.org;
       projectName = rest;
     } else organization = rest || header[1] || "";
-  } else if (header.length >= 2) {
-    [title, organization] = [header[0]!, header[1]!];
-    const [t2, o2] = splitPair(title);
-    if (o2 && !organization) [title, organization] = [t2, o2];
-  } else if (header.length === 1) {
-    [title, organization] = splitPair(header[0]!);
+  } else {
+    // Duas linhas são título e empresa; uma só traz os dois. A cidade pode vir no fim de qualquer uma.
+    const parts = (header.length > 1 ? header : [header[0] ?? ""]).map((line) => line.split(/\s+(?:—|–|-|\||·)\s+/));
+    for (const p of parts) while (p.length > 1 && isPlace(p[p.length - 1]!)) places.push(p.pop()!);
+    const names = parts.length > 1 ? parts.map((p) => p.join(" — ")) : parts[0]!.length > 1 ? parts[0]! : (splitRole(parts[0]![0]!) ?? splitPair(parts[0]![0]!));
+    // "Empresa — Cargo" também é comum: quem tem cara de cargo é o título.
+    const at = Math.max(0, isRole(names[0] ?? "") ? 0 : names.findIndex((n) => isRole(n)));
+    title = names[at] ?? "";
+    organization = names.filter((n, i) => i !== at && n).join(" — ");
   }
-  // "Empresa X — Belo Horizonte, MG"
-  const orgParts = organization.split(/\s+(?:—|–|-|\||·)\s+/);
-  if (orgParts.length > 1 && locationOf(orgParts[orgParts.length - 1]!)) {
-    location = orgParts.pop()!;
-    organization = orgParts.join(" — ");
-  }
-  if (!technologies.length && description.length) {
-    const t = techList(description[0]!);
-    if (t) {
-      technologies = t;
-      description.shift();
-    }
-  }
-  const all = [title, organization, ...description, ...e.bullets].join(" ");
+  const description = [...e.description];
+  const location = places.map((p) => placeOf(p)).find(Boolean) ?? "";
+  // A modalidade só conta no cabeçalho: no corpo, "remoto" pode ser o assunto do trabalho.
+  const all = [title, organization, ...places].join(" ");
   const fromQualifier = typeFromQualifier(qualifier);
   let type: ExperienceDraft["type"] =
     fromQualifier ?? (section === "volunteering" ? "VOLUNTEER" : section === "activities" ? "EXTRACURRICULAR" : "EMPLOYMENT");
@@ -775,12 +689,17 @@ function experienceFrom(e: Entry, section: SectionKey, qualifier = ""): Experien
     isCurrent: Boolean(p?.current),
     description: description.join("\n"),
     highlights: e.bullets.slice(0, 25),
-    technologies: technologies.slice(0, 30),
+    technologies: uniqueNames(technologies),
     url: site,
     repositoryUrl: repo,
     approximateDates: isApproximate(p),
     source: [...e.raw, ...linksText(e.links)].join("\n"),
   };
+}
+
+function uniqueNames(list: string[]): string[] {
+  const seen = new Set<string>();
+  return list.filter((x) => !seen.has(fold(x)) && seen.add(fold(x))).slice(0, 30);
 }
 
 /** Atividade numa linha: "Evento 2024 (observação) — descrição (ORG)". */
@@ -834,22 +753,23 @@ const INSTITUTION_RE =
 
 function educationLevel(text: string): EducationDraft["level"] {
   const t = fold(text);
-  if (/\b(ensino medio|high school|secondary school|bachillerato|liceo|lycee|baccalaureat|abitur|gymnasium|scuola superiore)\b/.test(t)) return "MEDIO";
-  if (/\b(ensino fundamental|middle school|primary school|educacion primaria|scuola media|college \(fr\)|grundschule)\b/.test(t)) return "FUNDAMENTAL";
-  if (/\b(doutorado|doctorate|phd|ph\.d|doctorado|dottorato|doctorat|promotion)\b/.test(t)) return "DOUTORADO";
-  if (/\b(mestrado|master|msc|m\.sc|mba|maestria|laurea magistrale)\b/.test(t)) return /\bmba\b/.test(t) ? "POS_GRADUACAO" : "MESTRADO";
-  if (/\b(pos-graduacao|pos graduacao|especializacao|postgraduate|post-graduate|especializacion|specializzazione)\b/.test(t)) return "POS_GRADUACAO";
+  if (/\b(medio tecnico|tecnico integrado|integrado ao (?:ensino )?(?:medio|tecnico))\b/.test(t)) return "TECNICO";
+  if (/\b(ensino medio|(?:2[ºo°]?|segundo) grau|high school|secondary school|bachillerato|liceo|lycee|baccalaureat|abitur|gymnasium|scuola superiore)\b/.test(t)) return "MEDIO";
+  if (/\b(ensino fundamental|(?:1[ºo°]?|primeiro) grau|middle school|primary school|educacion primaria|scuola media|college \(fr\)|grundschule)\b/.test(t)) return "FUNDAMENTAL";
+  if (/\b(doutorado|doutora?|doctorate|phd|ph\.d|doctorado|dottorato|doctorat|promotion)\b/.test(t)) return "DOUTORADO";
+  if (/\b(mestrado|mestre|master|msc|m\.sc|mba|maestria|laurea magistrale)\b/.test(t)) return /\bmba\b/.test(t) ? "POS_GRADUACAO" : "MESTRADO";
+  if (/\b(pos[- ]?gradua(?:cao|d[oa])|especializacao|postgraduate|post-graduate|especializacion|specializzazione)\b/.test(t)) return "POS_GRADUACAO";
   if (/\b(tecnologo|tecnologia em)\b/.test(t)) return "TECNOLOGO";
-  if (/\b(tecnico|technical|tecnico superior|technicien|techniker)\b/.test(t)) return "TECNICO";
-  if (/\b(bacharelado|licenciatura|graduacao|bachelor|bsc|b\.sc|ba|grado|laurea|licence|bachelier)\b/.test(t)) return "GRADUACAO";
+  if (/\b(tecnic[oa]|technical|tecnico superior|technicien|techniker)\b/.test(t)) return "TECNICO";
+  if (/\b(bacharel(?:ado)?|licenciatura|licenciad[oa]|graduacao|graduad[oa]|(?:ensino )?superior (?:completo|incompleto|em)|ensino superior|bachelor|bsc|b\.sc|ba|grado|laurea|licence|bachelier)\b/.test(t)) return "GRADUACAO";
   if (/\b(curso livre|bootcamp|curso de|course)\b/.test(t)) return "CURSO_LIVRE";
   return "OUTRO";
 }
 
 const EDU_STATUS_SUFFIX =
-  /\s*(?:[—–-]\s*|\(\s*)(em curso|cursando(?: atualmente)?|em andamento|in progress|ongoing|en curso|in corso|en cours|conclu[íi]d[oa]|completo|completed|trancad[oa]|interrompid[oa])\s*\)?\s*$/i;
+  /\s*(?:[—–|·,-]\s*|\(\s*)(em curso|cursando(?: atualmente)?|em andamento|in progress|ongoing|en curso|in corso|en cours|conclu[íi]d[oa]|conclus[ãa]o|completo|completed|graduated|trancad[oa]|interrompid[oa]|previs[ãa]o(?: de (?:conclus[ãa]o|t[ée]rmino))?|in[íi]cio|t[ée]rmino)(?:\s+(?:em|in|en))?\s*:?\s*\)?\s*$/i;
 const DEGREE_RE =
-  /^(bacharelado|licenciatura|tecn[óo]logo|curso t[ée]cnico|t[ée]cnico|especializa[çc][ãa]o|mestrado(?: profissional| acad[êe]mico)?|doutorado|mba|p[óo]s[- ]gradua[çc][ãa]o|bachelor(?:'s)?(?: of (?:science|arts|engineering))?|master(?:'s)?(?: of (?:science|arts|engineering|business administration))?|b\.?sc\.?|m\.?sc\.?|ph\.?d\.?|laurea(?: magistrale| triennale)?)\s+(?:em|in|de|en|of|di)\s+(.{3,})$/i;
+  /^(bacharel(?:ado)?|licenciatura|licenciad[oa]|gradua[çc][ãa]o|graduad[oa]|p[óo]s[- ]?graduad[oa]|tecn[óo]logo|ensino m[ée]dio t[ée]cnico|curso t[ée]cnico|t[ée]cnico|especializa[çc][ãa]o|mestrado(?: profissional| acad[êe]mico)?|doutorado|mba|p[óo]s[- ]gradua[çc][ãa]o|bachelor(?:['’]s)?(?: degree)?(?: of (?:science|arts|engineering))?(?: - [A-Z.]{2,6})?|master(?:['’]s)?(?: degree)?(?: of (?:science|arts|engineering|business administration))?(?: - [A-Z.]{2,6})?|b\.?sc\.?|m\.?sc\.?|ph\.?d\.?|laurea(?: magistrale| triennale)?)(?:\s+(?:em|in|de|en|of|di)\s+|\s*,\s+)(.{3,})$/i;
 const YEAR_TOKEN = "((?:\\d{1,2}\\/)?(?:19|20)\\d{2})";
 const START_PHRASE = new RegExp(`\\b(?:in[íi]cio|ingresso|come[çc]o|started|start|desde|since)\\s*(?:em|in|:|-)?\\s*${YEAR_TOKEN}`, "i");
 const EXPECTED_PHRASE = new RegExp(
@@ -879,27 +799,51 @@ function splitPlace(p: string): { name: string; city: string; state: string } {
   return { name: p.trim(), city: "", state: "" };
 }
 
+/** "Curso — Instituição", "Curso, Instituição" ou "Curso. Instituição". */
+function splitSchool(text: string): [string, string] {
+  const pair = splitPair(text);
+  if (pair[1]) return pair;
+  const sentences = text.match(/^(.{4,}?)\.\s+(.{3,})$/);
+  if (sentences && (INSTITUTION_RE.test(fold(sentences[2]!)) || /^\p{Lu}{3,}\b/u.test(sentences[2]!))) return [sentences[1]!, sentences[2]!];
+  const parts = text.split(/,\s+/);
+  const at = parts.findIndex((p) => INSTITUTION_RE.test(fold(p)));
+  if (at < 0 || parts.length < 2) return pair;
+  // O que vem depois da instituição é dela (campus, cidade); o curso é o resto.
+  return at === 0 ? [parts.slice(1).join(", "), parts[0]!] : [parts.slice(0, at).join(", "), parts.slice(at).join(", ")];
+}
+
+/** O "curso" é só o nível de ensino: "Ensino médio completo". */
+const LEVEL_ONLY = /^(?:ensino (?:medio|fundamental|superior)|superior|[12][ºo°]? grau|(?:primeiro|segundo) grau|high school)(?: (?:completo|incompleto|regular|cursando))?$/;
+
 function educationFrom(e: Entry): EducationDraft {
   const header = [...e.header];
   const description = [...e.description];
   // Metadados logo abaixo do título ("Instituição, Cidade/UF · Cursando atualmente · início em 2024").
   if (header.length === 1 && description.length && META_SPLIT.test(description[0]!) && description[0]!.length <= 240) header.push(description.shift()!);
-  const all = [...header, ...description, ...e.bullets].join(" · ");
+  const all = [...header, ...e.details, ...description, ...e.bullets].join(" · ");
   let statusHint: EducationDraft["status"] | null = null;
-  header[0] = (header[0] ?? "")
-    .replace(EDU_STATUS_SUFFIX, (_m, st: string) => {
+  // "Universidade X — Cursando": a situação do curso não faz parte do nome de nada.
+  const dropStatus = (text: string): string =>
+    text.replace(EDU_STATUS_SUFFIX, (_m, st: string) => {
       const f = fold(st);
-      statusHint = /conclu|complet/.test(f) ? "COMPLETED" : /tranc|interromp/.test(f) ? "INTERRUPTED" : "IN_PROGRESS";
+      if (/conclu|complet|graduat/.test(f)) statusHint ??= "COMPLETED";
+      else if (/tranc|interromp/.test(f)) statusHint = "INTERRUPTED";
+      else if (!/inicio|termino/.test(f)) statusHint = "IN_PROGRESS";
       return "";
-    })
-    .trim();
+    });
+  header.forEach((h, i) => {
+    if (i === 0 || !META_SPLIT.test(h)) header[i] = dropStatus(dropStatus(h)).trim();
+  });
 
   let institution = "";
   let course = "";
   let city = "";
   let state = "";
   const metaIdx = header.findIndex((h, i) => i > 0 && META_SPLIT.test(h));
-  if (metaIdx > 0) {
+  if (e.labeled) {
+    course = header[0] ?? "";
+    ({ name: institution, city, state } = splitPlace(header[1] ?? ""));
+  } else if (metaIdx > 0) {
     for (const part of header[metaIdx]!.split(META_SPLIT)) {
       const piece = part.trim();
       if (!piece || isEduPhrase(piece) || institution) continue;
@@ -908,7 +852,7 @@ function educationFrom(e: Entry): EducationDraft {
     header.splice(metaIdx, 1);
     course = header[0] ?? "";
   } else {
-    const [a, b] = header.length >= 2 ? [header[0]!, header[1]!] : splitPair(header[0] ?? "");
+    const [a, b] = header.length >= 2 ? [header[0]!, header[1]!] : splitSchool(header[0] ?? "");
     if (b) {
       if (INSTITUTION_RE.test(fold(a)) && !INSTITUTION_RE.test(fold(b))) [institution, course] = [a, b];
       else [course, institution] = [a, b];
@@ -916,22 +860,31 @@ function educationFrom(e: Entry): EducationDraft {
     else course = a;
     ({ name: institution, city, state } = institution ? splitPlace(institution) : { name: "", city: "", state: "" });
   }
+  const place = e.details.map(locationOf).find(Boolean);
+  if (!city && place) ({ city, state } = place);
 
-  const level = educationLevel(`${course} ${institution} ${all}`);
+  const written = e.raw.join(" · ");
+  const named = educationLevel(`${course} ${institution} ${all}`);
+  const guessedLevel = named === "OUTRO" && Boolean(course) && /\b(universidade|faculdade|centro universitario|university|universidad|universita|universite)\b/.test(fold(institution));
+  const level = guessedLevel ? "GRADUACAO" : named;
   let degree = "";
   const dm = course.match(DEGREE_RE);
   if (dm) {
     degree = dm[1]!;
-    course = dm[2]!.trim();
+    // "Bacharelado em Direito, Direito": o LinkedIn escreve o título e, depois, a área.
+    course = dm[2]!.trim().replace(/^(.{3,}?),\s+\1$/i, "$1");
   }
 
   const p = e.period;
   let start = p?.start ?? null;
   let end = p?.current ? null : (p?.end ?? null);
   let expected = Boolean(p?.expected);
-  const sm = all.match(START_PHRASE);
+  // A data já saiu dos títulos: as frases com ela ("início em 2023") são procuradas no texto original.
+  const sm = written.match(START_PHRASE);
   if (sm && !start) start = parseDateToken(sm[1]!);
-  const em = all.match(EXPECTED_PHRASE);
+  // Uma data só costuma ser a da conclusão, a não ser que o texto diga que é a do começo.
+  if (start && !end && !p?.current && !sm && (statusHint !== "IN_PROGRESS" || expected || isFuture(start))) [start, end] = [null, start];
+  const em = written.match(EXPECTED_PHRASE);
   if (em) {
     const d = parseDateToken(em[1]!);
     if (d && !end) {
@@ -939,14 +892,13 @@ function educationFrom(e: Entry): EducationDraft {
       expected = true;
     }
   } else {
-    const dn = all.match(DONE_PHRASE);
+    const dn = written.match(DONE_PHRASE);
     if (dn && !end) end = parseDateToken(dn[1]!);
   }
   let status: EducationDraft["status"] = "COMPLETED";
   if (has(all, /\b(trancad\w*|interrompid\w*|incomplet\w*|unfinished|interrupted|abandonad\w*)\b/)) status = "INTERRUPTED";
   else if (statusHint === "IN_PROGRESS" || p?.current || expected || isFuture(end) || IN_PROGRESS_RE.test(fold(all))) status = "IN_PROGRESS";
-  else if (statusHint === "COMPLETED") status = "COMPLETED";
-  else if (!end && !start) status = has(all, /\b(conclu\w*|completed|graduated)\b/) ? "COMPLETED" : "IN_PROGRESS";
+  const guessedStatus = status === "COMPLETED" && !start && !end && statusHint !== "COMPLETED" && !has(all, /\b(conclu\w*|complet[oa]|completed|graduated|formad[oa]|graduad[oa])\b/);
   const periodMatch = all.match(/(\d{1,2})\s*[ºo°ª]?\s*(ano|semestre|periodo|período|year|semester|anno|annee|année|semester)/i);
   const approx = Boolean((start && start.month === null) || (end && end.month === null));
   return {
@@ -954,7 +906,7 @@ function educationFrom(e: Entry): EducationDraft {
     status,
     institution,
     degree,
-    course: level === "MEDIO" && fold(course) === "ensino medio" ? "" : course,
+    course: LEVEL_ONLY.test(fold(course)) ? "" : course,
     currentPeriod: periodMatch ? periodMatch[0] : "",
     city,
     state,
@@ -963,37 +915,39 @@ function educationFrom(e: Entry): EducationDraft {
     description: description.join("\n"),
     highlights: e.bullets.slice(0, 25),
     approximateDates: approx,
+    guessedLevel,
+    guessedStatus,
     source: [...e.raw, ...linksText(e.links)].join("\n"),
   };
 }
 
 const LIVE_RE = /\s*\((?:em produ[çc][ãa]o|no ar|online|publicado|live|in production|deployed)\)\s*/i;
-const ROLE_RE =
-  /\b(desenvolvedor\w*|developer|dev|l[íi]der|lead|designer|engenheir\w*|engineer|analista|analyst|autor\w*|author|mantenedor\w*|maintainer|contribu\w*|criador\w*|creator|fundador\w*|founder|programador\w*|programmer|tech lead|product owner|scrum master)\b/i;
 
 function projectFrom(e: Entry): ProjectDraft {
   const header = [...e.header];
   const description = [...e.description];
-  let technologies: string[] = [];
+  let technologies = e.technologies;
   const techIdx = header.findIndex((h, i) => i > 0 && techList(h));
-  if (techIdx > 0) {
-    technologies = techList(header[techIdx]!)!;
-    header.splice(techIdx, 1);
-  } else if (description.length && techList(description[0]!)) {
-    technologies = techList(description.shift()!)!;
-  }
+  if (techIdx > 0) technologies = [...techList(header.splice(techIdx, 1)[0]!)!, ...technologies];
   let name = header[0] ?? "";
   const second = header[1] ?? "";
-  let role = second && !findUrls(second).length && second.length <= 120 ? second : "";
+  let role = "";
+  if (second && isRole(second) && second.length <= 120) role = second;
+  else if (second && !findUrls(second).length) description.unshift(second);
   if (!second) {
     const [a, b] = splitPair(name);
-    if (b && ROLE_RE.test(b) && b.split(/\s+/).length <= 6) {
+    if (b && isRole(b) && b.split(/\s+/).length <= 6) {
       name = a;
       role = b;
     }
   }
+  const described = second || role ? null : splitDescribed(name);
+  if (described) {
+    name = described[0];
+    description.unshift(upperFirst(described[1]));
+  }
   const isLive = header.some((h) => LIVE_RE.test(h));
-  name = name.replace(LIVE_RE, " ").replace(URL_RE, "").replace(/\s{2,}/g, " ").trim() || name;
+  name = name.replace(LIVE_RE, " ").replace(URL_RE, "").replace(/\s{2,}/g, " ").replace(/[\s:|·–—-]+$/, "").trim() || name;
   const urls = [...e.urls, ...findUrls(header.join(" "))];
   const { site, repo } = pickLinks(e.links, urls);
   const all = [name, second, ...description, ...e.bullets].join(" ");
@@ -1011,7 +965,7 @@ function projectFrom(e: Entry): ProjectDraft {
     url: site,
     repositoryUrl: repo,
     isLive,
-    technologies: technologies.slice(0, 30),
+    technologies: uniqueNames(technologies),
     startDate: toMonthValue(p?.start ?? null),
     endDate: p?.current ? "" : toMonthValue(p?.end ?? null),
     isOngoing: Boolean(p?.current),
@@ -1041,14 +995,15 @@ function issuerFromName(name: string): string {
   return lead ? lead[1]! : "";
 }
 
-/** Trecho que descreve o resultado (nível, nota, colocação) e não o emissor. */
+/** Trecho que conta o que foi feito ou o resultado (nível, nota, colocação), e não o emissor. */
 function looksLikeDetail(s: string): boolean {
   const f = fold(s);
   return (
     /\b[abc][12]\b/.test(f) ||
     /\d+\s*\/\s*\d+|\d+\s*%/.test(f) ||
     /\b(nota|score|pontua\w*|proficien\w*|aprovad\w*|nivel|level|grade|medalha|medal|lugar|place|colocad\w*|finalista|finalist)\b/.test(f) ||
-    /^\p{Ll}/u.test(s.trim())
+    /^\p{Ll}/u.test(s.trim()) ||
+    isSentence(s)
   );
 }
 
@@ -1059,7 +1014,7 @@ function certificationFrom(text: string, section: SectionKey, links: LinkRef[] =
   if (hours) rest = rest.replace(hours[0], " ");
   const urls = findUrls(rest);
   for (const u of urls) rest = rest.replace(u, " ");
-  rest = rest.replace(/\(\s*\)/g, " ").replace(/\s{2,}/g, " ").replace(/[\s,;:–—|-]+$/g, "").trim();
+  rest = rest.replace(/\(\s*\)/g, " ").replace(/\s{2,}/g, " ").replace(/[\s,;:.–—|-]+$/g, "").trim();
   const parts = rest
     .split(/\s+(?:—|–|-|\||·|pela|pelo|by|from|por|emitido por|issued by|de la|von|par)\s+/i)
     .map((x) => x.replace(/^[,;:\s]+|[,;:\s]+$/g, "").trim())
@@ -1087,6 +1042,35 @@ function certificationFrom(text: string, section: SectionKey, links: LinkRef[] =
     approximateDates: Boolean(date && date.month === null),
     source: [text, ...linksText(links)].join("\n"),
   };
+}
+
+/** "React Avançado⇥ago. 2023" com "Alura" na linha de baixo: junta os dois, quando a lista toda é assim. */
+function joinIssuers(lines: Line[]): Line[] {
+  const groups: { head: Line; period: ParsedPeriod; below: Line[] }[] = [];
+  for (const l of lines) {
+    const period = l.bullet ? null : findPeriod(l.text);
+    const last = groups.at(-1);
+    if (period) groups.push({ head: l, period, below: [] });
+    else if (last && !l.bullet && l.text.length <= 80) last.below.push(l);
+    else return lines;
+  }
+  const isPaired = groups.every(({ below }) => below.length >= 1 && below.length <= 2 && isName(below[0]!.text));
+  if (!isPaired || (groups.length === 1 && !isOrganization(groups[0]!.below[0]!.text) && !issuerFromName(groups[0]!.below[0]!.text))) return lines;
+  return groups.map(({ head, period, below }) => ({
+    text: [stripPeriod(head.text, period), ...below.map((l) => l.text), period.raw].join(" — "),
+    bullet: false,
+    links: [head, ...below].flatMap((l) => l.links ?? []),
+  }));
+}
+
+/** Curso, e não competência: diz que é, quando foi, quanto durou ou onde. */
+const COURSE_CLUE = /\d|\b(?:cursos?|treinamento|capacitacao|certifica\w*|workshop|oficina|palestra|seminario|congresso|formacao|senai|senac|sebrae)\b|\s[–—-]\s/;
+
+/** "Informática básica, Excel avançado": um item por curso. Com data, horas ou emissor, é um curso só. */
+function splitCourses(l: Line): Line[] {
+  const names = l.text.replace(/\.$/, "").split(/\s*[,;]\s*|\s+e\s+(?=[^,;]+$)/).filter(Boolean);
+  const isList = /[,;]/.test(l.text) && names.every((n) => n.length >= 3 && !/\d/.test(n) && !isOrganization(n) && !KNOWN_ISSUERS.some((i) => i.key.trim() === fold(n)));
+  return isList ? names.map((n) => ({ ...l, text: upperFirst(n) })) : [l];
 }
 
 /** "Emissor: curso A; curso B; curso C." vira um item por curso. */
@@ -1129,6 +1113,9 @@ function skillCategory(name: string, group: string): SkillDraft["category"] {
 
 const LEARNING_GROUP = /aprendendo|em desenvolvimento|estudando|em estudo|learning|currently learning|aprendiendo|in apprendimento|en apprentissage|lerne|in ausbildung/;
 
+/** A nota no fim do nome: "Photoshop 80%", "Excel (4/5)". */
+const RATING = /\s*[-–—:(]?\s*(?:\d{1,3}\s*%|\d{1,2}\s*\/\s*(?:5|10))\s*\)?$/;
+
 function parseSkills(lines: Line[]): SkillDraft[] {
   const out: SkillDraft[] = [];
   const seen = new Set<string>();
@@ -1142,7 +1129,7 @@ function parseSkills(lines: Line[]): SkillDraft[] {
     }
     const learning = LEARNING_GROUP.test(fold(group)) || /\((?:aprendendo|em estudo|learning|basico em estudo)\)/i.test(rest);
     for (const piece of rest.split(/[,;|•·]|\s{2,}|\s\/\s/)) {
-      const name = piece.replace(/\((?:aprendendo|em estudo|learning)\)/i, "").replace(/^[\s-–—]+|[\s.]+$/g, "").trim();
+      const name = piece.replace(/\((?:aprendendo|em estudo|learning)\)/i, "").replace(RATING, "").replace(/^[\s-–—]+|[\s.]+$/g, "").trim();
       if (name.length < 1 || name.length > 60) continue;
       if (name.split(/\s+/).length > 6) continue;
       const key = fold(name);
@@ -1175,6 +1162,11 @@ const LANGUAGE_LOOKUP: [string, string][] = (() => {
 })();
 
 const LEVEL_WORDS: [RegExp, LanguageDraft["level"]][] = [
+  // Os níveis do LinkedIn. "Fluente ou nativo" não diz qual dos dois.
+  [/\b(native or bilingual|fluente ou nativ[oa])\b/, "C2"],
+  [/\bfull professional\b/, "C1"],
+  [/\bprofessional working\b/, "B2"],
+  [/\blimited working\b/, "B1"],
   [/\b(nativ[oa]|lingua materna|materna|native|mother tongue|lengua materna|madrelingua|lingua madre|langue maternelle|muttersprach\w*)\b/, "NATIVE"],
   [/\b(bilingue|bilingual|proficiente|proficient)\b/, "C2"],
   [/\b(intermediario avancado|upper intermediate|upper-intermediate|intermedio alto|intermedio avanzato)\b/, "B2"],
@@ -1184,36 +1176,37 @@ const LEVEL_WORDS: [RegExp, LanguageDraft["level"]][] = [
   [/\b(basico|basica|basic|elementar|elementary|base|elementare|notions|grundkenntnisse|grundlagen)\b/, "A2"],
 ];
 
-function parseLanguages(lines: Line[]): LanguageDraft[] {
-  const out: LanguageDraft[] = [];
-  const seen = new Set<string>();
-  const chunks = lines.flatMap((l) => l.text.split(/\s*[;|•·]\s*|\s{2,}|,\s+(?=\p{Lu})/u));
-  for (const chunk of chunks) {
-    const f = fold(chunk).trim();
-    if (!f) continue;
-    const hit = LANGUAGE_LOOKUP.find(([name]) => f.startsWith(name) || new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(f));
-    if (!hit) continue;
-    const code = hit[1];
-    if (seen.has(code)) continue;
-    seen.add(code);
-    const cefr = chunk.match(/\b([ABC][12])\b/);
-    let level: LanguageDraft["level"] = "";
-    let levelSource: LanguageDraft["levelSource"] = "missing";
-    if (cefr) {
-      level = cefr[1] as LanguageDraft["level"];
-      levelSource = "explicit";
-    } else {
-      for (const [re, lv] of LEVEL_WORDS) {
-        if (re.test(f)) {
-          level = lv;
-          levelSource = lv === "NATIVE" ? "explicit" : "estimated";
-          break;
-        }
-      }
+/** O nível escrito no trecho: "B2", "avançado", "nativo". */
+function levelIn(chunk: string, language: string): Pick<LanguageDraft, "level" | "levelSource"> {
+  const cefr = chunk.match(/\b([ABC][12])\b/);
+  if (cefr) return { level: cefr[1] as LanguageDraft["level"], levelSource: "explicit" };
+  const f = fold(chunk);
+  const level = LEVEL_WORDS.find(([re]) => re.test(f))?.[1];
+  if (!level) return { level: "", levelSource: "missing" };
+  // Em português, "fluente ou nativo" quer dizer nativo; nos outros idiomas, não se sabe.
+  return { level: level === "C2" && language === "pt" ? "NATIVE" : level, levelSource: level === "NATIVE" ? "explicit" : "estimated" };
+}
+
+/** `rest` são as linhas em que não há idioma nem nível. */
+function parseLanguages(lines: Line[]): { languages: LanguageDraft[]; rest: string[] } {
+  const languages: LanguageDraft[] = [];
+  const rest: string[] = [];
+  for (const l of lines) {
+    let isRead = false;
+    for (const chunk of l.text.split(/\s*[;|•·,]\s*|\s{2,}|\s+(?:e|and|y|et|und)\s+/)) {
+      const f = fold(chunk).trim();
+      if (!f) continue;
+      const code = LANGUAGE_LOOKUP.find(([name]) => f.startsWith(name) || new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(f))?.[1];
+      const last = languages.at(-1);
+      // O nível pode vir depois: "Inglês" e, embaixo, "Intermediário".
+      const late = !code && last?.levelSource === "missing" ? levelIn(chunk, last.language) : null;
+      if (code && !languages.some((d) => d.language === code)) languages.push({ language: code, ...levelIn(chunk, code), source: chunk.trim() });
+      else if (last && late?.level) Object.assign(last, late, { source: `${last.source} ${chunk.trim()}` });
+      isRead ||= Boolean(code || late?.level);
     }
-    out.push({ language: code, level, levelSource, source: chunk.trim() });
+    if (!isRead) rest.push(l.text);
   }
-  return out;
+  return { languages, rest };
 }
 
 const LANG_LABEL_RE = /^(?:idiomas?|l[íi]nguas?|languages?|idiomi|lingue|langues|sprachen|sprachkenntnisse)\s*:\s*/i;
@@ -1231,26 +1224,31 @@ function languageLine(l: Line, also: SectionKey[]): string | null {
 
 // ───────────────────────── Orquestração ─────────────────────────
 
+/**
+ * Currículo do Word com barra lateral: o texto começa por ela ("Contato", "Idiomas"…), e o nome só aparece
+ * no fim de uma dessas seções, logo antes do título seguinte. Só vale com o cargo ou a cidade embaixo.
+ */
+function takeBuriedName(sections: Section[]): Line[] {
+  const aside = sections.slice(0, -1).filter((s) => !["experience", "volunteering", "education", "projects"].includes(s.key) && !/referenc/.test(s.title));
+  for (const { lines } of aside) {
+    const at = lines.findIndex((l, i) => {
+      const below = lines.slice(i + 1);
+      return !l.bullet && isFullName(l.text) && below.length >= 1 && below.length <= 3 && below.every((b) => isRole(b.text) || isPlace(b.text) || isContact(b.text));
+    });
+    if (at >= 0) return lines.splice(at);
+  }
+  return [];
+}
+
 export function parseResumeText(raw: string): ParsedResume {
   const text = raw.slice(0, 60_000);
   const lines = toLines(text).slice(0, 2_000);
   const warnings: string[] = [];
 
   // 1. Seções
-  type Section = HeadingInfo & { lines: Line[] };
-  const sections: Section[] = [];
-  const header: Line[] = [];
-  let current: Section | null = null;
-  for (const l of lines) {
-    const info = headingInfo(l);
-    if (info) {
-      current = { ...info, lines: [] };
-      sections.push(current);
-    } else if (current) current.lines.push(l);
-    else header.push(l);
-  }
+  const { top: header, sections } = splitSections(lines);
   const sectionsFound = [...new Set(sections.flatMap((s) => [s.key, ...s.also]))];
-  if (!sections.length) warnings.push("Nenhum título de seção foi reconhecido. Os itens precisarão ser cadastrados manualmente a partir do texto não classificado.");
+  if (!sections.length) warnings.push("Não achamos títulos como Experiência ou Formação neste arquivo. É por eles que o Farol separa as informações.");
 
   // 2. Cabeçalho e contatos
   const unclassified: string[] = [];
@@ -1264,14 +1262,18 @@ export function parseResumeText(raw: string): ParsedResume {
     if (findPeriod(l.text)?.end) continue;
     personal.phone = phoneIn(l.text) ?? "";
   }
+  if (!header.length) header.push(...takeBuriedName(sections));
+  const details = sections.filter((s) => s.key === "personal").flatMap((s) => s.lines);
+  const about = [...header, ...details];
+  // Endereço cortado no fim da linha: o link do arquivo tem ele inteiro.
+  const whole = (u: string) => (about.flatMap((l) => l.links ?? []).find((l) => comparableUrl(l.url).startsWith(comparableUrl(u)))?.url ?? u).replace(/[?#].*$/, "");
   for (const u of findUrls(fullText)) {
-    if (/linkedin\.com/i.test(u) && !personal.linkedinUrl) personal.linkedinUrl = u;
-    else if (/github\.com/i.test(u) && !personal.githubUrl) personal.githubUrl = u;
+    if (/linkedin\.com/i.test(u) && !personal.linkedinUrl) personal.linkedinUrl = whole(u);
+    else if (/github\.com/i.test(u) && !personal.githubUrl) personal.githubUrl = whole(u);
   }
-  const headerUrls = findUrls(header.map((l) => l.text).join(" ")).filter((u) => !/linkedin\.com|github\.com/i.test(u));
-  personal.websiteUrl = headerUrls[0] ?? "";
-  // Links do cabeçalho com rótulo ("LinkedIn", "Portfólio") em vez do endereço escrito.
-  for (const link of header.flatMap((l) => l.links ?? [])) {
+  personal.websiteUrl = findUrls(about.map((l) => l.text).join(" ")).find((u) => !/linkedin\.com|github\.com/i.test(u)) ?? "";
+  // Links com rótulo ("LinkedIn", "Portfólio") em vez do endereço escrito.
+  for (const link of about.flatMap((l) => l.links ?? [])) {
     const k = linkKind(link);
     if (k === "linkedin" && !personal.linkedinUrl) personal.linkedinUrl = link.url;
     else if (k === "github" && !personal.githubUrl) personal.githubUrl = link.url;
@@ -1279,32 +1281,9 @@ export function parseResumeText(raw: string): ParsedResume {
     else if ((k === "site" || k === "repository") && !personal.websiteUrl) personal.websiteUrl = link.url;
   }
 
-  let nameIdx = header.findIndex((l) => looksLikeName(l.text));
-  if (nameIdx === -1 && header[0] && looksLikeName(header[0].text.split(/\s[|·–—-]\s/)[0] ?? "")) nameIdx = 0;
-  if (nameIdx >= 0) personal.fullName = tidyName(header[nameIdx]!.text.split(/\s[|·–—-]\s/)[0]!.trim());
-  header.forEach((l, i) => {
-    if (i === nameIdx) return;
-    const pieces = l.text.split(/\s*[|·•]\s*|\s{2,}/);
-    let used = false;
-    for (const piece of pieces) {
-      const loc = locationOf(piece);
-      if (loc && !personal.city) {
-        personal.city = loc.city;
-        personal.state = loc.state;
-        used = true;
-      }
-    }
-    if (isContactLine(l.text) || findUrls(l.text).length) used = true;
-    if (!used && !personal.headline && i > nameIdx && l.text.length <= 160 && !/[.!?]$/.test(l.text)) {
-      personal.headline = l.text;
-      used = true;
-    }
-    if (!used && l.text.length > 160 && !personal.summary) {
-      personal.summary = l.text;
-      used = true;
-    }
-    if (!used) unclassified.push(l.text);
-  });
+  const { rest, ...person } = readPerson(header.map((l) => l.text), details.map((l) => l.text), sections.length > 0);
+  Object.assign(personal, person);
+  unclassified.push(...rest);
 
   // 3. Conteúdo das seções
   const result: ParsedResume = {
@@ -1325,7 +1304,13 @@ export function parseResumeText(raw: string): ParsedResume {
   for (const s of sections) {
     switch (s.key) {
       case "summary": {
-        const paragraph = reflow(s.lines).map((l) => (l.bullet ? `• ${l.text}` : l.text)).join("\n");
+        const flowed = reflow(s.lines);
+        // "Objetivo" só com o cargo é o título profissional, e não um resumo.
+        if (flowed.length === 1 && !result.personal.headline && isJobTitle(flowed[0]!.text)) {
+          result.personal.headline = tidyJobTitle(flowed[0]!.text);
+          break;
+        }
+        const paragraph = flowed.map((l) => (l.bullet ? `• ${l.text}` : l.text)).join("\n");
         result.personal.summary = [result.personal.summary, paragraph].filter(Boolean).join("\n").slice(0, 2500);
         break;
       }
@@ -1374,7 +1359,9 @@ export function parseResumeText(raw: string): ParsedResume {
         break;
       }
       case "projects": {
-        const { entries, preamble } = splitEntries(s.lines);
+        // "Painel de Leitura – site para registrar livros": com um projeto por linha, é como se fossem marcadores.
+        const isList = s.lines.every((l) => splitDescribed(l.text));
+        const { entries, preamble } = splitEntries(isList ? s.lines.map((l) => ({ ...l, bullet: true, mark: "•" })) : s.lines);
         unclassified.push(...preamble);
         for (const e of entries) {
           if (!e.header.length) {
@@ -1388,15 +1375,16 @@ export function parseResumeText(raw: string): ParsedResume {
       case "certifications":
       case "courses":
       case "awards": {
-        for (const l of reflow(s.lines)) {
-          const lang = languageLine(l, s.also);
-          if (lang !== null) {
-            const langs = parseLanguages([{ text: lang, bullet: false }]);
-            if (langs.length) {
-              result.languages.push(...langs);
-              continue;
-            }
-          }
+        const rows = reflow(s.lines).filter((l) => {
+          const text = languageLine(l, s.also);
+          const langs = text === null ? [] : parseLanguages([{ text, bullet: false }]).languages;
+          result.languages.push(...langs);
+          // "Pacote Office", em "Qualificações", é algo que a pessoa sabe, e não um curso.
+          const skills = langs.length || !/\bqualificac/.test(s.title) || COURSE_CLUE.test(fold(l.text)) || l.text.length > 60 ? [] : parseSkills([l]);
+          result.skills.push(...skills);
+          return !langs.length && !skills.length;
+        });
+        for (const l of s.isShort ? rows.flatMap(splitCourses) : joinIssuers(rows)) {
           for (const c of certificationsFrom(l.text, s.key, l.links ?? [])) {
             if (c.name.length >= 3) result.certifications.push(c);
             else unclassified.push(l.text);
@@ -1409,7 +1397,7 @@ export function parseResumeText(raw: string): ParsedResume {
         for (const l of s.lines) {
           // "Idiomas: Inglês (C1)" dentro de competências vai para idiomas.
           const m = l.text.match(LANG_LABEL_RE);
-          const langs = m ? parseLanguages([{ text: l.text.slice(m[0].length), bullet: false }]) : [];
+          const langs = m ? parseLanguages([{ text: l.text.slice(m[0].length), bullet: false }]).languages : [];
           if (langs.length) result.languages.push(...langs);
           else skillLines.push(l);
         }
@@ -1417,11 +1405,13 @@ export function parseResumeText(raw: string): ParsedResume {
         break;
       }
       case "languages": {
-        const langs = parseLanguages(s.lines);
-        result.languages.push(...langs);
-        if (!langs.length) unclassified.push(...s.lines.map((l) => l.text));
+        const { languages, rest: others } = parseLanguages(s.lines);
+        result.languages.push(...languages);
+        unclassified.push(...others);
         break;
       }
+      case "personal": // já lido com o cabeçalho
+        break;
       case "ignored":
         unclassified.push(...s.lines.map((l) => l.text));
         break;
@@ -1445,10 +1435,6 @@ export function parseResumeText(raw: string): ParsedResume {
     return true;
   });
 
-  if ([...result.experiences, ...result.education, ...result.projects].some((i) => i.approximateDates))
-    warnings.push("Algumas datas tinham apenas o ano: o mês foi preenchido como janeiro. Confirme antes de aplicar.");
-  if (result.languages.some((l) => l.levelSource === "estimated"))
-    warnings.push("Alguns níveis de idioma foram estimados a partir de palavras como “avançado” ou “intermediário”. Confirme o nível no QECR.");
-  if (lines.length > 0 && lines.length < 6) warnings.push("Pouco texto foi extraído do arquivo.");
+  if (lines.length > 0 && lines.length < 6) warnings.push("Este arquivo tem pouco texto. Partes que são imagem o Farol ainda não consegue ler.");
   return result;
 }

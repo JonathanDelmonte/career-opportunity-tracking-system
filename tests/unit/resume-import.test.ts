@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { findPeriod, parseDateToken } from "@/modules/resumes/import/dates";
-import { headingKey, parseResumeText, toLines } from "@/modules/resumes/import/parse";
+import { headingKey } from "@/modules/resumes/import/headings";
+import { toLines } from "@/modules/resumes/import/lines";
+import { parseResumeText } from "@/modules/resumes/import/parse";
 
 describe("datas de currículos", () => {
   it("reconhece formatos comuns em vários idiomas", () => {
@@ -162,7 +164,7 @@ describe("leitura de currículo em português", () => {
 
   it("não descarta o que não reconhece", () => {
     expect(r.unclassified).toContain("Xadrez e leitura");
-    expect(r.warnings.some((w) => w.includes("ano"))).toBe(true);
+    expect(r.warnings).toEqual([]);
   });
 });
 
@@ -192,7 +194,7 @@ describe("leitura de currículo em inglês", () => {
     expect(r.experiences[0]).toMatchObject({
       type: "INTERNSHIP",
       title: "Front-end Developer Intern",
-      organization: "Acme Ltd — Remote",
+      organization: "Acme Ltd",
       isCurrent: true,
       startDate: "2023-06",
       workMode: "REMOTE",
@@ -202,5 +204,401 @@ describe("leitura de currículo em inglês", () => {
       expect.objectContaining({ language: "en", level: "NATIVE" }),
       expect.objectContaining({ language: "pt", level: "C1", levelSource: "estimated" }),
     ]);
+  });
+});
+
+// Dados fictícios. Cada bloco reproduz um jeito comum de diagramar o mesmo tipo de informação.
+describe("formatos comuns de experiência", () => {
+  const section = (title: string, body: string) => parseResumeText(`Ana Exemplo\nana@example.com\n${title}\n${body}`);
+
+  it("cidade ao lado do período, com itens sem marcador", () => {
+    const r = section(
+      "EXPERIÊNCIA PROFISSIONAL",
+      `Desenvolvedora Front-end — Escola Horizonte Digital
+03/2024 – Atual | Belo Horizonte, MG
+Refiz a área do aluno, usada por 12 mil pessoas por mês
+Criei a biblioteca de componentes usada por três times
+Tecnologias: React, TypeScript, Next.js
+Estagiária de Desenvolvimento Web — Loja Serra Verde
+02/2023 – 02/2024 | Remoto
+Implementei a busca de produtos com filtros
+Automatizei testes do carrinho de compras`,
+    );
+    expect(r.experiences).toHaveLength(2);
+    expect(r.experiences[0]).toMatchObject({
+      title: "Desenvolvedora Front-end",
+      organization: "Escola Horizonte Digital",
+      location: "Belo Horizonte, MG",
+      startDate: "2024-03",
+      isCurrent: true,
+      description: "",
+      highlights: ["Refiz a área do aluno, usada por 12 mil pessoas por mês", "Criei a biblioteca de componentes usada por três times"],
+      technologies: ["React", "TypeScript", "Next.js"],
+    });
+    expect(r.experiences[1]).toMatchObject({ type: "INTERNSHIP", title: "Estagiária de Desenvolvimento Web", organization: "Loja Serra Verde", workMode: "REMOTE", endDate: "2024-02" });
+    expect(r.experiences[1]!.highlights).toHaveLength(2);
+    expect(r.unclassified).toEqual([]);
+  });
+
+  it("cargo numa linha e empresa com o período na seguinte", () => {
+    const r = section(
+      "EXPERIÊNCIA",
+      `Auxiliar Administrativo
+Clínica Boa Vista | 05/2021 – 08/2022
+Atendimento telefônico e agendamento de consultas
+Controle de planilhas no Excel
+Vendedor
+Lojas Central | 01/2019 – 04/2021
+Atendimento ao cliente e fechamento de caixa`,
+    );
+    expect(r.experiences.map((e) => [e.title, e.organization, e.startDate])).toEqual([
+      ["Auxiliar Administrativo", "Clínica Boa Vista", "2021-05"],
+      ["Vendedor", "Lojas Central", "2019-01"],
+    ]);
+    expect(r.experiences[0]!.highlights).toEqual(["Atendimento telefônico e agendamento de consultas", "Controle de planilhas no Excel"]);
+    expect(r.experiences[1]!.description).toBe("Atendimento ao cliente e fechamento de caixa");
+  });
+
+  it("empresa antes do cargo e cidade depois do período, como no PDF do LinkedIn", () => {
+    const r = section(
+      "Experiência",
+      `Padaria do Bairro
+Atendente
+janeiro de 2022 - Present (2 anos 3 meses)
+Contagem, Minas Gerais, Brasil
+Atendimento no balcão e organização dos pedidos.
+Supermercado Bom Preço
+Repositor de mercadorias
+março de 2020 - dezembro de 2021 (1 ano 10 meses)
+Contagem, Minas Gerais, Brasil`,
+    );
+    expect(r.experiences).toHaveLength(2);
+    expect(r.experiences[0]).toMatchObject({
+      title: "Atendente",
+      organization: "Padaria do Bairro",
+      location: "Contagem, Minas Gerais, Brasil",
+      isCurrent: true,
+      description: "Atendimento no balcão e organização dos pedidos.",
+    });
+    expect(r.experiences[1]).toMatchObject({ title: "Repositor de mercadorias", organization: "Supermercado Bom Preço", startDate: "2020-03", endDate: "2021-12" });
+  });
+
+  it("empresa numa linha e cargo com o período na seguinte", () => {
+    const r = section("EXPERIÊNCIA", "Hospital Santa Clara\nEnfermeira | 04/2021 – atual\nSupervisão da equipe da UTI\nClínica Vida\nRecepcionista | 01/2017 – 03/2021");
+    expect(r.experiences.map((e) => [e.title, e.organization])).toEqual([
+      ["Enfermeira", "Hospital Santa Clara"],
+      ["Recepcionista", "Clínica Vida"],
+    ]);
+    expect(r.experiences[0]!.description).toBe("Supervisão da equipe da UTI");
+  });
+
+  it("campos com rótulo: Empresa, Cargo, Período e Atividades", () => {
+    const r = section(
+      "EXPERIÊNCIA PROFISSIONAL",
+      `Empresa: Transportes Rápido Ltda
+Cargo: Auxiliar de Logística
+Período: 03/2020 a 07/2022
+Atividades:
+Separação de pedidos e conferência de notas fiscais
+Organização do estoque
+Empresa: Mercado Central
+Função: Operador de caixa
+Período: 01/2018 a 02/2020
+Principais atividades: atendimento ao cliente e fechamento de caixa.`,
+    );
+    expect(r.experiences).toHaveLength(2);
+    expect(r.experiences[0]).toMatchObject({ title: "Auxiliar de Logística", organization: "Transportes Rápido Ltda", startDate: "2020-03", endDate: "2022-07" });
+    expect(r.experiences[0]!.highlights).toEqual(["Separação de pedidos e conferência de notas fiscais", "Organização do estoque"]);
+    expect(r.experiences[1]).toMatchObject({
+      title: "Operador de caixa",
+      organization: "Mercado Central",
+      description: "Atendimento ao cliente e fechamento de caixa.",
+    });
+  });
+
+  it("tudo em uma linha, sem tomar o primeiro item por empresa", () => {
+    const r = section(
+      "EXPERIÊNCIA",
+      `Recepcionista — Hotel Mirante | 2021 – 2023
+Recebi hóspedes em português e inglês
+Organizei a agenda de reservas do hotel
+Garçom — Restaurante Sabor da Serra | 2019 – 2021
+Atendimento de mesas em eventos de até 200 pessoas`,
+    );
+    expect(r.experiences.map((e) => [e.title, e.organization])).toEqual([
+      ["Recepcionista", "Hotel Mirante"],
+      ["Garçom", "Restaurante Sabor da Serra"],
+    ]);
+    expect(r.experiences[0]!.highlights).toHaveLength(2);
+  });
+});
+
+describe("formação e projetos: o que acompanha a data não é título", () => {
+  const r = parseResumeText(`Ana Exemplo
+ana@example.com
+FORMAÇÃO
+Bacharelado em Ciência da Computação — Universidade Federal Exemplo 02/2022 – 12/2030 | Cursando
+Técnico em Administração – SENAC – Conclusão: 12/2021
+PROJETOS
+Mapa Acessível
+2024 – Atual
+Mapa colaborativo de rampas e elevadores da cidade
+Tecnologias: React, TypeScript, Leaflet
+Painel Financeiro
+2023
+Controle de gastos com metas por mês
+Tecnologias: Next.js, Prisma`);
+
+  it("a situação do curso não entra no nome da instituição", () => {
+    expect(r.education).toHaveLength(2);
+    expect(r.education[0]).toMatchObject({ course: "Ciência da Computação", degree: "Bacharelado", institution: "Universidade Federal Exemplo", status: "IN_PROGRESS" });
+    expect(r.education[1]).toMatchObject({ level: "TECNICO", institution: "SENAC", status: "COMPLETED", endDate: "2021-12" });
+  });
+
+  it("a descrição do projeto não vira papel, e as tecnologias são reconhecidas", () => {
+    expect(r.projects).toHaveLength(2);
+    expect(r.projects[0]).toMatchObject({
+      name: "Mapa Acessível",
+      role: "",
+      description: "Mapa colaborativo de rampas e elevadores da cidade",
+      technologies: ["React", "TypeScript", "Leaflet"],
+      isOngoing: true,
+    });
+    expect(r.projects[1]).toMatchObject({ name: "Painel Financeiro", technologies: ["Next.js", "Prisma"], startDate: "2023-01" });
+  });
+});
+
+describe("projetos sem data", () => {
+  it("separa um projeto do outro mesmo sem marcadores", () => {
+    const r = parseResumeText(`Ana Exemplo
+PROJETOS
+Mapa Acessível
+Mapa colaborativo de rampas e elevadores da cidade
+Tecnologias: React, TypeScript, Leaflet
+Painel Financeiro
+Desenvolvedora
+Controle de gastos com metas por mês
+Next.js, Prisma`);
+    expect(r.projects.map((p) => [p.name, p.role, p.technologies.join(", ")])).toEqual([
+      ["Mapa Acessível", "", "React, TypeScript, Leaflet"],
+      ["Painel Financeiro", "Desenvolvedora", "Next.js, Prisma"],
+    ]);
+    expect(r.projects[1]!.description).toBe("Controle de gastos com metas por mês");
+  });
+});
+
+describe("detalhes que confundiam a leitura", () => {
+  it("endereço dá a cidade, mas não vira título profissional", () => {
+    const r = parseResumeText("João Exemplo\nRua das Flores, 120 - Contagem/MG\nEXPERIÊNCIA\nRepositor — Mercado Central | 2020 – 2021");
+    expect(r.personal).toMatchObject({ fullName: "João Exemplo", headline: "", city: "Contagem", state: "MG" });
+    expect(r.unclassified).toEqual(["Rua das Flores, 120 - Contagem/MG"]);
+  });
+
+  it("curso e faculdade separados por vírgula; o nível deduzido fica sinalizado", () => {
+    const r = parseResumeText("Ana Exemplo\nEDUCAÇÃO\nPublicidade e Propaganda, Universidade Exemplo\n2015 – 2018\nUniversidade Modelo\nBacharelado, Enfermagem · (2010 - 2014)");
+    expect(r.education[0]).toMatchObject({ course: "Publicidade e Propaganda", institution: "Universidade Exemplo", level: "GRADUACAO", guessedLevel: true });
+    expect(r.education[1]).toMatchObject({ degree: "Bacharelado", course: "Enfermagem", institution: "Universidade Modelo", guessedLevel: false });
+  });
+
+  it("site com final incomum não é cortado", () => {
+    expect(parseResumeText("Emma Example\nemma@example.com | emmaexample.design").personal.websiteUrl).toBe("emmaexample.design");
+  });
+
+  it("ensino médio completo, sem data, está concluído", () => {
+    expect(parseResumeText("Ana Exemplo\nFORMAÇÃO\nEnsino médio completo").education[0]).toMatchObject({ level: "MEDIO", status: "COMPLETED", course: "" });
+  });
+});
+
+describe("quem é a pessoa", () => {
+  const JOB = "\nEXPERIÊNCIA\nRepositor — Mercado Central | 2020 – 2021";
+  const who = (text: string) => parseResumeText(text + JOB).personal;
+
+  it.each(["CURRICULUM VITAE", "Currículo Profissional", "CURRÍCULO"])("o título do documento (%s) não é o nome", (title) => {
+    expect(who(`${title}\nJOÃO PEDRO DA SILVA\njoao@example.com`)).toMatchObject({ fullName: "João Pedro da Silva", headline: "" });
+  });
+
+  it("título e nome na mesma linha", () => {
+    expect(who("Curriculum Vitae - João Pedro Alves").fullName).toBe("João Pedro Alves");
+    expect(who("Currículo de João Pedro Alves").fullName).toBe("João Pedro Alves");
+    expect(who("Ana Exemplo | Analista de Marketing | ana@example.com")).toMatchObject({
+      fullName: "Ana Exemplo",
+      headline: "Analista de Marketing",
+      contactEmail: "ana@example.com",
+    });
+  });
+
+  it.each(["João Pedro do Nascimento", "Maria Casado Brasileiro", "Dra. Ana D'Ávila Sant'Anna-Costa", "João P. Alves Jr."])("%s é um nome", (name) => {
+    expect(who(`${name}\nRepositor`)).toMatchObject({ fullName: name, headline: "Repositor" });
+  });
+
+  it("nome em duas linhas, de uma palavra ou com idade e pronome ao lado", () => {
+    expect(who("MARINA\nSOUZA LIMA\nDesenvolvedora Front-end")).toMatchObject({ fullName: "Marina Souza Lima", headline: "Desenvolvedora Front-end" });
+    expect(who("Ana\nana@example.com")).toMatchObject({ fullName: "Ana", headline: "" });
+    expect(who("Ana Exemplo, 25 anos\nAnalista")).toMatchObject({ fullName: "Ana Exemplo", headline: "Analista" });
+    expect(who("Ana Exemplo (ela/dela)\nAnalista")).toMatchObject({ fullName: "Ana Exemplo", headline: "Analista" });
+  });
+
+  it("vários dados na mesma linha: cada um vai para o seu lugar, e nada se perde", () => {
+    expect(who("Ana Exemplo\nContagem/MG | Analista de Marketing | (31) 98888-0000")).toMatchObject({ city: "Contagem", state: "MG", headline: "Analista de Marketing" });
+    expect(who("Ana Exemplo\nContagem - MG - (31) 98888-0000 - ana@example.com")).toMatchObject({ city: "Contagem", state: "MG", headline: "" });
+    expect(who("Belo Horizonte - MG | (31) 98888-0000\nAna Exemplo")).toMatchObject({ fullName: "Ana Exemplo", city: "Belo Horizonte" });
+    const r = parseResumeText("Ana Exemplo\nContagem/MG | Disponível para viagens" + JOB);
+    expect(r.personal).toMatchObject({ city: "Contagem", headline: "" });
+    expect(r.unclassified).toEqual(["Disponível para viagens"]);
+  });
+
+  it("objetivo só com o cargo é o título; uma frase é o resumo", () => {
+    expect(who("Ana Exemplo\nOBJETIVO\nRepositor de mercadorias")).toMatchObject({ headline: "Repositor de mercadorias", summary: "" });
+    expect(who("Ana Exemplo\nObjetivo: Atuar como repositor em uma rede de mercados")).toMatchObject({ headline: "", summary: "Atuar como repositor em uma rede de mercados" });
+  });
+
+  it("dados com rótulo, no topo ou em Dados pessoais", () => {
+    const labels = "Nome: João Pedro Alves\nEndereço: Rua A, 10, Centro, Contagem - MG, 32000-000\nTelefone: (31) 98888-0000\nEstado civil: solteiro";
+    const expected = { fullName: "João Pedro Alves", city: "Contagem", state: "MG", phone: "(31) 98888-0000", headline: "" };
+    expect(who(labels)).toMatchObject(expected);
+    expect(who(`DADOS PESSOAIS\n${labels}`)).toMatchObject(expected);
+    expect(who("Nome: Ana Exemplo\nCargo pretendido: Recepcionista\nCidade: Betim")).toMatchObject({ headline: "Recepcionista", city: "Betim", state: "" });
+  });
+
+  it("estado civil e idade não viram título profissional", () => {
+    const r = parseResumeText("João Pedro Alves\nBrasileiro, solteiro, 25 anos\nAuxiliar de Logística" + JOB);
+    expect(r.personal).toMatchObject({ fullName: "João Pedro Alves", headline: "Auxiliar de Logística" });
+    expect(r.unclassified).toEqual(["Brasileiro, solteiro, 25 anos"]);
+    expect(who("Ana Exemplo\nEnfermeira com 10 anos de experiência").headline).toBe("Enfermeira com 10 anos de experiência");
+  });
+
+  it("o cargo pode vir antes do nome, e o nome em minúsculas", () => {
+    expect(who("Analista de Marketing\nBeatriz Exemplo")).toMatchObject({ fullName: "Beatriz Exemplo", headline: "Analista de Marketing" });
+    expect(who("joão pedro alves\njoao@example.com").fullName).toBe("João Pedro Alves");
+  });
+
+  it("um arquivo que não é currículo não vira pessoa", () => {
+    const r = parseResumeText("Lista de compras do mês\narroz, feijão, macarrão e café\nligar para o encanador");
+    expect(r.personal).toMatchObject({ fullName: "", headline: "" });
+    expect(r.unclassified).toHaveLength(3);
+    expect(parseResumeText("João Pedro Alves\nRepositor\n(31) 98888-0000").personal).toMatchObject({ fullName: "João Pedro Alves", headline: "Repositor" });
+  });
+});
+
+/** O texto do PDF que o LinkedIn gera em "Salvar como PDF". */
+const LINKEDIN = `Contato
+marina@example.com
+www.linkedin.com/in/marina- <https://www.linkedin.com/in/marina-souza-lima-1a2b?jobid=1234>
+souza-lima-1a2b (LinkedIn)
+Principais competências
+React
+Languages
+Português (Native or Bilingual)
+Inglês (Full Professional)
+Espanhol (Limited Working)
+Certifications
+React Avançado
+Marina Souza Lima
+Desenvolvedora Front-end na Escola Horizonte | React
+Contagem, Minas Gerais, Brasil
+Experiência
+Escola Horizonte
+Desenvolvedora Front-end
+março de 2024 - Present (1 ano 10 meses)
+Contagem, Minas Gerais, Brasil
+Refiz a área do aluno.
+Loja Serra Verde
+2 anos 2 meses
+Assistente de Desenvolvimento
+fevereiro de 2023 - fevereiro de 2024 (1 ano 1 mês)
+Estagiária de Desenvolvimento
+janeiro de 2022 - janeiro de 2023 (1 ano 1 mês)
+Automatizei testes do carrinho de compras.
+Padaria do Bairro
+Atendente
+fevereiro de 2020 - dezembro de 2021 (1 ano 11 meses)
+Formação acadêmica
+Universidade Federal de Minas Gerais
+Bacharelado em Ciência da Computação, Ciência da Computação · (2022 - 2026)
+Colégio Técnico
+Ensino Médio Técnico, Informática · (2019 - 2021)`;
+
+describe("currículo exportado pelo LinkedIn", () => {
+  const r = parseResumeText(LINKEDIN);
+
+  it("acha o nome depois da barra lateral e completa o link cortado", () => {
+    expect(r.personal).toMatchObject({
+      fullName: "Marina Souza Lima",
+      headline: "Desenvolvedora Front-end na Escola Horizonte | React",
+      city: "Contagem",
+      state: "MG",
+      linkedinUrl: "https://www.linkedin.com/in/marina-souza-lima-1a2b",
+    });
+    expect(r.certifications.map((c) => c.name)).toEqual(["React Avançado"]);
+  });
+
+  it("repete a empresa em cada cargo, sem misturar com a seguinte", () => {
+    expect(r.experiences.map((e) => [e.title, e.organization, e.startDate, e.endDate])).toEqual([
+      ["Desenvolvedora Front-end", "Escola Horizonte", "2024-03", ""],
+      ["Assistente de Desenvolvimento", "Loja Serra Verde", "2023-02", "2024-02"],
+      ["Estagiária de Desenvolvimento", "Loja Serra Verde", "2022-01", "2023-01"],
+      ["Atendente", "Padaria do Bairro", "2020-02", "2021-12"],
+    ]);
+  });
+
+  it("separa o título da área e entende os níveis de idioma", () => {
+    expect(r.education.map((e) => [e.level, e.degree, e.course])).toEqual([
+      ["GRADUACAO", "Bacharelado", "Ciência da Computação"],
+      ["TECNICO", "Ensino Médio Técnico", "Informática"],
+    ]);
+    expect(r.languages.map((l) => [l.language, l.level, l.levelSource])).toEqual([
+      ["pt", "NATIVE", "estimated"],
+      ["en", "C1", "estimated"],
+      ["es", "B1", "estimated"],
+    ]);
+  });
+
+  it("uma referência no fim do arquivo não é a pessoa do currículo", () => {
+    const text = "EXPERIÊNCIA\nRepositor — Mercado Central | 2020 – 2021\nREFERÊNCIAS\nCarlos Souza\nGerente de loja\n(31) 97777-0000\nIDIOMAS\nInglês: básico";
+    expect(parseResumeText(text).personal.fullName).toBe("");
+  });
+});
+
+describe("modelos com tabela ou colunas", () => {
+  it("título à esquerda e conteúdo ao lado", () => {
+    const r = parseResumeText("Ana Exemplo\nEXPERIÊNCIA\tVendedora\nLoja Aurora | 03/2022 - 08/2024\nIDIOMAS\tInglês: intermediário");
+    expect(r.experiences).toMatchObject([{ title: "Vendedora", organization: "Loja Aurora" }]);
+    expect(r.languages).toMatchObject([{ language: "en", level: "B1" }]);
+  });
+
+  it("tabela com o rótulo na primeira coluna", () => {
+    const r = parseResumeText("Ana Exemplo\nEXPERIÊNCIA\nEmpresa\tLoja Aurora\nCargo\tVendedora\nPeríodo\t03/2022 - 08/2024\nAtividades\tAtendimento ao público");
+    expect(r.experiences).toMatchObject([{ title: "Vendedora", organization: "Loja Aurora", startDate: "2022-03", description: "Atendimento ao público" }]);
+  });
+
+  it("emissor ou instituição na linha de baixo fica com o item de cima", () => {
+    const r = parseResumeText(
+      "FORMAÇÃO\nAdministração\tjan. 2022 – dez. 2025\nUniversidade Federal\nTécnico em Logística\tjan. 2019 – dez. 2020\nSENAI\nCERTIFICAÇÕES\nAcessibilidade na Web\tjan. 2024\nW3C Brasil\nReact Avançado\tago. 2023\nAlura\n40 h",
+    );
+    expect(r.education.map((e) => [e.course, e.institution])).toEqual([
+      ["Administração", "Universidade Federal"],
+      ["Logística", "SENAI"],
+    ]);
+    expect(r.certifications).toMatchObject([
+      { name: "Acessibilidade na Web", issuer: "W3C Brasil", issueDate: "2024-01", workloadHours: null },
+      { name: "React Avançado", issuer: "Alura", issueDate: "2023-08", workloadHours: 40 },
+    ]);
+  });
+});
+
+describe("arquivo feito para travar a leitura", () => {
+  it.each([
+    ["uma palavra de 59 mil letras", "a".repeat(59_000)],
+    ["milhares de espaços", `a${" ".repeat(59_000)}b`],
+    ["um endereço sem fim", "a.".repeat(29_500)],
+  ])("%s", (_, text) => {
+    const started = performance.now();
+    parseResumeText(text);
+    expect(performance.now() - started).toBeLessThan(6_000);
+  });
+
+  it("uma linha longa de verdade continua inteira", () => {
+    const summary = Array.from({ length: 400 }, (_, i) => `palavra${i}`).join(" ");
+    expect(parseResumeText(`Ana Exemplo\nRESUMO\n${summary}\nIDIOMAS\nInglês: básico`).personal.summary).toBe(summary.slice(0, 2500));
   });
 });

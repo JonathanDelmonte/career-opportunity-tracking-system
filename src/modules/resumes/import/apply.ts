@@ -1,53 +1,22 @@
 import "server-only";
 import { z } from "zod";
 import { toDateInput } from "@/lib/dates";
-import type { FieldErrors } from "@/lib/forms";
+import { fieldErrorsFrom, withoutNull, type FieldErrors } from "@/lib/forms";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { assertProfileOwner } from "@/modules/profiles/access";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { saveCollectionItem } from "@/modules/profiles/collections-service";
 import { updatePersonal } from "@/modules/profiles/profile-service";
 import { personalSchema } from "@/modules/profiles/schemas";
+import { completeItem, IMPORT_KINDS, PERSONAL_IMPORT_FIELDS, type PersonalImportField } from "./items";
 
-export const PERSONAL_IMPORT_FIELDS = [
-  "fullName",
-  "contactEmail",
-  "phone",
-  "linkedinUrl",
-  "githubUrl",
-  "websiteUrl",
-  "city",
-  "state",
-  "headline",
-  "summary",
-] as const;
-export type PersonalImportField = (typeof PERSONAL_IMPORT_FIELDS)[number];
-
-export const IMPORT_KINDS = ["skill", "language", "education", "experience", "project", "certification"] as const;
-export type ImportKind = (typeof IMPORT_KINDS)[number];
-
-const DEFAULTS: Record<ImportKind, Record<string, unknown>> = {
-  skill: { level: null, evidence: null, group: null },
-  language: { certificate: null, notes: null },
-  education: {
-    degree: null, currentPeriod: null, shift: null, city: null, state: null, countryCode: null, description: null, highlights: [], translations: null,
-  },
-  experience: {
-    workMode: null, projectName: null, client: null, location: null, description: null, highlights: [], technologies: [], url: null,
-    repositoryUrl: null, skillIds: [], translations: null, isCurrent: false,
-  },
-  project: {
-    role: null, url: null, repositoryUrl: null, isLive: false, technologies: [], description: null, highlights: [], skillIds: [], translations: null,
-    isOngoing: false,
-  },
-  certification: { workloadHours: null, credentialId: null, credentialUrl: null, description: null, skillIds: [], translations: null },
-};
-
-const value = z.union([z.string().max(5000), z.number(), z.boolean(), z.null(), z.array(z.string().max(600)).max(30)]);
+// Folgados de propósito: quem confere cada campo, com a mensagem certa, são as regras do perfil.
+const text = (max: number) => z.string().max(max).overwrite(withoutNull);
+const value = z.union([text(20_000), z.number(), z.boolean(), z.null(), z.array(text(5_000)).max(200)]);
 
 export const importPayloadSchema = z.object({
   profileId: z.string().min(1).max(40),
-  personal: z.partialRecord(z.enum(PERSONAL_IMPORT_FIELDS), z.string().max(3000)).default({}),
+  personal: z.partialRecord(z.enum(PERSONAL_IMPORT_FIELDS), text(3000)).default({}),
   items: z
     .array(
       z.object({
@@ -66,12 +35,6 @@ export interface ApplyResult {
   failed: { key: string; message: string; fieldErrors?: FieldErrors }[];
   personalApplied: PersonalImportField[];
   personalError: { message: string; fieldErrors?: FieldErrors } | null;
-}
-
-function clean(data: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(data)) out[k] = typeof v === "string" && v.trim() === "" ? null : v;
-  return out;
 }
 
 /** Aplica ao perfil somente o que o usuário revisou e selecionou. Cada item passa pelas mesmas validações dos formulários. */
@@ -109,9 +72,7 @@ export async function applyImport(userId: string, payload: ImportPayload, meta: 
       await updatePersonal(userId, profileId, parsed.data, meta);
       result.personalApplied = fields;
     } else {
-      const fieldErrors: FieldErrors = {};
-      for (const issue of parsed.error.issues) (fieldErrors[issue.path.join(".")] ??= []).push(issue.message);
-      result.personalError = { message: "Revise os dados pessoais destacados.", fieldErrors };
+      result.personalError = { message: "Revise os dados pessoais destacados.", fieldErrors: fieldErrorsFrom(parsed.error) };
     }
   }
 
@@ -119,8 +80,7 @@ export async function applyImport(userId: string, payload: ImportPayload, meta: 
   const order = new Map(IMPORT_KINDS.map((k, i) => [k, i]));
   const items = [...payload.items].sort((a, b) => order.get(a.kind)! - order.get(b.kind)!);
   for (const item of items) {
-    const raw = { ...DEFAULTS[item.kind], ...clean(item.data) };
-    const r = await saveCollectionItem({ userId, profileId, kind: item.kind, itemId: null, raw, meta });
+    const r = await saveCollectionItem({ userId, profileId, kind: item.kind, itemId: null, raw: completeItem(item.kind, item.data), meta });
     if (r.ok) result.applied.push(item.key);
     else result.failed.push({ key: item.key, message: r.message, fieldErrors: r.fieldErrors });
   }

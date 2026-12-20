@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { formatDateTime } from "@/lib/dates";
 import { notFound } from "next/navigation";
-import { ChevronLeft, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { formatDateTime } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/dal";
 import { NotFoundError } from "@/modules/profiles/access";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
+import { profileNames } from "@/modules/profiles/naming";
 import { getResumeForUser, toResumeSource } from "@/modules/resumes/service";
-import { Badge } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/layout";
 import { ResumeEditor } from "@/components/resumes/resume-editor";
 
-export const metadata: Metadata = { title: "Editor de currículo" };
+export const metadata: Metadata = { title: "Editar currículo" };
 
 export default async function ResumeEditorPage({
   params,
@@ -42,36 +41,24 @@ export default async function ResumeEditorPage({
 
   return (
     <>
-      <div className="mb-6">
-        <Link href="/curriculos" className="mb-3 inline-flex items-center gap-1 text-[13px] text-fg-subtle hover:text-fg">
-          <ChevronLeft className="size-4" aria-hidden /> Currículos
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-[22px] font-semibold tracking-tight text-fg">{resume.title}</h1>
-          <Badge tone={resume.kind === "MASTER" ? "accent" : "neutral"}>{resume.kind === "MASTER" ? "Mestre" : "Variante"}</Badge>
-          <Link href={`/perfis/${resume.profileId}`} className="text-[13px] text-fg-subtle hover:text-fg">
-            {resume.profile.label}
-          </Link>
-        </div>
-      </div>
       {sp.restaurado ? (
         <Notice tone="success" icon={<CheckCircle2 />} className="mb-6">
-          Configuração da versão restaurada. O conteúdo continua vindo dos dados atuais do perfil.
+          O currículo voltou a essa versão. Os dados continuam os do perfil de hoje.
         </Notice>
       ) : null}
       <ResumeEditor
         resume={{
           id: resume.id,
           title: resume.title,
-          kind: resume.kind,
+          isMain: resume.kind === "MASTER",
           language: resume.language,
           template: resume.template,
           targetArea: resume.targetArea,
           config: resume.config,
         }}
         source={toResumeSource(profile)}
-        versions={versions.map((v) => ({ ...v, createdAtLabel: formatDateTime(v.createdAt) }))}
-        profileId={resume.profileId}
+        versions={versions.map(({ createdAt, ...v }) => ({ ...v, when: formatDateTime(createdAt) }))}
+        person={{ id: profile.id, name: profileNames({ label: profile.label, fullName: profile.personal?.fullName }).name, accent: profile.accentColor }}
       />
     </>
   );

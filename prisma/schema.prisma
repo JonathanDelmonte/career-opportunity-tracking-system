@@ -491,7 +491,7 @@ model Certification {
   profileId     String
   kind          CertificationKind
   name          String
-  issuer        String
+  issuer        String?
   issueDate     DateTime?         @db.Date
   expiryDate    DateTime?         @db.Date
   credentialId  String?

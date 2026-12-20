@@ -42,6 +42,7 @@ export function PickerPanel({
   title,
   children,
   placement = "below",
+  align = "start",
   phone = "sheet",
   minWidth = 0,
   maxHeight = 400,
@@ -52,6 +53,8 @@ export function PickerPanel({
   title: string;
   children: ReactNode;
   placement?: "cover" | "below";
+  /** Lado do campo em que o painel encosta. */
+  align?: "start" | "end";
   phone?: "full" | "sheet";
   minWidth?: number;
   maxHeight?: number;
@@ -79,7 +82,7 @@ export function PickerPanel({
       root.removeAttribute("style");
       const width = Math.min(Math.max(field.width, minWidth), window.innerWidth - 2 * MARGIN);
       panel.style.width = `${width}px`;
-      panel.style.left = `${clamp(field.left, MARGIN, window.innerWidth - width - MARGIN)}px`;
+      panel.style.left = `${clamp(align === "end" ? field.right - width : field.left, MARGIN, window.innerWidth - width - MARGIN)}px`;
 
       const room = window.innerHeight - 2 * MARGIN;
       panel.style.maxHeight = `${Math.min(maxHeight, room)}px`;
@@ -107,7 +110,7 @@ export function PickerPanel({
       window.visualViewport?.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("scroll", place);
     };
-  }, [anchor, isPhone, maxHeight, minWidth, panelRef, placement]);
+  }, [align, anchor, isPhone, maxHeight, minWidth, panelRef, placement]);
 
   // Toque ou clique fora fecha (no celular, quem fecha é o fundo escurecido ou o X).
   useEffect(() => {

@@ -7,6 +7,7 @@ import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { notify } from "@/modules/notifications/service";
 import { storage } from "@/modules/documents/storage";
 import { defaultResumeConfig } from "@/modules/resumes/config";
+import { MAIN_RESUME_TITLE } from "@/modules/resumes/naming";
 import { assertProfileOwner } from "./access";
 import { piiContext } from "./aggregate";
 import { labelFromName } from "./naming";
@@ -43,7 +44,7 @@ export async function createProfile(userId: string, input: z.output<typeof creat
     await tx.resume.create({
       data: {
         profileId: p.id,
-        title: "Currículo mestre",
+        title: MAIN_RESUME_TITLE,
         kind: "MASTER",
         language: "pt-BR",
         template: "PROFESSIONAL",

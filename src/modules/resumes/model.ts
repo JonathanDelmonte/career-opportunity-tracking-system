@@ -1,11 +1,11 @@
 // Montagem do currículo: função pura (roda no servidor e no navegador para a pré-visualização).
-// O conteúdo vem exclusivamente do perfil — nada é inventado. Traduções ausentes usam o texto
-// original e geram avisos explícitos.
+// O conteúdo vem exclusivamente do perfil — nada é inventado. Sem tradução, sai o texto original, e o
+// modelo diz quais foram para o editor poder avisar.
 import { calculateAge, formatDate, formatMonthYear, formatPeriod } from "@/lib/dates";
 import { countryName, EU_MEMBERS } from "@/lib/countries";
 import { languageName, RESUME_LOCALE_VALUES, type ResumeLocale } from "@/lib/languages";
 import { displayUrl } from "@/lib/utils";
-import { normalizeResumeConfig, type ContactField, type ResumeConfig, type ResumeSection } from "./config";
+import { RESUME_SECTIONS, normalizeResumeConfig, type ContactField, type ResumeConfig, type ResumeSection } from "./config";
 import { dict } from "./i18n";
 
 type Translations = unknown;
@@ -86,7 +86,7 @@ export interface ResumeSource {
     id: string;
     kind: string;
     name: string;
-    issuer: string;
+    issuer: string | null;
     issueDate: Date | null;
     workloadHours: number | null;
     credentialUrl: string | null;
@@ -161,12 +161,15 @@ export interface ResumeModel {
   headline: string | null;
   contacts: ResumeContact[];
   blocks: ResumeBlock[];
-  warnings: string[];
+  /** O que saiu no idioma original por falta de tradução no perfil. */
+  untranslated: string[];
 }
 
 export interface SectionItem {
   id: string;
   label: string;
+  /** Segunda linha: onde foi, ou a situação. */
+  detail?: string;
 }
 
 const EU = new Set(EU_MEMBERS);
@@ -214,19 +217,35 @@ const CERT_SECTIONS = {
   awards: (k: string) => k === "AWARD" || k === "COMPETITION",
 } as const;
 
-/** Itens disponíveis por seção (para o editor ocultar/reordenar). */
-export function sectionItems(src: ResumeSource): Partial<Record<ResumeSection, SectionItem[]>> {
-  return {
-    experience: src.experiences.filter((e) => ENTRY_SECTIONS.experience(e.type)).map((e) => ({ id: e.id, label: `${e.title} · ${e.organization}` })),
-    volunteering: src.experiences.filter((e) => ENTRY_SECTIONS.volunteering(e.type)).map((e) => ({ id: e.id, label: `${e.title} · ${e.organization}` })),
-    activities: src.experiences.filter((e) => ENTRY_SECTIONS.activities(e.type)).map((e) => ({ id: e.id, label: `${e.title} · ${e.organization}` })),
-    education: src.educations.map((e) => ({ id: e.id, label: `${e.course ?? e.level} · ${e.institution}` })),
-    projects: src.projects.map((p) => ({ id: p.id, label: p.name })),
-    certifications: src.certifications.filter((c) => CERT_SECTIONS.certifications(c.kind)).map((c) => ({ id: c.id, label: c.name })),
-    awards: src.certifications.filter((c) => CERT_SECTIONS.awards(c.kind)).map((c) => ({ id: c.id, label: c.name })),
-    skills: src.skills.map((s) => ({ id: s.id, label: s.status === "LEARNING" ? `${s.name} (em desenvolvimento)` : s.name })),
+/** Itens do perfil em cada seção, na ordem escolhida para este currículo (para o editor esconder e reordenar). */
+export function sectionItems(src: ResumeSource, config: ResumeConfig): Record<ResumeSection, SectionItem[]> {
+  const pt = dict("pt-BR");
+  const jobs = (key: keyof typeof ENTRY_SECTIONS) =>
+    src.experiences.filter((e) => ENTRY_SECTIONS[key](e.type)).map((e) => ({ id: e.id, label: e.title, detail: e.organization }));
+  const certificates = (key: keyof typeof CERT_SECTIONS) =>
+    src.certifications.filter((c) => CERT_SECTIONS[key](c.kind)).map((c) => ({ id: c.id, label: c.name, detail: c.issuer ?? undefined }));
+  const items: Record<ResumeSection, SectionItem[]> = {
+    summary: [],
+    experience: jobs("experience"),
+    volunteering: jobs("volunteering"),
+    activities: jobs("activities"),
+    education: src.educations.map((e) => ({ id: e.id, label: e.course ?? e.degree ?? pt.education[e.level] ?? pt.education.OUTRO!, detail: e.institution })),
+    projects: src.projects.map((p) => ({ id: p.id, label: p.name, detail: p.role ?? undefined })),
+    certifications: certificates("certifications"),
+    awards: certificates("awards"),
+    skills: src.skills.map((s) => ({ id: s.id, label: s.name, detail: s.status === "LEARNING" ? pt.learning : undefined })),
     languages: src.languages.map((l) => ({ id: l.id, label: languageName(l.language) })),
   };
+  for (const key of RESUME_SECTIONS) items[key] = ordered(items[key], config.itemOrder[key]);
+  return items;
+}
+
+/** Título e resumo que vêm do perfil, no idioma do currículo (ou no original, sem tradução). */
+export function profileTexts(src: ResumeSource, language: string): { headline: string | null; summary: string | null } {
+  const locale = asLocale(language);
+  const tr = new Translator(locale, locale === src.primaryLanguage);
+  const p = src.personal;
+  return { headline: p && tr.pick(p.headline, p.translations, "headline", ""), summary: p && tr.pick(p.summary, p.translations, "summary", "") };
 }
 
 export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language: string, today?: Date): ResumeModel {
@@ -236,7 +255,6 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
   const tr = new Translator(locale, locale === src.primaryLanguage);
   const hidden = new Set(config.hiddenItems);
   const p = src.personal;
-  const warnings: string[] = [];
 
   // ── Cabeçalho ──
   const name = p?.fullName ?? "";
@@ -418,7 +436,7 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
         return {
           id: x.id,
           title: tr.pick(x.name, x.translations, "name", label),
-          org: x.issuer,
+          org: x.issuer ?? undefined,
           period: x.issueDate ? year(x.issueDate) : undefined,
           text: tr.pick(x.description, x.translations, "description", label) ?? undefined,
           bullets: [],
@@ -485,17 +503,7 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
     }
   }
 
-  if (tr.missing.size) {
-    const list = [...tr.missing];
-    warnings.push(
-      `${list.length} ${list.length === 1 ? "texto sem tradução" : "textos sem tradução"} para ${languageName(locale)} — o original foi usado: ${list
-        .slice(0, 6)
-        .join(", ")}${list.length > 6 ? "…" : ""}.`,
-    );
-  }
-  if (!p?.contactEmail && !p?.phone) warnings.push("Nenhum contato (e-mail ou telefone) cadastrado no perfil.");
-
-  return { version: 1, language: locale, name, headline, contacts, blocks, warnings };
+  return { version: 1, language: locale, name, headline, contacts, blocks, untranslated: [...tr.missing] };
 }
 
 /** Texto corrido do currículo (para busca, comparação de versões e testes de ATS). */

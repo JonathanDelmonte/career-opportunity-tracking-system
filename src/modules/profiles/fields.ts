@@ -262,7 +262,7 @@ export const COLLECTIONS: Record<CollectionKind, CollectionSpec> = {
     fields: [
       { name: "kind", label: "Tipo", type: "select", display: "chips", required: true, options: options(CERTIFICATION_KIND_LABELS), width: "full" },
       { name: "name", label: "Nome", type: "text", required: true, placeholder: "Ex.: AWS Cloud Practitioner", width: "full" },
-      { name: "issuer", label: "Quem emitiu", type: "text", required: true, placeholder: "Ex.: Amazon, Alura, Senai", width: "full" },
+      { name: "issuer", label: "Quem emitiu", type: "text", placeholder: "Ex.: Amazon, Alura, Senai", width: "full" },
       { name: "issueDate", label: "Data de emissão", type: "month", width: "half" },
       { name: "workloadHours", label: "Carga horária", type: "number", min: 1, max: 10000, placeholder: "em horas", width: "half" },
       { name: "credentialUrl", label: "Link de verificação", type: "url", width: "half" },

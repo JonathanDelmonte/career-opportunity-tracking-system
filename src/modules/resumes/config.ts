@@ -35,9 +35,9 @@ export const SECTION_LABELS_PT: Record<ResumeSection, string> = {
 export const RESUME_TEMPLATES = ["PROFESSIONAL", "CLASSIC", "MODERN"] as const;
 export type ResumeTemplateKey = (typeof RESUME_TEMPLATES)[number];
 export const TEMPLATE_INFO: Record<ResumeTemplateKey, { label: string; description: string }> = {
-  PROFESSIONAL: { label: "Profissional", description: "Nome em destaque, títulos com linha, links curtos à direita — uma página" },
-  CLASSIC: { label: "Clássico", description: "Cabeçalho centralizado, URLs por extenso, máxima compatibilidade com ATS" },
-  MODERN: { label: "Moderno", description: "Destaques em cor, mesma estrutura legível" },
+  PROFESSIONAL: { label: "Profissional", description: "Nome em destaque e links curtos à direita. O que mais economiza espaço." },
+  CLASSIC: { label: "Clássico", description: "Cabeçalho no centro e links por extenso. O mais seguro para sites que leem o currículo sozinhos." },
+  MODERN: { label: "Moderno", description: "A mesma organização, com detalhes em cor." },
 };
 export function asTemplate(v: unknown): ResumeTemplateKey {
   return (RESUME_TEMPLATES as readonly unknown[]).includes(v) ? (v as ResumeTemplateKey) : "PROFESSIONAL";
@@ -69,10 +69,12 @@ export const CONTACT_LABELS: Record<ContactField, string> = {
   age: "Idade",
   birthDate: "Data de nascimento",
   nationality: "Nacionalidade",
-  workAuthorization: "Autorização de trabalho (ex.: cidadania UE)",
+  workAuthorization: "Autorização de trabalho",
 };
 
-/** Dados sensíveis ou desnecessários ficam desligados por padrão (minimização — LGPD art. 6º, III). */
+/** Dados pessoais que a maioria das vagas não pede: só entram quando a pessoa liga (minimização — LGPD art. 6º, III). */
+export const SENSITIVE_CONTACTS: readonly ContactField[] = ["age", "birthDate", "nationality", "workAuthorization"];
+
 const DEFAULT_CONTACT: Record<ContactField, boolean> = {
   email: true,
   phone: true,
@@ -168,11 +170,13 @@ export function normalizeResumeConfig(raw: unknown): ResumeConfig {
   const strArray = (v: unknown, max: number) =>
     Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.length <= 40).slice(0, max) : [];
 
+  // Percorre as seções (e não as chaves recebidas) para a ordem das chaves ser sempre a mesma: o banco
+  // devolve o JSON com elas em outra ordem, e o editor compara textos para saber se algo mudou.
+  const bySection = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
   const itemOrder: ResumeConfig["itemOrder"] = {};
-  if (r.itemOrder && typeof r.itemOrder === "object") {
-    for (const [k, v] of Object.entries(r.itemOrder as Record<string, unknown>)) {
-      if ((RESUME_SECTIONS as readonly string[]).includes(k)) itemOrder[k as ResumeSection] = [...new Set(strArray(v, 200))];
-    }
+  for (const key of RESUME_SECTIONS) {
+    const order = strArray(bySection(r.itemOrder)[key], 200);
+    if (order.length) itemOrder[key] = [...new Set(order)];
   }
 
   const contact = { ...base.contact };
@@ -187,11 +191,9 @@ export function normalizeResumeConfig(raw: unknown): ResumeConfig {
   const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
   const titles: ResumeConfig["titles"] = {};
-  if (r.titles && typeof r.titles === "object") {
-    for (const [k, v] of Object.entries(r.titles as Record<string, unknown>)) {
-      const t = text(v, SECTION_TITLE_MAX);
-      if (t && (RESUME_SECTIONS as readonly string[]).includes(k)) titles[k as ResumeSection] = t;
-    }
+  for (const key of RESUME_SECTIONS) {
+    const t = text(bySection(r.titles)[key], SECTION_TITLE_MAX);
+    if (t) titles[key] = t;
   }
   const lay = (r.layout ?? {}) as Record<string, unknown>;
 

@@ -117,12 +117,8 @@ export function TagInput({
 let nextRow = 0;
 const row = (text: string) => ({ id: ++nextRow, text });
 
-/** Ajusta a altura ao texto, para a linha crescer em vez de rolar. */
-function fit(el: HTMLTextAreaElement | null) {
-  if (!el) return;
-  el.style.height = "auto";
-  el.style.height = `${el.scrollHeight}px`;
-}
+/** Letra e respiro iguais no campo e na cópia que dá a altura dele. */
+const rowText = "col-start-1 row-start-1 min-w-0 px-2 py-2 text-base leading-relaxed sm:py-1.5 sm:text-sm";
 
 /** Lista de itens (realizações, destaques): Enter cria o próximo. Envia um item por linha. */
 export function BulletInput({
@@ -141,6 +137,7 @@ export function BulletInput({
   const [rows, setRows] = useState(() => (defaultValue.length ? defaultValue : [""]).map(row));
   const [fresh, setFresh] = useState(0);
 
+  const hint = (index: number) => (index === 0 ? (placeholder ?? "") : "Próximo item…");
   const insertAfter = (index: number, texts: string[], keep: string) => {
     const added = texts.map(row);
     setRows((r) => [...r.slice(0, index), { ...r[index]!, text: keep }, ...added, ...r.slice(index + 1)]);
@@ -169,24 +166,28 @@ export function BulletInput({
       <ul className={cn(controlClass, "flex flex-col py-1 focus-within:border-accent/60 focus-within:ring-[3px] focus-within:ring-accent/15")}>
         {rows.map((r, i) => (
           <li key={r.id} className="group/row flex items-start gap-1 pl-3 pr-1">
-            <span className="mt-[15px] size-1.5 shrink-0 rounded-full bg-accent/70 sm:mt-[13px]" aria-hidden />
-            <textarea
-              ref={fit}
-              id={i === 0 ? id : `${id}-${r.id}`}
-              rows={1}
-              value={r.text}
-              autoFocus={r.id === fresh}
-              placeholder={i === 0 ? placeholder : "Próximo item…"}
-              aria-label={`Item ${i + 1}`}
-              onChange={(e) => {
-                fit(e.target);
-                const [first = "", ...rest] = e.target.value.split(/\r?\n/);
-                if (rest.length) insertAfter(i, rest, first);
-                else setRows(rows.map((x) => (x.id === r.id ? { ...x, text: first } : x)));
-              }}
-              onKeyDown={(e) => onKeyDown(e, i)}
-              className="min-w-0 flex-1 resize-none overflow-hidden bg-transparent px-2 py-2 text-base leading-relaxed text-fg outline-none placeholder:text-fg-subtle/80 sm:py-1.5 sm:text-sm"
-            />
+            <span className="mt-[18px] size-1.5 shrink-0 rounded-full bg-accent/70 sm:mt-[15px]" aria-hidden />
+            <div className="grid min-w-0 flex-1">
+              {/* Cópia invisível do texto: a linha cresce com ela, sem medir nada (num painel fechado, tudo mede zero). */}
+              <span className={cn(rowText, "invisible whitespace-pre-wrap break-words")} aria-hidden>
+                {`${r.text || hint(i)} `}
+              </span>
+              <textarea
+                id={i === 0 ? id : `${id}-${r.id}`}
+                rows={1}
+                value={r.text}
+                autoFocus={r.id === fresh}
+                placeholder={hint(i)}
+                aria-label={`Item ${i + 1}`}
+                onChange={(e) => {
+                  const [first = "", ...rest] = e.target.value.split(/\r?\n/);
+                  if (rest.length) insertAfter(i, rest, first);
+                  else setRows(rows.map((x) => (x.id === r.id ? { ...x, text: first } : x)));
+                }}
+                onKeyDown={(e) => onKeyDown(e, i)}
+                className={cn(rowText, "w-full resize-none overflow-hidden bg-transparent text-fg outline-none placeholder:text-fg-subtle/80")}
+              />
+            </div>
             {rows.length > 1 || r.text ? (
               <button
                 type="button"

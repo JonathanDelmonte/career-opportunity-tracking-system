@@ -6,6 +6,7 @@ import { fail, invalid, optStr, str, success, bool, type FormState } from "@/lib
 import { requireUser } from "@/modules/auth/dal";
 import { requestMeta } from "@/modules/audit/request-meta";
 import { NotFoundError } from "@/modules/profiles/access";
+import { suggestedTitle } from "./naming";
 import {
   createResume,
   deleteResume,
@@ -27,9 +28,16 @@ function known(err: unknown): FormState | null {
   return null;
 }
 
+/** O nome é opcional para quem cria: em branco, sai do idioma e da área ("Currículo em inglês · Front-end"). */
+function readMeta(fd: FormData) {
+  const language = str(fd, "language");
+  const targetArea = optStr(fd, "targetArea");
+  return { title: str(fd, "title") || suggestedTitle(language, targetArea), language, template: str(fd, "template"), targetArea };
+}
+
 export async function createResumeAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
-  const raw = { title: str(fd, "title"), language: str(fd, "language"), template: str(fd, "template"), targetArea: optStr(fd, "targetArea") };
+  const raw = readMeta(fd);
   const parsed = resumeMetaSchema.safeParse(raw);
   if (!parsed.success) return invalid(parsed.error, undefined, raw);
   let id: string;
@@ -51,8 +59,7 @@ export async function createResumeAction(_prev: FormState, fd: FormData): Promis
 
 export async function updateResumeAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
-  const raw = { title: str(fd, "title"), language: str(fd, "language"), template: str(fd, "template"), targetArea: optStr(fd, "targetArea") };
-  const parsed = resumeMetaSchema.safeParse(raw);
+  const parsed = resumeMetaSchema.safeParse(readMeta(fd));
   if (!parsed.success) return invalid(parsed.error);
   let config: unknown;
   try {
@@ -88,7 +95,7 @@ export async function deleteResumeAction(_prev: FormState, fd: FormData): Promis
     throw err;
   }
   refresh();
-  redirect("/curriculos");
+  redirect("/curriculos?excluido=1");
 }
 
 export async function snapshotResumeAction(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -96,7 +103,7 @@ export async function snapshotResumeAction(_prev: FormState, fd: FormData): Prom
   try {
     const r = await snapshotResume(user.id, str(fd, "resumeId"), { label: optStr(fd, "label")?.slice(0, 80) ?? null, origin: "MANUAL_SNAPSHOT" }, await requestMeta());
     refresh();
-    return success(r.created ? `Versão ${r.version.number} salva.` : `Sem alterações desde a versão ${r.version.number}.`);
+    return success(r.kept ? `Versão ${r.version.number} guardada.` : `Nada mudou desde a versão ${r.version.number}, então ela continua valendo.`);
   } catch (err) {
     const k = known(err);
     if (k) return k;
@@ -109,7 +116,8 @@ export async function restoreVersionAction(fd: FormData): Promise<void> {
   const resumeId = str(fd, "resumeId");
   await restoreVersion(user.id, resumeId, str(fd, "versionId"), await requestMeta());
   refresh();
-  redirect(`/curriculos/${resumeId}?restaurado=1`);
+  // Da página da versão, volta para o editor; de dentro dele, não precisa ir a lugar nenhum.
+  if (bool(fd, "openEditor")) redirect(`/curriculos/${resumeId}?restaurado=1`);
 }
 
 export async function deleteVersionAction(fd: FormData): Promise<void> {

@@ -1,9 +1,11 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { fail, str, success, type FormState } from "@/lib/forms";
+import { pluralize } from "@/lib/utils";
 import { audit } from "@/modules/audit/audit";
 import { requestMeta } from "@/modules/audit/request-meta";
 import { requireUser } from "@/modules/auth/dal";
@@ -11,28 +13,37 @@ import { maxUploadBytes, megabytesLabel } from "@/modules/documents/limits";
 import { DocumentRuleError, storeDocument } from "@/modules/documents/service";
 import { NotFoundError } from "@/modules/profiles/access";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
-import { applyImport, importPayloadSchema, PERSONAL_IMPORT_FIELDS, type ApplyResult, type PersonalImportField } from "./apply";
+import { COLLECTIONS, readFields } from "@/modules/profiles/fields";
+import { profileNames } from "@/modules/profiles/naming";
+import { skillOptions } from "@/modules/profiles/present";
+import { languageName } from "@/lib/languages";
+import { applyImport, importPayloadSchema, type ApplyResult } from "./apply";
 import { ExtractError, extractResumeText } from "./extract";
-import { toMonthInput } from "@/lib/dates";
-import { importKey } from "./keys";
-import { fold } from "./dates";
-import { parseResumeText, type ParsedResume } from "./parse";
+import { IMPORT_KINDS, itemErrors, reviewItems, reviewPersonal, type ImportItem, type ImportPersonal, type ItemData } from "./items";
+import { knownItems } from "./known";
+import { parseResumeText } from "./parse";
 
 export interface ImportReviewData {
   profileId: string;
+  profileName: string;
+  /** O currículo principal do perfil, para ver o resultado no fim. */
+  resumeId: string | null;
   fileName: string;
-  fileType: "pdf" | "docx";
   pages: number | null;
-  documentId: string | null;
-  parsed: ParsedResume;
-  current: Record<PersonalImportField, string>;
-  existingSkills: string[];
-  existingLanguages: string[];
-  /** Chaves de itens que já existem no perfil (para sinalizar possíveis duplicatas). */
-  existingKeys: string[];
+  /** O arquivo ficou guardado em Documentos. */
+  stored: boolean;
+  /** Idioma do arquivo, quando não é o do perfil. */
+  foreignLanguage: string | null;
+  personal: ImportPersonal[];
+  items: ImportItem[];
+  /** Competências que o perfil já tem, para vincular a experiências e projetos. */
+  skills: ReturnType<typeof skillOptions>;
+  unclassified: string[];
+  warnings: string[];
 }
 
 const PARSES_PER_HOUR = 30;
+const UNREADABLE = "Não deu para entender o que foi enviado. Leia o arquivo de novo.";
 
 export async function parseResumeImportAction(_prev: FormState<ImportReviewData>, fd: FormData): Promise<FormState<ImportReviewData>> {
   const user = await requireUser();
@@ -40,21 +51,21 @@ export async function parseResumeImportAction(_prev: FormState<ImportReviewData>
   const profileId = str(fd, "profileId");
   const keepOriginal = fd.get("keepOriginal") === "on";
   const file = fd.get("file");
-  if (!(file instanceof File) || file.size === 0) return fail("Selecione um arquivo PDF ou DOCX.", { file: ["Selecione um arquivo"] });
+  if (!(file instanceof File) || file.size === 0) return fail("Escolha o currículo em PDF ou Word (.docx).");
   const maxBytes = maxUploadBytes();
   if (file.size > maxBytes)
-    return fail(`O arquivo excede o limite de ${megabytesLabel(maxBytes)}.`, { file: [`Máximo de ${megabytesLabel(maxBytes)}`] });
+    return fail(`O arquivo passa do limite de ${megabytesLabel(maxBytes)}.`);
 
   const recent = await prisma.auditLog.count({
     where: { userId: user.id, action: "resume.import.parse", createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
   });
-  if (recent >= PARSES_PER_HOUR) return fail("Muitas importações na última hora. Tente novamente mais tarde.");
+  if (recent >= PARSES_PER_HOUR) return fail("Foram muitas leituras na última hora. Tente de novo mais tarde.");
 
   let profile;
   try {
     profile = await loadProfileAggregate(user.id, profileId);
   } catch (err) {
-    if (err instanceof NotFoundError) return fail("Perfil não encontrado.", { profileId: ["Selecione um perfil"] });
+    if (err instanceof NotFoundError) return fail("Perfil não encontrado.");
     throw err;
   }
 
@@ -63,29 +74,25 @@ export async function parseResumeImportAction(_prev: FormState<ImportReviewData>
   try {
     extracted = await extractResumeText(buffer);
   } catch (err) {
-    if (err instanceof ExtractError) return fail(err.message, { file: [err.message] });
+    if (err instanceof ExtractError) return fail(err.message);
     logger.error({ err }, "falha inesperada ao ler currículo");
-    return fail("Não foi possível ler o arquivo.");
+    return fail("Não deu para ler o arquivo.");
   }
   const parsed = parseResumeText(extracted.text);
 
-  let documentId: string | null = null;
+  let stored = false;
   if (keepOriginal) {
-    try {
-      const doc = await storeDocument({
-        userId: user.id,
-        profileId,
-        kind: "RESUME_IMPORT",
-        fileName: file.name,
-        data: buffer,
-        notes: "Arquivo original enviado na importação de currículo.",
-        meta,
-      });
-      documentId = doc.id;
-    } catch (err) {
-      if (!(err instanceof DocumentRuleError)) throw err;
-      parsed.warnings.push(`O arquivo original não foi guardado: ${err.message}`);
-    }
+    // Ler de novo o mesmo arquivo não cria outra cópia em Documentos.
+    const sha256 = createHash("sha256").update(buffer).digest("hex");
+    stored = (await prisma.document.count({ where: { profileId, kind: "RESUME_IMPORT", sha256 } })) > 0;
+    if (!stored)
+      try {
+        await storeDocument({ userId: user.id, profileId, kind: "RESUME_IMPORT", fileName: file.name, data: buffer, meta });
+        stored = true;
+      } catch (err) {
+        if (!(err instanceof DocumentRuleError)) throw err;
+        parsed.warnings.push(`O arquivo não foi guardado em Documentos. ${err.message}`);
+      }
   }
 
   await audit({
@@ -106,48 +113,53 @@ export async function parseResumeImportAction(_prev: FormState<ImportReviewData>
         skills: parsed.skills.length,
         languages: parsed.languages.length,
       },
-      keptOriginal: Boolean(documentId),
+      keptOriginal: stored,
     },
     ...meta,
   });
 
-  const per = profile.personal;
-  const current = Object.fromEntries(
-    PERSONAL_IMPORT_FIELDS.map((f) => [f, String((per as Record<string, unknown> | null)?.[f] ?? "")]),
-  ) as Record<PersonalImportField, string>;
+  const main = await prisma.resume.findFirst({ where: { profileId, kind: "MASTER" }, select: { id: true } });
+  const language = parsed.detectedLanguage;
 
-  return success<ImportReviewData>("Arquivo lido. Revise os itens antes de aplicar.", {
+  return success<ImportReviewData>(undefined, {
     profileId,
+    profileName: profileNames({ label: profile.label, fullName: profile.personal?.fullName }).name,
+    resumeId: main?.id ?? null,
     fileName: file.name.slice(0, 120),
-    fileType: extracted.type,
     pages: extracted.pages,
-    documentId,
-    parsed,
-    current,
-    existingSkills: profile.skills.map((s) => fold(s.name)),
-    existingLanguages: profile.languages.map((l) => l.language),
-    existingKeys: [
-      ...profile.experiences.map((e) => importKey.experience(e.title, e.organization, toMonthInput(e.startDate))),
-      ...profile.educations.map((e) => importKey.education(e.institution, e.course ?? "")),
-      ...profile.projects.map((p) => importKey.project(p.name)),
-      ...profile.certifications.map((c) => importKey.certification(c.name, c.issuer)),
-    ],
+    stored,
+    foreignLanguage: language && !profile.primaryLanguage.startsWith(language) ? languageName(language).toLowerCase() : null,
+    personal: reviewPersonal(parsed, profile.personal ?? {}),
+    items: reviewItems(parsed, knownItems(profile)),
+    skills: skillOptions(profile),
+    unclassified: parsed.unclassified,
+    warnings: parsed.warnings,
   });
+}
+
+/** Confere um item corrigido na revisão, com as regras do perfil. Não grava nada. */
+export async function checkImportItemAction(_prev: FormState<ItemData>, fd: FormData): Promise<FormState<ItemData>> {
+  await requireUser();
+  const kind = IMPORT_KINDS.find((k) => k === str(fd, "_kind"));
+  if (!kind) return fail("Este tipo de item não é aceito.");
+  const data = readFields(fd, COLLECTIONS[kind].fields);
+  const errors = itemErrors(kind, data);
+  return errors ? fail("Revise os campos destacados.", errors, data) : success(undefined, data);
 }
 
 export async function applyResumeImportAction(_prev: FormState<ApplyResult>, fd: FormData): Promise<FormState<ApplyResult>> {
   const user = await requireUser();
   const raw = str(fd, "payload");
-  if (!raw || raw.length > 1_000_000) return fail("Dados de importação inválidos.");
+  if (!raw || raw.length > 1_000_000) return fail(UNREADABLE);
   let json: unknown;
   try {
     json = JSON.parse(raw);
   } catch {
-    return fail("Dados de importação inválidos.");
+    return fail(UNREADABLE);
   }
   const parsed = importPayloadSchema.safeParse(json);
-  if (!parsed.success) return fail("Dados de importação inválidos.");
-  if (!parsed.data.items.length && !Object.keys(parsed.data.personal).length) return fail("Selecione ao menos um item para aplicar.");
+  if (!parsed.success) return fail(UNREADABLE);
+  if (!parsed.data.items.length && !Object.keys(parsed.data.personal).length) return fail("Escolha pelo menos um item.");
   let result: ApplyResult;
   try {
     result = await applyImport(user.id, parsed.data, await requestMeta());
@@ -158,8 +170,6 @@ export async function applyResumeImportAction(_prev: FormState<ApplyResult>, fd:
   revalidatePath("/", "layout");
   const total = result.applied.length + result.personalApplied.length;
   const problems = result.failed.length + (result.personalError ? 1 : 0);
-  const message = problems
-    ? `${total} ${total === 1 ? "item aplicado" : "itens aplicados"}; ${problems} ${problems === 1 ? "precisa" : "precisam"} de revisão.`
-    : `${total} ${total === 1 ? "item aplicado" : "itens aplicados"} ao perfil.`;
+  const message = problems ? `${pluralize(total, "item adicionado", "itens adicionados")}. ${problems === 1 ? "Um precisa" : `${problems} precisam`} de ajuste.` : undefined;
   return { ok: problems === 0, message, data: result, nonce: Date.now() };
 }

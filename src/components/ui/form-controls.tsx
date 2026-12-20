@@ -123,6 +123,8 @@ export function pickList(state: FormState, name: string, fallback: string[]): st
   return fallback;
 }
 
+/** Erros de um campo. Nas listas, o erro vem com a posição da linha ("highlights.3"). */
 export function errorsFor(state: FormState, name: string): string[] | undefined {
-  return state && !state.ok ? state.fieldErrors?.[name] : undefined;
+  const errors = state && !state.ok ? state.fieldErrors : undefined;
+  return errors?.[name] ?? Object.entries(errors ?? {}).find(([key]) => key.startsWith(`${name}.`))?.[1];
 }

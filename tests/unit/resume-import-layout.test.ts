@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseResumeText, takeLinks, techList, toLines } from "@/modules/resumes/import/parse";
+import { takeLinks, toLines } from "@/modules/resumes/import/lines";
+import { parseResumeText, techList } from "@/modules/resumes/import/parse";
+import { readingOrder } from "@/modules/resumes/import/pdf-columns";
 import { layoutPage, repairLetterSpacing, type PdfTextItem } from "@/modules/resumes/import/pdf-layout";
 
 // Dados fictícios: o repositório é público e não deve conter currículos reais.
@@ -62,6 +64,44 @@ describe("remontagem de linhas do PDF", () => {
 
   it("junta letras de uma palavra só quando não há vocabulário", () => {
     expect(repairLetterSpacing(["R E S U M O", "Texto qualquer"])).toEqual(["RESUMO", "Texto qualquer"]);
+  });
+
+  it("aceita pares de letras que o PDF deixou juntos, e preserva hífen e barra", () => {
+    const text = ["D E S E N V O LV E D O R A F R O N T- E N D | R E A C T", "Desenvolvedora Front-end", "Tecnologias: React"];
+    expect(repairLetterSpacing(text)[0]).toBe("Desenvolvedora Front-end | React");
+    expect(repairLetterSpacing(["CNH A B C D E"])).toEqual(["CNH A B C D E"]);
+  });
+});
+
+/** Escreve linhas de cima para baixo, a partir de `top`, com a largura aproximada de cada texto. */
+const column = (x: number, top: number, rows: string[], size = 10) => rows.map((row, i) => item(row, x, top - i * 14, row.length * size * 0.5, size));
+const page = (...items: PdfTextItem[][]) => ({ items: items.flat(), links: [] });
+
+describe("colunas lado a lado no PDF", () => {
+  const SIDE = ["Contato", "ana@example.com", "(31) 98888-0000", "Idiomas", "Inglês: avançado", "Espanhol: básico"];
+  const JOBS = ["Resumo", "Analista com foco em pequenas empresas.", "Experiência", "Analista — Agência Norte", "2022 - 2024"];
+
+  it("a lateral gravada antes não se mistura, e a principal continua na página seguinte", () => {
+    const first = page(column(30, 700, SIDE), column(220, 700, ["Ana Exemplo"], 24), column(220, 660, ["Analista de Marketing", ...JOBS]));
+    const second = page(column(220, 740, ["Assistente — Estúdio Sul", "2020 - 2021", "Page 2 of 2"]));
+    expect(readingOrder([first, second])).toEqual(["Ana Exemplo", "Analista de Marketing", ...JOBS, "Assistente — Estúdio Sul", "2020 - 2021", ...SIDE]);
+  });
+
+  it("lê de cima para baixo mesmo que as caixas tenham sido gravadas fora de ordem", () => {
+    const boxes = [column(220, 630, JOBS.slice(2)), column(30, 658, SIDE.slice(3)), column(30, 700, SIDE.slice(0, 3)), column(220, 658, JOBS.slice(0, 2)), column(150, 760, ["Ana Exemplo"], 24)];
+    expect(readingOrder([page(...boxes)])).toEqual(["Ana Exemplo", ...JOBS, ...SIDE]);
+  });
+
+  it("títulos de um lado e conteúdo do outro são uma coluna só", () => {
+    const out = readingOrder([page(column(30, 700, ["EXPERIÊNCIA"]), column(220, 700, ["Vendedora — Loja Aurora", "2022 - 2024"]), column(30, 650, ["FORMAÇÃO"]), column(220, 650, ["Administração", "2018 - 2021"]))]);
+    expect(out).toEqual(["EXPERIÊNCIA\tVendedora — Loja Aurora", "2022 - 2024", "FORMAÇÃO\tAdministração", "2018 - 2021"]);
+  });
+
+  it("numa coluna estreita, junta a frase quebrada e não os itens da lista", () => {
+    const list = layoutPage(column(30, 700, ["Pacote Office", "Trabalho em equipe", "Empilhadeira", "Comunicação clara"]));
+    expect(list).toHaveLength(4);
+    const phrase = layoutPage(column(30, 700, ["Profissional organizado e", "com experiência em", "atendimento ao público"]));
+    expect(phrase).toEqual(["Profissional organizado e com experiência em atendimento ao público"]);
   });
 });
 

@@ -1,4 +1,5 @@
 /** Nome com que o perfil aparece no menu e nas listas (seguro para uso no cliente). */
+import { normalizeText } from "@/lib/utils";
 
 export const LABEL_MAX = 60;
 
@@ -9,6 +10,12 @@ export function labelFromName(fullName: string): string {
   const cut = name.slice(0, LABEL_MAX + 1);
   const space = cut.lastIndexOf(" ");
   return (space > 0 ? cut.slice(0, space) : cut.slice(0, LABEL_MAX)).trim();
+}
+
+/** Se os dois nomes podem ser da mesma pessoa: o primeiro nome de um aparece no outro. */
+export function samePerson(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((name) => normalizeText(name).split(/\s+/)) as [string[], string[]];
+  return y.includes(x[0]!) || x.includes(y[0]!);
 }
 
 /** Nome em destaque e, só quando for diferente, o apelido — para não repetir a mesma informação. */

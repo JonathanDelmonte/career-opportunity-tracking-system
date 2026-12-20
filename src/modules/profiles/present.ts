@@ -18,6 +18,7 @@ import {
   SKILL_STATUS_LABELS,
   WORK_AUTH_BASIS_LABELS,
   WORK_MODE_LABELS,
+  educationTitle,
 } from "./labels";
 
 export type Tone = "neutral" | "accent" | "blue" | "success" | "warning" | "danger";
@@ -88,7 +89,7 @@ export function presentCollection(kind: CollectionKind, p: ProfileAggregate): En
     case "education":
       return p.educations.map((e) => ({
         id: e.id,
-        title: e.course ? (e.degree ? `${e.degree} em ${e.course}` : e.course) : (e.degree ?? EDUCATION_LEVEL_LABELS[e.level]),
+        title: educationTitle({ ...e, level: EDUCATION_LEVEL_LABELS[e.level] }),
         subtitle: e.institution,
         period: (e.status === "IN_PROGRESS" && !e.endDate && e.startDate ? `Desde ${formatPeriod(e.startDate, null, false, L)}` : formatPeriod(e.startDate, e.endDate, false, L)) || undefined,
         facts: present(
@@ -209,7 +210,7 @@ export function presentCollection(kind: CollectionKind, p: ProfileAggregate): En
         return {
           id: c.id,
           title: c.name,
-          subtitle: c.issuer,
+          subtitle: c.issuer ?? undefined,
           period: c.issueDate ? formatPeriod(c.issueDate, null, false, L) : undefined,
           facts: present(CERTIFICATION_KIND_LABELS[c.kind], c.workloadHours ? `${c.workloadHours} h` : null, ...translated(c.translations)),
           badges: expired ? [{ label: "Expirada", tone: "warning" as Tone }] : [],

@@ -7,9 +7,9 @@ export type FileKind = "pdf" | "docx" | "png" | "jpg";
 
 export const FILE_KIND_INFO: Record<FileKind, { mime: string; ext: string; label: string }> = {
   pdf: { mime: "application/pdf", ext: "pdf", label: "PDF" },
-  docx: { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ext: "docx", label: "DOCX" },
+  docx: { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ext: "docx", label: "Word (.docx)" },
   png: { mime: "image/png", ext: "png", label: "PNG" },
-  jpg: { mime: "image/jpeg", ext: "jpg", label: "JPEG" },
+  jpg: { mime: "image/jpeg", ext: "jpg", label: "JPG" },
 };
 
 export function sniffFile(buf: Buffer): FileKind | null {

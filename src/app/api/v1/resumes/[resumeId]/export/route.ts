@@ -55,7 +55,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ resumeI
       versionNumber = v.version.number;
     } else {
       // Exportar o estado atual registra uma versão imutável (sem duplicar conteúdo idêntico).
-      const snap = await snapshotResume(user.id, resumeId, { origin: "EXPORT", label: `Exportação ${format.toUpperCase()}` }, meta);
+      const snap = await snapshotResume(user.id, resumeId, { origin: "EXPORT", label: format === "pdf" ? "PDF baixado" : "Word baixado" }, meta);
       model = snap.model;
       template = snap.resume.template;
       profileId = snap.resume.profileId;

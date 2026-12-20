@@ -34,6 +34,7 @@ export type AuditAction =
   | "resume.import.parse"
   | "resume.import.apply"
   | "document.upload"
+  | "document.update"
   | "document.download"
   | "document.delete"
   | "account.export"
@@ -108,6 +109,7 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "resume.import.parse": "Currículo importado para revisão",
   "resume.import.apply": "Dados importados aplicados ao perfil",
   "document.upload": "Documento enviado",
+  "document.update": "Documento editado",
   "document.download": "Documento baixado",
   "document.delete": "Documento excluído",
   "account.export": "Dados exportados",

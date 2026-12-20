@@ -229,7 +229,7 @@ export const collectionSchemas = {
     .object({
       kind: enumOf(["CERTIFICATION", "COURSE", "AWARD", "COMPETITION"]),
       name: required(160),
-      issuer: required(160),
+      issuer: optional(160),
       workloadHours: z
         .number({ error: "Número inválido" })
         .int("Use um número inteiro")

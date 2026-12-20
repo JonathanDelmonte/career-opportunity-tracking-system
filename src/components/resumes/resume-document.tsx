@@ -183,7 +183,7 @@ function ProfessionalDocument({ model }: { model: ResumeModel }) {
           {doc.name || "Seu nome"}
         </h2>
         {doc.headline ? (
-          <p className="mt-[5px] text-[11.7px] font-bold uppercase leading-[1.2] tracking-[1.47px]" style={{ color: PRO_THEME.muted }}>
+          <p className="mt-[5px] text-[11.7px] font-bold uppercase leading-[1.2] tracking-[1px]" style={{ color: PRO_THEME.muted }}>
             {doc.headline}
           </p>
         ) : null}

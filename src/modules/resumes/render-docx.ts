@@ -207,7 +207,7 @@ async function renderProfessional(model: ResumeModel): Promise<Buffer> {
     children.push(
       new Paragraph({
         spacing: { before: 40 },
-        children: [new TextRun({ text: doc.headline, bold: true, allCaps: true, size: SIZE.small, color: P.muted, font: PRO_FONT, characterSpacing: 22 })],
+        children: [new TextRun({ text: doc.headline, bold: true, allCaps: true, size: SIZE.small, color: P.muted, font: PRO_FONT, characterSpacing: 15 })],
       }),
     );
   doc.contactLines.forEach((line, i) =>

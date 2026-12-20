@@ -11,7 +11,7 @@ export interface Choice {
   icon?: ReactNode;
 }
 
-const chip = (selected: boolean) =>
+export const chipClass = (selected: boolean) =>
   cn(
     "inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border px-3.5 py-1.5 text-left text-sm transition-colors sm:min-h-9",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
@@ -24,6 +24,7 @@ const chip = (selected: boolean) =>
  * Escolha única com todas as opções à vista. O valor vai num campo oculto: o React reinicia os
  * formulários depois de cada envio e desmarcaria botões de rádio nativos controlados.
  * `clearable`: tocar de novo na opção escolhida desfaz a escolha.
+ * `value`: o valor fica com quem usa; sem `name`, nada é enviado.
  */
 export function ChoiceGroup({
   id,
@@ -31,6 +32,7 @@ export function ChoiceGroup({
   label,
   options,
   defaultValue = "",
+  value: controlled,
   onChange,
   variant = "chips",
   stacked = false,
@@ -38,19 +40,22 @@ export function ChoiceGroup({
   className,
 }: {
   id?: string;
-  name: string;
+  name?: string;
   /** Nome do grupo para leitores de tela. */
   label: string;
   options: readonly Choice[];
   defaultValue?: string;
+  value?: string;
   onChange?: (value: string) => void;
-  variant?: "chips" | "cards";
+  /** `tiles`: desenho grande em cima, nome embaixo. */
+  variant?: "chips" | "cards" | "tiles";
   /** Cartões com o ícone em cima (para lado a lado em telas largas). */
   stacked?: boolean;
   clearable?: boolean;
   className?: string;
 }) {
-  const [value, setValue] = useState(defaultValue);
+  const [inner, setValue] = useState(defaultValue);
+  const value = controlled ?? inner;
   const groupRef = useRef<HTMLDivElement>(null);
   const choose = (next: string) => {
     setValue(next);
@@ -69,7 +74,7 @@ export function ChoiceGroup({
   const focusable = Math.max(0, options.findIndex((o) => o.value === value));
   return (
     <>
-      <input type="hidden" name={name} value={value} />
+      {name ? <input type="hidden" name={name} value={value} /> : null}
       <div
         ref={groupRef}
         id={id}
@@ -88,12 +93,29 @@ export function ChoiceGroup({
             onKeyDown: (e: KeyboardEvent) => onKeyDown(e, i),
             ...semantics,
           };
-          return variant === "chips" ? (
-            <button key={o.value} {...common} className={chip(selected)}>
-              {o.icon}
-              {o.label}
-            </button>
-          ) : (
+          if (variant === "chips")
+            return (
+              <button key={o.value} {...common} className={chipClass(selected)}>
+                {o.icon}
+                {o.label}
+              </button>
+            );
+          if (variant === "tiles")
+            return (
+              <button
+                key={o.value}
+                {...common}
+                className={cn(
+                  "flex min-w-0 flex-col items-center gap-2 rounded-xl border p-2 pb-2.5 text-[13px] transition-colors",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+                  selected ? "border-accent bg-accent/[0.1] font-medium text-fg" : "border-line-strong bg-ink-850 text-fg-muted hover:border-white/25 hover:text-fg",
+                )}
+              >
+                {o.icon}
+                {o.label}
+              </button>
+            );
+          return (
             <button
               key={o.value}
               {...common}
@@ -163,7 +185,7 @@ export function MultiChoice({
             type="button"
             aria-pressed={selected}
             onClick={() => setValues((v) => (selected ? v.filter((x) => x !== o.value) : [...v, o.value]))}
-            className={chip(selected)}
+            className={chipClass(selected)}
           >
             {selected ? <Check className="size-3.5 text-accent" aria-hidden /> : o.icon}
             {o.label}
@@ -177,23 +199,26 @@ export function MultiChoice({
   );
 }
 
-/** Liga/desliga. Envia `on` quando ligado, como um checkbox. */
+/** Liga/desliga. Envia `on` quando ligado, como um checkbox. Com `checked`, o estado fica com quem usa. */
 export function Switch({
   name,
   label,
   help,
   defaultChecked = false,
+  checked,
   onChange,
   className,
 }: {
-  name: string;
+  name?: string;
   label: ReactNode;
   help?: ReactNode;
   defaultChecked?: boolean;
+  checked?: boolean;
   onChange?: (checked: boolean) => void;
   className?: string;
 }) {
-  const [on, setOn] = useState(defaultChecked);
+  const [inner, setOn] = useState(defaultChecked);
+  const on = checked ?? inner;
   return (
     <button
       type="button"
@@ -224,7 +249,7 @@ export function Switch({
         <span className="block text-sm text-fg">{label}</span>
         {help ? <span className="block text-[13px] leading-snug text-fg-subtle">{help}</span> : null}
       </span>
-      {on ? <input type="hidden" name={name} value="on" /> : null}
+      {on && name ? <input type="hidden" name={name} value="on" /> : null}
     </button>
   );
 }

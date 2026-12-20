@@ -1,7 +1,7 @@
 import { access, readFile } from "node:fs/promises";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { deleteDocument, DocumentRuleError, readDocument, storeDocument } from "@/modules/documents/service";
+import { deleteDocument, DocumentRuleError, readDocument, storeDocument, updateDocument } from "@/modules/documents/service";
 import { NotFoundError } from "@/modules/profiles/access";
 import { deleteProfile } from "@/modules/profiles/profile-service";
 import { META, makeProfile, makeUser, resetDatabase, storedFilePath } from "./helpers";
@@ -9,6 +9,7 @@ import { META, makeProfile, makeUser, resetDatabase, storedFilePath } from "./he
 beforeEach(resetDatabase);
 
 const MARKER = "CONTEUDO-SECRETO-DE-TESTE";
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
 const PDF = Buffer.from(`%PDF-1.4\n% ${MARKER}\n%%EOF\n`, "latin1");
 
 describe("documentos", () => {
@@ -52,6 +53,31 @@ describe("documentos", () => {
       }),
     ).rejects.toBeInstanceOf(DocumentRuleError);
     expect(await prisma.document.count()).toBe(0);
+  });
+
+  it("guarda com o nome que a pessoa deu, e deixa mudar nome, tipo e observação", async () => {
+    const ana = await makeUser("ana@example.com");
+    const bruno = await makeUser("bruno@example.com");
+    const { id: profileId } = await makeProfile(ana);
+    const doc = await storeDocument({ userId: ana, profileId, kind: "CERTIFICATE", fileName: "scan001.pdf", name: " Acessibilidade na Web v2.0 ", data: PDF, meta: META });
+    expect(doc.name).toBe("Acessibilidade na Web v2.0.pdf");
+    const now = () => prisma.document.findUniqueOrThrow({ where: { id: doc.id } });
+
+    await updateDocument(ana, doc.id, { name: "", kind: "OTHER", notes: "  40 horas  " }, META);
+    expect(await now()).toMatchObject({ name: "Acessibilidade na Web v2.0.pdf", kind: "OTHER", notes: "40 horas", storageKey: doc.storageKey });
+    await updateDocument(ana, doc.id, { name: "Curso de acessibilidade", kind: "CERTIFICATE", notes: " " }, META);
+    expect(await now()).toMatchObject({ name: "Curso de acessibilidade.pdf", kind: "CERTIFICATE", notes: null });
+
+    await expect(updateDocument(bruno, doc.id, { name: "Meu", kind: "OTHER" }, META)).rejects.toBeInstanceOf(NotFoundError);
+    expect((await now()).name).toBe("Curso de acessibilidade.pdf");
+  });
+
+  it("não deixa trocar para um tipo que não aceita o formato do arquivo", async () => {
+    const ana = await makeUser("ana@example.com");
+    const { id: profileId } = await makeProfile(ana);
+    const doc = await storeDocument({ userId: ana, profileId, kind: "CERTIFICATE", fileName: "foto.png", data: PNG, meta: META });
+    await expect(updateDocument(ana, doc.id, { name: "", kind: "COVER_LETTER" }, META)).rejects.toBeInstanceOf(DocumentRuleError);
+    expect((await prisma.document.findUniqueOrThrow({ where: { id: doc.id } })).kind).toBe("CERTIFICATE");
   });
 
   it("excluir o perfil apaga também os arquivos do armazenamento", async () => {

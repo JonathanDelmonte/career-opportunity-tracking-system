@@ -28,7 +28,7 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     phase: 1,
     status: "available",
     statusLine: "Em uso",
-    summary: "Perfis independentes, currículo mestre editável, importação de PDF/DOCX, exportação em PDF e DOCX e documentos criptografados.",
+    summary: "Perfis independentes, currículos editáveis, importação de PDF e Word, download em PDF e Word e documentos criptografados.",
   },
   {
     key: "opportunities",
@@ -83,7 +83,7 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Acompanhamento de cada candidatura (status, prazos, documentos enviados e respostas). Envios só com a sua confirmação, sem contornar CAPTCHA nem disparos em massa.",
     pending: "O módulo de candidaturas ainda não foi liberado.",
     prepare: [
-      { label: "Manter o currículo mestre revisado", href: "/curriculos" },
+      { label: "Manter o currículo principal revisado", href: "/curriculos" },
       { label: "Guardar certificados e históricos em Documentos", href: "/documentos" },
     ],
   },

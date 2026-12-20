@@ -38,10 +38,18 @@ function keepLinks(html: string): string {
   });
 }
 
+/** Uma lista dentro de outra ganha outro marcador: é o que diz que ela detalha o item de cima. */
+function markItems(html: string): string {
+  let depth = 0;
+  return html.replace(/<(?:(\/?)(?:ul|ol)|li)\b[^>]*>/gi, (tag, close?: string) => {
+    if (close === undefined) return depth > 1 ? "\n◦ " : "\n• ";
+    depth = Math.max(0, depth + (close ? -1 : 1));
+    return tag;
+  });
+}
+
 export function htmlToText(html: string): string {
-  const text = keepLinks(html)
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<li[^>]*>/gi, "\n• ")
+  const text = markItems(keepLinks(html).replace(/<(script|style)[\s\S]*?<\/\1>/gi, ""))
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|h[1-6]|li|tr|div|ul|ol|table|blockquote)>/gi, "\n")
     .replace(/<(td|th)[^>]*>/gi, "  ")
@@ -50,7 +58,7 @@ export function htmlToText(html: string): string {
     .replaceAll(LINK_OPEN, "<")
     .replaceAll(LINK_CLOSE, ">")
     .split("\n")
-    .map((l) => l.replace(/[ \t]+$/g, ""))
+    .map((l) => l.trimEnd())
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

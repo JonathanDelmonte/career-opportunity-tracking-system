@@ -132,6 +132,11 @@ export const CONTRACT_TYPE_LABELS = {
 
 export const SALARY_PERIOD_LABELS = { HOUR: "por hora", MONTH: "por mês", YEAR: "por ano" } as const;
 
+/** "Bacharelado em Design", "Design" ou, sem curso, o grau ou o nível. */
+export function educationTitle(e: { course?: string | null; degree?: string | null; level: string }): string {
+  return e.course ? (e.degree ? `${e.degree} em ${e.course}` : e.course) : e.degree || e.level;
+}
+
 export function options<T extends Record<string, string>>(labels: T) {
   return Object.entries(labels).map(([value, label]) => ({ value, label }));
 }

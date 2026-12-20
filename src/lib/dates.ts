@@ -110,8 +110,13 @@ export function formatPeriod(
   return s ?? e ?? "";
 }
 
-export function formatDate(date: Date, locale = "pt-BR"): string {
-  return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
+export function formatDate(date: Date, locale = "pt-BR", timeZone = "UTC"): string {
+  return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", year: "numeric", timeZone }).format(date);
+}
+
+/** Dia em que algo aconteceu, no horário de quem usa: 22h de segunda ainda é segunda, e não terça em UTC. */
+export function formatDay(date: Date): string {
+  return formatDate(date, "pt-BR", DEFAULT_TIME_ZONE);
 }
 
 export function formatDateTime(date: Date, locale = "pt-BR", timeZone = DEFAULT_TIME_ZONE): string {

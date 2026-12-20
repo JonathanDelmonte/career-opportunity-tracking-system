@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Circle, FileDown, Plus, Upload, UsersRound } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatRelative } from "@/lib/dates";
+import { formatBytes } from "@/lib/utils";
 import { placeText } from "@/lib/place";
 import { RESUME_LOCALES } from "@/lib/languages";
 import { requireUser } from "@/modules/auth/dal";
@@ -11,7 +12,6 @@ import { resolveActiveProfileId } from "@/modules/profiles/access";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { nextSteps, profileCompleteness } from "@/modules/profiles/completeness";
 import { profileNames } from "@/modules/profiles/naming";
-import { formatBytes } from "@/modules/documents/service";
 import { TEMPLATE_INFO } from "@/modules/resumes/config";
 import { PLATFORM_MODULES } from "@/modules/platform/modules";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/layout";
@@ -21,8 +21,6 @@ import { ButtonLink } from "@/components/ui/button";
 import { ActivityList } from "@/components/activity/activity-list";
 
 export const metadata: Metadata = { title: "Painel" };
-
-const KIND = { MASTER: { label: "Mestre", tone: "accent" }, VARIANT: { label: "Variante", tone: "neutral" }, TAILORED: { label: "Personalizado", tone: "blue" } } as const;
 
 type Step = { key: string; label: string; detail: string; href: string };
 
@@ -83,7 +81,7 @@ export default async function DashboardPage() {
           <EmptyState
             icon={<UsersRound />}
             title="Nenhum perfil ainda"
-            description="O perfil é a fonte de tudo: o currículo mestre é montado a partir dele e, nas próximas fases, as buscas e análises também."
+            description="O perfil é a fonte de tudo: os currículos são montados a partir dele e, nas próximas fases, as buscas e análises também."
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <ButtonLink href="/perfis/novo" variant="primary" size="sm">
@@ -98,8 +96,7 @@ export default async function DashboardPage() {
   }
 
   const completeness = profileCompleteness(profile);
-  const master = resumes.find((r) => r.kind === "MASTER");
-  const variants = resumes.length - (master ? 1 : 0);
+  const main = resumes.find((r) => r.kind === "MASTER");
 
   const steps: Step[] = nextSteps(completeness.items)
     .slice(0, 3)
@@ -111,12 +108,12 @@ export default async function DashboardPage() {
       detail: "Protege a conta e os dados dos perfis mesmo se a senha vazar.",
       href: "/configuracoes/seguranca",
     });
-  if (master && master.versions.length === 0)
+  if (main && main.versions.length === 0)
     steps.push({
       key: "export",
-      label: "Revisar e exportar o currículo mestre",
-      detail: "Confira a prévia e baixe em PDF ou DOCX; cada exportação vira uma versão.",
-      href: `/curriculos/${master.id}`,
+      label: "Conferir e baixar o currículo principal",
+      detail: "Veja a prévia e baixe em PDF ou Word. Cada arquivo baixado fica guardado como uma versão.",
+      href: `/curriculos/${main.id}`,
     });
 
   const { name, nickname } = profileNames({ label: profile.label, fullName: profile.personal?.fullName });
@@ -153,7 +150,7 @@ export default async function DashboardPage() {
           label="Currículos"
           value={resumes.length}
           href="/curriculos"
-          detail={master ? `1 mestre${variants ? ` · ${variants} ${variants === 1 ? "variante" : "variantes"}` : ""}` : "Nenhum currículo mestre"}
+          detail={resumes.length ? "Baixe em PDF ou Word" : "Nenhum ainda"}
         />
         <Figure
           label="Documentos"
@@ -194,7 +191,7 @@ export default async function DashboardPage() {
 
           <Panel
             title="Currículos do perfil"
-            description="Montados a partir dos dados do perfil; o mestre nunca é alterado automaticamente."
+            description="Montados com os dados do perfil: mudou lá, muda aqui."
             actions={
               <ButtonLink href="/curriculos/importar" size="sm" variant="ghost">
                 <Upload /> Importar
@@ -211,12 +208,12 @@ export default async function DashboardPage() {
                         {r.title}
                       </Link>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <Badge tone={KIND[r.kind].tone}>{KIND[r.kind].label}</Badge>
+                        {r.kind === "MASTER" ? <Badge tone="accent">Principal</Badge> : null}
                         <Badge>{RESUME_LOCALES.find((l) => l.value === r.language)?.label ?? r.language}</Badge>
                         <Badge>{TEMPLATE_INFO[r.template].label}</Badge>
                         <span className="text-[11px] text-fg-subtle">
                           editado {formatRelative(r.updatedAt, now)}
-                          {r.versions[0] ? ` · exportado ${formatRelative(r.versions[0].createdAt, now)}` : " · ainda não exportado"}
+                          {r.versions[0] ? ` · baixado ${formatRelative(r.versions[0].createdAt, now)}` : " · ainda não baixado"}
                         </span>
                       </div>
                     </div>

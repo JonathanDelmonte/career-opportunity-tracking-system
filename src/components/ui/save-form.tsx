@@ -6,7 +6,9 @@ import { useFormStatus } from "react-dom";
 import { AlertCircle, CircleCheck, Loader2, PencilLine } from "lucide-react";
 import type { FormState } from "@/lib/forms";
 import { cn } from "@/lib/utils";
-import { Button, buttonClass } from "./button";
+import { ActionBar } from "./action-bar";
+import { buttonClass } from "./button";
+import { LeaveConfirm, useLeaveGuard } from "./leave-guard";
 import { useFocusError } from "./use-focus-error";
 
 interface Check {
@@ -36,14 +38,19 @@ function SaveButton({ dirty, label }: { dirty: boolean; label: string }) {
  * salva, a barra avisa, e sair por um link do site pede confirmação em vez de perder o que foi digitado.
  */
 export function SaveForm({
+  id,
   action,
   state,
+  dirty: known,
   saveLabel = "Salvar",
   className,
   children,
 }: {
+  id?: string;
   action: (formData: FormData) => void;
   state: FormState;
+  /** Há mudanças não salvas, para quem já sabe disso. Sem este aviso, o próprio formulário compara os campos. */
+  dirty?: boolean;
   saveLabel?: string;
   className?: string;
   children: ReactNode;
@@ -55,7 +62,8 @@ export function SaveForm({
   // A última conferência vale para o `state` em que foi feita: se gravou depois dela, nada está pendente.
   // (Zerar com setState durante a renderização não serve: o React desfaz o ajuste se houver outra atualização na fila.)
   const [last, setLast] = useState<Check>({ state, dirty: false, leavingTo: null });
-  const { dirty, leavingTo } = state?.ok && last.state !== state ? CLEAN : last;
+  const { dirty: changed, leavingTo } = state?.ok && last.state !== state ? CLEAN : last;
+  const dirty = known ?? changed;
   const update = (next: Partial<Check>) => setLast({ state, dirty, leavingTo, ...next });
   // Ao abrir e a cada gravação, o conteúdo atual passa a ser a referência.
   useEffect(() => {
@@ -63,6 +71,7 @@ export function SaveForm({
   }, [formRef, state]);
 
   const check = () => {
+    if (known !== undefined) return;
     // Depois que o React aplicar a mudança: boa parte dos valores vai em campos ocultos.
     setTimeout(() => {
       if (!formRef.current || saved.current === null) return;
@@ -71,73 +80,40 @@ export function SaveForm({
     });
   };
 
-  useEffect(() => {
-    if (!dirty) return;
-    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
-    const onClick = (e: MouseEvent) => {
-      const link = e.target instanceof Element ? e.target.closest("a[href]") : null;
-      if (!(link instanceof HTMLAnchorElement) || link.target === "_blank" || link.hasAttribute("download")) return;
-      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      if (link.origin !== location.origin || link.pathname === location.pathname) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const leavingTo = link.pathname + link.search + link.hash;
-      setLast((l) => ({ ...l, leavingTo }));
-    };
-    window.addEventListener("beforeunload", onUnload);
-    document.addEventListener("click", onClick, true);
-    return () => {
-      window.removeEventListener("beforeunload", onUnload);
-      document.removeEventListener("click", onClick, true);
-    };
-  }, [dirty]);
+  useLeaveGuard(dirty, (leavingTo) => setLast((l) => ({ ...l, leavingTo })));
 
   const failed = state && !state.ok && !leavingTo;
   return (
-    <form ref={formRef} action={action} onInput={check} onClick={check} onKeyUp={check} onBlur={check} className={cn("flex flex-col gap-4", className)} noValidate>
+    <form id={id} ref={formRef} action={action} onInput={check} onClick={check} onKeyUp={check} onBlur={check} className={cn("flex flex-col gap-4", className)} noValidate>
       {children}
-      <div className="sticky bottom-3 z-20 mt-1">
-        <div
-          className={cn(
-            "flex min-h-14 flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border bg-ink-800/95 py-2.5 pl-4 pr-2.5 shadow-xl shadow-black/40 backdrop-blur transition-colors",
-            leavingTo ? "border-warning/50" : failed ? "border-danger/40" : dirty ? "border-accent/40" : "border-line-strong",
-          )}
-        >
-          {leavingTo ? (
-            <div role="alertdialog" aria-label="Sair sem salvar?" className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2.5">
-              <p className="min-w-0 flex-1 basis-52 text-sm text-fg">Sair sem salvar? O que você mudou vai se perder.</p>
-              <div className="flex gap-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    update({ dirty: false, leavingTo: null });
-                    router.push(leavingTo);
-                  }}
-                >
-                  Sair sem salvar
-                </Button>
-                <Button variant="primary" autoFocus onClick={() => update({ leavingTo: null })}>
-                  Continuar aqui
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <p role="status" aria-live="polite" className={cn("flex min-w-0 flex-1 items-center gap-2 text-sm", failed ? "text-danger" : dirty ? "text-fg" : "text-fg-subtle")}>
-                {failed ? (
-                  <AlertCircle className="size-4 shrink-0" aria-hidden />
-                ) : dirty ? (
-                  <PencilLine className="size-4 shrink-0 text-accent" aria-hidden />
-                ) : (
-                  <CircleCheck className={cn("size-4 shrink-0", state?.ok && "text-success")} aria-hidden />
-                )}
-                <span className="min-w-0">{failed ? state.message : dirty ? "Alterações não salvas" : state?.ok ? state.message : "Tudo salvo"}</span>
-              </p>
-              <SaveButton dirty={dirty} label={saveLabel} />
-            </>
-          )}
-        </div>
-      </div>
+      <ActionBar tone={leavingTo ? "warning" : failed ? "danger" : dirty ? "accent" : "idle"} className="mt-1">
+        {leavingTo ? (
+          <LeaveConfirm
+            title="Sair sem salvar?"
+            detail="O que você mudou vai se perder."
+            leaveLabel="Sair sem salvar"
+            onLeave={() => {
+              update({ dirty: false, leavingTo: null });
+              router.push(leavingTo);
+            }}
+            onStay={() => update({ leavingTo: null })}
+          />
+        ) : (
+          <>
+            <p role="status" aria-live="polite" className={cn("flex min-w-0 flex-1 items-center gap-2 text-sm", failed ? "text-danger" : dirty ? "text-fg" : "text-fg-subtle")}>
+              {failed ? (
+                <AlertCircle className="size-4 shrink-0" aria-hidden />
+              ) : dirty ? (
+                <PencilLine className="size-4 shrink-0 text-accent" aria-hidden />
+              ) : (
+                <CircleCheck className={cn("size-4 shrink-0", state?.ok && "text-success")} aria-hidden />
+              )}
+              <span className="min-w-0">{failed ? state.message : dirty ? "Alterações não salvas" : state?.ok ? state.message : "Tudo salvo"}</span>
+            </p>
+            <SaveButton dirty={dirty} label={saveLabel} />
+          </>
+        )}
+      </ActionBar>
     </form>
   );
 }

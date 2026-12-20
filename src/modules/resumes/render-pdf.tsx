@@ -168,7 +168,8 @@ const BODY_SIZE = 9.2;
 const ps = StyleSheet.create({
   page: { fontFamily: "Carlito", fontSize: BODY_SIZE, color: P.body, paddingTop: 26, paddingBottom: 28, paddingHorizontal: 36.85, lineHeight: 1.3 },
   name: { fontSize: 21, lineHeight: 1.1, fontWeight: 700, color: P.ink, textTransform: "uppercase", letterSpacing: 0.35 },
-  headline: { marginTop: 6, fontSize: 9.3, lineHeight: 1.2, fontWeight: 700, color: P.muted, textTransform: "uppercase", letterSpacing: 1.48 },
+  // Até um décimo da letra: com mais espaço, quem lê o PDF por programa (como os sistemas de seleção) vê letras soltas.
+  headline: { marginTop: 6, fontSize: 9.3, lineHeight: 1.2, fontWeight: 700, color: P.muted, textTransform: "uppercase", letterSpacing: 0.8 },
   contacts: { marginTop: 4, fontSize: 8.8, lineHeight: 1.3, color: P.muted },
   section: { marginTop: 6.5 },
   heading: {

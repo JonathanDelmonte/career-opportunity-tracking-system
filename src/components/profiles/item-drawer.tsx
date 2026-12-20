@@ -209,45 +209,53 @@ function DeleteItem({ kind, profileId, itemId, onDone }: { kind: CollectionKind;
   );
 }
 
-/** Painel de adicionar/editar um item de qualquer coleção do perfil. `item.id` vazio = novo. */
-export function ItemDrawer({
+/** Painel com os campos de um item. Para onde eles vão, quem usa decide (`action`). */
+export function ItemForm({
   kind,
-  profileId,
-  item,
-  skills,
-  translationLangs,
+  title,
+  description,
   icon,
+  values,
+  skills,
+  translationLangs = [],
+  hidden = {},
+  state,
+  action,
+  pending,
+  submit,
+  intro,
+  aside,
   onClose,
-  onDone,
 }: {
   kind: CollectionKind;
-  profileId: string;
-  item: EntityItem | null;
-  skills: SkillOption[];
-  translationLangs: string[];
+  title: string;
+  description?: string;
   icon?: ReactNode;
+  /** Valores de quando o painel abriu. */
+  values: Values;
+  skills: SkillOption[];
+  translationLangs?: string[];
+  /** Enviados junto com os campos. */
+  hidden?: Record<string, string | undefined>;
+  state: FormState;
+  action: (formData: FormData) => void;
+  pending: boolean;
+  submit: { label: string; pending: string };
+  /** Antes dos campos. */
+  intro?: ReactNode;
+  /** À esquerda dos botões. */
+  aside?: ReactNode;
   onClose: () => void;
-  onDone: (message: string) => void;
 }) {
   const spec = COLLECTIONS[kind];
   const uid = useId();
   const formId = `${uid}-form`;
-  const [state, action, pending] = useActionState(saveCollectionItemAction, undefined);
   const formRef = useFocusError(state);
-  const [values] = useState<Values>(() => ({
-    ...Object.fromEntries(spec.fields.filter((f) => !item?.id && f.initial !== undefined).map((f) => [f.name, f.initial])),
-    ...item?.values,
-  }));
   const byName = new Map(spec.fields.map((f) => [f.name, f]));
   const controllers = new Set(spec.fields.flatMap((f) => (f.showWhen ? [f.showWhen.field] : [])));
   const [watched, setWatched] = useState<Values>(() =>
     Object.fromEntries([...controllers].map((n) => [n, byName.get(n)?.type === "checkbox" ? Boolean(values[n]) : (values[n] ?? "")])),
   );
-
-  useEffect(() => {
-    if (state?.ok) onDone(item?.id ? "Alterações salvas." : "Adicionado ao perfil.");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state?.nonce]);
 
   const visible = (f: FieldSpec) =>
     !f.showWhen || watched[f.showWhen.field] === f.showWhen.is || Boolean(f.showWhen.keep && isFilled(values[f.name]));
@@ -272,12 +280,12 @@ export function ItemDrawer({
   );
 
   return (
-    <Drawer title={item?.id ? `Editar ${spec.singular}` : spec.addLabel} description={item?.id ? item.title : undefined} icon={icon} onClose={onClose}>
+    <Drawer title={title} description={description} icon={icon} onClose={onClose}>
       <form id={formId} ref={formRef} action={action} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-6" noValidate>
         <input type="hidden" name="_kind" value={kind} />
-        <input type="hidden" name="_profileId" value={profileId} />
-        {item?.id ? <input type="hidden" name="_itemId" value={item.id} /> : null}
+        {Object.entries(hidden).map(([name, value]) => (value ? <input key={name} type="hidden" name={name} value={value} /> : null))}
         <div className="flex flex-col gap-7">
+          {intro}
           {spec.groups.map((g, i) =>
             g.more ? (
               <Disclosure key={i} icon={<Plus />} title="Mais detalhes" summary={g.more} open={g.fields.some((n) => isFilled(values[n]))}>
@@ -294,18 +302,64 @@ export function ItemDrawer({
         </div>
       </form>
       <footer className="shrink-0 border-t border-line px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 sm:px-6">
-        {state && !state.ok ? <FormMessage state={state} className="mb-3" /> : null}
+        {state && !state.ok && state.message ? <FormMessage state={state} className="mb-3" /> : null}
         <div className="flex items-center gap-2">
-          {item?.id ? <DeleteItem kind={kind} profileId={profileId} itemId={item.id} onDone={onDone} /> : null}
+          {aside}
           <div className="ml-auto flex gap-2 max-sm:flex-1 max-sm:justify-end">
-              <DrawerCancel />
-            <button type="submit" form={formId} disabled={pending} className={buttonClass("accent", "md", item?.id ? undefined : "max-sm:flex-1")}>
+            <DrawerCancel />
+            <button type="submit" form={formId} disabled={pending} className={buttonClass("accent", "md", aside ? undefined : "max-sm:flex-1")}>
               {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-              {pending ? "Salvando…" : item?.id ? "Salvar" : "Adicionar"}
+              {pending ? submit.pending : submit.label}
             </button>
           </div>
         </div>
       </footer>
     </Drawer>
+  );
+}
+
+/** Painel de adicionar/editar um item de qualquer coleção do perfil. `item.id` vazio = novo. */
+export function ItemDrawer({
+  kind,
+  profileId,
+  item,
+  onDone,
+  ...rest
+}: {
+  kind: CollectionKind;
+  profileId: string;
+  item: EntityItem | null;
+  skills: SkillOption[];
+  translationLangs: string[];
+  icon?: ReactNode;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const spec = COLLECTIONS[kind];
+  const [state, action, pending] = useActionState(saveCollectionItemAction, undefined);
+  const [values] = useState<Values>(() => ({
+    ...Object.fromEntries(spec.fields.filter((f) => !item?.id && f.initial !== undefined).map((f) => [f.name, f.initial])),
+    ...item?.values,
+  }));
+
+  useEffect(() => {
+    if (state?.ok) onDone(item?.id ? "Alterações salvas." : "Adicionado ao perfil.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.nonce]);
+
+  return (
+    <ItemForm
+      kind={kind}
+      title={item?.id ? `Editar ${spec.singular}` : spec.addLabel}
+      description={item?.id ? item.title : undefined}
+      values={values}
+      hidden={{ _profileId: profileId, _itemId: item?.id }}
+      state={state}
+      action={action}
+      pending={pending}
+      submit={{ label: item?.id ? "Salvar" : "Adicionar", pending: "Salvando…" }}
+      aside={item?.id ? <DeleteItem kind={kind} profileId={profileId} itemId={item.id} onDone={onDone} /> : null}
+      {...rest}
+    />
   );
 }

@@ -35,7 +35,7 @@ PostgreSQL com Prisma. O esquema fica em `prisma/schema.prisma` e as migrações
 | `Skill` | Nome, categoria, grupo, situação (comprovada, praticada, em aprendizado), nível e evidência |
 | `LanguageSkill` | Idioma, nível (QECR), certificado |
 | `Project` | Nome, tipo, papel, descrição, links, datas, situação, destaques, tecnologias |
-| `Certification` | Tipo, nome, emissor, datas, credencial, carga horária |
+| `Certification` | Tipo, nome, emissor (opcional), datas, credencial, carga horária |
 | `ProfileInstruction` | Instruções permanentes, com escopo: todos, currículo, carta, respostas de candidatura ou pesquisa |
 
 Competências se ligam a experiências, projetos e certificações por relações muitos-para-muitos. Isso permite mostrar a evidência de cada competência.

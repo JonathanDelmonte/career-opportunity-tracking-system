@@ -5,9 +5,10 @@ import { RESUME_LOCALE_VALUES } from "@/lib/languages";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { NotFoundError, assertProfileOwner } from "@/modules/profiles/access";
 import { loadProfileAggregate, type ProfileAggregate } from "@/modules/profiles/aggregate";
+import { freeTitle, RESUME_TITLE_MAX } from "./naming";
 import { RESUME_TEMPLATES, asTemplate, defaultResumeConfig, normalizeResumeConfig, type ResumeConfig, type ResumeTemplateKey } from "./config";
 import { buildResumeModel, type ResumeModel, type ResumeSource } from "./model";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma, type ResumeVersion } from "@/generated/prisma/client";
 
 export const MAX_RESUMES_PER_PROFILE = 30;
 export const MAX_VERSIONS_PER_RESUME = 100;
@@ -122,6 +123,7 @@ export async function listResumesForUser(userId: string) {
       id: true,
       label: true,
       accentColor: true,
+      primaryLanguage: true,
       personal: { select: { fullName: true } },
       resumes: {
         orderBy: [{ kind: "asc" }, { updatedAt: "desc" }],
@@ -132,8 +134,8 @@ export async function listResumesForUser(userId: string) {
           language: true,
           template: true,
           targetArea: true,
+          config: true,
           updatedAt: true,
-          _count: { select: { versions: true } },
         },
       },
     },
@@ -149,7 +151,7 @@ export async function currentModel(userId: string, resumeId: string) {
 }
 
 export const resumeMetaSchema = z.object({
-  title: z.string().trim().min(1, "Informe um título").max(100),
+  title: z.string().trim().min(1, "Dê um nome ao currículo").max(RESUME_TITLE_MAX),
   language: z.enum(RESUME_LOCALE_VALUES),
   template: z.enum(RESUME_TEMPLATES),
   targetArea: z
@@ -160,29 +162,31 @@ export const resumeMetaSchema = z.object({
     .transform((v) => (v ? v : null)),
 });
 
+/** Nomes já usados no perfil, se ainda couber mais um currículo. */
+async function titlesWithRoom(profileId: string): Promise<string[]> {
+  const resumes = await prisma.resume.findMany({ where: { profileId }, select: { title: true } });
+  if (resumes.length >= MAX_RESUMES_PER_PROFILE) throw new ResumeRuleError(`O limite é de ${MAX_RESUMES_PER_PROFILE} currículos por perfil. Exclua algum para criar outro.`);
+  return resumes.map((r) => r.title);
+}
+
 export async function createResume(
   userId: string,
   input: z.output<typeof resumeMetaSchema> & { profileId: string; baseResumeId: string | null },
   meta: RequestMeta,
 ) {
   await assertProfileOwner(userId, input.profileId);
-  const count = await prisma.resume.count({ where: { profileId: input.profileId } });
-  if (count >= MAX_RESUMES_PER_PROFILE) throw new ResumeRuleError(`Limite de ${MAX_RESUMES_PER_PROFILE} currículos por perfil.`);
-  let config: ResumeConfig = defaultResumeConfig();
-  if (input.baseResumeId) {
-    const base = await prisma.resume.findFirst({ where: { id: input.baseResumeId, profileId: input.profileId } });
-    if (base) config = normalizeResumeConfig(base.config);
-  }
+  const taken = await titlesWithRoom(input.profileId);
+  const base = input.baseResumeId ? await prisma.resume.findFirst({ where: { id: input.baseResumeId, profileId: input.profileId } }) : null;
   const resume = await prisma.resume.create({
     data: {
       profileId: input.profileId,
-      title: input.title,
+      title: freeTitle(input.title, taken),
       kind: "VARIANT",
       language: input.language,
       template: input.template,
       targetArea: input.targetArea,
-      config,
-      baseResumeId: input.baseResumeId,
+      config: base ? normalizeResumeConfig(base.config) : defaultResumeConfig(),
+      baseResumeId: base?.id ?? null,
     },
   });
   await audit({ action: "resume.create", userId, profileId: input.profileId, entityType: "resume", entityId: resume.id, ...meta });
@@ -206,12 +210,11 @@ export async function updateResume(
 
 export async function duplicateResume(userId: string, resumeId: string, meta: RequestMeta) {
   const src = await getResumeForUser(userId, resumeId);
-  const count = await prisma.resume.count({ where: { profileId: src.profileId } });
-  if (count >= MAX_RESUMES_PER_PROFILE) throw new ResumeRuleError(`Limite de ${MAX_RESUMES_PER_PROFILE} currículos por perfil.`);
+  const taken = await titlesWithRoom(src.profileId);
   const copy = await prisma.resume.create({
     data: {
       profileId: src.profileId,
-      title: `${src.title} (cópia)`.slice(0, 100),
+      title: freeTitle(`${src.title.slice(0, RESUME_TITLE_MAX - 8)} (cópia)`, taken),
       kind: "VARIANT",
       language: src.language,
       template: src.template,
@@ -226,7 +229,7 @@ export async function duplicateResume(userId: string, resumeId: string, meta: Re
 
 export async function deleteResume(userId: string, resumeId: string, meta: RequestMeta) {
   const resume = await getResumeForUser(userId, resumeId);
-  if (resume.kind === "MASTER") throw new ResumeRuleError("O currículo mestre não pode ser excluído — ele é a base dos demais.");
+  if (resume.kind === "MASTER") throw new ResumeRuleError("O currículo principal não pode ser excluído: ele é a base dos outros.");
   await prisma.resume.delete({ where: { id: resume.id } });
   await audit({ action: "resume.delete", userId, profileId: resume.profileId, entityType: "resume", entityId: resume.id, ...meta });
   return resume;
@@ -240,16 +243,22 @@ export interface VersionContent {
   template: ResumeTemplateKey;
 }
 
+interface Snapshot extends Pick<Awaited<ReturnType<typeof currentModel>>, "model" | "resume"> {
+  version: ResumeVersion;
+  created: boolean;
+  kept: boolean;
+}
+
 /**
- * Registra uma versão imutável do currículo. Se o conteúdo for idêntico ao da última versão,
- * nenhuma nova versão é criada (evita duplicatas a cada exportação).
+ * Registra uma versão imutável do currículo. Se o conteúdo for idêntico ao da última, ela é
+ * reaproveitada (evita duplicatas a cada exportação); `kept` diz se o pedido deixou algum registro.
  */
 export async function snapshotResume(
   userId: string,
   resumeId: string,
   opts: { label?: string | null; origin: "MANUAL_SNAPSHOT" | "EXPORT" },
   meta: RequestMeta,
-) {
+): Promise<Snapshot> {
   const { resume, model } = await currentModel(userId, resumeId);
   const content: VersionContent = {
     model,
@@ -261,27 +270,39 @@ export async function snapshotResume(
   const contentHash = sha256Hex(JSON.stringify({ model, template: resume.template }));
   const last = await prisma.resumeVersion.findFirst({ where: { resumeId }, orderBy: { number: "desc" } });
   if (last && last.contentHash === contentHash) {
-    if (opts.origin === "MANUAL_SNAPSHOT" && opts.label && !last.label) {
-      await prisma.resumeVersion.update({ where: { id: last.id }, data: { label: opts.label } });
+    const same = { version: last, created: false, kept: false, model, resume };
+    if (opts.origin === "EXPORT") return same;
+    // Guardar o que acabou de ser baixado dá nome àquele registro, que deixa de ser automático.
+    if (last.origin === "EXPORT" || (opts.label && !last.label)) {
+      const version = await prisma.resumeVersion.update({ where: { id: last.id }, data: { label: opts.label ?? null, origin: "MANUAL_SNAPSHOT" } });
+      return { ...same, version, kept: true };
     }
-    return { version: last, created: false, model, resume };
+    if (!opts.label || opts.label === last.label) return same;
+    // Mesmo conteúdo com outro nome: é outro envio, e a pessoa quer os dois registrados.
   }
   const total = await prisma.resumeVersion.count({ where: { resumeId } });
   if (total >= MAX_VERSIONS_PER_RESUME) {
     const oldest = await prisma.resumeVersion.findFirst({ where: { resumeId, origin: "EXPORT" }, orderBy: { number: "asc" } });
-    if (oldest) await prisma.resumeVersion.delete({ where: { id: oldest.id } });
+    if (oldest) await prisma.resumeVersion.deleteMany({ where: { id: oldest.id } });
     else throw new ResumeRuleError(`Limite de ${MAX_VERSIONS_PER_RESUME} versões atingido. Exclua versões antigas.`);
   }
-  const version = await prisma.resumeVersion.create({
-    data: {
-      resumeId,
-      number: (last?.number ?? 0) + 1,
-      label: opts.label ?? null,
-      origin: opts.origin,
-      content: content as unknown as Prisma.InputJsonValue,
-      contentHash,
-    },
-  });
+  let version: ResumeVersion;
+  try {
+    version = await prisma.resumeVersion.create({
+      data: {
+        resumeId,
+        number: (last?.number ?? 0) + 1,
+        label: opts.label ?? null,
+        origin: opts.origin,
+        content: content as unknown as Prisma.InputJsonValue,
+        contentHash,
+      },
+    });
+  } catch (err) {
+    // Dois downloads ao mesmo tempo: o outro pegou este número primeiro, e agora dá para ver o que ele registrou.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return snapshotResume(userId, resumeId, opts, meta);
+    throw err;
+  }
   await audit({
     action: "resume.snapshot",
     userId,
@@ -291,7 +312,7 @@ export async function snapshotResume(
     metadata: { number: version.number, origin: opts.origin },
     ...meta,
   });
-  return { version, created: true, model, resume };
+  return { version, created: true, kept: true, model, resume };
 }
 
 export async function getVersion(userId: string, resumeId: string, versionId: string) {

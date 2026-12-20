@@ -135,14 +135,34 @@ export function findPeriod(line: string): ParsedPeriod | null {
   return null;
 }
 
-/** Remove o período (e marcas como "(previsão)") de uma linha, limpando separadores soltos. */
+/** A quebra de linha cortou o período no traço: "(2022" e, embaixo, "- 2026)". */
+export function isBrokenPeriod(above: string, below: string): boolean {
+  if (!/\d{4}$/.test(above) || !/^[–—-]/.test(below)) return false;
+  const joined = `${above} ${below}`;
+  const p = findPeriod(joined);
+  const at = p ? joined.indexOf(p.raw) : -1;
+  return Boolean(p?.end || p?.current) && at < above.length && at + p!.raw.length > above.length;
+}
+
+/** "(2 anos 3 meses)", "1 yr 4 mos": a duração que acompanha o período, como no PDF do LinkedIn. */
+const DURATION_PART = "(?:1\\s*(?:ano|m[eê]s|year|yr|month|mo|año|anno|mese|an|jahr|monat)|\\d{1,2}\\s*(?:anos|meses|years|yrs|months|mos|años|anni|mesi|ans|mois|jahre|monate))";
+const DURATION = new RegExp(`\\(?\\s*${DURATION_PART}(?:\\s*(?:e|and|y|et|und|,)?\\s*${DURATION_PART})?(?![\\p{L}])\\s*\\)?`, "iu");
+
+/** Só a duração, sem datas: "2 anos 2 meses". */
+export const isDuration = (text: string): boolean => text.length > 0 && text.replace(DURATION, "").trim() === "";
+
+/** A duração ao lado da data: longe dela, "por 6 meses" faz parte da frase. */
+const DATE_PLACE = "\ufffc";
+const DURATION_BESIDE = new RegExp(`${DATE_PLACE}\\)?[\\s·,|–—-]*${DURATION.source}|(?:^|[·,|(–—-])\\s*${DURATION.source}[\\s·,|–—-]*\\(?${DATE_PLACE}\\)?`, "iu");
+
+/** Remove o período (e marcas como "(previsão)" e a duração) de uma linha, limpando separadores soltos. */
 export function stripPeriod(line: string, period: ParsedPeriod | null): string {
-  let out = period ? line.replace(period.raw, " ") : line;
+  let out = period ? line.replace(period.raw, DATE_PLACE).replace(DURATION_BESIDE, " ").replace(DATE_PLACE, " ") : line;
   out = out.replace(EXPECTED, " ");
   return out
+    .replace(/\(\s*\)/g, " ")
     .replace(/[\t ]+/g, " ")
-    .replace(/^[\s|·•,;:–—-]+|[\s|·•,;:–—(-]+$/g, "")
-    .replace(/\(\s*\)/g, "")
+    .replace(/^[\s|·•,;:–—-]+|(?:[\s|·•,;:–—(-]|\s\.)+$/g, "")
     .trim();
 }
 

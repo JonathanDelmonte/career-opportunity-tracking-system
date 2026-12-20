@@ -13,6 +13,10 @@
  * Nada é inventado: só se reorganiza o que está no arquivo. Funções puras, testáveis sem PDF.js.
  */
 
+import { isContact } from "./contacts";
+import { isBrokenPeriod } from "./dates";
+import { isMark, splitMark } from "./glyphs";
+
 export interface PdfTextItem {
   str: string;
   x: number;
@@ -41,7 +45,9 @@ interface Frag {
 interface PLine {
   y: number;
   text: string;
-  bullet: boolean;
+  /** O marcador de lista, se houver. */
+  mark: string;
+  x: number;
   /** Onde o texto começa (depois do marcador). */
   textX: number;
   end: number;
@@ -51,9 +57,14 @@ interface PLine {
   tab: boolean;
 }
 
-const BULLET_GLYPH = /^[•·▪◦●○■□➢➤►▶✓✔‣⁃∙*–-]$/u;
+/** Letras que o Word desenha como marcador: "o" no segundo nível e as das fontes de símbolos. Ficam bem afastadas do texto. */
+const LETTER_MARK = /^[oØü§vqnlàð¨]$/u;
 const SAFE_URL = /^(?:https?:\/\/|mailto:)[^\s<>"]{3,500}$/i;
-const PAGE_NUMBER = /^(?:(?:p[áa]g(?:ina)?\.?|page|seite|pagina)\s*)?\d{1,3}(?:\s*(?:\/|de|of|von|di|sur)\s*\d{1,3})?$/i;
+export const PAGE_NUMBER = /^(?:(?:p[áa]g(?:ina)?\.?|page|seite|pagina)\s*)?\d{1,3}(?:\s*(?:\/|de|of|von|di|sur)\s*\d{1,3})?$/i;
+
+/** Por página. Passar disto só acontece num arquivo feito para travar a leitura. */
+const MAX_LINKS = 400;
+export const MAX_ITEMS = 12_000;
 
 /** Endereço comparável: sem esquema, "www.", "mailto:" e barra final. */
 export function comparableUrl(u: string): string {
@@ -117,18 +128,15 @@ function buildLine(frags: Frag[], links: PdfLinkArea[]): PLine | null {
   }
   if (!placed.length) return null;
 
-  // Marcador como primeiro fragmento da linha ("•" + texto).
-  let bullet = false;
-  let cut = 0;
-  let textX = placed[0]!.f.x;
-  if (BULLET_GLYPH.test(placed[0]!.f.text.trim()) && placed.length > 1) {
-    bullet = true;
-    textX = placed[1]!.f.x;
-    cut = placed[1]!.start;
-  } else if (/^\s*[•▪◦●■➢➤►▶✓✔‣⁃∙]\s/u.test(text)) {
-    bullet = true;
-    cut = text.search(/[•▪◦●■➢➤►▶✓✔‣⁃∙]/u) + 1;
-  }
+  // Marcador como primeiro fragmento da linha ("•" + texto), ou no começo dele.
+  const [head, next] = placed as [(typeof placed)[0], (typeof placed)[0] | undefined];
+  const first = head.f.text.trim();
+  const isLetter = next !== undefined && LETTER_MARK.test(first) && next.f.x - head.f.x >= 1.2 * next.f.fs;
+  const isApart = next !== undefined && (isLetter || isMark(first));
+  let [mark, rest] = splitMark(text);
+  if (isApart) [mark, rest] = [isLetter ? (first === "o" ? "◦" : "▪") : first, text.slice(next.start)];
+  if (!rest.trim()) [mark, rest] = ["", text];
+  const cut = text.length - rest.length;
 
   // Links: insere " <url>" logo depois do trecho coberto pela anotação, se o endereço não estiver escrito ali.
   const inserts: { pos: number; url: string }[] = [];
@@ -154,18 +162,49 @@ function buildLine(frags: Frag[], links: PdfLinkArea[]): PLine | null {
   return {
     y: placed[0]!.f.y,
     text: text.replace(/[ ]{2,}/g, " ").trim(),
-    bullet,
-    textX,
+    mark,
+    x: head.f.x,
+    textX: (isApart ? next : head).f.x,
     end: Math.max(...placed.map((p) => p.f.end)),
-    firstFs: placed[bullet && placed.length > 1 ? 1 : 0]!.f.fs,
+    firstFs: (isApart ? next : head).f.fs,
     lastFs: placed[placed.length - 1]!.f.fs,
     tab,
   };
 }
 
+const isSameSize = (a: PLine, b: PLine) => Math.abs(b.firstFs - a.lastFs) <= 0.6;
+
+/** As distâncias entre linhas vizinhas do mesmo tamanho: a menor é a de dentro de um parágrafo. */
+function pitchesOf(lines: PLine[]): number[] {
+  return lines.flatMap((l, i) => {
+    const prev = lines[i - 1];
+    const ratio = prev && isSameSize(prev, l) ? (prev.y - l.y) / l.firstFs : 0;
+    return ratio >= 0.9 && ratio <= 1.75 ? [ratio] : [];
+  });
+}
+
+const OPEN_ENDED = /(?:[,/&(–—-]|(?:^|\s)(?:a|o|e|de|da|do|das|dos|em|no|na|para|com|por|ao|à|and|of|the|in|for|with|to|y|del|la))$/iu;
+
+/** `l` é a continuação de `prev`, quebrada por falta de espaço, e não outro item. */
+function continues(prev: PLine, l: PLine, page: { left: number; right: number; pitches: number[] }): boolean {
+  const pitch = (prev.y - l.y) / l.firstFs;
+  if (!isSameSize(prev, l) || pitch <= 0 || pitch > 1.75) return false;
+  const tight = Math.min(...page.pitches);
+  if (pitch > 1.25 * tight) return false;
+  // Se a primeira palavra ainda cabia em cima, a quebra foi de propósito.
+  const text = l.text.replace(/ <[^>]*>/g, "");
+  const [word = ""] = text.split(/\s/);
+  if (prev.end + ((l.end - l.textX) * (word.length + 1)) / text.length < page.right) return false;
+  // Numa coluna estreita, quase todo item de lista chega perto da borda: é preciso outro sinal.
+  const isNarrow = page.right - page.left < 22 * l.firstFs;
+  const isSpaced = page.pitches.some((p) => p > 1.25 * tight);
+  return !isNarrow || isSpaced || (/^[\p{Ll}(]/u.test(text) && !isContact(text)) || OPEN_ENDED.test(prev.text) || prev.text.split(/\s+/).length >= 9;
+}
+
 /** Remonta as linhas de uma página. Itens na ordem do fluxo do PDF; links com retângulos em coordenadas do PDF. */
 export function layoutPage(items: PdfTextItem[], links: PdfLinkArea[] = []): string[] {
   const safeLinks = links
+    .slice(0, MAX_LINKS)
     .filter((l) => SAFE_URL.test(l.url.trim()))
     .map((l) => ({ url: l.url.trim(), x1: Math.min(l.x1, l.x2), x2: Math.max(l.x1, l.x2), y1: Math.min(l.y1, l.y2), y2: Math.max(l.y1, l.y2) }));
 
@@ -192,14 +231,14 @@ export function layoutPage(items: PdfTextItem[], links: PdfLinkArea[] = []): str
   let lines = groups.map((g) => buildLine(g, safeLinks)).filter((l): l is PLine => Boolean(l && l.text));
 
   // 2. Marcadores soltos: voltam para a linha da mesma altura, logo à direita.
-  const orphans = lines.filter((l) => BULLET_GLYPH.test(l.text) && !l.bullet);
-  if (orphans.length) {
+  const orphans = lines.filter((l) => isMark(l.text));
+  if (orphans.length && orphans.length <= MAX_LINKS) {
     const rest = lines.filter((l) => !orphans.includes(l));
     for (const o of orphans) {
       const target = rest
         .filter((l) => Math.abs(l.y - o.y) <= 0.5 * Math.max(l.firstFs, o.firstFs) && l.textX > o.textX && l.textX - o.end <= 3 * l.firstFs)
         .sort((a, b) => a.textX - b.textX)[0];
-      if (target && !target.bullet) target.bullet = true;
+      if (target) target.mark ||= o.text;
     }
     lines = rest;
   }
@@ -208,23 +247,14 @@ export function layoutPage(items: PdfTextItem[], links: PdfLinkArea[] = []): str
   if (lines.length) {
     const right = Math.max(...lines.map((l) => l.end));
     const left = Math.min(...lines.map((l) => l.textX));
-    const width = Math.max(1, right - left);
+    const pitches = pitchesOf(lines);
     const merged: PLine[] = [];
     for (const l of lines) {
       const prev = merged[merged.length - 1];
-      const dy = prev ? prev.y - l.y : 0;
-      if (
-        prev &&
-        !l.bullet &&
-        !prev.tab &&
-        !l.tab &&
-        Math.abs(l.textX - prev.textX) <= 2 &&
-        Math.abs(l.firstFs - prev.lastFs) <= 0.6 &&
-        dy > 0 &&
-        dy <= 1.75 * l.firstFs &&
-        prev.end >= right - Math.max(3 * l.firstFs, 0.08 * width)
-      ) {
-        prev.text = /\p{L}-$/u.test(prev.text) ? `${prev.text}${l.text}` : `${prev.text} ${l.text}`;
+      const whole = l.mark ? `${l.mark} ${l.text}` : l.text;
+      const isItem = l.mark && !(prev && isBrokenPeriod(prev.text, whole));
+      if (prev && !isItem && !prev.tab && !l.tab && Math.abs((l.mark ? l.x : l.textX) - prev.textX) <= 2 && continues(prev, l, { left, right, pitches })) {
+        prev.text = /\p{L}-$/u.test(prev.text) ? `${prev.text}${whole}` : `${prev.text} ${whole}`;
         prev.end = l.end;
         prev.y = l.y;
         prev.lastFs = l.lastFs;
@@ -235,7 +265,7 @@ export function layoutPage(items: PdfTextItem[], links: PdfLinkArea[] = []): str
     lines = merged;
   }
 
-  return lines.filter((l) => !PAGE_NUMBER.test(l.text)).map((l) => (l.bullet ? `• ${l.text}` : l.text));
+  return lines.filter((l) => !PAGE_NUMBER.test(l.text)).map((l) => (l.mark ? `${l.mark} ${l.text}` : l.text));
 }
 
 // ───────────────────────── Letras espaçadas ─────────────────────────
@@ -248,9 +278,10 @@ const CONNECTORS = new Set(
   ].map((w) => w.normalize("NFC")),
 );
 
+/** Uma letra por "palavra". Alguns pares ficam juntos ("LV"), porque o PDF os aproxima. */
 function isSpacedOut(text: string): boolean {
-  const tokens = text.trim().split(/\s+/);
-  return tokens.length >= 6 && tokens.every((t) => [...t].length === 1);
+  const sizes = text.trim().split(/\s+/).map((t) => [...t].length);
+  return sizes.length >= 6 && sizes.every((n) => n <= 2) && sizes.filter((n) => n === 1).length >= 0.75 * sizes.length;
 }
 
 /**
@@ -259,7 +290,7 @@ function isSpacedOut(text: string): boolean {
  * as letras de uma palavra só ou mantém a linha como está.
  */
 export function repairLetterSpacing(lines: string[]): string[] {
-  const candidates = lines.map((l) => isSpacedOut(l.replace(/^•\s*/, "")));
+  const candidates = lines.map((l) => isSpacedOut(splitMark(l)[1]));
   if (!candidates.some(Boolean)) return lines;
 
   const vocab = new Map<string, string>();
@@ -274,10 +305,9 @@ export function repairLetterSpacing(lines: string[]): string[] {
     }
   });
 
-  return lines.map((line, i) => {
-    if (!candidates[i]) return line;
-    const bullet = /^•\s*/.test(line) ? "• " : "";
-    const body = line.replace(/^•\s*/, "");
+  const repair = (line: string): string => {
+    const [mark, body] = splitMark(line);
+    const bullet = mark && `${mark} `;
     // Espaços duplos já marcam as palavras.
     if (/\S\s{2,}\S/.test(body)) return bullet + body.split(/\s{2,}/).map((w) => w.replace(/\s+/g, "")).join(" ");
     const letters = [...body.replace(/\s+/g, "")];
@@ -317,6 +347,7 @@ export function repairLetterSpacing(lines: string[]): string[] {
       if (CONNECTORS.has(w.text.toUpperCase()) && k > 0) return pref.toLowerCase();
       return k === 0 ? pref.charAt(0).toUpperCase() + pref.slice(1) : pref;
     });
-    return bullet + out.join(" ");
-  });
+    return bullet + out.join(" ").replace(/ ?- ?/g, "-");
+  };
+  return lines.map((line, i) => (candidates[i] ? line.split(/\s*([|·])\s*/).map((part) => (/^[|·]$/.test(part) ? part : repair(part))).join(" ") : line));
 }

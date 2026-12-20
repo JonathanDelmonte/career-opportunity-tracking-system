@@ -5,40 +5,26 @@ import { logger } from "@/lib/logger";
 import type { DocumentKind } from "@/generated/prisma/client";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { assertProfileOwner, NotFoundError } from "@/modules/profiles/access";
-import { FILE_KIND_INFO, sanitizeFileName, sniffFile, type FileKind } from "./sniff";
+import { FILE_KIND_INFO, sanitizeFileName, sniffFile } from "./sniff";
+import { ALLOWED_BY_KIND, DOCUMENT_NAME_MAX, DOCUMENT_NOTES_MAX, withoutExtension } from "./kinds";
 import { maxUploadBytes, megabytesLabel, storageQuotaBytes } from "./limits";
 import { newStorageKey, storage } from "./storage";
 
 export const MAX_DOCUMENTS_PER_PROFILE = 200;
 
-export const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
-  RESUME_IMPORT: "Currículo importado",
-  CERTIFICATE: "Certificado",
-  TRANSCRIPT: "Histórico / declaração escolar",
-  ID_DOCUMENT: "Documento de identificação",
-  COVER_LETTER: "Carta de apresentação",
-  PORTFOLIO: "Portfólio",
-  OTHER: "Outro",
-};
-
-/** Formatos aceitos por tipo de documento (verificados pela assinatura do arquivo). */
-export const ALLOWED_BY_KIND: Record<DocumentKind, FileKind[]> = {
-  RESUME_IMPORT: ["pdf", "docx"],
-  CERTIFICATE: ["pdf", "png", "jpg"],
-  TRANSCRIPT: ["pdf", "png", "jpg"],
-  ID_DOCUMENT: ["pdf", "png", "jpg"],
-  COVER_LETTER: ["pdf", "docx"],
-  PORTFOLIO: ["pdf", "png", "jpg"],
-  OTHER: ["pdf", "docx", "png", "jpg"],
-};
-
 export class DocumentRuleError extends Error {}
+
+/** Nome guardado: o que a pessoa escreveu (ou o do arquivo), com a extensão do formato real. */
+const storedName = (name: string, ext: string) => `${sanitizeFileName(name.trim().slice(0, DOCUMENT_NAME_MAX), "documento")}.${ext}`;
+const cleanNotes = (notes: string | null | undefined) => notes?.trim().slice(0, DOCUMENT_NOTES_MAX) || null;
 
 export async function storeDocument(params: {
   userId: string;
   profileId: string;
   kind: DocumentKind;
   fileName: string;
+  /** Nome escolhido pela pessoa. Em branco, fica o do arquivo. */
+  name?: string;
   data: Buffer;
   notes?: string | null;
   meta: RequestMeta;
@@ -50,8 +36,8 @@ export async function storeDocument(params: {
   if (data.length > maxBytes) throw new DocumentRuleError(`O arquivo excede o limite de ${megabytesLabel(maxBytes)}.`);
   const type = sniffFile(data);
   if (!type || !ALLOWED_BY_KIND[kind].includes(type)) {
-    const allowed = ALLOWED_BY_KIND[kind].map((k) => FILE_KIND_INFO[k].label).join(", ");
-    throw new DocumentRuleError(`Formato não aceito para este tipo de documento. Use: ${allowed}.`);
+    const allowed = new Intl.ListFormat("pt-BR", { type: "disjunction" }).format(ALLOWED_BY_KIND[kind].map((k) => FILE_KIND_INFO[k].label));
+    throw new DocumentRuleError(`${type ? "Este tipo de documento não aceita esse formato" : "O arquivo está com defeito ou é de outro formato"}. Use ${allowed}.`);
   }
   const [count, used] = await Promise.all([
     prisma.document.count({ where: { profileId } }),
@@ -63,7 +49,6 @@ export async function storeDocument(params: {
     throw new DocumentRuleError(`Espaço de armazenamento da conta esgotado (${megabytesLabel(quota)}).`);
 
   const info = FILE_KIND_INFO[type];
-  const base = sanitizeFileName(params.fileName.replace(/\.[a-z0-9]{1,5}$/i, ""), "documento");
   const key = newStorageKey();
   await storage().put(key, data);
   try {
@@ -71,12 +56,12 @@ export async function storeDocument(params: {
       data: {
         profileId,
         kind,
-        name: `${base}.${info.ext}`,
+        name: storedName(params.name?.trim() || withoutExtension(params.fileName), info.ext),
         mimeType: info.mime,
         sizeBytes: data.length,
         sha256: createHash("sha256").update(data).digest("hex"),
         storageKey: key,
-        notes: params.notes?.trim() ? params.notes.trim().slice(0, 500) : null,
+        notes: cleanNotes(params.notes),
       },
     });
     await audit({ action: "document.upload", userId, profileId, entityType: "document", entityId: doc.id, metadata: { kind, sizeBytes: data.length, type }, ...meta });
@@ -101,6 +86,23 @@ async function ownedDocument(userId: string, documentId: string) {
   return doc;
 }
 
+/** Muda o nome, o tipo e a observação. O arquivo em si não muda. */
+export async function updateDocument(
+  userId: string,
+  documentId: string,
+  input: { name: string; kind: DocumentKind; notes?: string | null },
+  meta: RequestMeta,
+) {
+  const doc = await ownedDocument(userId, documentId);
+  const format = (Object.keys(FILE_KIND_INFO) as (keyof typeof FILE_KIND_INFO)[]).find((k) => FILE_KIND_INFO[k].mime === doc.mimeType);
+  if (!format || !ALLOWED_BY_KIND[input.kind].includes(format)) throw new DocumentRuleError("Este formato não serve para o tipo escolhido.");
+  await prisma.document.update({
+    where: { id: doc.id },
+    data: { name: storedName(input.name || withoutExtension(doc.name), FILE_KIND_INFO[format].ext), kind: input.kind, notes: cleanNotes(input.notes) },
+  });
+  await audit({ action: "document.update", userId, profileId: doc.profileId, entityType: "document", entityId: doc.id, metadata: { kind: input.kind }, ...meta });
+}
+
 export async function readDocument(userId: string, documentId: string, meta: RequestMeta) {
   const doc = await ownedDocument(userId, documentId);
   const data = await storage().get(doc.storageKey);
@@ -117,10 +119,4 @@ export async function deleteDocument(userId: string, documentId: string, meta: R
     logger.error({ err, documentId: doc.id }, "falha ao remover arquivo do armazenamento");
   }
   await audit({ action: "document.delete", userId, profileId: doc.profileId, entityType: "document", entityId: doc.id, ...meta });
-}
-
-export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
