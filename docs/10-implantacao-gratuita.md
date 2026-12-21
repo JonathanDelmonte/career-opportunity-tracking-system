@@ -13,6 +13,7 @@ O plano Hobby da Vercel é **só para uso pessoal e não comercial**. Para vende
 - **Limites:** até 4 MB por arquivo, porque a Vercel limita cada requisição e cada resposta a 4,5 MB. Até 100 MB de arquivos por conta, porque o plano gratuito da Neon tem 1 GB por projeto para tudo. A tela avisa antes do envio se o arquivo for grande demais.
 - **HTTPS:** cookies seguros (`__Host-`), HSTS e `upgrade-insecure-requests` ficam ativos.
 - **Primeira conta protegida:** o endereço da Vercel é público. Por isso, em produção, a primeira conta só pode ser criada com o código de convite (`INVITE_CODE`).
+- **Buscas automáticas:** o `vercel.json` agenda uma rodada de buscas a cada 30 minutos com o Vercel Schedules. Ela só roda depois que você cadastra o `CRON_SECRET` (passo 7).
 
 ## Passo a passo
 
@@ -66,6 +67,20 @@ Quem tiver o mesmo código de convite cria uma conta comum em **Criar conta**. O
 
 Para fechar o cadastro depois, apague `INVITE_CODE` em **Settings → Environment Variables** e faça **Redeploy**. Com o cadastro fechado, novas contas só podem ser criadas pela linha de comando (veja abaixo).
 
+### 7. Buscas automáticas
+
+1. Gere um segredo. Com Node.js, rode `npm run keys:generate` na pasta do projeto e copie só o valor da linha `CRON_SECRET`. Sem Node.js, use `openssl rand -base64 32` ou o comando do navegador de [Como gerar a MASTER_KEY](#como-gerar-a-master_key): qualquer texto aleatório com 16 caracteres ou mais serve.
+2. Em **Settings → Environment Variables**, crie `CRON_SECRET` com esse valor, marcando **só o ambiente Production**. Os agendamentos também podem rodar em prévias; sem o segredo, elas recebem 503 e não fazem nada.
+3. Faça **Redeploy**. A Vercel lê o `CRON_SECRET` no deploy: trocar o valor sem um novo deploy não muda nada. Se o valor terminar com uma quebra de linha, o build falha com `INVALID_CRON_SECRET`.
+4. Confira em **Configurações → Integrações**, no painel **Busca automática**: depois de até 30 minutos (mais uma margem de até 15 minutos, que a Vercel usa no plano gratuito), aparece a primeira rodada.
+5. Crie uma operação em **Operações**, autorize as buscas automáticas e use **Buscar agora** para ver os primeiros resultados na hora.
+
+Opcional: cadastre as chaves gratuitas da Adzuna e do Jooble em **Configurações → Integrações** (ver [06 — Fontes e integrações](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fase-2)).
+
+### 8. Alertas por e-mail (opcional)
+
+Em **Configurações → Integrações → Alertas por e-mail**, no Farol publicado, gere o script do perfil e siga os passos da tela (ver também [06 — Fontes e integrações](06-fontes-e-integracoes.md#alertas-por-e-mail)). O script envia os alertas para o endereço público do Farol: `APP_URL` ou, se ela estiver vazia, o domínio de produção da Vercel. Se você passar a usar um domínio próprio, defina `APP_URL` com ele, faça **Redeploy** e gere o script de novo.
+
 ## Como gerar a MASTER_KEY
 
 Use uma das opções. O resultado é um texto de 44 caracteres terminado em `=`.
@@ -90,10 +105,49 @@ Use uma das opções. O resultado é um texto de 44 caracteres terminado em `=`.
 
 Guarde uma cópia num gerenciador de senhas. **Sem a chave, os dados criptografados não podem ser lidos**, nem com o banco intacto. Nunca coloque a chave no repositório e nunca a envie por chat ou e-mail.
 
+## Outros agendadores
+
+Se o Vercel Schedules mudar (ele está em fase beta) ou se você hospedar o Farol em outro lugar, qualquer serviço que faça uma requisição `POST` a cada 30 minutos serve. O endereço é `https://seu-endereco/api/v1/tarefas/busca`, com o cabeçalho `Authorization: Bearer <CRON_SECRET>`. Use um só agendador por vez: as reservas no banco evitam trabalho repetido, mas cada chamada extra gasta execução.
+
+**GitHub Actions** (gratuito em repositório público): em **Settings → Secrets and variables → Actions** do repositório, crie os segredos `FAROL_URL` (o endereço publicado, por exemplo `https://nome-do-projeto.vercel.app`) e `FAROL_CRON_SECRET` (o mesmo valor do `CRON_SECRET`). Depois, crie o arquivo `.github/workflows/busca.yml`:
+
+```yaml
+name: Busca de vagas
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+jobs:
+  rodada:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Chamar o agendador do Farol
+        env:
+          FAROL_URL: ${{ secrets.FAROL_URL }}
+          FAROL_CRON_SECRET: ${{ secrets.FAROL_CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 300 --output /dev/null \
+            -X POST -H "Authorization: Bearer $FAROL_CRON_SECRET" \
+            "$FAROL_URL/api/v1/tarefas/busca"
+```
+
+Cuidados:
+
+- Em repositório público, qualquer pessoa vê os registros das execuções. Por isso o endereço fica num segredo e a resposta do Farol não é impressa (`--output /dev/null`); uma falha aparece só com o código HTTP.
+- O GitHub pode atrasar ou pular execuções agendadas em horários de pico. Por isso os minutos 17 e 47, longe da hora cheia.
+- O agendamento só roda no ramo padrão e, em repositório público, é desativado depois de 60 dias sem atividade no repositório.
+
+**cron-job.org** (serviço gratuito, mantido por doações): crie uma tarefa com o endereço acima, método `POST` e intervalo de 30 minutos. Ao editar a tarefa, acrescente o cabeçalho `Authorization` com o valor `Bearer <CRON_SECRET>`. Cuidados:
+
+- O serviço espera no máximo 30 segundos pela resposta. Uma rodada com muitas operações demora mais. Nesse caso, o cron-job.org registra a execução como falha, e o que não terminar fica reservado até o prazo vencer e é retomado numa rodada seguinte. Por isso ele é a última opção.
+- O segredo fica guardado no serviço externo. Se deixar de usá-lo, troque o `CRON_SECRET` e faça **Redeploy**.
+
 ## Limites e cuidados
 
 - **Vercel Hobby:** uso pessoal e não comercial. Cada requisição e cada resposta tem até 4,5 MB, e cada função roda por até 300 segundos.
-- **Neon Free:** 1 GB por projeto (dados e arquivos), 100 horas de computação por mês e 5 GB de transferência por mês. O banco desliga após 5 minutos sem uso, então o primeiro acesso depois de uma pausa demora alguns segundos a mais.
+- **Vercel Schedules (beta):** no plano Hobby, cada agendamento roda no máximo a cada 15 minutos, com uma margem de horário de até 15 minutos, e a conta tem 5.000 execuções por ciclo de cobrança. Uma rodada a cada 30 minutos soma cerca de 1.500 por mês. Acima do limite, a Vercel pula as execuções até o ciclo seguinte. Os limites podem mudar durante o beta.
+- **Neon Free:** 1 GB por projeto (dados e arquivos), 100 CU-hora de computação por mês (1 CU-hora é uma hora de uma computação de 1 CU) e 5 GB de transferência por mês. O banco desliga após 5 minutos sem uso, então o primeiro acesso depois de uma pausa demora alguns segundos a mais. As rodadas a cada 30 minutos acordam o banco 48 vezes por dia e o mantêm ligado cerca de 5 horas por dia. Na computação mínima (0,25 CU), isso dá perto de 36 CU-hora por mês, uma estimativa que deixa folga para o uso das telas. Por isso o intervalo não é menor.
 - **Prévias:** deploys de outros ramos (prévias) usam o mesmo banco da produção, a não ser que você ative os ramos de banco da Neon. Por isso o build só aplica migrações em produção. Evite testar exclusões numa prévia.
 - **Backups:** faça cópias periódicas com `pg_dump` usando a conexão direta (veja [09 — Operação](09-operacao.md#backups)). Cada pessoa também pode exportar os próprios dados em **Configurações → Privacidade e dados**.
 
@@ -125,8 +179,14 @@ Mantenha a aplicação e o banco na mesma região: cada página faz várias cons
 | "Código de convite inválido" | Confira maiúsculas, minúsculas e espaços. Depois de 10 tentativas erradas do mesmo endereço, aguarde 15 minutos |
 | "O arquivo tem X MB; o limite é 4 MB" | Comprima o PDF ou envie uma versão menor |
 | Erro ao abrir páginas logo após o deploy | Veja **Logs** no projeto da Vercel. Uma `MASTER_KEY` trocada depois do primeiro uso impede a leitura dos dados antigos: volte a chave original |
+| Integrações: "Agendador desativado: falta a variável CRON_SECRET" | Cadastre `CRON_SECRET` em Production (passo 7) e faça **Redeploy** |
+| Nenhuma rodada aparece depois de uma hora | Confira se o deploy de produção é posterior ao cadastro do `CRON_SECRET` e veja **Logs** filtrando por `/api/v1/tarefas/busca`. Um 401 indica segredo diferente do cadastrado |
+| Build: `INVALID_CRON_SECRET` | O valor do `CRON_SECRET` tem quebra de linha ou menos de 16 caracteres. Cole de novo, sem espaço nem Enter no fim |
+| O script de alertas registra "O Farol recusou o envio" | O token foi trocado ou os alertas foram desativados. Gere o script de novo em Integrações → Alertas por e-mail |
 
 ## Fontes
 
 - Neon: [integração gerenciada pela Vercel](https://neon.com/docs/guides/vercel-managed-integration), [planos](https://neon.com/docs/introduction/plans) e [regiões](https://neon.com/docs/introduction/regions)
-- Vercel: [limites das funções](https://vercel.com/docs/functions/limitations) e [preços](https://vercel.com/pricing)
+- Vercel: [limites das funções](https://vercel.com/docs/functions/limitations), [preços](https://vercel.com/pricing), [Schedules](https://vercel.com/docs/schedules), [limites do Schedules](https://vercel.com/docs/schedules/limits) e [como as execuções chegam à rota](https://vercel.com/docs/schedules/handle-runs)
+- GitHub: [eventos que disparam workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) e [cobrança do Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+- cron-job.org: [perguntas frequentes](https://cron-job.org/en/faq/)

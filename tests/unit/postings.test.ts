@@ -1,0 +1,265 @@
+import { describe, expect, it } from "vitest";
+import { checkPublicUrl, isBlockedAddress, SafeFetchError } from "@/lib/safe-fetch";
+import { LEGAL } from "@/modules/eligibility/legal";
+import { contextKey, evaluatePostingEligibility, evaluationKey, evaluationPrefix, type PostingEligibilityInput, type ProfileEligibilityContext } from "@/modules/eligibility/posting";
+import { deriveWorkRights } from "@/modules/eligibility/work-rights";
+import { cleanJobUrl, noFetchSite } from "@/modules/opportunities/link";
+import { extractJobPosting } from "@/modules/opportunities/jsonld";
+import { matchPosting, prepareCriteria, type PostingForMatch, type SearchCriteria } from "@/modules/search/matching";
+
+// Perfis e vagas fictícios.
+
+function profile(over: Partial<Omit<ProfileEligibilityContext, "key" | "rights">> & { nationalities?: string[] } = {}): ProfileEligibilityContext {
+  const { nationalities = ["BR"], ...rest } = over;
+  const base = {
+    age: 30,
+    enrolled: false,
+    completedHighSchool: true,
+    residence: "BR",
+    rights: deriveWorkRights(nationalities.map((countryCode) => ({ countryCode }))),
+    languages: { pt: "NATIVE" as const },
+    ...rest,
+  };
+  return { ...base, key: contextKey(base) };
+}
+
+function job(over: Partial<PostingEligibilityInput> = {}): PostingEligibilityInput {
+  return { category: "EMPLOYMENT", workMode: "ONSITE", countryCodes: ["BR"], remoteScope: [], language: "pt", requiredLanguages: [], restrictions: [], visaSponsorship: null, ...over };
+}
+
+describe("elegibilidade por vaga", () => {
+  it("adulto, vaga presencial no país de residência e no idioma nativo: sem impedimento", () => {
+    const r = evaluatePostingEligibility(job(), profile());
+    expect(r.status).toBe("ELIGIBLE");
+    expect(r.summary).toBe("Nenhum impedimento identificado.");
+  });
+
+  it("menor de idade: trabalho noturno, atividade perigosa, maioridade e CNH são impedimentos, com a base legal", () => {
+    const teen = profile({ age: 16, enrolled: true, completedHighSchool: false });
+    const r = evaluatePostingEligibility(job({ restrictions: ["NIGHT", "HAZARD", "ADULT_ONLY", "DRIVING"] }), teen);
+    expect(r.status).toBe("INELIGIBLE");
+    const byTitle = Object.fromEntries(r.checks.map((c) => [c.title, c]));
+    expect(byTitle["Trabalho noturno"]?.legalBasis).toContain(LEGAL.CF_7_XXXIII);
+    expect(byTitle["Atividade perigosa ou insalubre"]?.status).toBe("INELIGIBLE");
+    expect(byTitle["A vaga exige 18 anos ou mais"]?.status).toBe("INELIGIBLE");
+    expect(byTitle["Exige carteira de motorista"]?.legalBasis).toEqual([LEGAL.CTB_140]);
+    expect(r.needsGuardian).toBe(true);
+  });
+
+  it("menor de 16 no Brasil: emprego comum não, aprendizagem sim (com condições)", () => {
+    const fifteen = profile({ age: 15, enrolled: true, completedHighSchool: false });
+    expect(evaluatePostingEligibility(job({ category: "EMPLOYMENT" }), fifteen).status).toBe("INELIGIBLE");
+    const apprentice = evaluatePostingEligibility(job({ category: "APPRENTICESHIP" }), fifteen);
+    expect(apprentice.status).not.toBe("INELIGIBLE");
+    expect(apprentice.checks.find((c) => c.kind === "age")?.legalBasis.length).toBeGreaterThan(0);
+  });
+
+  it("sem data de nascimento, regras de idade ficam 'a confirmar' em vez de serem presumidas", () => {
+    const r = evaluatePostingEligibility(job({ category: "INTERNSHIP" }), profile({ age: null }));
+    expect(r.status).toBe("UNKNOWN");
+    expect(r.checks[0]?.title).toBe("Data de nascimento não informada");
+  });
+
+  it("cidadania europeia dá o direito de trabalhar na UE, mas não substitui o idioma", () => {
+    const dual = profile({ nationalities: ["BR", "IT"], languages: { pt: "NATIVE", en: "C1" } });
+    const berlin = evaluatePostingEligibility(job({ countryCodes: ["DE"], language: "de", requiredLanguages: ["de:FLUENT"] }), dual);
+    const rights = berlin.checks.find((c) => c.kind === "work_rights");
+    expect(rights?.status).toBe("ELIGIBLE");
+    expect(rights?.legalBasis).toContain(LEGAL.TFUE_45);
+    const language = berlin.checks.find((c) => c.kind === "language");
+    expect(language?.status).toBe("CONDITIONAL");
+    expect(language?.detail).toContain("A cidadania garante o direito de trabalhar, mas não substitui o domínio do idioma.");
+    expect(berlin.status).toBe("CONDITIONAL");
+
+    // Na Itália (país da cidadania), o anúncio em italiano também pede o idioma.
+    const milano = evaluatePostingEligibility(job({ countryCodes: ["IT"], language: "it" }), dual);
+    expect(milano.checks.find((c) => c.kind === "work_rights")?.status).toBe("ELIGIBLE");
+    expect(milano.checks.find((c) => c.kind === "language")?.title).toBe("Anúncio em italiano");
+  });
+
+  it("sem cidadania nem autorização: visto exigido; 'não patrocina' vira impedimento", () => {
+    const br = profile({ languages: { pt: "NATIVE", en: "C2" } });
+    expect(evaluatePostingEligibility(job({ countryCodes: ["US"], language: "en" }), br).status).toBe("CONDITIONAL");
+    expect(evaluatePostingEligibility(job({ countryCodes: ["US"], language: "en", visaSponsorship: false }), br).status).toBe("INELIGIBLE");
+    expect(evaluatePostingEligibility(job({ countryCodes: ["US"], language: "en", visaSponsorship: true }), br).checks[0]?.title).toBe("Exige visto para Estados Unidos");
+  });
+
+  it("remotas: qualquer país, área de residência, direito sem residência e área sem direito", () => {
+    const dual = profile({ nationalities: ["BR", "IT"], languages: { pt: "NATIVE", en: "C1" } });
+    const remote = (remoteScope: string[]) => job({ workMode: "REMOTE", countryCodes: [], remoteScope, language: "en" });
+    expect(evaluatePostingEligibility(remote(["WORLDWIDE"]), dual).status).toBe("ELIGIBLE");
+    expect(evaluatePostingEligibility(remote(["LATAM"]), dual).status).toBe("ELIGIBLE");
+    expect(evaluatePostingEligibility(remote(["EU"]), dual).checks.find((c) => c.kind === "location")?.status).toBe("CONDITIONAL");
+    expect(evaluatePostingEligibility(remote(["US"]), dual).status).toBe("INELIGIBLE");
+    expect(evaluatePostingEligibility(remote([]), dual).status).toBe("UNKNOWN");
+  });
+
+  it("local não identificado: falta informação, sem presumir", () => {
+    const r = evaluatePostingEligibility(job({ countryCodes: [] }), profile());
+    expect(r.status).toBe("UNKNOWN");
+    expect(r.summary).toBe("Falta informação: local não identificado.");
+  });
+
+  it("a chave do contexto muda quando os dados que pesam na avaliação mudam", () => {
+    expect(profile().key).toBe(profile().key);
+    expect(profile({ age: 17 }).key).not.toBe(profile().key);
+    expect(profile({ nationalities: ["BR", "PT"] }).key).not.toBe(profile().key);
+  });
+
+  it("a avaliação guardada é refeita quando o perfil ou a vaga mudam (e só nesses casos)", () => {
+    const key = evaluationKey(profile(), job());
+    expect(evaluationKey(profile(), job())).toBe(key);
+    // Ordem das listas não importa
+    expect(evaluationKey(profile(), job({ countryCodes: ["PT", "BR"] }))).toBe(evaluationKey(profile(), job({ countryCodes: ["BR", "PT"] })));
+    expect(evaluationKey(profile({ age: 17 }), job())).not.toBe(key);
+    expect(evaluationKey(profile(), job({ visaSponsorship: false }))).not.toBe(key);
+    expect(evaluationKey(profile(), job({ workMode: "REMOTE", remoteScope: ["WORLDWIDE"] }))).not.toBe(key);
+    expect(evaluationKey(profile(), job({ restrictions: ["NIGHT"] }))).not.toBe(key);
+  });
+
+  it("o começo da chave identifica o perfil e as regras: o banco acha pelo prefixo tudo o que ficou para trás", () => {
+    const ctx = profile();
+    expect(evaluationKey(ctx, job()).startsWith(evaluationPrefix(ctx))).toBe(true);
+    expect(evaluationKey(ctx, job({ visaSponsorship: true })).startsWith(evaluationPrefix(ctx))).toBe(true);
+    // Mudou o perfil (ex.: uma cidadania nova): toda chave antiga deixa de ter o prefixo atual.
+    const italian = profile({ nationalities: ["BR", "IT"] });
+    expect(evaluationPrefix(italian)).not.toBe(evaluationPrefix(ctx));
+    expect(evaluationKey(ctx, job()).startsWith(evaluationPrefix(italian))).toBe(false);
+  });
+});
+
+describe("filtro das operações", () => {
+  const now = new Date("2026-12-21T12:00:00Z");
+  const posting = (over: Partial<PostingForMatch> = {}): PostingForMatch => ({
+    id: "o1",
+    canonicalId: null,
+    source: "remotive",
+    title: "Desenvolvedor Python Júnior",
+    company: "Empresa Fictícia",
+    tags: ["backend"],
+    description: "Trabalho com Django e PostgreSQL.",
+    locationText: "Belo Horizonte, MG",
+    countryCodes: ["BR"],
+    remoteScope: [],
+    workMode: "ONSITE",
+    contractType: "CLT",
+    seniority: "JUNIOR",
+    category: "EMPLOYMENT",
+    language: "pt",
+    requiredLanguages: [],
+    restrictions: [],
+    salaryMin: 4000,
+    salaryMax: 5000,
+    salaryCurrency: "BRL",
+    salaryPeriod: "MONTH",
+    visaSponsorship: null,
+    postedAt: new Date("2026-12-20T12:00:00Z"),
+    expiresAt: null,
+    closedAt: null,
+    ...over,
+  });
+  const criteria = (over: Partial<SearchCriteria> = {}) =>
+    prepareCriteria({
+      keywords: ["python"],
+      excludedKeywords: [],
+      searchDescription: false,
+      countries: [],
+      cities: [],
+      workModes: [],
+      contractTypes: [],
+      seniorities: [],
+      languages: [],
+      salaryMin: null,
+      salaryCurrency: null,
+      salaryPeriod: null,
+      maxAgeDays: 30,
+      ...over,
+    });
+
+  it("palavras-chave no título ou nas etiquetas; descrição só quando pedido; palavras excluídas", () => {
+    expect(matchPosting(posting(), criteria(), now)).toEqual({ matched: true });
+    expect(matchPosting(posting(), criteria({ keywords: ["django"] }), now)).toEqual({ matched: false, reason: "palavras-chave" });
+    expect(matchPosting(posting(), criteria({ keywords: ["django"], searchDescription: true }), now)).toEqual({ matched: true });
+    expect(matchPosting(posting(), criteria({ keywords: ["desenvolvedor junior"] }), now)).toEqual({ matched: true });
+    expect(matchPosting(posting(), criteria({ excludedKeywords: ["júnior"] }), now)).toEqual({ matched: false, reason: "palavra excluída" });
+  });
+
+  it("país, cidade e restrição de país das vagas remotas", () => {
+    expect(matchPosting(posting(), criteria({ countries: ["PT"] }), now).matched).toBe(false);
+    expect(matchPosting(posting({ countryCodes: [] }), criteria({ countries: ["BR"] }), now)).toEqual({ matched: false, reason: "local não identificado" });
+    expect(matchPosting(posting(), criteria({ cities: ["Belo Horizonte"] }), now).matched).toBe(true);
+    expect(matchPosting(posting(), criteria({ cities: ["Curitiba"] }), now)).toEqual({ matched: false, reason: "cidade" });
+    const remote = posting({ workMode: "REMOTE", countryCodes: [], remoteScope: ["US"] });
+    expect(matchPosting(remote, criteria({ countries: ["BR"] }), now)).toEqual({ matched: false, reason: "restrição de país da vaga remota" });
+    expect(matchPosting({ ...remote, remoteScope: ["LATAM"] }, criteria({ countries: ["BR"] }), now).matched).toBe(true);
+    expect(matchPosting({ ...remote, remoteScope: ["WORLDWIDE"] }, criteria({ countries: ["BR"], workModes: ["REMOTE"] }), now).matched).toBe(true);
+  });
+
+  it("informação ausente não elimina, salvo modalidade quando só remoto foi pedido", () => {
+    expect(matchPosting(posting({ contractType: null }), criteria({ contractTypes: ["INTERNSHIP"] }), now).matched).toBe(true);
+    expect(matchPosting(posting({ contractType: "CLT" }), criteria({ contractTypes: ["INTERNSHIP"] }), now).matched).toBe(false);
+    expect(matchPosting(posting({ workMode: null }), criteria({ workModes: ["REMOTE"] }), now)).toEqual({ matched: false, reason: "modalidade não informada" });
+  });
+
+  it("salário mínimo só compara a mesma moeda; vagas antigas, encerradas e expiradas ficam de fora", () => {
+    expect(matchPosting(posting(), criteria({ salaryMin: 6000, salaryCurrency: "BRL", salaryPeriod: "MONTH" }), now)).toEqual({ matched: false, reason: "salário abaixo do mínimo" });
+    expect(matchPosting(posting(), criteria({ salaryMin: 50000, salaryCurrency: "BRL", salaryPeriod: "YEAR" }), now).matched).toBe(true);
+    expect(matchPosting(posting(), criteria({ salaryMin: 6000, salaryCurrency: "EUR", salaryPeriod: "MONTH" }), now).matched).toBe(true);
+    expect(matchPosting(posting({ postedAt: new Date("2026-10-01T00:00:00Z") }), criteria(), now).matched).toBe(false);
+    expect(matchPosting(posting({ closedAt: now }), criteria(), now)).toEqual({ matched: false, reason: "encerrada" });
+    expect(matchPosting(posting({ expiresAt: new Date("2026-12-01T00:00:00Z") }), criteria(), now)).toEqual({ matched: false, reason: "expirada" });
+  });
+});
+
+describe("registro por link", () => {
+  it("lê o JobPosting (JSON-LD) da página, inclusive dentro de @graph, e converte a descrição em texto", () => {
+    const html = `<html><head><script type="application/ld+json">${JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        { "@type": "Organization", name: "Empresa Fictícia" },
+        {
+          "@type": "JobPosting",
+          title: "Analista de Dados Júnior",
+          description: "&lt;p&gt;Atuar com &lt;b&gt;SQL&lt;/b&gt; e Python.&lt;/p&gt;",
+          hiringOrganization: { "@type": "Organization", name: "Empresa Fictícia" },
+          jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Recife", addressRegion: "PE", addressCountry: "BR" } },
+          employmentType: ["FULL_TIME"],
+          baseSalary: { "@type": "MonetaryAmount", currency: "BRL", value: { "@type": "QuantitativeValue", minValue: 3500, maxValue: 4500, unitText: "MONTH" } },
+          datePosted: "2026-12-15",
+          validThrough: "2027-01-15T23:59:00-03:00",
+        },
+      ],
+    })}</script></head><body></body></html>`;
+    const p = extractJobPosting(html);
+    expect(p).toMatchObject({ from: "jsonld", title: "Analista de Dados Júnior", company: "Empresa Fictícia", countryCodes: ["BR"], description: "Atuar com SQL e Python." });
+    expect(p?.salary).toMatchObject({ min: 3500, max: 4500, currency: "BRL", period: "MONTH" });
+  });
+
+  it("sem dados estruturados, fica só com o título da página", () => {
+    const p = extractJobPosting(`<html><head><meta property="og:title" content="Vaga: Suporte Técnico"><title>Outro</title></head></html>`);
+    expect(p).toMatchObject({ title: "Vaga: Suporte Técnico" });
+    expect(p?.from).not.toBe("jsonld");
+  });
+
+  it("recusa endereços internos, portas fora do padrão e credenciais na URL (SSRF)", () => {
+    for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.0.10", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1"])
+      expect(isBlockedAddress(ip), ip).toBe(true);
+    // Regressão: uma regra IPv6 para ::ffff:0:0/96 bloqueava todo endereço IPv4 público.
+    for (const ip of ["8.8.8.8", "1.1.1.1", "::ffff:8.8.8.8", "2606:4700:4700::1111"]) expect(isBlockedAddress(ip), ip).toBe(false);
+
+    const blocked = ["http://localhost/vaga", "http://127.0.0.1/", "http://2130706433/", "http://0x7f.1/", "http://[::1]/", "http://servidor.internal/x", "http://intranet/x"];
+    for (const url of blocked) expect(() => checkPublicUrl(url), url).toThrow(SafeFetchError);
+    expect(() => checkPublicUrl("ftp://exemplo.com/vaga")).toThrow("Só endereços http:// ou https://.");
+    expect(() => checkPublicUrl("https://exemplo.com:8443/vaga")).toThrow("Só as portas padrão (80 e 443) são aceitas.");
+    expect(() => checkPublicUrl("https://usuario:senha@exemplo.com/vaga")).toThrow(SafeFetchError);
+    expect(checkPublicUrl("https://exemplo.com/vaga/123").hostname).toBe("exemplo.com");
+  });
+
+  it("limpa o rastreamento do endereço e não abre sites cujos termos proíbem leitura automatizada", () => {
+    expect(cleanJobUrl("exemplo.com/vagas/123?utm_source=x&utm_campaign=y#topo").toString()).toBe("https://exemplo.com/vagas/123");
+    expect(cleanJobUrl("https://exemplo.com/vaga?id=5&utm_medium=email").toString()).toBe("https://exemplo.com/vaga?id=5");
+    expect(noFetchSite("br.linkedin.com")).toBe("LinkedIn");
+    expect(noFetchSite("www.indeed.com.br")).toBe("Indeed");
+    expect(noFetchSite("empresa.gupy.io")).toBeNull();
+  });
+});

@@ -2,5 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "buildCommand": "npm run vercel-build",
-  "regions": ["gru1"]
+  "regions": ["gru1"],
+  "schedules": {
+    "busca-de-vagas": {
+      "schedule": "*/30 * * * *",
+      "path": "/api/v1/tarefas/busca",
+      "requestMethod": "POST"
+    }
+  }
 }

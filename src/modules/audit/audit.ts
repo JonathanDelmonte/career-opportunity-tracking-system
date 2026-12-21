@@ -39,7 +39,25 @@ export type AuditAction =
   | "document.delete"
   | "account.export"
   | "account.delete"
-  | "consent.privacy_policy.accept";
+  | "consent.privacy_policy.accept"
+  | "consent.automated_search.grant"
+  | "consent.automated_search.revoke"
+  | "consent.email_alerts.grant"
+  | "consent.email_alerts.revoke"
+  | "operation.create"
+  | "operation.update"
+  | "operation.delete"
+  | "operation.duplicate"
+  | "operation.pause"
+  | "operation.resume"
+  | "operation.run"
+  | "source.credential.save"
+  | "source.credential.update"
+  | "source.credential.delete"
+  | "opportunity.status"
+  | "opportunity.link.register"
+  | "alerts.token.create"
+  | "alerts.token.revoke";
 
 export interface RequestMeta {
   ipAddress?: string | null;
@@ -115,6 +133,24 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "account.export": "Dados exportados",
   "account.delete": "Conta excluída",
   "consent.privacy_policy.accept": "Política de privacidade aceita",
+  "consent.automated_search.grant": "Buscas automáticas autorizadas",
+  "consent.automated_search.revoke": "Autorização de buscas automáticas revogada",
+  "consent.email_alerts.grant": "Recebimento de alertas por e-mail autorizado",
+  "consent.email_alerts.revoke": "Recebimento de alertas por e-mail revogado",
+  "operation.create": "Operação de busca criada",
+  "operation.update": "Operação de busca editada",
+  "operation.delete": "Operação de busca excluída",
+  "operation.duplicate": "Operação de busca duplicada",
+  "operation.pause": "Operação de busca pausada",
+  "operation.resume": "Operação de busca retomada",
+  "operation.run": "Busca executada manualmente",
+  "source.credential.save": "Chave de API de fonte cadastrada",
+  "source.credential.update": "Limite de fonte alterado",
+  "source.credential.delete": "Chave de API de fonte removida",
+  "opportunity.status": "Vaga salva ou descartada",
+  "opportunity.link.register": "Vaga registrada por link",
+  "alerts.token.create": "Endereço de alertas por e-mail gerado",
+  "alerts.token.revoke": "Endereço de alertas por e-mail revogado",
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -127,4 +163,8 @@ export const ENTITY_LABELS: Record<string, string> = {
   nationality: "nacionalidade",
   workAuthorization: "autorização de trabalho",
   instruction: "instrução permanente",
+  operation: "operação de busca",
+  opportunity: "vaga",
+  sourceCredential: "chave de fonte",
+  alertInbox: "alertas por e-mail",
 };

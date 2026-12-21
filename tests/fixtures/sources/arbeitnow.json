@@ -1,0 +1,68 @@
+{
+ "data": [
+  {
+   "slug": "junior-product-engineer-ts-react-nextjs-ai-100-remote-berlin-423653",
+   "company_name": "notara GmbH",
+   "title": "Junior Product Engineer (m/w/d) TS, React, Next.js & AI 100% Remote",
+   "description": "<p>notara baut die digitale Arbeitsumgebung für das deutsche Notariat. Mandanten erfassen ihre Daten online selbst, Termine werden online gebucht, und unsere KI-Assistenz Tara unterstützt das Kanzleiteam bei Rückfragen, Entwürfen und der Vorbereitung von Vorgängen. Dazu kommen digitale Akten und die Urkundenerstellung - eingebunden in Word, Outlook und die bestehende Notarsoftware.</p><p>Wir wachsen und bauen dafür ein Inhouse-Engineering-Team auf.</p><p>Als Junior Product Engineer verantwortest du Funktionen vom Problem im Kanzleialltag bis zur fertigen Lösung - mit echtem Einfluss auf Produk…",
+   "remote": true,
+   "url": "https://www.arbeitnow.com/jobs/companies/notara-gmbh/junior-product-engineer-ts-react-nextjs-ai-100-remote-berlin-423653",
+   "tags": [
+    "Remote",
+    "Software Development"
+   ],
+   "job_types": [
+    "Unbefristeter arbeitsvertrag",
+    "berufseinstieg"
+   ],
+   "location": "Berlin",
+   "created_at": 1797807641
+  },
+  {
+   "slug": "full-stack-entwickler-flutter-java-ki-getriebene-softwareentwicklung-nuremberg-416811",
+   "company_name": "viatolea",
+   "title": "Full-Stack Entwickler (m/w/d) – Flutter & Java | KI-getriebene Softwareentwicklung",
+   "description": "<p><strong>Vollzeit · ab sofort · vor Ort in Nürnberg</strong></p><h2>Über uns</h2><p>Mit viatolea® finden Menschen mit Beschwerden durch Nahrungsmittelunverträglichkeiten heraus, welche Lebensmittel ihre Auslöser sind. Herzstück ist unsere App: Ernährungs- und Symptomtagebuch, ein eigener Algorithmus und die Begleitung durch unsere Ernährungsfachkräfte. viatolea ist ein registriertes Medizinprodukt und für viele Versicherte über unsere Partnerkrankenkassen kostenfrei.</p><p>Hinter viatolea steht die PYRA MEDI GmbH, eine Ausgründung der FAU Erlangen-Nürnberg. Wir sind ein kleines Team, und du …",
+   "remote": false,
+   "url": "https://www.arbeitnow.com/jobs/companies/viatolea/full-stack-entwickler-flutter-java-ki-getriebene-softwareentwicklung-nuremberg-416811",
+   "tags": [
+    "Software Development"
+   ],
+   "job_types": [
+    "Unbefristeter arbeitsvertrag",
+    "berufserfahren"
+   ],
+   "location": "Nuremberg",
+   "created_at": 1797807641
+  },
+  {
+   "slug": "praktikum-sales-ma-berlin-436688",
+   "company_name": "Levaris Capital",
+   "title": "Praktikum Sales M&A (m/w/d)",
+   "description": "<h2><strong>Übersicht</strong></h2><p>2.800 € pro Monat · Vollzeit · Dauer flexibel, ab 1 Monat · 100 % Homeoffice in Deutschland · Start ab Januar 2027</p><p>Levaris begleitet Inhaber mittelständischer Unternehmen beim Verkauf. Im Praktikum lernst du den Vertrieb im M&A von Grund auf kennen: Du führst Gespräche mit Unternehmern, unterstützt beim Gewinnen von Mandaten und bringst beide Seiten zusammen.</p><p><strong>Deine Aufgaben</strong></p><ul><li><p>Gespräche mit Unternehmern führen, die sich bei uns gemeldet haben</p></li><li><p>Unternehmer und passende Käufer zusammenbringen und Gespräch…",
+   "remote": true,
+   "url": "https://www.arbeitnow.com/jobs/companies/levaris-capital/praktikum-sales-ma-berlin-436688",
+   "tags": [
+    "Remote",
+    "Mergers & Acquisitions"
+   ],
+   "job_types": [
+    "Praktikum",
+    "internship",
+    "hilfstätigkeit / student"
+   ],
+   "location": "Berlin",
+   "created_at": 1797766268
+  }
+ ],
+ "links": {
+  "first": "https://www.arbeitnow.com/api/job-board-api?page=1",
+  "last": null,
+  "prev": null,
+  "next": null
+ },
+ "meta": {
+  "current_page": 1,
+  "per_page": 100
+ }
+}

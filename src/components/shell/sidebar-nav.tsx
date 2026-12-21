@@ -38,7 +38,7 @@ export const NAV: NavGroup[] = [
   {
     label: "Oportunidades",
     items: [
-      { href: "/oportunidades", label: "Oportunidades", icon: Briefcase, phase: 2 },
+      { href: "/oportunidades", label: "Oportunidades", icon: Briefcase },
       { href: "/candidaturas", label: "Candidaturas", icon: Send, phase: 4 },
     ],
   },
@@ -51,7 +51,7 @@ export const NAV: NavGroup[] = [
   },
   {
     label: "Operações",
-    items: [{ href: "/operacoes", label: "Operações", icon: Radar, phase: 2 }],
+    items: [{ href: "/operacoes", label: "Operações", icon: Radar }],
   },
   {
     label: "Inteligência",

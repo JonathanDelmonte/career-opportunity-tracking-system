@@ -6,25 +6,28 @@ Cada fase só começa depois que a anterior cumpre seus critérios de aceite. It
 
 Contas, 2FA, sessões, auditoria, consentimento, perfis completos, regras de elegibilidade, currículos editáveis com versões e exportação PDF/DOCX, importação de currículo, documentos criptografados, visão geral, notificações, exportação e exclusão de dados. Ver o [relatório da Fase 1](fase-1-relatorio.md).
 
-## Itens de base antes da Fase 2
+## Itens de base
 
 - ✅ Implantação gratuita na Vercel com banco Neon e arquivos no próprio banco (ver [10 — Implantação gratuita](10-implantacao-gratuita.md)).
+- ✅ Agendador gratuito a cada 30 minutos, com alternativas fora da Vercel (ver [ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)).
 - Backups automáticos do banco de produção.
 - Driver de armazenamento compatível com S3 (Cloudflare R2), para quando os arquivos não couberem mais no banco.
 - Testes de ponta a ponta (Playwright) versionados no repositório.
 - Importação do perfil a partir de um arquivo `farol-export/1`, para mudar de instalação sem redigitar.
 
-## Fase 2 — Operações e pesquisa
+## Fase 2 — Operações e pesquisa ✅
 
-**Entregas:** criar, editar, pausar, reativar, duplicar e excluir operações; pesquisa pontual sem operação; filtros (países e regiões incluídos e excluídos, cidades, categorias, palavras-chave positivas e negativas, áreas, idiomas, modalidade, faixa salarial, nível); primeiros conectores (Adzuna, Jooble, Remotive, Arbeitnow, Himalayas e quadros Greenhouse, Lever e Ashby de empresas-alvo); normalização; deduplicação; fila e agendador; histórico de execuções; tela de credenciais por fonte; elegibilidade aplicada a cada vaga.
+**Entregas:** criar, editar, pausar, reativar, duplicar e excluir operações; busca automática a cada 30 minutos e botão **Buscar agora**; filtros (palavras-chave incluídas e excluídas, países e regiões, cidades, modalidade, tipo de contrato, nível, idioma do anúncio, salário mínimo e idade máxima da vaga); conectores Remotive, Arbeitnow, Himalayas, Adzuna, Jooble e quadros Greenhouse, Lever e Ashby de empresas-alvo; normalização; deduplicação entre fontes; agendador com reservas no banco; histórico de execuções com o resultado de cada fonte; tela de chaves e limites por fonte; elegibilidade aplicada a cada vaga; alertas por e-mail e registro de vagas por link. Ver o [relatório da Fase 2](fase-2-relatorio.md).
 
 **Critérios de aceite:**
 
-- Cada execução mostra as fontes consultadas e a situação de cada uma. Uma busca parcial é identificada como parcial.
-- Uma vaga presente em duas fontes aparece uma vez, com as duas origens.
-- Uma fonte sem credencial aparece como "não configurada" e não quebra a execução.
-- Vagas incompatíveis com a idade ou com os direitos de trabalho do perfil são sinalizadas com o motivo e a base legal.
-- Cada conector tem testes com respostas reais gravadas, e os limites de uso e a atribuição exigida são respeitados.
+- ✅ Cada execução mostra as fontes consultadas e a situação de cada uma. Uma busca parcial é identificada como parcial.
+- ✅ Uma vaga presente em duas fontes aparece uma vez, com as duas origens.
+- ✅ Uma fonte sem credencial aparece como "Sem chave" e não quebra a execução.
+- ✅ Vagas incompatíveis com a idade ou com os direitos de trabalho do perfil são sinalizadas com o motivo e a base legal.
+- ✅ Cada conector tem testes com respostas reais gravadas, e os limites de uso e a atribuição exigida são respeitados.
+
+**Ficou para depois:** excluir países e regiões (hoje a operação só inclui), filtrar por área ou categoria (a área de cada vaga já é detectada e gravada, mas ainda não aparece nem filtra) e uma pesquisa pontual sem criar operação (hoje se faz com uma operação sem busca automática e o botão Buscar agora).
 
 ## Fase 3 — Inteligência artificial
 

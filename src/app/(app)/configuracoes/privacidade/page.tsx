@@ -8,16 +8,21 @@ import { ACCOUNT_DELETE_CONFIRMATION } from "@/modules/account/service";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Notice, PageHeader, Panel } from "@/components/ui/layout";
-import { DeleteAccountForm } from "@/components/settings/privacy-forms";
+import { DeleteAccountForm, RevokeConsentForm, type RevocableConsent } from "@/components/settings/privacy-forms";
 
 export const metadata: Metadata = { title: "Privacidade e dados" };
 
 const CONSENT_LABELS: Record<string, string> = {
   privacy_policy: "Política de privacidade",
   guardian_authorization: "Autorização do responsável legal",
+  automated_search: "Buscas automáticas de vagas",
+  email_alerts: "Alertas de vagas por e-mail",
   automation: "Operações automatizadas",
   mailbox_access: "Acesso à caixa de e-mail",
 };
+
+/** Consentimentos que a pessoa revoga daqui mesmo (os demais têm fluxo próprio). */
+const REVOCABLE = new Set<string>(["automated_search", "email_alerts"] satisfies RevocableConsent[]);
 
 export default async function PrivacyPage() {
   const user = await requireUser();
@@ -28,10 +33,12 @@ export default async function PrivacyPage() {
       prisma.document.count({ where: { profile: { userId: user.id } } }),
       prisma.resume.count({ where: { profile: { userId: user.id } } }),
       prisma.auditLog.count({ where: { userId: user.id } }),
+      prisma.searchOperation.count({ where: { profile: { userId: user.id } } }),
+      prisma.opportunityMatch.count({ where: { profile: { userId: user.id } } }),
     ]),
   ]);
   const profileLabel = new Map(profiles.map((p) => [p.id, p.label]));
-  const [docCount, resumeCount, auditCount] = counts;
+  const [docCount, resumeCount, auditCount, operationCount, matchCount] = counts;
 
   return (
     <>
@@ -45,12 +52,16 @@ export default async function PrivacyPage() {
           <div className="flex flex-col gap-3 text-[13px] leading-relaxed text-fg-muted">
             <p>
               Conta, {profiles.length} {profiles.length === 1 ? "perfil" : "perfis"}, {resumeCount} {resumeCount === 1 ? "currículo" : "currículos"},{" "}
-              {docCount} {docCount === 1 ? "documento" : "documentos"} e {auditCount} registros de auditoria. Tudo fica no banco de dados desta instalação
-              do Farol; e-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador e arquivos são criptografados (AES-256-GCM).
+              {docCount} {docCount === 1 ? "documento" : "documentos"}, {operationCount} {operationCount === 1 ? "operação de busca" : "operações de busca"},{" "}
+              {matchCount} {matchCount === 1 ? "vaga encontrada" : "vagas encontradas"} e {auditCount} registros de auditoria. Tudo fica no banco de dados desta
+              instalação do Farol; e-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API das fontes e arquivos são
+              criptografados (AES-256-GCM).
             </p>
             <p>
-              Nesta fase nenhum dado é enviado a serviços externos: não há integrações de busca, IA ou e-mail ativas. Quando forem ativadas nas próximas
-              fases, cada uma exigirá configuração e consentimento explícitos.
+              As buscas de vagas consultam APIs públicas de vagas (Remotive, Arbeitnow, Himalayas, Adzuna, Jooble e quadros oficiais de empresas) só com as
+              palavras-chave e os locais das operações: nenhum dado pessoal é enviado às fontes, e a comparação com o perfil acontece dentro do Farol. Alertas por
+              e-mail só chegam se você instalar o script na sua conta do Google, e o Farol guarda só as vagas extraídas deles. IA e leitura da caixa de e-mail ainda
+              não existem; quando chegarem, cada uma exigirá configuração e consentimento explícitos.
             </p>
             <p>
               <Link href="/privacidade" className="text-accent hover:underline">
@@ -60,7 +71,7 @@ export default async function PrivacyPage() {
           </div>
         </Panel>
 
-        <Panel title="Exportar meus dados" description="Arquivo JSON com conta, perfis (dados descriptografados), currículos e versões, metadados de documentos, consentimentos, notificações e auditoria.">
+        <Panel title="Exportar meus dados" description="Arquivo JSON com conta, perfis (dados descriptografados), currículos e versões, metadados de documentos, operações de busca e rodadas, vagas encontradas, estado das chaves de API (sem os segredos), alertas por e-mail (sem o token), consentimentos, notificações e auditoria.">
           <a href="/api/v1/account/export" className={buttonClass("secondary", "md")} download>
             <Download aria-hidden /> Baixar exportação (JSON)
           </a>
@@ -78,6 +89,11 @@ export default async function PrivacyPage() {
                     versão {c.version} · concedido em {formatDateTime(c.grantedAt)}
                   </span>
                   {c.revokedAt ? <Badge tone="warning">Revogado em {formatDateTime(c.revokedAt)}</Badge> : <Badge tone="success">Vigente</Badge>}
+                  {!c.revokedAt && c.profileId && REVOCABLE.has(c.kind) ? (
+                    <div className="ml-auto">
+                      <RevokeConsentForm kind={c.kind as RevocableConsent} profileId={c.profileId} />
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -88,7 +104,7 @@ export default async function PrivacyPage() {
 
         <Panel title="Excluir um perfil">
           <p className="text-[13px] text-fg-muted">
-            Cada perfil pode ser excluído separadamente (com seus currículos e documentos) em <span className="text-fg">Perfis → perfil → Configurações</span>.
+            Cada perfil pode ser excluído separadamente (com currículos, documentos, operações, vagas encontradas e alertas por e-mail) em <span className="text-fg">Perfis → perfil → Configurações</span>.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {profiles.map((p) => (
@@ -101,8 +117,8 @@ export default async function PrivacyPage() {
 
         <Panel title="Excluir conta" className="border-danger/25">
           <Notice tone="danger" icon={<ShieldAlert />} className="mb-5">
-            Apaga definitivamente todos os perfis, currículos, versões, documentos (inclusive os arquivos), sessões, notificações, consentimentos e o
-            histórico de auditoria. Não há como desfazer. Considere exportar os dados antes.
+            Apaga definitivamente todos os perfis, currículos, versões, documentos (inclusive os arquivos), operações de busca, vagas encontradas, chaves de API,
+            alertas por e-mail, sessões, notificações, consentimentos e o histórico de auditoria. Não há como desfazer. Considere exportar os dados antes.
           </Notice>
           <DeleteAccountForm confirmation={ACCOUNT_DELETE_CONFIRMATION} />
         </Panel>

@@ -35,26 +35,20 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     title: "Descoberta de oportunidades",
     href: "/oportunidades",
     phase: 2,
-    status: "planned",
-    statusLine: "Nenhuma fonte conectada",
+    status: "available",
+    statusLine: "Vagas de APIs públicas e quadros oficiais",
     summary:
-      "Busca em APIs públicas e fontes oficiais de vagas, estágios, programas de aprendizagem, bolsas e intercâmbios, com deduplicação e verificação de elegibilidade por perfil.",
-    pending: "Nenhuma fonte de oportunidades está conectada ainda. Nenhum resultado é exibido até que uma fonte real esteja ativa.",
-    prepare: [
-      { label: "Preencher as preferências de oportunidades (áreas, cargos, modalidade)", section: "preferencias" },
-      { label: "Revisar nacionalidades e autorizações de trabalho", section: "nacionalidades" },
-    ],
+      "Vagas de Remotive, Arbeitnow, Himalayas, Adzuna, Jooble e quadros oficiais de empresas (Greenhouse, Lever, Ashby), sem duplicatas, com a elegibilidade de cada perfil e o motivo de cada ponto.",
   },
   {
     key: "operations",
     title: "Operações de busca",
     href: "/operacoes",
     phase: 2,
-    status: "planned",
-    statusLine: "Nenhuma busca em execução",
+    status: "available",
+    statusLine: "Buscas automáticas a cada 30 minutos",
     summary:
-      "Buscas agendadas por perfil, com fontes, filtros e frequência definidos por você, histórico de execuções e aviso quando uma busca não cobriu todas as fontes.",
-    pending: "As operações dependem das fontes da fase 2. Nenhuma busca automática está em execução.",
+      "Buscas por perfil, com fontes, filtros e execução automática a cada 30 minutos, histórico de execuções e aviso quando uma busca não cobriu todas as fontes.",
   },
   {
     key: "ai",

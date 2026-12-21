@@ -12,3 +12,6 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0006](0006-conectores-somente-fontes-oficiais.md) | Conectores só com fontes oficiais ou abertas | Aceita |
 | [0007](0007-ia-multiprovedor-com-chaves-do-usuario.md) | IA com vários provedores e chaves de cada conta | Proposta (Fase 3) |
 | [0008](0008-arquivos-no-banco-na-hospedagem-gratuita.md) | Arquivos no próprio banco na hospedagem gratuita | Aceita |
+| [0009](0009-agendador-gratuito-a-cada-30-minutos.md) | Agendador gratuito a cada 30 minutos, com Buscar agora e alternativas | Aceita |
+| [0010](0010-alertas-por-email-com-apps-script.md) | Alertas de vagas por e-mail com Apps Script na conta da pessoa | Aceita |
+| [0011](0011-vagas-globais-e-resultados-por-perfil.md) | Vagas públicas guardadas uma vez e resultados por perfil | Aceita |

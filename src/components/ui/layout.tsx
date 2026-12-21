@@ -46,7 +46,13 @@ export function Panel({
   return (
     <section id={id} className={cn("surface", className)}>
       {title || actions ? (
-        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        // Com descrição, no celular as ações descem para baixo do texto (não espremem a descrição).
+        <div
+          className={cn(
+            "flex items-start justify-between gap-4 border-b border-line px-5 py-4",
+            description && actions ? "flex-col gap-3 sm:flex-row sm:gap-4" : null,
+          )}
+        >
           <div className="min-w-0">
             {title ? <h2 className="text-sm font-semibold text-fg">{title}</h2> : null}
             {description ? <p className="mt-0.5 text-[13px] text-fg-subtle leading-relaxed">{description}</p> : null}

@@ -1,9 +1,11 @@
-// Farol — modelo de dados (Fase 1: fundação)
+// Farol — modelo de dados (Fase 1: fundação; Fase 2: fontes, operações e oportunidades)
 // Convenções:
 //  * Todo dado pessoal pertence a um Profile, e todo Profile pertence a um User.
 //  * Campos com sufixo "Enc" são criptografados na aplicação (AES-256-GCM, ver src/lib/crypto.ts).
-//  * Entidades das fases seguintes (operações, oportunidades, candidaturas, eventos...) estão
-//    especificadas em docs/02-modelo-de-dados.md e entram por migrações próprias em cada fase.
+//  * Vagas publicadas são dados públicos: Opportunity é global e deduplicada. O que é pessoal
+//    (operações, situação de cada vaga para o perfil, elegibilidade) fica em tabelas com profileId.
+//  * Entidades das fases seguintes (candidaturas, eventos...) estão descritas em
+//    docs/03-banco-de-dados.md e entram por migrações próprias em cada fase.
 
 generator client {
   provider = "prisma-client"
@@ -39,12 +41,14 @@ model User {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  activeProfile Profile?       @relation("ActiveProfile", fields: [activeProfileId], references: [id], onDelete: SetNull)
-  profiles      Profile[]      @relation("ProfileOwner")
+  activeProfile Profile?           @relation("ActiveProfile", fields: [activeProfileId], references: [id], onDelete: SetNull)
+  profiles      Profile[]          @relation("ProfileOwner")
   sessions      Session[]
   auditLogs     AuditLog[]
   notifications Notification[]
   consents      Consent[]
+  credentials   SourceCredential[]
+  sourceUsage   SourceUsage[]
 }
 
 model Session {
@@ -69,7 +73,8 @@ model Consent {
   id        String    @id @default(cuid())
   userId    String
   profileId String?
-  // privacy_policy | guardian_authorization | automation (fase 4) | mailbox_access (fase 7)
+  // privacy_policy | guardian_authorization | automated_search (fase 2) | email_alerts (fase 2)
+  // | automation (fase 4) | mailbox_access (fase 7)
   kind      String
   version   String
   grantedAt DateTime  @default(now())
@@ -107,7 +112,7 @@ model Notification {
   id        String    @id @default(cuid())
   userId    String
   profileId String?
-  // security | system | profile | resume | (futuro) opportunity | application | event | operation | ai | source
+  // security | system | profile | resume | opportunity | operation | source | (futuro) application | event | ai
   type      String
   title     String
   body      String
@@ -154,6 +159,10 @@ model Profile {
   instructions       ProfileInstruction[]
   resumes            Resume[]
   documents          Document[]
+  operations         SearchOperation[]
+  matches            OpportunityMatch[]
+  privateOpenings    Opportunity[]
+  alertInbox         EmailAlertInbox?
 
   @@index([userId])
 }
@@ -625,4 +634,259 @@ model StoredFile {
   sizeBytes Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ───────────────────────────── Fontes, operações e oportunidades (Fase 2) ─────────────────────────────
+
+/// Estado de cada feed público lido pelo agendador: um por fonte global ("remotive", "arbeitnow")
+/// e um por quadro de vagas de empresa ("greenhouse:stripe", "lever:palantir", "ashby:ramp").
+model SourceFeed {
+  key               String    @id
+  source            String
+  // Token ou slug do quadro da empresa (nulo nas fontes globais)
+  ref               String?
+  label             String?
+  lastAttemptAt     DateTime?
+  lastSuccessAt     DateTime?
+  nextFetchAt       DateTime  @default(now())
+  // Reserva de execução: impede que duas execuções simultâneas leiam o mesmo feed.
+  leaseUntil        DateTime?
+  // ok | error | not_found | rate_limited
+  lastStatus        String?
+  lastError         String?
+  consecutiveErrors Int       @default(0)
+  itemCount         Int       @default(0)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([nextFetchAt])
+}
+
+/// Vaga publicada numa fonte. Dado público, guardado uma vez por fonte (source + externalId).
+/// A mesma vaga em fontes diferentes aponta para a primeira encontrada (canonicalId).
+model Opportunity {
+  id                String        @id @default(cuid())
+  // remotive | arbeitnow | himalayas | greenhouse | lever | ashby | adzuna | jooble | email | link
+  source            String
+  externalId        String
+  // Feed que lista a vaga (feeds completos permitem detectar o encerramento)
+  feedKey           String?
+  // Canais privados (alertas de e-mail, links registrados) pertencem a um único perfil.
+  ownerProfileId    String?
+  // Endereço oficial da vaga/candidatura, sem alterações
+  url               String
+  // Página da vaga na fonte, para a atribuição exigida pelos termos de uso
+  sourceUrl         String?
+  title             String
+  company           String?
+  locationText      String?
+  countryCodes      String[]      @default([])
+  // Restrição de localização de vagas remotas: países (ISO) ou regiões (WORLDWIDE, EU, EUROPE, LATAM...)
+  remoteScope       String[]      @default([])
+  workMode          WorkMode?
+  contractType      ContractType?
+  employmentText    String?
+  // INTERN | APPRENTICE | TRAINEE | JUNIOR | MID | SENIOR | LEAD (inferido do título)
+  seniority         String?
+  // Categoria legal usada na elegibilidade: EMPLOYMENT | INTERNSHIP | APPRENTICESHIP | TRAINEE | FREELANCE_PJ | VOLUNTEER
+  category          String?
+  // Idioma em que a vaga foi escrita (ISO 639-1, detectado)
+  language          String?
+  // Idiomas exigidos explicitamente: "de:FLUENT", "en:NATIVE"
+  requiredLanguages String[]      @default([])
+  // Sinais relevantes para menores: ADULT_ONLY | NIGHT | HAZARD | DRIVING
+  restrictions      String[]      @default([])
+  salaryMin         Int?
+  salaryMax         Int?
+  salaryCurrency    String?
+  salaryPeriod      SalaryPeriod?
+  salaryText        String?
+  // Texto puro, sem HTML, truncado
+  description       String?
+  tags              String[]      @default([])
+  visaSponsorship   Boolean?
+  postedAt          DateTime?
+  expiresAt         DateTime?
+  firstSeenAt       DateTime      @default(now())
+  lastSeenAt        DateTime      @default(now())
+  closedAt          DateTime?
+  dedupKey          String
+  contentHash       String
+  canonicalId       String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  canonical    Opportunity?       @relation("OpportunityDuplicates", fields: [canonicalId], references: [id], onDelete: SetNull)
+  duplicates   Opportunity[]      @relation("OpportunityDuplicates")
+  ownerProfile Profile?           @relation(fields: [ownerProfileId], references: [id], onDelete: Cascade)
+  matches      OpportunityMatch[]
+
+  @@unique([source, externalId])
+  @@index([feedKey, closedAt])
+  @@index([dedupKey])
+  @@index([canonicalId])
+  @@index([closedAt, lastSeenAt])
+}
+
+enum MatchStatus {
+  NEW
+  SAVED
+  DISCARDED
+}
+
+/// Vaga encontrada para um perfil: situação, operações que a encontraram e elegibilidade.
+model OpportunityMatch {
+  id                String      @id @default(cuid())
+  profileId         String
+  // Sempre a vaga canônica do grupo de duplicatas
+  opportunityId     String
+  status            MatchStatus @default(NEW)
+  operationIds      String[]    @default([])
+  // Fontes pelas quais este perfil encontrou a vaga
+  foundVia          String[]    @default([])
+  // ELIGIBLE | CONDITIONAL | INELIGIBLE | UNKNOWN
+  eligibilityStatus String?
+  eligibility       Json?
+  // Resumo das entradas do perfil usadas na avaliação; mudou, a avaliação é refeita
+  eligibilityKey    String?
+  firstMatchedAt    DateTime    @default(now())
+  lastMatchedAt     DateTime    @default(now())
+  seenAt            DateTime?
+  statusChangedAt   DateTime?
+
+  profile     Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, opportunityId])
+  @@index([profileId, status, firstMatchedAt])
+  @@index([profileId, eligibilityStatus])
+}
+
+enum OperationStatus {
+  ACTIVE
+  PAUSED
+}
+
+/// Busca recorrente (ou pontual) configurada para um perfil.
+model SearchOperation {
+  id                String          @id @default(cuid())
+  profileId         String
+  name              String
+  status            OperationStatus @default(ACTIVE)
+  // Execução automática pelo agendador (exige o consentimento "automated_search" do perfil)
+  autoRun           Boolean         @default(true)
+  notify            Boolean         @default(true)
+  keywords          String[]        @default([])
+  excludedKeywords  String[]        @default([])
+  searchDescription Boolean         @default(false)
+  countries         String[]        @default([])
+  cities            String[]        @default([])
+  workModes         WorkMode[]      @default([])
+  contractTypes     ContractType[]  @default([])
+  seniorities       String[]        @default([])
+  languages         String[]        @default([])
+  salaryMin         Int?
+  salaryCurrency    String?
+  salaryPeriod      SalaryPeriod?
+  maxAgeDays        Int?            @default(30)
+  sources           String[]        @default([])
+  // Quadros de empresas acompanhados: "greenhouse:stripe", "lever:palantir", "ashby:ramp"
+  boards            String[]        @default([])
+  // Estado por fonte de consulta: última execução, próxima e rodízio das consultas
+  sourceState       Json?
+  lastRunAt         DateTime?
+  lastRunStatus     String?
+  nextRunAt         DateTime?
+  leaseUntil        DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  profile Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  runs    SearchRun[]
+
+  @@index([profileId])
+  @@index([status, autoRun, nextRunAt])
+}
+
+enum RunTrigger {
+  SCHEDULE
+  MANUAL
+}
+
+enum RunStatus {
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
+/// Execução de uma operação, com o resultado de cada fonte (busca parcial fica marcada como parcial).
+model SearchRun {
+  id          String     @id @default(cuid())
+  operationId String
+  profileId   String
+  trigger     RunTrigger
+  status      RunStatus  @default(RUNNING)
+  startedAt   DateTime   @default(now())
+  finishedAt  DateTime?
+  // [{ source, label, status, fetched, matched, created, message }]
+  sources     Json       @default("[]")
+  matched     Int        @default(0)
+  created     Int        @default(0)
+
+  operation SearchOperation @relation(fields: [operationId], references: [id], onDelete: Cascade)
+
+  @@index([operationId, startedAt])
+  @@index([profileId, startedAt])
+}
+
+/// Chaves de API de fontes que exigem cadastro (Adzuna, Jooble, Himalayas), por conta.
+model SourceCredential {
+  id            String    @id @default(cuid())
+  userId        String
+  // adzuna | jooble | himalayas
+  source        String
+  // JSON com as chaves, criptografado (contexto "SourceCredential:<userId>:<source>")
+  secretEnc     String
+  // Ajustes não secretos: host do Jooble, limite diário de consultas
+  settings      Json?
+  lastCheckedAt DateTime?
+  lastStatus    String?
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, source])
+}
+
+/// Consultas feitas por dia (UTC) a fontes com limite diário, por conta ou para a instalação.
+model SourceUsage {
+  // "<fonte>:<userId>" ou "<fonte>:global"
+  scope    String
+  day      DateTime @db.Date
+  requests Int      @default(0)
+  userId   String?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([scope, day])
+  @@index([userId])
+}
+
+/// Endereço de recebimento de alertas de vagas por e-mail (script do Google na conta da pessoa).
+model EmailAlertInbox {
+  id                String    @id @default(cuid())
+  profileId         String    @unique
+  // SHA-256 do token; o token só é mostrado uma vez
+  tokenHash         String    @unique
+  tokenHint         String
+  createdAt         DateTime  @default(now())
+  lastReceivedAt    DateTime?
+  emailsReceived    Int       @default(0)
+  jobsFound         Int       @default(0)
+  emailsWithoutJobs Int       @default(0)
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 }

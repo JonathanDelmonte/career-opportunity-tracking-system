@@ -1,0 +1,146 @@
+{
+ "comments": "Search results come 20 to a page. Pass ?page=2, ?page=3 and so on for more; there is no cursor on search. Cursor pagination (nextCursor) is only on /jobs/api, the browse feed. 13/03/2026: The API has been updated to include the companySlug field in the response.",
+ "updatedAt": 1797801761,
+ "offset": 0,
+ "limit": 20,
+ "totalCount": 3,
+ "jobs": [
+  {
+   "title": "SharePoint Developer",
+   "excerpt": "LMD Agency (LMD) is an award-winning, fast-paced, full-service marketing and branding agency headquartered in Columbia, Maryland.",
+   "companyName": "LMD Agency",
+   "companySlug": "lmd-agency",
+   "companyLogo": "https://cdn-images.himalayas.app/3du4ippmao0mw3s1o3i3qz5lqw9y",
+   "employmentType": "Full Time",
+   "minSalary": 80000,
+   "maxSalary": 105000,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "USD",
+   "locationRestrictions": [
+    "United States"
+   ],
+   "timezoneRestrictions": [
+    -10,
+    -9,
+    -8,
+    -7,
+    -6,
+    -5,
+    14
+   ],
+   "categories": [
+    "SharePoint-Developer",
+    "SharePoint-Engineer",
+    "Web-Developer",
+    "Web-Application-Developer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p><a href=\"https://himalayas.app/companies/lmd-agency\">LMD Agency</a> (LMD) is an award-winning, fast-paced, full-service marketing and branding agency headquartered in Columbia, Maryland. As a woman-owned small business operating for over 50 years, LMD provides a wide range of fully in-house capabilities for brands and businesses at every scale in both public and private sectors. Helping our clients, our teams, and our communities create positive change is our mission, our purpose—our “why.”</p><p>The<strong><strong> SharePoint Developer</strong></strong> performs design, programming, docume…",
+   "pubDate": 1797801761,
+   "expiryDate": 1802985761,
+   "applicationLink": "https://himalayas.app/companies/lmd-agency/jobs/sharepoint-developer?utm_source=api",
+   "guid": "https://himalayas.app/companies/lmd-agency/jobs/sharepoint-developer"
+  },
+  {
+   "title": "JR-241866 Full stack Developer Senior",
+   "excerpt": "Hello, our name is Customertimes, but you can call us CT.",
+   "companyName": "Customertimes",
+   "companySlug": "customertimes",
+   "companyLogo": "https://cdn-images.himalayas.app/ul17damyp4rcvyc7we7g73h6mrz7",
+   "employmentType": "Full Time",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Senior"
+   ],
+   "currency": null,
+   "locationRestrictions": [
+    "Albania",
+    "Argentina",
+    "Brazil",
+    "Bulgaria",
+    "Chile",
+    "Colombia",
+    "Croatia",
+    "Montenegro",
+    "North Macedonia",
+    "Peru",
+    "Poland",
+    "Romania",
+    "Serbia",
+    "Slovenia",
+    "Ukraine",
+    "Uruguay"
+   ],
+   "timezoneRestrictions": [
+    -6,
+    -5,
+    -4,
+    -3,
+    -2,
+    1,
+    2,
+    3
+   ],
+   "categories": [
+    "Full-Stack-Developer",
+    "Python-Developer",
+    "Backend-Engineer",
+    "Full-Stack-Engineer",
+    "Software-Engineer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>Hello, our name is <a href=\"https://himalayas.app/companies/customertimes\">Customertimes</a>, but you can call us CT. We are a global digital engineering, product development, and technology consulting company. Headquartered in New York, we have a team of 1000+ experts working across 65+ countries.</p><h3>About this job:</h3><p>We are looking for a Senior Full-Stack Python Developer to join a highly skilled engineering team working on scalable, cloud-based applications within a microservices architecture. The ideal candidate will be comfortable working across both backend and frontend devel…",
+   "pubDate": 1797797076,
+   "expiryDate": 1802981076,
+   "applicationLink": "https://himalayas.app/companies/customertimes/jobs/jr-241866-full-stack-developer-senior?utm_source=api",
+   "guid": "https://himalayas.app/companies/customertimes/jobs/jr-241866-full-stack-developer-senior"
+  },
+  {
+   "title": "Desenvolvedora Python Júnior - Vaga Afirmativa para Mulheres",
+   "excerpt": "Principais atividades e desafios: • Atendimento e gestão de Incidentes • Troubleshooting/correções de bugs • Desenvolver e manter crawlers/scrapers para captação dados eficientes e escaláveis.",
+   "companyName": "Experian",
+   "companySlug": "experian",
+   "companyLogo": "https://cdn-images.himalayas.app/gzcba55xmgc1l3oa3ecn0puwq17y",
+   "employmentType": "Full Time",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Entry-level"
+   ],
+   "currency": null,
+   "locationRestrictions": [
+    "Brazil"
+   ],
+   "timezoneRestrictions": [
+    -5,
+    -4,
+    -3,
+    -2
+   ],
+   "categories": [
+    "Python-Developer",
+    "Data-Engineer",
+    "Data-Pipeline-Engineer"
+   ],
+   "parentCategories": [
+    "Developer",
+    "Data Science"
+   ],
+   "description": "<h3>Principais atividades e desafios:</h3><ul>\n<li>Atendimento e gestão de Incidentes</li>\n<li>Troubleshooting/correções de bugs</li>\n<li>Desenvolver e manter crawlers/scrapers para captação dados eficientes e escaláveis.</li>\n<li>Monitorar e acompanhar indicadores de performance (Logs estruturados, alertas e tracing).</li>\n<li>Comunicação clara e interação com diferentes stakeholders.</li>\n<li>Documentar processos, fluxos e decisões técnicas.</li>\n<li>Integrar diferentes fontes de dados (APIs, bancos relacionais e não relacionais, filas de mensagens).</li>\n<li>Garantir a qualidade, segurança …",
+   "pubDate": 1797795368,
+   "expiryDate": 1802979367,
+   "applicationLink": "https://himalayas.app/companies/experian/jobs/desenvolvedora-python-junior-vaga-afirmativa-para-mulheres?utm_source=api",
+   "guid": "https://himalayas.app/companies/experian/jobs/desenvolvedora-python-junior-vaga-afirmativa-para-mulheres"
+  }
+ ]
+}

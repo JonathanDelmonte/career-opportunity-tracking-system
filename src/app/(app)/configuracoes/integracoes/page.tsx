@@ -1,63 +1,228 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plug } from "lucide-react";
+import { CalendarClock, CircleCheck, ExternalLink, Mail, TriangleAlert } from "lucide-react";
+import { env } from "@/lib/env";
+import { formatDateTime, formatRelative } from "@/lib/dates";
+import { requireUser } from "@/modules/auth/dal";
+import { credentialStatus, MAX_DAILY_LIMIT } from "@/modules/search/credentials";
+import { schedulerStatus } from "@/modules/search/scheduler";
+import { usageToday } from "@/modules/search/usage";
+import { parseBoardKey } from "@/modules/sources/boards";
+import { SOURCE_INFO, type SourceInfo } from "@/modules/sources/registry";
+import { KEYED_SOURCES } from "@/modules/sources/types";
 import { Badge } from "@/components/ui/badge";
-import { Notice, PageHeader } from "@/components/ui/layout";
+import { Notice, PageHeader, Panel } from "@/components/ui/layout";
+import { SourceCredentialCard, type CredentialView } from "@/components/settings/source-credentials";
 
 export const metadata: Metadata = { title: "Integrações" };
 
-// Estado real das integrações. Nenhuma está conectada nesta fase; cada uma chega com a fase indicada.
-const INTEGRATIONS = [
-  {
-    name: "Fontes de oportunidades",
-    detail: "APIs públicas e fontes oficiais de vagas, estágios, bolsas e programas, cada uma com sua credencial e seus termos de uso.",
-    phase: 2,
-    href: "/oportunidades",
-  },
-  {
-    name: "Provedores de IA",
-    detail: "Chave de API de um provedor para análises, currículos personalizados e cartas.",
-    phase: 3,
-    href: "/configuracoes/provedores-ia",
-  },
+const KIND_LABELS: Record<SourceInfo["kind"], string> = {
+  feed: "Feed público",
+  board: "Quadro oficial de empresa",
+  query: "Busca por palavra-chave",
+  private: "Canal privado",
+};
+
+const SIGNUP: Record<(typeof KEYED_SOURCES)[number], { url: string; hint: string }> = {
+  adzuna: { url: "https://developer.adzuna.com/signup", hint: "Obrigatória. Cadastro gratuito no portal de desenvolvedores da Adzuna (App ID + App Key)." },
+  jooble: { url: "https://jooble.org/api/about", hint: "Obrigatória. Peça a chave gratuita no site do Jooble (chega por e-mail; 100 consultas por dia)." },
+  himalayas: { url: "https://himalayas.app/api", hint: "Opcional. Com a sua chave, a Himalayas libera mais consultas só para você." },
+};
+
+const FUTURE = [
+  { name: "Provedores de IA", detail: "Chave de API de um provedor para análises, currículos personalizados e cartas.", phase: 3, href: "/configuracoes/provedores-ia" },
   { name: "Calendário", detail: "Prazos de candidaturas e eventos na sua agenda, conectada por OAuth.", phase: 5, href: "/eventos/calendario" },
-  {
-    name: "Caixa de e-mail",
-    detail: "Leitura de respostas de candidaturas somente com sua autorização explícita, por OAuth — nunca com a sua senha.",
-    phase: 7,
-    href: null,
-  },
+  { name: "Caixa de e-mail", detail: "Leitura de respostas de candidaturas somente com autorização explícita, por OAuth — nunca com a sua senha.", phase: 7, href: null },
 ];
 
-export default function IntegrationsPage() {
+function interval(minutes: number | null) {
+  if (!minutes) return "—";
+  return minutes >= 60 ? `a cada ${minutes / 60} h` : `a cada ${minutes} min`;
+}
+
+export default async function IntegrationsPage() {
+  const user = await requireUser();
+  const [scheduler, credentials, usage, himalayasGlobal] = await Promise.all([
+    schedulerStatus(),
+    credentialStatus(user.id),
+    Promise.all(KEYED_SOURCES.map((s) => usageToday(`${s}:${user.id}`))),
+    usageToday("himalayas:global"),
+  ]);
+  const cronReady = Boolean(env().CRON_SECRET);
+  const now = new Date();
+  const feeds = new Map(scheduler.feeds.map((f) => [f.key, f]));
+  const boards = scheduler.feeds.filter((f) => parseBoardKey(f.key));
+
+  const views: CredentialView[] = KEYED_SOURCES.map((source, i) => {
+    const c = credentials[source];
+    return {
+      source,
+      label: SOURCE_INFO[source].label,
+      required: SOURCE_INFO[source].apiKey === "required",
+      signupUrl: SIGNUP[source].url,
+      signupHint: SIGNUP[source].hint,
+      defaultLimit: SOURCE_INFO[source].dailyLimit ?? 100,
+      maxLimit: MAX_DAILY_LIMIT[source],
+      usedToday: usage[i] ?? 0,
+      status: c
+        ? {
+            hint: c.hint,
+            dailyLimit: c.dailyLimit,
+            host: c.settings.host,
+            lastStatus: c.lastStatus,
+            lastError: c.lastError,
+            checkedAt: c.lastCheckedAt?.toISOString() ?? null,
+          }
+        : null,
+    };
+  });
+
+  const publicSources = Object.values(SOURCE_INFO).filter((s) => s.kind !== "private");
+
   return (
     <>
       <PageHeader
         eyebrow="Configurações"
         title="Integrações"
-        description="Conexões com serviços externos. Sempre que existir, usamos o login oficial do serviço (OAuth) em vez de senhas, e senhas de plataformas externas nunca são guardadas em texto puro."
+        description="De onde vêm as vagas, com que frequência cada fonte é consultada e o que os termos de cada uma exigem. Chaves de API ficam criptografadas e nunca são exibidas de volta."
       />
-      <div className="flex max-w-3xl flex-col gap-6">
-        <Notice icon={<Plug />} title="Nenhuma integração conectada">
-          Nesta fase a plataforma funciona apenas com os dados que você cadastra. As integrações abaixo chegam nas fases indicadas.
-        </Notice>
-        <ul className="surface divide-y divide-line">
-          {INTEGRATIONS.map((i) => (
-            <li key={i.name} className="flex items-start gap-3 px-5 py-3.5">
-              <span className="min-w-0 flex-1">
-                {i.href ? (
-                  <Link href={i.href} className="block text-[13px] text-fg hover:text-accent">
-                    {i.name}
-                  </Link>
+      <div className="flex max-w-4xl flex-col gap-6">
+        <Panel title="Busca automática" description="O agendador roda a cada 30 minutos: lê as fontes que venceram o intervalo e executa as operações automáticas.">
+          {cronReady ? (
+            <div className="flex flex-col gap-3 text-[13px] text-fg-muted">
+              <p className="flex items-center gap-2 text-fg">
+                <CircleCheck className="size-4 text-success" aria-hidden /> Agendador configurado nesta instalação.
+              </p>
+              <p>
+                {scheduler.lastTickAt ? (
+                  <>
+                    Última rodada: <span className="text-fg">{formatDateTime(scheduler.lastTickAt)}</span> ({formatRelative(scheduler.lastTickAt, now)}).
+                    {scheduler.backlog ? " Ficaram operações para a próxima rodada (tempo esgotado)." : ""}
+                  </>
                 ) : (
-                  <span className="block text-[13px] text-fg">{i.name}</span>
+                  "Nenhuma rodada registrada ainda. Em produção, a Vercel chama o agendador a cada 30 minutos (vercel.json → schedules)."
                 )}
-                <span className="mt-0.5 block text-xs leading-relaxed text-fg-subtle">{i.detail}</span>
-              </span>
-              <Badge>Fase {i.phase}</Badge>
-            </li>
+              </p>
+              <p className="text-xs text-fg-subtle">
+                Plano gratuito da Vercel: rodadas a cada 30 minutos somam cerca de 1.440 por mês, abaixo do limite de 5.000. Sem a Vercel, o mesmo endereço pode ser
+                chamado pelo GitHub Actions ou pelo cron-job.org (veja docs/10-implantacao-gratuita.md).
+              </p>
+            </div>
+          ) : (
+            <Notice tone="warning" icon={<TriangleAlert />} title="Agendador desativado: falta a variável CRON_SECRET">
+              <ol className="mt-1 list-decimal space-y-1 pl-5">
+                <li>
+                  Gere um segredo com <code className="text-fg">npm run keys:generate</code> (linha CRON_SECRET).
+                </li>
+                <li>Na Vercel: Settings › Environment Variables › CRON_SECRET, só em Production.</li>
+                <li>Faça um novo deploy. A partir daí as buscas rodam a cada 30 minutos.</li>
+              </ol>
+              <p className="mt-2">
+                No computador, rode <code className="text-fg">npm run search:tick</code> para uma rodada manual. Enquanto isso, “Buscar agora” funciona em cada operação.
+              </p>
+            </Notice>
+          )}
+        </Panel>
+
+        <Panel title="Fontes de vagas" description="Só APIs públicas e quadros oficiais, dentro dos limites de cada uma. Nada de raspagem de sites." bodyClassName="p-0">
+          <ul className="divide-y divide-line">
+            {publicSources.map((s) => {
+              const feed = feeds.get(s.key);
+              const keyed = (KEYED_SOURCES as readonly string[]).includes(s.key);
+              const configured = Boolean(credentials[s.key]);
+              return (
+                <li key={s.key} className="flex flex-col gap-1.5 px-5 py-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-fg">{s.label}</span>
+                    <Badge>{KIND_LABELS[s.kind]}</Badge>
+                    {s.kind === "board" ? (
+                      <Badge tone="accent">{boards.filter((b) => parseBoardKey(b.key)?.source === s.key).length} acompanhados</Badge>
+                    ) : keyed ? (
+                      configured ? (
+                        <Badge tone="success">Chave cadastrada</Badge>
+                      ) : s.apiKey === "required" ? (
+                        <Badge tone="warning">Precisa de chave</Badge>
+                      ) : (
+                        <Badge tone="success">Ativa sem chave</Badge>
+                      )
+                    ) : (
+                      <Badge tone="success">Ativa</Badge>
+                    )}
+                    {s.docsUrl ? (
+                      <a href={s.docsUrl} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-fg-subtle hover:text-fg">
+                        Termos e documentação <ExternalLink className="size-3" aria-hidden />
+                      </a>
+                    ) : null}
+                  </div>
+                  <p className="text-[13px] leading-snug text-fg-muted">{s.coverage}</p>
+                  <p className="text-xs leading-snug text-fg-subtle">
+                    {interval(s.intervalMinutes)}
+                    {s.dailyLimit ? ` · até ${s.dailyLimit} consultas por dia${keyed ? (configured ? " (sua chave)" : " (instalação)") : ""}` : ""}
+                    {s.key === "himalayas" && !configured ? ` · ${himalayasGlobal} usadas hoje` : ""} · {s.terms}
+                  </p>
+                  {feed ? (
+                    <p className="text-xs text-fg-subtle">
+                      {feed.lastSuccessAt ? `Última leitura ${formatRelative(feed.lastSuccessAt, now)} · ${feed.itemCount} vagas` : "Ainda não lida"}
+                      {feed.lastStatus && feed.lastStatus !== "ok" && feed.lastError ? <span className="text-warning"> · {feed.lastError}</span> : null}
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
+
+        {boards.length ? (
+          <Panel title="Quadros de empresas acompanhados" description="Adicionados nas operações. Cada quadro é lido uma vez por hora e serve a todas as operações que o usam." bodyClassName="p-0">
+            <ul className="divide-y divide-line">
+              {boards.map((b) => (
+                <li key={b.key} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[13px]">
+                  <span className="text-fg">
+                    {b.label ?? parseBoardKey(b.key)?.slug} <span className="text-xs text-fg-subtle">· {SOURCE_INFO[parseBoardKey(b.key)!.source].label}</span>
+                  </span>
+                  <span className="text-xs text-fg-subtle">
+                    {b.lastSuccessAt ? `${b.itemCount} vagas · lido ${formatRelative(b.lastSuccessAt, now)}` : "Ainda não lido"}
+                    {b.lastStatus && b.lastStatus !== "ok" && b.lastError ? <span className="text-warning"> · {b.lastError}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        ) : null}
+
+        <div className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold text-fg">Chaves de API das fontes</h2>
+          {views.map((v) => (
+            <SourceCredentialCard key={v.source} view={v} />
           ))}
-        </ul>
+        </div>
+
+        <Panel title="Alertas de vagas por e-mail" description="LinkedIn, Gupy, Indeed, Catho e outros mandam alertas por e-mail. Um script na sua própria conta do Google pode repassar ao Farol só esses alertas.">
+          <Link href="/configuracoes/integracoes/alertas" className="inline-flex items-center gap-2 text-[13px] text-accent hover:underline">
+            <Mail className="size-4" aria-hidden /> Configurar alertas por e-mail
+          </Link>
+        </Panel>
+
+        <Panel title="Próximas fases" bodyClassName="p-0">
+          <ul className="divide-y divide-line">
+            {FUTURE.map((i) => (
+              <li key={i.name} className="flex items-start gap-3 px-5 py-3.5">
+                <CalendarClock className="mt-0.5 size-4 text-fg-subtle" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  {i.href ? (
+                    <Link href={i.href} className="block text-[13px] text-fg hover:text-accent">
+                      {i.name}
+                    </Link>
+                  ) : (
+                    <span className="block text-[13px] text-fg">{i.name}</span>
+                  )}
+                  <span className="mt-0.5 block text-xs leading-relaxed text-fg-subtle">{i.detail}</span>
+                </span>
+                <Badge>Fase {i.phase}</Badge>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
     </>
   );

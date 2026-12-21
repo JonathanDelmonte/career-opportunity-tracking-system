@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 
-export type NotificationType = "security" | "system" | "profile" | "resume";
+export type NotificationType = "security" | "system" | "profile" | "resume" | "opportunity" | "operation" | "source";
 
 export async function notify(input: {
   userId: string;

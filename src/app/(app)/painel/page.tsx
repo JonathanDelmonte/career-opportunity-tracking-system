@@ -14,6 +14,8 @@ import { nextSteps, profileCompleteness } from "@/modules/profiles/completeness"
 import { profileNames } from "@/modules/profiles/naming";
 import { TEMPLATE_INFO } from "@/modules/resumes/config";
 import { PLATFORM_MODULES } from "@/modules/platform/modules";
+import { operationsOverview } from "@/modules/operations/service";
+import { opportunitySummary } from "@/modules/opportunities/service";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/layout";
 import { Meter } from "@/components/ui/meter";
 import { Badge } from "@/components/ui/badge";
@@ -43,7 +45,7 @@ export default async function DashboardPage() {
   const activeId = await resolveActiveProfileId(user.id, user.activeProfileId);
   const now = new Date();
 
-  const [profile, profiles, resumes, docs, unread, recent] = await Promise.all([
+  const [profile, profiles, resumes, docs, unread, recent, opportunities, operations] = await Promise.all([
     activeId ? loadProfileAggregate(user.id, activeId) : null,
     prisma.profile.findMany({ where: { userId: user.id }, select: { id: true, label: true } }),
     activeId
@@ -69,6 +71,8 @@ export default async function DashboardPage() {
       take: 6,
       select: { id: true, action: true, entityType: true, profileId: true, createdAt: true },
     }),
+    activeId ? opportunitySummary(user.id, activeId) : null,
+    activeId ? operationsOverview(user.id, activeId) : null,
   ]);
   const profileLabels = new Map(profiles.map((p) => [p.id, p.label]));
   const firstName = user.name.split(/\s+/)[0] ?? user.name;
@@ -142,10 +146,36 @@ export default async function DashboardPage() {
         }
       />
 
-      <section aria-label="Resumo" className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-4">
+      <section aria-label="Resumo" className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-3">
         <Figure label="Perfil preenchido" value={`${completeness.score}%`} href={`/perfis/${profile.id}`}>
           <Meter value={completeness.score} label="Perfil preenchido" tone={completeness.score >= 80 ? "success" : "accent"} className="mt-1" />
         </Figure>
+        <Figure
+          label="Vagas não vistas"
+          value={opportunities?.unseen ?? 0}
+          href="/oportunidades"
+          detail={
+            opportunities?.eligibleNew
+              ? `${opportunities.eligibleNew} novas sem impedimento ou com condições`
+              : opportunities?.saved
+                ? `${opportunities.saved} salvas`
+                : "Nenhuma vaga nova"
+          }
+        />
+        <Figure
+          label="Operações automáticas"
+          value={operations?.active ?? 0}
+          href="/operacoes"
+          detail={
+            operations?.active
+              ? operations.nextRunAt && operations.nextRunAt > now
+                ? `próxima ${formatRelative(operations.nextRunAt, now)}`
+                : "na próxima rodada do agendador"
+              : operations?.paused
+                ? `${operations.paused} pausadas ou manuais`
+                : "Nenhuma operação"
+          }
+        />
         <Figure
           label="Currículos"
           value={resumes.length}

@@ -1,8 +1,8 @@
 # 06 — Fontes e integrações
 
-**Situação atual:** nenhuma integração externa está conectada. A Fase 1 não envia dados para fora: o PDF e o DOCX são gerados no próprio servidor.
+**Situação atual (Fase 2):** oito fontes de vagas estão conectadas, além de dois canais privados: os alertas de vagas que a pessoa já recebe por e-mail e o registro de vagas por link. As fontes recebem só os critérios das operações, nunca dados do perfil. Provedores de IA, eventos, calendário e notificações externas ainda não estão conectados.
 
-As informações abaixo foram levantadas em dezembro de 2026, a partir da documentação dos serviços e de fontes secundárias quando a oficial não estava acessível. Limites e termos mudam: cada conector vai conferir os termos vigentes antes de ser ativado.
+As informações abaixo foram levantadas em dezembro de 2026, a partir da documentação dos serviços e de fontes secundárias quando a oficial não estava acessível. Limites e termos mudam: confira os termos vigentes antes de ampliar o uso de uma fonte.
 
 ## Critérios para aceitar uma fonte
 
@@ -10,18 +10,34 @@ As informações abaixo foram levantadas em dezembro de 2026, a partir da docume
 2. Termos de uso que permitam o uso pretendido, com atribuição e link para a vaga original quando exigidos.
 3. Nada de raspagem de sites que a proíbem, nem de contornar login, CAPTCHA ou limites de uso. Endpoints internos não documentados só entram quando o próprio órgão ou a comunidade os documenta abertamente, e ficam marcados como instáveis.
 
-## Vagas: fontes viáveis
+## Vagas: fontes conectadas (Fase 2)
+
+Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`, reduzidas e sem dados pessoais). O catálogo com os mesmos dados fica em `src/modules/sources/registry.ts` e aparece em Configurações › Integrações.
+
+| Fonte | Tipo | Leitura | Chave e cota | Termos respeitados |
+| --- | --- | --- | --- | --- |
+| [Remotive](https://remotive.com/api-documentation) | Feed global de vagas remotas | A cada 6 horas, uma leitura para toda a instalação | Sem chave. No máximo 4 leituras por dia, contadas no banco | Vagas com 24 horas de atraso. Cada vaga cita a Remotive e leva à página dela na Remotive. As vagas não são repassadas a outros sites |
+| [Arbeitnow](https://www.arbeitnow.com/blog/job-board-api) | Feed global, Europa e remotas | A cada hora, até 3 páginas, parando nas vagas já conhecidas | Sem chave | API gratuita para uso moderado, com link de volta para a Arbeitnow. Uso comercial exige acordo com o site |
+| [Himalayas](https://himalayas.app/api) | Consulta, vagas 100% remotas | Por operação, no máximo a cada hora, 3 consultas por execução | Funciona sem chave, com teto de 200 consultas por dia para a instalação. Com chave gratuita da própria conta, o teto é definido pela pessoa (até 10.000 por dia) | O botão de candidatura usa o link da Himalayas sem alterações. Cada vaga mostra o link para a página dela na Himalayas. Vagas expiradas são retiradas. Sem dados estruturados `JobPosting` nas páginas do Farol |
+| [Adzuna](https://developer.adzuna.com) | Consulta, agregador em 19 países (Brasil, Itália, Alemanha, Espanha, França, Reino Unido e EUA, entre outros; Portugal não) | Por operação, no máximo a cada 2 horas, 4 consultas por execução | Chave gratuita obrigatória (`app_id` e `app_key`). Teto padrão de 80 consultas por dia por conta, ajustável até 250. O limite real da chave aparece no painel do desenvolvedor da Adzuna | Cada vaga identifica a Adzuna e leva pelo endereço de redirecionamento dela. Uso comercial exige licença |
+| [Jooble](https://jooble.org/api/about) | Consulta, agregador do país do domínio da chave (`br.jooble.org` = Brasil) | Por operação, no máximo a cada 3 horas, 3 consultas por execução | Chave gratuita obrigatória, pedida no site do Jooble. O plano gratuito permite 100 consultas por dia por chave; o Farol usa 90 por padrão | Cada vaga leva pelo link do Jooble |
+| [Greenhouse](https://developers.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api) e [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) | Quadro oficial de cada empresa | A cada hora, enquanto alguma operação acompanhar a empresa | Sem chave | API pública feita para divulgar as vagas da própria empresa. A candidatura acontece no site da empresa |
+
+**Como cadastrar as chaves:** em Configurações › Integrações, cada conta cadastra as próprias chaves. Elas ficam criptografadas e nunca voltam para o navegador. Enquanto a chave não é cadastrada, a Adzuna e o Jooble aparecem como "Sem chave" no resultado das execuções que as usam, e essas execuções não aparecem como completas. As outras fontes funcionam normalmente.
+
+- Adzuna: cadastro gratuito em [developer.adzuna.com/signup](https://developer.adzuna.com/signup).
+- Jooble: pedido de chave em [jooble.org/api/about](https://jooble.org/api/about) (a chave vale para o domínio do país em que foi criada).
+- Himalayas: chave opcional, pedida em [himalayas.app/api](https://himalayas.app/api).
+
+**Quadros de empresas:** na operação, a pessoa cola o endereço da página de vagas da empresa (por exemplo, `boards.greenhouse.io/stripe`, `jobs.lever.co/palantir` ou `jobs.ashbyhq.com/ramp`). O Farol reconhece o sistema e passa a acompanhar o quadro.
+
+## Vagas: outras fontes viáveis (ainda não conectadas)
 
 | Fonte | Cobertura | Acesso | Observações |
 | --- | --- | --- | --- |
-| [Adzuna](https://developer.adzuna.com/) | Cerca de 20 países (lista oficial no portal), Brasil incluído (`br`) | Chave gratuita (`app_id` e `app_key`) | API de busca oficial; cotas no portal do desenvolvedor |
-| Jooble (`jooble.org/api`) | Dezenas de países, Brasil incluído | Chave gratuita, sob pedido | `POST` com palavras-chave, local e raio |
-| [Remotive](https://remotive.com/remote-jobs/api) | Vagas remotas | Aberto | Vagas com 24 h de atraso; pede link para a vaga e crédito à fonte; proíbe republicar em agregadores |
 | Remote OK (`remoteok.com/api`) | Vagas remotas | Aberto | Os termos vêm no próprio feed: link direto para a vaga e menção à fonte |
 | We Work Remotely | Vagas remotas | Feed RSS público | Pede atribuição; os termos proíbem raspagem. A API deles serve para publicar vagas, não para ler |
-| Himalayas (`himalayas.app/jobs/api`) | Vagas remotas | Aberto, sem chave | Paginação e busca; pede crédito e não repassar vagas a outros sites |
-| Arbeitnow | Europa (principalmente Alemanha) e remotas | Aberto, sem chave | Filtro de patrocínio de visto |
-| Quadros públicos de ATS: [Greenhouse](https://developers.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api), [Ashby](https://developers.ashbyhq.com/), SmartRecruiters, Workable, Recruitee, Personio | Vagas publicadas por cada empresa | Aberto, por empresa | Ideal para uma lista de empresas-alvo da operação. Lever e Ashby podem trazer faixa salarial |
+| Quadros públicos de outros ATS: SmartRecruiters, Workable, Recruitee, Personio | Vagas publicadas por cada empresa | Aberto, por empresa | Mesmo modelo dos quadros Greenhouse, Lever e Ashby |
 | Agência Federal de Emprego da Alemanha (`rest.arbeitsagentur.de`) | Alemanha | Chave pública fixa (`X-API-Key: jobboerse-jobsuche`) | Interface sem documentação oficial, descrita pela comunidade (`bundesAPI/jobsuche-api`); pode mudar sem aviso |
 | USAJOBS, Reed, The Muse, Findwork | EUA (governo), Reino Unido, EUA, tecnologia | Cadastro de chave | Para operações nesses mercados |
 
@@ -35,7 +51,26 @@ As informações abaixo foram levantadas em dezembro de 2026, a partir da docume
 | EURES | Não há API oficial para desenvolvedores. O portal usa uma interface interna sem documentação |
 | InfoJobs, Vagas.com, CIEE | Não foi encontrada API pública oficial |
 
-Para essas plataformas, o Farol vai oferecer o **registro manual**: a pessoa cola o link e o texto da vaga, e a análise de compatibilidade funciona do mesmo jeito. Na Fase 7, e só com autorização, alertas de vagas recebidos por e-mail também poderão ser importados.
+Para essas plataformas, o Farol oferece dois caminhos, já implementados na Fase 2: os **alertas por e-mail** e o **registro por link**. Nos dois, a elegibilidade é calculada do mesmo jeito que nas fontes conectadas.
+
+## Alertas por e-mail
+
+A pessoa continua recebendo os alertas que já configurou no LinkedIn, Indeed, Glassdoor, Gupy, Catho, InfoJobs ou Vagas.com. Um Google Apps Script, instalado na conta Google dela, envia esses alertas ao Farol ([ADR 0010](adr/0010-alertas-por-email-com-apps-script.md)).
+
+1. Em Configurações › Integrações › Alertas por e-mail, escolha o perfil, marque a autorização e clique em **Ativar e gerar o script**. O script já vem com o endereço do Farol e o token do perfil. O token aparece só nessa hora.
+2. Em [script.google.com](https://script.google.com), com a conta do Gmail que recebe os alertas, crie um projeto, cole o script, salve e execute a função `instalarFarol` uma vez. O Google mostra o aviso "O Google não verificou este app", porque o script é da própria pessoa e não passou pela verificação do Google; basta permitir em **Avançado**.
+3. A cada 15 minutos, o script procura alertas dos últimos 3 dias desses remetentes e envia só os que chegaram depois do último envio. Se o Farol não responder, ele tenta de novo na execução seguinte.
+4. O Farol reconhece os links das vagas (LinkedIn, Gupy, Indeed, Glassdoor, Catho, InfoJobs, Vagas.com e outros) e guarda só a URL canônica, o título e o resumo que o alerta traz. O e-mail é descartado.
+
+Limites do Google para contas pessoais (Apps Script): 90 minutos por dia de execução por gatilhos, 20.000 leituras de e-mail e 20.000 requisições externas por dia, e 6 minutos por execução. O uso típico fica muito abaixo disso.
+
+## Registro por link
+
+Em Oportunidades › **Registrar por link**, a pessoa cola o link de uma vaga de qualquer site. O Farol:
+
+- reconhece o endereço canônico de sites conhecidos, para não duplicar uma vaga que já chegou por alerta;
+- lê a página pública uma única vez, com proteção contra SSRF (ver [04 — Segurança e LGPD](04-seguranca-e-lgpd.md#buscas-e-páginas-externas)), e aproveita os dados estruturados `JobPosting` quando a página os publica;
+- não abre páginas do LinkedIn, Indeed, Glassdoor, Facebook, Instagram e X, que proíbem leitura automatizada ou exigem login. Nesses casos, a pessoa informa o título.
 
 ## Eventos
 
@@ -79,5 +114,5 @@ Serve para encontrar páginas de carreira e quadros de ATS de empresas-alvo, nã
 ## Calendário, e-mail e notificações (Fases 5 e 7)
 
 - **Calendários:** Google Calendar e Microsoft Graph, via OAuth, para criar lembretes. Até lá, a exportação `.ics` cobre o uso pessoal.
-- **E-mail:** leitura de respostas de candidaturas pela Gmail API ou pelo Microsoft Graph, via OAuth, com escopos mínimos e consentimento explícito. Escopos de leitura do Gmail exigem verificação do aplicativo pelo Google para uso público. Em uso pessoal, o app pode ficar em modo de teste, limitado a usuários cadastrados.
+- **E-mail:** leitura de respostas de candidaturas pela Gmail API ou pelo Microsoft Graph, via OAuth, com escopos mínimos e consentimento explícito. Escopos de leitura do Gmail exigem verificação do aplicativo pelo Google para uso público. Em modo de teste, os tokens de atualização expiram em 7 dias. Por isso, os alertas de vagas da Fase 2 usam um Apps Script na conta da própria pessoa, sem OAuth.
 - **Notificações externas:** e-mail transacional e notificações push do navegador, que não têm custo.

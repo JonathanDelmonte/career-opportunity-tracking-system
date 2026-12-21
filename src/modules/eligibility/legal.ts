@@ -85,4 +85,9 @@ export const LEGAL = {
     id: "MERCOSUL_RESIDENCIA",
     label: "Acordo sobre Residência para Nacionais dos Estados Partes do Mercosul, Bolívia e Chile (2002)",
   },
+  CTB_140: {
+    id: "CTB_140",
+    label: "Código de Trânsito Brasileiro, art. 140 (habilitação exige 18 anos)",
+    url: "https://www.planalto.gov.br/ccivil_03/leis/l9503compilada.htm",
+  },
 } as const satisfies Record<string, LegalRef>;

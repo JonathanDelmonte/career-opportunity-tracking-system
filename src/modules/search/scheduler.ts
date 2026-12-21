@@ -1,0 +1,171 @@
+import "server-only";
+import { prisma } from "@/lib/db";
+import { logger } from "@/lib/logger";
+import { utcTimestamp } from "@/lib/sql";
+import { claimDueFeeds, ensureFeeds, GLOBAL_FEEDS, refreshFeed, type FeedResult } from "./feeds";
+import { runOperation } from "./runner";
+import { closeExpired } from "./store";
+
+/**
+ * Uma rodada do agendador (chamada a cada 30 minutos pela Vercel, ou manualmente):
+ *  1. lê os feeds públicos vencidos (cada fonte no seu intervalo);
+ *  2. executa as operações automáticas vencidas;
+ *  3. de hora em hora, faz a limpeza (vagas encerradas há 30 dias, histórico antigo, cotas).
+ * Tudo com reservas no banco: rodadas simultâneas não repetem trabalho.
+ */
+
+const OPERATION_LEASE_MS = 5 * 60_000;
+const MAINTENANCE_KEY = "_manutencao";
+/** Linha de controle que registra cada rodada (mostra na tela se o agendador está vivo). */
+const HEARTBEAT_KEY = "_agendador";
+
+export interface TickSummary {
+  startedAt: string;
+  durationMs: number;
+  feeds: FeedResult[];
+  operations: { status: string; created: number }[];
+  pendingOperations: number;
+  maintenance: boolean;
+}
+
+/** Feeds usados por pelo menos uma operação automática ativa. */
+export async function neededFeedKeys(): Promise<string[]> {
+  const ops = await prisma.searchOperation.findMany({ where: { status: "ACTIVE", autoRun: true }, select: { sources: true, boards: true } });
+  const keys = new Set<string>();
+  for (const op of ops) {
+    for (const s of op.sources) if ((GLOBAL_FEEDS as readonly string[]).includes(s)) keys.add(s);
+    for (const b of op.boards) keys.add(b);
+  }
+  return [...keys];
+}
+
+async function claimDueOperations(limit: number, now: Date): Promise<string[]> {
+  const leaseUntil = new Date(now.getTime() + OPERATION_LEASE_MS);
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    UPDATE "SearchOperation" SET "leaseUntil" = ${utcTimestamp(leaseUntil)}
+    WHERE "id" IN (
+      SELECT "id" FROM "SearchOperation"
+      WHERE "status" = 'ACTIVE' AND "autoRun" = true
+        AND ("nextRunAt" IS NULL OR "nextRunAt" <= ${utcTimestamp(now)})
+        AND ("leaseUntil" IS NULL OR "leaseUntil" < ${utcTimestamp(now)})
+      ORDER BY "nextRunAt" ASC NULLS FIRST
+      LIMIT ${limit}
+      FOR UPDATE SKIP LOCKED
+    )
+    RETURNING "id"`;
+  return rows.map((r) => r.id);
+}
+
+/** Reserva a manutenção horária (uma linha de controle em SourceFeed). */
+async function claimMaintenance(now: Date): Promise<boolean> {
+  await prisma.sourceFeed.createMany({ data: [{ key: MAINTENANCE_KEY, source: "system", label: "Manutenção", nextFetchAt: new Date(0) }], skipDuplicates: true });
+  const { count } = await prisma.sourceFeed.updateMany({
+    where: { key: MAINTENANCE_KEY, nextFetchAt: { lte: now } },
+    data: { nextFetchAt: new Date(now.getTime() + 60 * 60_000), lastAttemptAt: now },
+  });
+  return count > 0;
+}
+
+/** Limpeza: mantém o banco pequeno (plano gratuito da Neon) sem perder o que a pessoa guardou. */
+export async function maintenance(now = new Date()) {
+  const day = 86_400_000;
+  // Execuções interrompidas (a função caiu no meio)
+  await prisma.searchRun.updateMany({
+    where: { status: "RUNNING", startedAt: { lt: new Date(now.getTime() - 15 * 60_000) } },
+    data: { status: "FAILED", finishedAt: now },
+  });
+  // Vagas encerradas há mais de 30 dias que ninguém salvou
+  const closed = await prisma.opportunity.deleteMany({
+    where: { closedAt: { lt: new Date(now.getTime() - 30 * day) }, matches: { none: { status: "SAVED" } } },
+  });
+  // Vagas que nunca interessaram a nenhum perfil e não aparecem nas fontes há 14 dias
+  const stale = await prisma.opportunity.deleteMany({
+    where: { lastSeenAt: { lt: new Date(now.getTime() - 14 * day) }, matches: { none: {} }, duplicates: { none: {} } },
+  });
+  // Histórico: as 30 execuções mais recentes de cada operação
+  await prisma.$executeRaw`
+    DELETE FROM "SearchRun" WHERE "id" IN (
+      SELECT "id" FROM (
+        SELECT "id", row_number() OVER (PARTITION BY "operationId" ORDER BY "startedAt" DESC) AS rn FROM "SearchRun"
+      ) t WHERE t.rn > 30
+    )`;
+  // Contadores de cota de dias passados
+  await prisma.sourceUsage.deleteMany({ where: { day: { lt: new Date(now.getTime() - 7 * day) } } });
+  // Quadros de empresas que nenhuma operação acompanha mais
+  const boardsInUse = new Set((await prisma.searchOperation.findMany({ select: { boards: true } })).flatMap((o) => o.boards));
+  const boardFeeds = await prisma.sourceFeed.findMany({ where: { source: { in: ["greenhouse", "lever", "ashby"] } }, select: { key: true } });
+  const unused = boardFeeds.map((f) => f.key).filter((k) => !boardsInUse.has(k));
+  if (unused.length) await prisma.sourceFeed.deleteMany({ where: { key: { in: unused } } });
+  return { closedDeleted: closed.count, staleDeleted: stale.count, feedsRemoved: unused.length };
+}
+
+export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSummary> {
+  const started = Date.now();
+  const now = new Date(started);
+  const budget = opts.budgetMs ?? 240_000;
+  const deadline = started + budget;
+  const summary: TickSummary = { startedAt: now.toISOString(), durationMs: 0, feeds: [], operations: [], pendingOperations: 0, maintenance: false };
+  await prisma.sourceFeed.upsert({
+    where: { key: HEARTBEAT_KEY },
+    create: { key: HEARTBEAT_KEY, source: "system", label: "Agendador", lastAttemptAt: now },
+    update: { lastAttemptAt: now },
+  });
+
+  // 1. Feeds
+  const keys = await neededFeedKeys();
+  await ensureFeeds(keys);
+  while (Date.now() < deadline - 90_000) {
+    const claimed = await claimDueFeeds(keys, 3, new Date());
+    if (!claimed.length) break;
+    const results = await Promise.all(claimed.map((k) => refreshFeed(k, new Date()).catch((err) => {
+      logger.error({ err, feed: k }, "falha ao atualizar feed");
+      return { key: k, status: "error", fetched: 0, created: 0, closed: 0 } as FeedResult;
+    })));
+    summary.feeds.push(...results);
+  }
+  await closeExpired(new Date());
+
+  // 2. Operações automáticas
+  while (Date.now() < deadline - 45_000) {
+    const [id] = await claimDueOperations(1, new Date());
+    if (!id) break;
+    const result = await runOperation(id, "SCHEDULE", { deadline: deadline - 15_000 });
+    summary.operations.push({ status: result.status, created: result.created });
+  }
+  summary.pendingOperations = await prisma.searchOperation.count({
+    where: { status: "ACTIVE", autoRun: true, OR: [{ nextRunAt: null }, { nextRunAt: { lte: new Date() } }] },
+  });
+
+  // 3. Manutenção (no máximo uma vez por hora)
+  if (Date.now() < deadline - 10_000 && (await claimMaintenance(new Date()))) {
+    try {
+      await maintenance(new Date());
+      summary.maintenance = true;
+    } catch (err) {
+      logger.error({ err }, "falha na manutenção");
+    }
+  }
+
+  summary.durationMs = Date.now() - started;
+  await prisma.sourceFeed.update({
+    where: { key: HEARTBEAT_KEY },
+    data: { lastSuccessAt: new Date(), itemCount: summary.operations.length, lastStatus: summary.pendingOperations ? "backlog" : "ok" },
+  });
+  return summary;
+}
+
+/** Situação do agendador para a tela de Integrações (última rodada, feeds e operações em espera). */
+export async function schedulerStatus() {
+  const [control, feeds] = await Promise.all([
+    prisma.sourceFeed.findMany({ where: { key: { in: [MAINTENANCE_KEY, HEARTBEAT_KEY] } } }),
+    prisma.sourceFeed.findMany({ where: { NOT: { key: { startsWith: "_" } } }, orderBy: { key: "asc" } }),
+  ]);
+  const heartbeat = control.find((c) => c.key === HEARTBEAT_KEY);
+  return {
+    lastTickAt: heartbeat?.lastAttemptAt ?? null,
+    lastTickFinishedAt: heartbeat?.lastSuccessAt ?? null,
+    backlog: heartbeat?.lastStatus === "backlog",
+    lastMaintenanceAt: control.find((c) => c.key === MAINTENANCE_KEY)?.lastAttemptAt ?? null,
+    feeds,
+  };
+}

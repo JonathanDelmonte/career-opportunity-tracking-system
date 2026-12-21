@@ -1,0 +1,219 @@
+import "server-only";
+import { lookup as dnsLookup, type LookupAddress } from "node:dns";
+import http from "node:http";
+import https from "node:https";
+import { BlockList, isIP } from "node:net";
+import zlib from "node:zlib";
+import { USER_AGENT } from "@/modules/sources/http";
+
+/**
+ * Leitura de uma página pública a pedido da pessoa (ex.: registrar uma vaga por link), protegida
+ * contra SSRF: só http/https nas portas padrão, nenhum endereço interno (checado na conexão, o que
+ * também barra DNS rebinding), redirecionamentos revalidados, tempo e tamanho limitados.
+ */
+
+export class SafeFetchError extends Error {
+  constructor(
+    message: string,
+    readonly kind: "invalid_url" | "blocked" | "timeout" | "too_large" | "not_html" | "http" | "network",
+  ) {
+    super(message);
+    this.name = "SafeFetchError";
+  }
+}
+
+const PRIVATE = new BlockList();
+for (const [net, prefix] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
+] as const)
+  PRIVATE.addSubnet(net, prefix, "ipv4");
+for (const [net, prefix] of [
+  ["::", 128],
+  ["::1", 128],
+  // Sem regra para ::ffff:0:0/96: o BlockList confere IPv4 também contra as regras IPv6 (como
+  // ::ffff:a.b.c.d), então essa regra bloquearia todo IPv4. IPv4 mapeado em IPv6 já cai nas regras IPv4.
+  ["64:ff9b::", 96], // NAT64
+  ["100::", 64],
+  ["2001::", 32], // Teredo
+  ["2001:db8::", 32],
+  ["2002::", 16], // 6to4
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["fec0::", 10],
+  ["ff00::", 8],
+] as const)
+  PRIVATE.addSubnet(net, prefix, "ipv6");
+
+export function isBlockedAddress(address: string): boolean {
+  const family = isIP(address);
+  if (family === 4) return PRIVATE.check(address, "ipv4");
+  if (family === 6) return PRIVATE.check(address, "ipv6");
+  return true;
+}
+
+type LookupCallback = (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void;
+
+/** `lookup` da conexão: resolve e recusa se qualquer endereço for interno. */
+function safeLookup(hostname: string, options: { all?: boolean; family?: number }, callback: LookupCallback) {
+  dnsLookup(hostname, { family: options.family ?? 0, all: true }, (err, addresses) => {
+    if (err) return callback(err, "");
+    const list = addresses as LookupAddress[];
+    if (!list.length || list.some((a) => isBlockedAddress(a.address))) {
+      const blocked = Object.assign(new Error("endereço interno bloqueado"), { code: "EBLOCKED" }) as NodeJS.ErrnoException;
+      return callback(blocked, "");
+    }
+    if (options.all) return callback(null, list);
+    callback(null, list[0]!.address, list[0]!.family);
+  });
+}
+
+/** Confere o endereço antes de qualquer conexão. */
+export function checkPublicUrl(raw: string): URL {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new SafeFetchError("Endereço inválido.", "invalid_url");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new SafeFetchError("Só endereços http:// ou https://.", "invalid_url");
+  if (url.username || url.password) throw new SafeFetchError("Endereços com usuário e senha não são aceitos.", "invalid_url");
+  if (url.port && url.port !== "80" && url.port !== "443") throw new SafeFetchError("Só as portas padrão (80 e 443) são aceitas.", "invalid_url");
+  const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal"))
+    throw new SafeFetchError("Endereço interno não é aceito.", "blocked");
+  if (isIP(host) && isBlockedAddress(host)) throw new SafeFetchError("Endereço interno não é aceito.", "blocked");
+  if (!isIP(host) && !host.includes(".")) throw new SafeFetchError("Endereço inválido.", "invalid_url");
+  return url;
+}
+
+interface Hop {
+  status: number;
+  headers: http.IncomingHttpHeaders;
+  body: Buffer | null;
+}
+
+function requestOnce(url: URL, opts: { maxBytes: number; deadline: number }): Promise<Hop> {
+  return new Promise((resolve, reject) => {
+    const remaining = opts.deadline - Date.now();
+    if (remaining <= 0) return reject(new SafeFetchError("A página demorou demais para responder.", "timeout"));
+    const lib = url.protocol === "https:" ? https : http;
+    const req = lib.request(
+      url,
+      {
+        method: "GET",
+        lookup: safeLookup as unknown as typeof dnsLookup,
+        headers: {
+          "user-agent": USER_AGENT,
+          accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+          "accept-language": "pt-BR,pt;q=0.9,en;q=0.8",
+          "accept-encoding": "gzip, deflate, br",
+        },
+        timeout: remaining,
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          res.resume();
+          return resolve({ status, headers: res.headers, body: null });
+        }
+        if (status !== 200) {
+          res.resume();
+          return resolve({ status, headers: res.headers, body: null });
+        }
+        const type = String(res.headers["content-type"] ?? "").toLowerCase();
+        if (type && !type.includes("html") && !type.includes("xml")) {
+          res.destroy();
+          return reject(new SafeFetchError("O endereço não leva a uma página (é um arquivo ou outro tipo de conteúdo).", "not_html"));
+        }
+        const declared = Number(res.headers["content-length"] ?? 0);
+        if (declared > opts.maxBytes * 4) {
+          res.destroy();
+          return reject(new SafeFetchError("A página é grande demais para ser lida.", "too_large"));
+        }
+        const encoding = String(res.headers["content-encoding"] ?? "").toLowerCase();
+        const stream =
+          encoding === "gzip" || encoding === "x-gzip"
+            ? res.pipe(zlib.createGunzip())
+            : encoding === "br"
+              ? res.pipe(zlib.createBrotliDecompress())
+              : encoding === "deflate"
+                ? res.pipe(zlib.createInflate())
+                : res;
+        const chunks: Buffer[] = [];
+        let size = 0;
+        stream.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          // Limite sobre o conteúdo já descompactado (protege contra "bombas" de compressão).
+          if (size > opts.maxBytes) {
+            req.destroy();
+            stream.destroy();
+            reject(new SafeFetchError("A página é grande demais para ser lida.", "too_large"));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        stream.on("end", () => resolve({ status, headers: res.headers, body: Buffer.concat(chunks) }));
+        stream.on("error", () => reject(new SafeFetchError("Não foi possível ler a página.", "network")));
+      },
+    );
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new SafeFetchError("A página demorou demais para responder.", "timeout"));
+    });
+    req.on("error", (err: NodeJS.ErrnoException) => {
+      if (err instanceof SafeFetchError) return reject(err);
+      if (err.code === "EBLOCKED") return reject(new SafeFetchError("Endereço interno não é aceito.", "blocked"));
+      if (err.code === "ENOTFOUND" || err.code === "EAI_AGAIN") return reject(new SafeFetchError("Esse site não foi encontrado.", "network"));
+      reject(new SafeFetchError("Não foi possível acessar a página.", "network"));
+    });
+    req.end();
+  });
+}
+
+function charsetOf(headers: http.IncomingHttpHeaders, head: Buffer): string {
+  const fromHeader = /charset=["']?([\w-]+)/i.exec(String(headers["content-type"] ?? ""))?.[1];
+  const fromMeta = /<meta[^>]+charset=["']?([\w-]+)/i.exec(head.toString("latin1"))?.[1];
+  const label = (fromHeader ?? fromMeta ?? "utf-8").toLowerCase();
+  try {
+    new TextDecoder(label);
+    return label;
+  } catch {
+    return "utf-8";
+  }
+}
+
+/** Lê uma página HTML pública. Devolve o endereço final (depois dos redirecionamentos) e o HTML. */
+export async function safeFetchHtml(raw: string, opts: { maxBytes?: number; timeoutMs?: number; maxRedirects?: number } = {}): Promise<{ url: string; html: string }> {
+  const maxBytes = opts.maxBytes ?? 2 * 1024 * 1024;
+  const deadline = Date.now() + (opts.timeoutMs ?? 10_000);
+  let url = checkPublicUrl(raw);
+  for (let hop = 0; hop <= (opts.maxRedirects ?? 4); hop++) {
+    const res = await requestOnce(url, { maxBytes, deadline });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.location;
+      if (!location) throw new SafeFetchError("A página redirecionou sem destino.", "http");
+      url = checkPublicUrl(new URL(location, url).toString());
+      continue;
+    }
+    if (res.status === 404 || res.status === 410) throw new SafeFetchError("A página não existe mais (a vaga pode ter sido encerrada).", "http");
+    if (res.status === 401 || res.status === 403) throw new SafeFetchError("O site não permite a leitura desta página sem login.", "http");
+    if (res.status !== 200 || !res.body) throw new SafeFetchError(`O site respondeu com erro (${res.status}).`, "http");
+    const html = new TextDecoder(charsetOf(res.headers, res.body.subarray(0, 2048))).decode(res.body);
+    return { url: url.toString(), html };
+  }
+  throw new SafeFetchError("Redirecionamentos demais.", "http");
+}

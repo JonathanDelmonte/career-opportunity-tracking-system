@@ -1,10 +1,33 @@
 "use client";
 
 import { useActionState } from "react";
-import { Trash2 } from "lucide-react";
+import { Ban, Trash2 } from "lucide-react";
 import { deleteAccountAction } from "@/modules/account/actions";
+import { revokeEmailAlertsAction } from "@/modules/alerts/actions";
+import { revokeAutomatedSearchAction } from "@/modules/operations/actions";
 import { Field, Input } from "@/components/ui/field";
-import { FormMessage, SubmitButton, errorsFor } from "@/components/ui/form-controls";
+import { ConfirmSubmit, FormMessage, SubmitButton, errorsFor } from "@/components/ui/form-controls";
+
+const REVOKE = {
+  automated_search: { action: revokeAutomatedSearchAction, confirm: "Confirmar: pausa as buscas automáticas" },
+  email_alerts: { action: revokeEmailAlertsAction, confirm: "Confirmar: o script passa a ser recusado" },
+} as const;
+
+export type RevocableConsent = keyof typeof REVOKE;
+
+/** Revoga um consentimento de perfil (buscas automáticas ou alertas por e-mail). */
+export function RevokeConsentForm({ kind, profileId }: { kind: RevocableConsent; profileId: string }) {
+  const [state, action] = useActionState(REVOKE[kind].action, undefined);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="_profileId" value={profileId} />
+      <ConfirmSubmit confirmLabel={REVOKE[kind].confirm} icon={<Ban aria-hidden />}>
+        Revogar
+      </ConfirmSubmit>
+      <FormMessage state={state} />
+    </form>
+  );
+}
 
 export function DeleteAccountForm({ confirmation }: { confirmation: string }) {
   const [state, action] = useActionState(deleteAccountAction, undefined);

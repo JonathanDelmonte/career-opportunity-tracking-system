@@ -3,6 +3,7 @@ import { decryptField, encryptField, isEncryptedWithPreviousKey } from "@/lib/cr
 import { isLegacyRecoveryHash, totpSecretContext } from "@/modules/auth/totp";
 import { storage } from "@/modules/documents/storage";
 import { piiContext } from "@/modules/profiles/aggregate";
+import { credentialContext } from "@/modules/search/credential-context";
 
 /**
  * Rotação da MASTER_KEY — recriptografa com a chave atual tudo o que ainda está com a anterior.
@@ -10,6 +11,7 @@ import { piiContext } from "@/modules/profiles/aggregate";
  * Inventário do que é criptografado (manter atualizado ao criar novos campos *Enc):
  *  - PersonalInformation: contactEmailEnc, phoneEnc, addressEnc, guardianContactEnc
  *  - User: totpSecretEnc
+ *  - SourceCredential: secretEnc (chaves de API das fontes de vagas)
  *  - Arquivos de Document no armazenamento
  *
  * Idempotente: pode rodar quantas vezes for preciso. Só remova MASTER_KEY_PREVIOUS depois de
@@ -69,6 +71,19 @@ export async function reencryptWithCurrentKey({ dryRun }: { dryRun: boolean }): 
     const value = encryptField(decryptField(user.totpSecretEnc, context), context);
     if (!dryRun) {
       await prisma.user.update({ where: { id: user.id }, data: { totpSecretEnc: value } });
+      report.fields.reencrypted++;
+    }
+  }
+
+  const credentials = await prisma.sourceCredential.findMany({ select: { id: true, userId: true, source: true, secretEnc: true } });
+  for (const cred of credentials) {
+    report.fields.total++;
+    if (!isEncryptedWithPreviousKey(cred.secretEnc)) continue;
+    report.fields.pending++;
+    const context = credentialContext(cred.userId, cred.source);
+    const value = encryptField(decryptField(cred.secretEnc, context), context);
+    if (!dryRun) {
+      await prisma.sourceCredential.update({ where: { id: cred.id }, data: { secretEnc: value } });
       report.fields.reencrypted++;
     }
   }

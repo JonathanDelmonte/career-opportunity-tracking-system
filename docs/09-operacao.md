@@ -17,6 +17,7 @@
 | `APP_URL` | Sim, em servidor próprio | URL pública com `https://`. Na Vercel, se ficar vazia, vem do domínio de produção do projeto |
 | `INVITE_CODE` | Recomendada em endereço público | Código de convite com 12 caracteres ou mais. Com ele, toda conta criada pela página de cadastro precisa do código, inclusive a primeira |
 | `ALLOW_REGISTRATION` | Não (padrão `false`) | Com `true` e sem `INVITE_CODE`, qualquer pessoa cria conta. Com `false` e sem convite, só a primeira conta pode se cadastrar pela interface, e só fora de produção. As demais são criadas por `user:create` |
+| `CRON_SECRET` | Para as buscas automáticas | Segredo do agendador, com 16 caracteres ou mais (`npm run keys:generate` gera um). Quem chama `/api/v1/tarefas/busca` precisa enviá-lo em `Authorization: Bearer`. Sem ele, a rota responde 503 e as buscas automáticas não rodam; o botão Buscar agora continua funcionando |
 | `STORAGE_DRIVER` | Não | `local` (disco) ou `database` (tabela `StoredFile`). Padrão: `database` na Vercel, `local` nos demais casos |
 | `STORAGE_DIR` | Não (padrão `./storage`) | Pasta dos arquivos criptografados no driver `local`. Precisa ser persistente e entrar no backup |
 | `SESSION_TTL_DAYS` | Não (padrão 30) | Duração da sessão, de 1 a 90 dias, renovada com o uso |
@@ -72,6 +73,31 @@ npm run user:reset -- --email pessoa@exemplo.com --disable-2fa
 ```
 
 As duas opções podem ser combinadas. A redefinição desbloqueia a conta, encerra todas as sessões, fica registrada na auditoria (sem a senha) e gera uma notificação para a pessoa.
+
+## Buscas automáticas
+
+Uma **rodada** do agendador lê os feeds vencidos, executa as operações automáticas vencidas e, de hora em hora, faz a limpeza do banco (ver [02 — Arquitetura](02-arquitetura.md#busca-e-agendador)). Rodadas simultâneas não repetem trabalho.
+
+- **Na Vercel:** o `vercel.json` agenda uma rodada a cada 30 minutos (`schedules` → `busca-de-vagas`), com `POST` e o `CRON_SECRET`. Basta cadastrar `CRON_SECRET` em Production e fazer um novo deploy (ver [10 — Implantação gratuita](10-implantacao-gratuita.md#7-buscas-automáticas)).
+- **No computador:** com o servidor ligado (`npm run dev` ou `npm start`) e `CRON_SECRET` no `.env`, rode uma rodada:
+
+  ```bash
+  npm run search:tick
+  ```
+
+  Para chamar outro endereço:
+
+  ```bash
+  npm run search:tick -- --url https://seu-endereco.exemplo
+  ```
+
+  A resposta mostra os feeds lidos, as operações executadas e as que ficaram para a próxima rodada, sem dados pessoais.
+- **Em servidor próprio:** agende o mesmo comando no `cron` do sistema, a cada 30 minutos.
+- **Outros agendadores:** GitHub Actions e cron-job.org podem chamar o endereço com o mesmo segredo (ver [10 — Implantação gratuita](10-implantacao-gratuita.md#outros-agendadores)).
+
+**Como saber se está funcionando:** em Configurações › Integrações, o painel **Busca automática** mostra a última rodada e avisa quando ficaram operações para a rodada seguinte. Na lista de fontes, cada feed mostra a última leitura, o número de vagas e o último erro. Cada operação mostra o histórico das execuções, com o resultado de cada fonte.
+
+**Cotas das fontes:** a Remotive permite no máximo 4 leituras por dia para a instalação inteira. Adzuna, Jooble e Himalayas têm tetos diários por conta, ajustáveis em Configurações › Integrações (ver [06 — Fontes e integrações](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fase-2)). Quando uma cota acaba, a fonte aparece como "limite diário" até a virada do dia em UTC.
 
 ## Rotação da chave mestra
 
@@ -129,8 +155,8 @@ Cada pessoa também pode baixar os próprios dados em Configurações → Privac
 
 | Comando | O que faz |
 | --- | --- |
-| `npm test` | Testes unitários (criptografia, datas, elegibilidade, TOTP, importação de currículo...) |
-| `npm run test:integration` | Testes de integração com PostgreSQL de verdade (contas, cadastro com convite, perfis, documentos nos dois drivers de armazenamento, exportações, rotação de chaves) |
+| `npm test` | Testes unitários (criptografia, datas, elegibilidade, TOTP, importação de currículo, conectores com respostas reais gravadas, classificação das vagas, leitura dos alertas por e-mail...) |
+| `npm run test:integration` | Testes de integração com PostgreSQL de verdade (contas, cadastro com convite, perfis, documentos nos dois drivers de armazenamento, exportações, rotação de chaves, operações e agendador, consentimentos, alertas por e-mail, registro por link e isolamento entre contas e perfis) |
 | `npm run test:all` | Os dois |
 | `npm run typecheck` | Verificação de tipos |
 | `npm run lint` | ESLint |
@@ -142,7 +168,7 @@ Os testes de integração apagam todas as tabelas antes de cada caso. Por isso s
 createdb farol_test
 ```
 
-Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automaticamente antes dos testes.
+Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automaticamente antes dos testes. Os testes de busca não acessam a internet: as fontes respondem com os arquivos gravados em `tests/fixtures/sources`.
 
 ## Lista de verificação para implantar
 
@@ -154,3 +180,4 @@ Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automatic
 - [ ] HTTPS ativo, porque o cookie de sessão exige conexão segura em produção.
 - [ ] Backup automático do banco e dos arquivos, com um teste de restauração.
 - [ ] Monitoramento de `/api/health`.
+- [ ] `CRON_SECRET` definido só em produção e uma rodada do agendador visível em Configurações › Integrações depois do deploy.

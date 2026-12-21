@@ -32,13 +32,35 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       orderBy: { createdAt: "asc" },
       select: { id: true, kind: true, name: true, mimeType: true, sizeBytes: true, sha256: true, notes: true, createdAt: true },
     });
+    const [operations, opportunities, alertInbox] = await Promise.all([
+      prisma.searchOperation.findMany({
+        where: { profileId: id },
+        orderBy: { createdAt: "asc" },
+        omit: { leaseUntil: true, sourceState: true },
+        include: { runs: { orderBy: { startedAt: "desc" }, take: 500, omit: { operationId: true, profileId: true } } },
+      }),
+      prisma.opportunityMatch.findMany({
+        where: { profileId: id },
+        orderBy: { firstMatchedAt: "asc" },
+        omit: { profileId: true, eligibilityKey: true },
+        include: {
+          opportunity: {
+            omit: { ownerProfileId: true, dedupKey: true, contentHash: true, canonicalId: true, feedKey: true, createdAt: true, updatedAt: true },
+          },
+        },
+      }),
+      // Sem o token (o banco só tem a impressão SHA-256 dele, que também fica de fora).
+      prisma.emailAlertInbox.findUnique({ where: { profileId: id }, omit: { id: true, profileId: true, tokenHash: true } }),
+    ]);
     const { personal, ...rest } = aggregate;
     const cleanPersonal = personal
       ? Object.fromEntries(Object.entries(personal).filter(([k]) => !k.endsWith("Enc")))
       : null;
-    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents });
+    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox });
   }
-  const [consents, notifications, auditLog] = await Promise.all([
+  const [sourceCredentials, consents, notifications, auditLog] = await Promise.all([
+    // Só o estado das chaves de API: o segredo criptografado nunca sai do banco.
+    prisma.sourceCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, omit: { id: true, userId: true, secretEnc: true } }),
     prisma.consent.findMany({ where: { userId }, orderBy: { grantedAt: "asc" } }),
     prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
     prisma.auditLog.findMany({
@@ -53,7 +75,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
     format: "farol-export/1",
     exportedAt: new Date().toISOString(),
     notice:
-      "Exportação gerada a pedido do titular. Senha, segredo do autenticador e códigos de recuperação não são exportados. Arquivos de documentos devem ser baixados individualmente em Documentos.",
+      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e tokens de alertas por e-mail não são exportados. Arquivos de documentos devem ser baixados individualmente em Documentos.",
     account: {
       id: user.id,
       email: user.email,
@@ -63,6 +85,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       lastLoginAt: user.lastLoginAt,
       twoFactorEnabled: Boolean(user.totpEnabledAt),
     },
+    sourceCredentials,
     consents,
     profiles,
     notifications,
@@ -74,7 +97,8 @@ export type DeleteAccountResult = { ok: true } | { ok: false; error: string; fie
 
 /**
  * Exclusão definitiva da conta (LGPD art. 18, VI): remove perfis, currículos, documentos (inclusive
- * os arquivos criptografados), sessões, notificações, consentimentos e o histórico de auditoria do titular.
+ * os arquivos criptografados), operações de busca, vagas encontradas e vagas de canais privados, chaves
+ * de API, alertas por e-mail, sessões, notificações, consentimentos e o histórico de auditoria do titular.
  * Fica apenas um registro anônimo de que uma conta foi excluída.
  */
 export async function deleteAccount(userId: string, password: string, confirmation: string, _meta: RequestMeta): Promise<DeleteAccountResult> {
