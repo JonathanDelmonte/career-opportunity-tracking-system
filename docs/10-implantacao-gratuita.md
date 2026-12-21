@@ -81,6 +81,14 @@ Opcional: cadastre as chaves gratuitas da Adzuna e do Jooble em **Configuraçõe
 
 Em **Configurações → Integrações → Alertas por e-mail**, no Farol publicado, gere o script do perfil e siga os passos da tela (ver também [06 — Fontes e integrações](06-fontes-e-integracoes.md#alertas-por-e-mail)). O script envia os alertas para o endereço público do Farol: `APP_URL` ou, se ela estiver vazia, o domínio de produção da Vercel. Se você passar a usar um domínio próprio, defina `APP_URL` com ele, faça **Redeploy** e gere o script de novo.
 
+### 9. Inteligência artificial (opcional, grátis com o Groq)
+
+1. Crie uma chave em [console.groq.com/keys](https://console.groq.com/keys). Não precisa de cartão.
+2. No Farol publicado, abra **Configurações → Provedores de IA**, cole a chave no cartão do Groq, escolha o plano **Gratuito** e salve. O Farol confere a chave com o Groq antes de guardar.
+3. Abra uma vaga em **Oportunidades**, autorize o uso de IA para o perfil e clique em **Analisar com IA**.
+
+A IA não precisa de nenhuma variável de ambiente: as chaves ficam criptografadas no banco, por conta. No plano gratuito do Groq, as chamadas custam zero. Com outros provedores, o limite de gasto do mês (US$ 5 por padrão) vale desde a primeira chamada (ver [07 — Custos](07-custos.md#inteligência-artificial)).
+
 ## Como gerar a MASTER_KEY
 
 Use uma das opções. O resultado é um texto de 44 caracteres terminado em `=`.
@@ -145,7 +153,7 @@ Cuidados:
 
 ## Limites e cuidados
 
-- **Vercel Hobby:** uso pessoal e não comercial. Cada requisição e cada resposta tem até 4,5 MB, e cada função roda por até 300 segundos.
+- **Vercel Hobby:** uso pessoal e não comercial. Cada requisição e cada resposta tem até 4,5 MB, e cada função roda por até 300 segundos. Uma tarefa de IA que não termina nesse tempo volta para a fila e é retomada pela rodada seguinte do agendador.
 - **Vercel Schedules (beta):** no plano Hobby, cada agendamento roda no máximo a cada 15 minutos, com uma margem de horário de até 15 minutos, e a conta tem 5.000 execuções por ciclo de cobrança. Uma rodada a cada 30 minutos soma cerca de 1.500 por mês. Acima do limite, a Vercel pula as execuções até o ciclo seguinte. Os limites podem mudar durante o beta.
 - **Neon Free:** 1 GB por projeto (dados e arquivos), 100 CU-hora de computação por mês (1 CU-hora é uma hora de uma computação de 1 CU) e 5 GB de transferência por mês. O banco desliga após 5 minutos sem uso, então o primeiro acesso depois de uma pausa demora alguns segundos a mais. As rodadas a cada 30 minutos acordam o banco 48 vezes por dia e o mantêm ligado cerca de 5 horas por dia. Na computação mínima (0,25 CU), isso dá perto de 36 CU-hora por mês, uma estimativa que deixa folga para o uso das telas. Por isso o intervalo não é menor.
 - **Prévias:** deploys de outros ramos (prévias) usam o mesmo banco da produção, a não ser que você ative os ramos de banco da Neon. Por isso o build só aplica migrações em produção. Evite testar exclusões numa prévia.

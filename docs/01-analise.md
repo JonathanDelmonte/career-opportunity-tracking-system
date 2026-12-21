@@ -18,11 +18,11 @@ O Farol encontra, analisa e organiza oportunidades profissionais e educacionais 
 | Perfis independentes | Dados pessoais, formação, experiência, competências, idiomas, projetos, certificações, nacionalidades, autorizações de trabalho, preferências e instruções permanentes; idade sempre calculada | 1 | Implementado |
 | Currículo principal | Editável, com versões, em vários idiomas, prévia, exportação PDF/DOCX e importação de PDF/DOCX; o principal nunca é alterado automaticamente | 1 | Implementado |
 | Documentos | Guardar certificados, históricos e outros arquivos com criptografia | 1 | Implementado |
-| Regras de elegibilidade | Menores de idade (legislação brasileira) e cidadania europeia | 1 | Motor de regras implementado; aplicação às vagas nas fases 2 e 3 |
+| Regras de elegibilidade | Menores de idade (legislação brasileira) e cidadania europeia | 1 | Implementado e aplicado a cada vaga encontrada (Fase 2) |
 | Visão geral e notificações | Painel com indicadores reais e central de notificações interna | 1 | Implementado |
-| Operações | Buscas contínuas com filtros, perfil, frequência, limites e histórico próprios | 2 | Planejado |
-| Motor de descoberta | Conectores modulares, normalização, deduplicação e histórico de pesquisas | 2 | Planejado |
-| IA | Compatibilidade, currículo personalizado, carta de apresentação, vários provedores, alternativa automática e controle de consumo | 3 | Planejado |
+| Operações | Buscas contínuas com filtros, perfil, frequência, limites e histórico próprios | 2 | Implementado |
+| Motor de descoberta | Conectores modulares, normalização, deduplicação e histórico de pesquisas | 2 | Implementado |
+| IA | Compatibilidade, currículo personalizado, carta de apresentação, vários provedores, alternativa automática e controle de consumo | 3 | Implementado |
 | Candidaturas | Modo assistido, preparação de documentos, limites, histórico e acompanhamento | 4 | Planejado |
 | Eventos | Pesquisa, categorias, calendário, lembretes e integrações | 5 | Planejado |
 | Inteligência de mercado | Países, profissões, salários e tendências | 6 | Planejado |
@@ -44,7 +44,7 @@ As páginas das fases futuras já existem na navegação. Elas informam claramen
 | --- | --- | --- |
 | PostgreSQL 14+ | Todos os dados | Obrigatória. Local, Docker, Neon, Supabase ou outro |
 | Armazenamento de arquivos | Documentos e currículos importados, sempre criptografados | Disco local em servidor próprio; o próprio banco na Vercel. Armazenamento compatível com S3 (ex.: Cloudflare R2) fica como opção para volumes maiores |
-| Provedores de IA | Fase 3 | Exigem chave de API própria. Assinaturas de chat não dão créditos de API |
+| Provedores de IA | Análise, currículo por vaga, carta, respostas e termos de busca | Opcionais. Cada conta usa a própria chave de API (Groq, OpenRouter, Anthropic ou OpenAI); o Groq tem plano gratuito sem cartão. Assinaturas de chat não dão créditos de API |
 | Fontes de vagas e eventos | Fases 2 e 5 | Algumas são abertas; outras exigem chave gratuita ou paga (ver [06](06-fontes-e-integracoes.md)) |
 | E-mail transacional | Redefinição de senha por e-mail, alertas | Ainda não configurado; a redefinição é feita pelo administrador (`npm run user:reset`) |
 | OAuth de e-mail e calendário | Fase 7 (ler retornos de candidaturas, criar lembretes) | Só com autorização explícita da pessoa |
@@ -57,7 +57,7 @@ Estas limitações vêm das próprias fontes, não do código. O Farol as trata 
 2. **A API da Gupy é destinada às empresas clientes.** Ela não oferece busca aberta para candidatos.
 3. **Enviar uma candidatura por API exige credenciais da empresa contratante** nos ATS que publicam vagas abertamente (Greenhouse, Lever e similares). Por isso a Fase 4 será de **modo assistido**: o Farol prepara currículo, carta e respostas, abre o formulário oficial, e a pessoa confere e envia. Não haverá contorno de CAPTCHA nem envio em massa.
 4. **Eventos:** a busca pública do Eventbrite foi descontinuada; a API do Meetup exige assinatura Pro; a do Sympla atende só organizadores. Detalhes em [06](06-fontes-e-integracoes.md).
-5. **IA:** assinaturas como ChatGPT Plus, Claude Pro ou Gemini não incluem créditos de API. Os níveis gratuitos de API têm limites baixos. No caso do Gemini, os termos do nível gratuito permitem usar o conteúdo enviado para melhorar produtos, inclusive com revisão humana. Por isso o nível gratuito não é adequado para dados de currículo (ver [07 — Custos](07-custos.md)).
+5. **IA:** assinaturas como ChatGPT Plus, Claude Pro ou Gemini não incluem créditos de API. Os níveis gratuitos de API têm limites baixos: no Groq, 8 mil tokens por minuto e cerca de 100 pedidos por dia por modelo. No caso do Gemini, os termos do nível gratuito permitem usar o conteúdo enviado para melhorar produtos, inclusive com revisão humana. Por isso o Farol não usa a API do Gemini diretamente: os modelos Gemini ficam acessíveis pelo OpenRouter, que só encaminha a provedores que não guardam os dados (ver [06](06-fontes-e-integracoes.md) e [07 — Custos](07-custos.md)).
 6. **Hospedagem serverless** (ex.: Vercel) não tem disco persistente, e cada requisição tem no máximo 4,5 MB. Por isso, lá os arquivos ficam no próprio banco, com até 4 MB por arquivo e 100 MB por conta (ver [10 — Implantação gratuita](10-implantacao-gratuita.md)). Volumes maiores vão precisar de armazenamento compatível com S3. Além disso, o plano gratuito da Vercel é só para uso pessoal e não comercial.
 7. **Adolescentes:** o tratamento de dados de menores exige atenção ao melhor interesse (LGPD, art. 14) e às regras do ECA Digital (Lei 15.211/2025). O Farol registra a autorização do responsável por perfil e restringe as categorias de oportunidade conforme a idade (ver [05](05-elegibilidade.md)).
 

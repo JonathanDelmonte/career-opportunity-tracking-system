@@ -24,6 +24,8 @@ export interface OpportunityFilters {
   operationId: string | null;
   source: string | null;
   q: string | null;
+  /** "recent" (padrão) ou "score": maior nota da análise de IA primeiro (sem nota no fim). */
+  sort: "recent" | "score";
   page: number;
 }
 
@@ -44,6 +46,7 @@ export function parseFilters(params: Record<string, string | string[] | undefine
     operationId: one("operacao"),
     source: one("fonte"),
     q: one("q")?.slice(0, 80) ?? null,
+    sort: one("ordem") === "nota" ? "score" : "recent",
     page: Number.isInteger(page) && page > 0 && page < 1000 ? page : 1,
   };
 }
@@ -158,7 +161,10 @@ export async function listMatches(userId: string, profileId: string, filters: Op
   const [rows, total, byStatus, byEligibility] = await Promise.all([
     prisma.opportunityMatch.findMany({
       where,
-      orderBy: [{ firstMatchedAt: "desc" }, { id: "asc" }],
+      orderBy:
+        filters.sort === "score"
+          ? [{ aiScore: { sort: "desc", nulls: "last" } }, { firstMatchedAt: "desc" }, { id: "asc" }]
+          : [{ firstMatchedAt: "desc" }, { id: "asc" }],
       skip: (filters.page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: { opportunity: { select: CARD_SELECT } },

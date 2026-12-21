@@ -27,8 +27,11 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { DefinitionList, Notice, Panel } from "@/components/ui/layout";
 import { MatchActions } from "@/components/opportunities/match-actions";
+import { MatchAi } from "@/components/ai/match-ai";
 
 export const metadata: Metadata = { title: "Vaga" };
+// As tarefas de IA pedidas nesta página rodam logo depois da resposta, dentro deste limite.
+export const maxDuration = 300;
 
 const CHECK_TONES = { ELIGIBLE: "text-success", CONDITIONAL: "text-warning", UNKNOWN: "text-fg-subtle", INELIGIBLE: "text-danger" } as const;
 
@@ -166,6 +169,8 @@ export default async function OpportunityPage({ params, searchParams }: { params
           <p className="text-[13px] text-fg-subtle">Ainda não avaliada.</p>
         )}
       </Panel>
+
+      <MatchAi userId={user.id} matchId={match.id} profileId={match.profileId} adLanguage={o.language} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <Panel title="Detalhes">

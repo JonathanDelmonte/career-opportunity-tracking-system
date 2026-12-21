@@ -63,7 +63,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: PAGE_SIZE + 1,
       ...(cursor ? { cursor: { id: cursor.id }, skip: 1 } : {}),
-      select: { id: true, action: true, entityType: true, profileId: true, createdAt: true, ipAddress: true, userAgent: true },
+      select: { id: true, action: true, entityType: true, profileId: true, createdAt: true, metadata: true, ipAddress: true, userAgent: true },
     }),
     prisma.profile.findMany({ where: { userId: user.id }, select: { id: true, label: true } }),
   ]);

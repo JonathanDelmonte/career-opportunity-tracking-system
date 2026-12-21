@@ -1,6 +1,6 @@
 # 05 — Regras de elegibilidade
 
-O módulo `src/modules/eligibility` aplica regras legais objetivas a cada perfil: o que a idade permite e onde a pessoa pode trabalhar. O resultado aparece na página do perfil (painel de elegibilidade) e em Nacionalidades (direitos de trabalho). Na Fase 3, as mesmas regras filtram e anotam as vagas encontradas.
+O módulo `src/modules/eligibility` aplica regras legais objetivas a cada perfil: o que a idade permite e onde a pessoa pode trabalhar. O resultado aparece na página do perfil (painel de elegibilidade) e em Nacionalidades (direitos de trabalho). Desde a Fase 2, as mesmas regras anotam cada vaga encontrada (`posting.ts`, ver [02 — Arquitetura](02-arquitetura.md#vagas-e-perfis)).
 
 Cada resultado traz uma situação (**elegível**, **condicional**, **inelegível** ou **desconhecida**), uma explicação em linguagem simples, as condições, as restrições e a base legal com link para o texto oficial (`legal.ts`). As regras são orientações gerais, não parecer jurídico. Em caso de dúvida, a interface indica que é preciso confirmar com a organização ou com um profissional.
 
@@ -49,7 +49,7 @@ Na União Europeia, a Diretiva 94/33/CE fixa a idade mínima de trabalho em 15 a
 
 As formalidades de cada caso, como o registro de residência, aparecem junto ao resultado.
 
-**Cidadania não é idioma.** A cidadania europeia dá direito de trabalhar, mas não comprova domínio do idioma local. A exigência de idioma de cada vaga será comparada com os idiomas e níveis declarados no perfil, na análise de compatibilidade (Fase 3).
+**Cidadania não é idioma.** A cidadania europeia dá direito de trabalhar, mas não comprova domínio do idioma local. A exigência de idioma de cada vaga é comparada com os idiomas e níveis declarados no perfil: na elegibilidade da vaga e, com o nível pedido, na análise de compatibilidade da IA. Nas duas, a cidadania nunca conta como domínio do idioma.
 
 ## Testes
 

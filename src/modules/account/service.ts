@@ -32,7 +32,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       orderBy: { createdAt: "asc" },
       select: { id: true, kind: true, name: true, mimeType: true, sizeBytes: true, sha256: true, notes: true, createdAt: true },
     });
-    const [operations, opportunities, alertInbox] = await Promise.all([
+    const [operations, opportunities, alertInbox, analyses, coverLetters, answers] = await Promise.all([
       prisma.searchOperation.findMany({
         where: { profileId: id },
         orderBy: { createdAt: "asc" },
@@ -51,16 +51,23 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       }),
       // Sem o token (o banco só tem a impressão SHA-256 dele, que também fica de fora).
       prisma.emailAlertInbox.findUnique({ where: { profileId: id }, omit: { id: true, profileId: true, tokenHash: true } }),
+      prisma.matchAnalysis.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true, inputKey: true } }),
+      prisma.coverLetter.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
+      prisma.answerBankEntry.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
     ]);
     const { personal, ...rest } = aggregate;
     const cleanPersonal = personal
       ? Object.fromEntries(Object.entries(personal).filter(([k]) => !k.endsWith("Enc")))
       : null;
-    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox });
+    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers });
   }
-  const [sourceCredentials, consents, notifications, auditLog] = await Promise.all([
+  const [sourceCredentials, aiCredentials, aiSettings, aiTasks, aiCalls, consents, notifications, auditLog] = await Promise.all([
     // Só o estado das chaves de API: o segredo criptografado nunca sai do banco.
     prisma.sourceCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, omit: { id: true, userId: true, secretEnc: true } }),
+    prisma.aiCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, omit: { id: true, userId: true, secretEnc: true } }),
+    prisma.aiSettings.findUnique({ where: { userId }, omit: { userId: true } }),
+    prisma.aiTask.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, take: 5_000, omit: { userId: true, leaseUntil: true } }),
+    prisma.aiCall.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, take: 20_000, omit: { userId: true, reservedMicroUsd: true } }),
     prisma.consent.findMany({ where: { userId }, orderBy: { grantedAt: "asc" } }),
     prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
     prisma.auditLog.findMany({
@@ -75,7 +82,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
     format: "farol-export/1",
     exportedAt: new Date().toISOString(),
     notice:
-      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e tokens de alertas por e-mail não são exportados. Arquivos de documentos devem ser baixados individualmente em Documentos.",
+      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e dos provedores de IA e tokens de alertas por e-mail não são exportados. Arquivos de documentos devem ser baixados individualmente em Documentos.",
     account: {
       id: user.id,
       email: user.email,
@@ -86,6 +93,10 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       twoFactorEnabled: Boolean(user.totpEnabledAt),
     },
     sourceCredentials,
+    aiCredentials,
+    aiSettings,
+    aiTasks,
+    aiCalls,
     consents,
     profiles,
     notifications,

@@ -1,4 +1,4 @@
-// Farol — modelo de dados (Fase 1: fundação; Fase 2: fontes, operações e oportunidades)
+// Farol — modelo de dados (Fase 1: fundação; Fase 2: fontes, operações e oportunidades; Fase 3: IA)
 // Convenções:
 //  * Todo dado pessoal pertence a um Profile, e todo Profile pertence a um User.
 //  * Campos com sufixo "Enc" são criptografados na aplicação (AES-256-GCM, ver src/lib/crypto.ts).
@@ -49,6 +49,10 @@ model User {
   consents      Consent[]
   credentials   SourceCredential[]
   sourceUsage   SourceUsage[]
+  aiCredentials AiCredential[]
+  aiSettings    AiSettings?
+  aiTasks       AiTask[]
+  aiCalls       AiCall[]
 }
 
 model Session {
@@ -74,7 +78,7 @@ model Consent {
   userId    String
   profileId String?
   // privacy_policy | guardian_authorization | automated_search (fase 2) | email_alerts (fase 2)
-  // | automation (fase 4) | mailbox_access (fase 7)
+  // | ai_processing (fase 3) | automation (fase 4) | mailbox_access (fase 7)
   kind      String
   version   String
   grantedAt DateTime  @default(now())
@@ -163,6 +167,11 @@ model Profile {
   matches            OpportunityMatch[]
   privateOpenings    Opportunity[]
   alertInbox         EmailAlertInbox?
+  aiTasks            AiTask[]
+  aiCalls            AiCall[]
+  analyses           MatchAnalysis[]
+  coverLetters       CoverLetter[]
+  answers            AnswerBankEntry[]
 
   @@index([userId])
 }
@@ -566,13 +575,19 @@ model Resume {
   // textos específicos e campos de contato exibidos (validado por Zod).
   config       Json
   baseResumeId String?
+  // Currículos personalizados (TAILORED): a vaga para a qual foram gerados e o relatório da geração
+  // (provedor, modelo, ajustes do verificador de fidelidade).
+  matchId      String?
+  aiReport     Json?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
-  profile  Profile         @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  profile  Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  match    OpportunityMatch? @relation(fields: [matchId], references: [id], onDelete: SetNull)
   versions ResumeVersion[]
 
   @@index([profileId])
+  @@index([matchId])
 }
 
 enum ResumeVersionOrigin {
@@ -749,13 +764,21 @@ model OpportunityMatch {
   eligibility       Json?
   // Resumo das entradas do perfil usadas na avaliação; mudou, a avaliação é refeita
   eligibilityKey    String?
+  // Última análise de compatibilidade (Fase 3): nota 0–100 e recomendação, para listar e ordenar
+  aiScore           Int?
+  aiRecommendation  String?
+  aiAnalyzedAt      DateTime?
   firstMatchedAt    DateTime    @default(now())
   lastMatchedAt     DateTime    @default(now())
   seenAt            DateTime?
   statusChangedAt   DateTime?
 
-  profile     Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  profile      Profile         @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  opportunity  Opportunity     @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  analyses     MatchAnalysis[]
+  aiTasks      AiTask[]
+  coverLetters CoverLetter[]
+  resumes      Resume[]
 
   @@unique([profileId, opportunityId])
   @@index([profileId, status, firstMatchedAt])
@@ -889,4 +912,199 @@ model EmailAlertInbox {
   emailsWithoutJobs Int       @default(0)
 
   profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Inteligência artificial (Fase 3) ─────────────────────────────
+
+/// Chave de API de um provedor de IA, por conta (anthropic | openai | groq | openrouter).
+model AiCredential {
+  id            String    @id @default(cuid())
+  userId        String
+  provider      String
+  // A chave, criptografada (contexto "AiCredential:<userId>:<provider>"); nunca volta ao navegador
+  secretEnc     String
+  // Ajustes não secretos: plano (gratuito ou pago) e modelo escolhido
+  settings      Json?
+  lastCheckedAt DateTime?
+  // ok | invalid_key | no_credit | rate_limited | error
+  lastStatus    String?
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+}
+
+/// Preferências de IA da conta: limite de gasto mensal, rotas por tarefa e análise automática.
+model AiSettings {
+  userId               String   @id
+  // Limite de gasto por mês (UTC) em micro-dólares (US$ 1 = 1.000.000). 0 = só planos gratuitos.
+  monthlyLimitMicroUsd Int      @default(5000000)
+  // Provedor e modelo por tipo de tarefa, em ordem de preferência:
+  // { "analysis": [{ "provider": "groq", "model": "openai/gpt-oss-120b" }], "documents": [...] }
+  routes               Json?
+  // Analisar sozinho as vagas novas sem impedimento (perfis com o consentimento de IA)
+  autoAnalysis         Boolean  @default(false)
+  autoAnalysisDailyMax Int      @default(10)
+  updatedAt            DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum AiTaskType {
+  MATCH_ANALYSIS
+  TAILORED_RESUME
+  COVER_LETTER
+  SEARCH_TERMS
+  ANSWER_DRAFT
+}
+
+enum AiTaskStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELED
+}
+
+/// Fila de tarefas de IA. A tarefa roda logo depois do pedido; se nenhum provedor puder atender
+/// (limite por minuto, instabilidade), espera a próxima tentativa sem se perder.
+model AiTask {
+  id            String       @id @default(cuid())
+  userId        String
+  profileId     String
+  type          AiTaskType
+  status        AiTaskStatus @default(QUEUED)
+  // MANUAL (pedido na tela) | AUTO (análise automática de vagas novas)
+  origin        String       @default("MANUAL")
+  matchId       String?
+  // Parâmetros (idioma do currículo, pergunta do banco de respostas, operação de busca...)
+  params        Json?
+  // Resultado: ids criados (análise, currículo, carta, resposta) ou as sugestões de termos
+  result        Json?
+  attempts      Int          @default(0)
+  nextAttemptAt DateTime     @default(now())
+  leaseUntil    DateTime?
+  error         String?
+  createdAt     DateTime     @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  match   OpportunityMatch? @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  calls   AiCall[]
+
+  @@index([status, nextAttemptAt])
+  @@index([profileId, type, createdAt])
+  @@index([matchId])
+}
+
+/// Cada chamada a um provedor de IA: tokens, custo, duração e resultado. Sustenta o limite mensal
+/// e a tela de consumo. Não guarda o conteúdo enviado nem o recebido.
+model AiCall {
+  id               String    @id @default(cuid())
+  userId           String
+  profileId        String?
+  taskId           String?
+  // analysis | documents | terms | answers
+  task             String
+  provider         String
+  model            String
+  // Modelos que responderam de fato (o provedor pode trocar de modelo numa recusa)
+  servedModels     String[]  @default([])
+  // running | ok | error
+  status           String
+  // auth | no_credit | rate_limit | too_large | unavailable | timeout | refusal | invalid_output | bad_request
+  errorKind        String?
+  error            String?
+  inputTokens      Int       @default(0)
+  outputTokens     Int       @default(0)
+  // Custo em micro-dólares (US$ 1 = 1.000.000); 0 nos planos gratuitos
+  costMicroUsd     Int       @default(0)
+  // Reserva no limite mensal enquanto a chamada roda (pior caso); zerada ao terminar
+  reservedMicroUsd Int       @default(0)
+  free             Boolean   @default(false)
+  latencyMs        Int?
+  createdAt        DateTime  @default(now())
+  finishedAt       DateTime?
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  aiTask  AiTask?  @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([taskId])
+}
+
+/// Análise de compatibilidade de uma vaga com um perfil. A IA só extrai os requisitos e aponta as
+/// evidências do perfil; a nota é calculada pelo código, com critérios ponderados e explicados.
+model MatchAnalysis {
+  id             String   @id @default(cuid())
+  profileId      String
+  matchId        String
+  // 0–100
+  score          Int
+  // STRONG | GOOD | PARTIAL | WEAK | NOT_RECOMMENDED
+  recommendation String
+  // [{ key, label, weight, points, status, detail }]
+  criteria       Json
+  // [{ text, kind, importance, terms, status, evidence: [{ type, id, label }], note }]
+  requirements   Json
+  // { for: string[], against: string[] }
+  reasons        Json
+  // O que a IA extraiu do anúncio (resumo, nível, anos, formação, idiomas)
+  extraction     Json
+  // Resumo dos dados usados (perfil e vaga): mudou, a análise aparece como desatualizada
+  inputKey       String
+  provider       String
+  model          String
+  createdAt      DateTime @default(now())
+
+  profile Profile          @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  match   OpportunityMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@index([profileId, createdAt])
+}
+
+/// Carta de apresentação gerada para uma vaga. É editável; o texto gerado fica guardado para comparação.
+model CoverLetter {
+  id            String   @id @default(cuid())
+  profileId     String
+  matchId       String?
+  title         String
+  language      String
+  body          String
+  generatedBody String?
+  // Provedor, modelo e ajustes do verificador de fidelidade
+  report        Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  profile Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  match   OpportunityMatch? @relation(fields: [matchId], references: [id], onDelete: SetNull)
+
+  @@index([profileId, createdAt])
+  @@index([matchId])
+}
+
+/// Banco de respostas do perfil para perguntas frequentes de candidatura.
+model AnswerBankEntry {
+  id        String   @id @default(cuid())
+  profileId String
+  question  String
+  answer    String
+  language  String   @default("pt-BR")
+  // MANUAL | AI (rascunho da IA, revisado pela pessoa)
+  origin    String   @default("MANUAL")
+  report    Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
 }

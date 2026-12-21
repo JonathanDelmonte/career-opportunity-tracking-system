@@ -20,6 +20,7 @@ flowchart LR
   SV --> ST[("Armazenamento<br/>arquivos AES-256-GCM")]
   SV --> AU["Auditoria e notificações"]
   SV --> FT["Fontes de vagas<br/>APIs oficiais e quadros públicos"]
+  SV --> IA["Provedores de IA<br/>com a chave de cada conta"]
 ```
 
 ## Camadas
@@ -39,16 +40,16 @@ flowchart LR
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/app/(app)` | Páginas privadas: visão geral, perfis, currículos, documentos, operações, oportunidades, configurações e páginas das fases futuras |
+| `src/app/(app)` | Páginas privadas: visão geral, perfis, currículos (com a comparação da versão personalizada), cartas, banco de respostas, documentos, operações, oportunidades, configurações (com provedores e consumo de IA) e páginas das fases futuras |
 | `src/app/(auth)` | Entrada, cadastro, verificação em duas etapas e consentimento |
 | `src/app/(public)` | Política de privacidade |
 | `src/app/api` | Exportação de currículo, download de documento, exportação da conta, verificação de saúde, rodada do agendador (`/api/v1/tarefas/busca`) e recebimento de alertas por e-mail (`/api/v1/alertas/email`) |
-| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform`, `sources`, `search`, `operations`, `opportunities` e `alerts` |
+| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform`, `sources`, `search`, `operations`, `opportunities`, `alerts` e `ai` |
 | `src/components` | Componentes de interface reutilizáveis |
 | `src/lib` | Criptografia, banco, ambiente, logs, países, idiomas, datas e leitura segura de páginas externas (`safe-fetch.ts`) |
 | `prisma` | Esquema e migrações |
 | `scripts` | Linha de comando: criar conta, redefinir acesso, gerar e rotacionar chaves e chamar o agendador (`search:tick`) |
-| `tests` | Testes unitários e de integração, com respostas reais das fontes gravadas em `tests/fixtures/sources` |
+| `tests` | Testes unitários e de integração, com respostas reais das fontes gravadas em `tests/fixtures/sources` e um perfil fictício para a IA em `tests/unit/fixtures` |
 
 ## Os 14 módulos pedidos
 
@@ -60,11 +61,11 @@ flowchart LR
 | 4. Conectores de oportunidades | `modules/sources` (conectores), `modules/alerts` e `modules/opportunities/link.ts` (canais privados) | Implementado (Fase 2) |
 | 5. Conectores de eventos | `modules/sources`, com conectores próprios | Fase 5 |
 | 6. Motor de pesquisa | `modules/search` | Implementado (Fase 2) |
-| 7. Análise de compatibilidade | Elegibilidade de cada vaga em `modules/eligibility/posting.ts` (Fase 2); nota, lacunas e motivos com IA em `modules/matching` | Elegibilidade implementada; IA na Fase 3 |
-| 8. Personalização de documentos | `modules/tailoring` | Fase 3 |
+| 7. Análise de compatibilidade | Elegibilidade de cada vaga em `modules/eligibility/posting.ts`; nota explicável, lacunas e evidências em `modules/ai/analysis` | Implementado (fases 2 e 3) |
+| 8. Personalização de documentos | `modules/ai/tasks` (currículo por vaga, carta, respostas), `modules/ai/verifier.ts` e `modules/resumes/compare.ts` | Implementado (Fase 3) |
 | 9. Candidaturas | `modules/applications` | Fase 4 |
 | 10. Inteligência de mercado | `modules/market` | Fase 6 |
-| 11. Provedores de IA | `modules/ai` | Fase 3 |
+| 11. Provedores de IA | `modules/ai` (adaptadores, rotas, fila, limite de gasto e consentimento) | Implementado (Fase 3) |
 | 12. Notificações | `modules/notifications` | Central interna implementada, com aviso de vagas novas das buscas automáticas; canais externos na Fase 7 |
 | 13. Calendário | `modules/calendar` | Fase 5 |
 | 14. Administração e auditoria | `modules/audit`, `modules/platform`, `scripts/` | Implementado |
@@ -100,7 +101,8 @@ Cada fonte tem um conector em `src/modules/sources/connectors`. O conector só l
 flowchart TD
   T["Rodada do agendador<br/>POST /api/v1/tarefas/busca"] --> F["1. Lê os feeds vencidos<br/>(reserva com SKIP LOCKED)"]
   F --> O["2. Executa as operações automáticas vencidas<br/>(uma por vez, com reserva)"]
-  O --> M["3. Manutenção, no máximo uma vez por hora"]
+  O --> IA["3. Tarefas de IA: análises automáticas<br/>e novas tentativas"]
+  IA --> M["4. Manutenção, no máximo uma vez por hora"]
   B["Botão Buscar agora"] --> R["Execução de uma operação"]
   O --> R
   R --> FE["Avalia as vagas novas ou alteradas<br/>dos feeds que a operação usa"]
@@ -110,7 +112,7 @@ flowchart TD
   MA --> G["Grava OpportunityMatch<br/>e avisa das vagas novas"]
 ```
 
-- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, executa as operações automáticas vencidas e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
+- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, executa as operações automáticas vencidas, processa as tarefas de IA e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
 - **Reservas no banco:** feeds e operações são reservados com `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED)` e um prazo (`leaseUntil`). Duas rodadas ao mesmo tempo não repetem trabalho. Se uma execução cai no meio, o prazo vence e outra rodada retoma. Não há Redis nem fila externa ([ADR 0005](adr/0005-sem-redis-na-fase-1.md)).
 - **Execução de uma operação** (`src/modules/search/runner.ts`):
   - avalia só o que mudou nos feeds desde a última avaliação, com 10 minutos de margem para cobrir gravações simultâneas;
@@ -128,21 +130,65 @@ flowchart TD
 - **Registro por link** (`src/modules/opportunities/link.ts`): a pessoa cola o link de uma vaga. O Farol reconhece o endereço canônico (LinkedIn, Gupy e outros) e lê a página pública uma vez, com proteção contra SSRF (`src/lib/safe-fetch.ts`). Páginas do LinkedIn, Indeed, Glassdoor, Facebook, Instagram e X não são abertas, porque esses sites proíbem a leitura automatizada ou exigem login. Nesses casos, a pessoa informa o título.
 - **Mesma vaga, um registro:** uma vaga que chega por alerta e depois por link (ou o contrário) é reconhecida pela URL canônica e aparece uma vez, com os dois canais.
 
-## IA com vários provedores (planejado, Fase 3)
+## Inteligência artificial
 
-```ts
-interface AIProvider {
-  id: string; // "anthropic", "openai", "google", "openrouter"...
-  models(): ModelInfo[]; // preço, janela de contexto, recursos
-  complete(request: AIRequest): Promise<AIResult>; // inclui tokens usados e custo
-}
+A IA fica em `src/modules/ai` e só roda com a chave de API da própria conta ([ADR 0007](adr/0007-ia-multiprovedor-com-chaves-do-usuario.md)). Ela lê e escreve rascunhos. O código decide a nota e confere cada frase contra o perfil ([ADR 0012](adr/0012-ia-le-e-o-codigo-decide.md)).
+
+```mermaid
+flowchart TD
+  T["Pedido na tela<br/>analisar · personalizar · carta · resposta · termos"] --> A{"Consentimento de IA do perfil<br/>e, se menor, autorização do responsável"}
+  AG["Rodada do agendador<br/>análises automáticas e novas tentativas"] --> A
+  A -->|"sem"| N["Pedido recusado, com o motivo"]
+  A -->|"com"| Q["AiTask na fila"]
+  Q -->|"logo depois da resposta (after)<br/>ou na rodada seguinte"| H["Tarefa monta o resumo profissional<br/>sem nome, contato nem documentos"]
+  H --> G["Gateway: rota da tarefa<br/>e reserva no limite do mês"]
+  G --> P["Provedores da rota, em ordem<br/>Groq · OpenRouter · Anthropic · OpenAI"]
+  P -->|"falha passageira em todos"| Q
+  P --> V["Resposta validada no esquema"]
+  V --> C["Código: evidências, nota ponderada<br/>e verificador de fidelidade"]
+  C --> R[("MatchAnalysis · Resume · CoverLetter<br/>AnswerBankEntry · AiCall")]
 ```
 
-- **Roteamento por tipo de tarefa:** tarefas simples, como classificação e extração, usam modelos baratos; personalização de currículo e cartas usam modelos mais capazes.
-- **Alternativa automática:** provedor principal, depois provedor compatível, depois fila para processar mais tarde. A interface informa quando uma tarefa ficou na fila.
-- **Controle de consumo:** registro de tokens e custo por conta, provedor e mês, com limite de gasto configurável.
-- **Chaves:** cada conta informa as próprias chaves. Elas são guardadas criptografadas e nunca voltam para o navegador (ver [ADR 0007](adr/0007-ia-multiprovedor-com-chaves-do-usuario.md)).
-- **Fidelidade:** a IA recebe só os dados estruturados do perfil. Cada experiência, competência ou certificado citado na resposta é conferido contra o perfil, e o que não existir é rejeitado. O currículo principal nunca é alterado: o resultado vira uma versão personalizada.
+- **Adaptadores** (`src/modules/ai/adapters`): uma interface única, `ProviderAdapter`.
+  - **Anthropic**, pelo SDK oficial: resposta estruturada em `output_config.format` e esforço por tarefa em `output_config.effort`. Em Opus 5.5 e Sonnet 5.5, a alternativa automática do servidor para recusas fica ligada (`fallbacks: "default"`), e o custo soma cada tentativa cobrada.
+  - **Chat Completions**, para OpenAI, Groq e OpenRouter: resposta estruturada em modo estrito (`response_format: json_schema`). No OpenRouter, o pedido exige provedores que não guardam nem treinam com os dados (`data_collection: "deny"`).
+  - Os endereços podem ser trocados por `AI_*_BASE_URL` (ver [09 — Operação](09-operacao.md)). Os testes usam um adaptador ou servidor simulado, nunca as APIs reais.
+- **Catálogo** (`catalog.ts`): provedores, modelos, preços por milhão de tokens, política de dados de cada um, quanto uma tarefa típica consome e a estimativa de custo mostrada na tela.
+- **Rotas** (`settings.ts`): cada tipo de tarefa (análise, documentos, termos, respostas) tem até 3 opções de provedor e modelo, escolhidas pela pessoa. Sem escolha, valem todos os provedores com chave, na ordem do cadastro. Chaves recusadas pelo provedor ficam de fora até serem trocadas.
+- **Gateway** (`gateway.ts`), a porta única para os provedores. Para cada opção da rota, ele:
+  1. reserva o pior caso da chamada no limite do mês;
+  2. chama o provedor e valida a resposta no esquema Zod, com uma nova tentativa se ela vier fora do formato;
+  3. registra provedor, modelo, tokens, custo e tempo em `AiCall`.
+
+  Se a opção falhar, ele passa para a próxima. Se nenhuma der certo e alguma falha for passageira (limite por minuto, instabilidade, tempo esgotado), a tarefa volta para a fila. Se todas as falhas forem definitivas (chave inválida, falta de créditos, recusa, limite do mês), a tarefa termina com a explicação.
+- **Plano gratuito do Groq:** o limite é de 8 mil tokens por minuto, contando entrada e saída. O gateway estima o tamanho do pedido. Se não couber, pula para a próxima opção da rota; se couber, limita a saída ao que sobra e pede raciocínio curto.
+- **Fila** (`queue.ts`, tabela `AiTask`): o pedido grava a tarefa e ela roda logo depois da resposta (`after()`). A tela acompanha até o fim.
+  - A reserva de tempo (`leaseUntil`) impede que duas execuções peguem a mesma tarefa.
+  - Novas tentativas seguem o `retry-after` do provedor ou uma espera que dobra a cada vez, a partir de 30 segundos, até 5 tentativas.
+  - Pedidos repetidos (mesma vaga, mesma pergunta) reaproveitam a tarefa que já está na fila. Há no máximo 60 pedidos manuais por hora por conta.
+  - A análise automática das vagas novas é opcional e vem desligada. Ela pega vagas dos últimos 7 dias sem impedimento de elegibilidade, até um limite diário de 1 a 50 (padrão 10).
+- **Limite de gasto** (`budget.ts`): o limite mensal por conta vem com US$ 5 e vai de zero (só planos gratuitos) a US$ 500.
+  - Antes de cada chamada paga, o pior caso é reservado numa transação com trava por conta. Duas tarefas ao mesmo tempo não passam do limite.
+  - No fim da chamada, a reserva vira o custo real.
+  - Chamadas em plano gratuito declarado custam zero e não contam.
+  - Ao atingir o limite, a conta recebe uma notificação e as tarefas pagas param até o mês virar ou o limite subir.
+- **Consentimento** (`consent.ts`): `ai_processing`, por perfil, com a lista do que é e do que nunca é enviado. Um perfil de menor exige também a autorização do responsável. Revogar cancela as tarefas na fila daquele perfil.
+- **Privacidade:**
+  - O resumo do perfil (`digest.ts`) leva só dados profissionais (competências e níveis, experiências, projetos, formação, certificações, idiomas, preferências), a indicação de menor de idade e o país de residência.
+  - Antes do envio, os textos livres passam por uma limpeza (`privacy.ts`) que troca nome, e-mail, telefone, CPF, endereço, data de nascimento e links pessoais por marcadores. Na volta, os marcadores nunca chegam ao documento: o nome é posto pelo código.
+  - O anúncio e a pergunta do formulário vão marcados como conteúdo não confiável. O pedido manda ignorar instruções que venham de dentro deles.
+- **Perguntas sensíveis** (`sensitive.ts`): perguntas de formulário sobre raça, gênero, saúde, religião, política, vida familiar, antecedentes ou dados biométricos nunca vão para a IA e nunca recebem resposta automática.
+- **Tarefas** (`tasks/`):
+  - análise de compatibilidade (`analysis/`): a IA extrai os requisitos e aponta as evidências; `scoring.ts` calcula a nota;
+  - currículo personalizado (`tailored.ts`): vira um currículo novo ligado à vaga, e o principal nunca muda;
+  - carta de apresentação (`letter.ts`): segue as instruções permanentes do perfil;
+  - rascunho de resposta para o banco de respostas (`answers.ts`);
+  - termos de busca alternativos para uma operação (`terms.ts`).
+- **Verificador de fidelidade** (`verifier.ts` e `lexicon.ts`): todo texto gerado passa por ele, frase por frase. Saem as frases que citam tecnologia, certificação, número, nível de cargo ou idioma que o perfil não tem, ou que afirmam domínio de algo ainda em desenvolvimento. O que saiu aparece na tela, com o motivo.
+- **Na rodada do agendador:** a etapa 3 cria as análises automáticas e processa as tarefas que esperavam um provedor. A manutenção de hora em hora:
+  - fecha chamadas e tarefas presas;
+  - apaga tarefas encerradas há 90 dias;
+  - apaga registros de chamadas com mais de 400 dias.
 
 ## Observabilidade
 

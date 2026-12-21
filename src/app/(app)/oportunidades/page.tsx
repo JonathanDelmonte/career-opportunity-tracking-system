@@ -17,7 +17,8 @@ import {
 } from "@/modules/opportunities/present";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
 import { prisma } from "@/lib/db";
-import { Badge } from "@/components/ui/badge";
+import { RECOMMENDATION_LABELS, type Recommendation } from "@/modules/ai/analysis/scoring";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { EmptyState, Notice, PageHeader } from "@/components/ui/layout";
@@ -26,9 +27,11 @@ import { RegisterLink } from "@/components/opportunities/register-link";
 
 export const metadata: Metadata = { title: "Oportunidades" };
 
+const SCORE_TONES: Record<string, BadgeTone> = { STRONG: "success", GOOD: "accent", PARTIAL: "warning", WEAK: "danger", NOT_RECOMMENDED: "danger" };
+
 const ELIGIBILITY_ORDER = ["ELIGIBLE", "CONDITIONAL", "UNKNOWN", "INELIGIBLE"] as const;
 
-function hrefWith(f: OpportunityFilters, changes: Partial<Record<"aba" | "elegibilidade" | "operacao" | "fonte" | "q" | "pagina", string | null>>) {
+function hrefWith(f: OpportunityFilters, changes: Partial<Record<"aba" | "elegibilidade" | "operacao" | "fonte" | "q" | "ordem" | "pagina", string | null>>) {
   const params = new URLSearchParams();
   const current: Record<string, string | null> = {
     aba: f.tab === "new" ? null : f.tab,
@@ -36,6 +39,7 @@ function hrefWith(f: OpportunityFilters, changes: Partial<Record<"aba" | "elegib
     operacao: f.operationId,
     fonte: f.source,
     q: f.q,
+    ordem: f.sort === "score" ? "nota" : null,
     pagina: null,
   };
   for (const [k, v] of Object.entries({ ...current, ...changes })) if (v) params.set(k, v);
@@ -137,6 +141,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
 
           <form method="get" action="/oportunidades" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             {filters.tab !== "new" ? <input type="hidden" name="aba" value={filters.tab} /> : null}
+            {filters.sort === "score" ? <input type="hidden" name="ordem" value="nota" /> : null}
             <div className="relative min-w-0 sm:w-64">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-subtle" aria-hidden />
               <Input name="q" defaultValue={filters.q ?? ""} placeholder="Cargo ou empresa" aria-label="Buscar por cargo ou empresa" className="pl-9" />
@@ -179,6 +184,28 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
             ) : null}
           </form>
 
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-fg-subtle">
+            Ordenar:
+            {(
+              [
+                { value: null, label: "Mais recentes" },
+                { value: "nota", label: "Maior nota da IA" },
+              ] as const
+            ).map((o) => {
+              const active = (filters.sort === "score" ? "nota" : null) === o.value;
+              return (
+                <Link
+                  key={o.label}
+                  href={hrefWith(filters, { ordem: o.value })}
+                  aria-current={active ? "true" : undefined}
+                  className={cn("rounded-md px-2 py-1", active ? "bg-white/[0.08] text-fg" : "hover:bg-white/[0.04] hover:text-fg")}
+                >
+                  {o.label}
+                </Link>
+              );
+            })}
+          </p>
+
           {filters.tab === "new" && (data.eligibilityCount.INELIGIBLE ?? 0) > 0 && !filters.eligibility ? (
             <Notice tone="neutral">
               {data.eligibilityCount.INELIGIBLE} {data.eligibilityCount.INELIGIBLE === 1 ? "vaga tem" : "vagas têm"} impedimento para este perfil (idade, autorização de trabalho
@@ -211,7 +238,14 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
                         </p>
                         {meta.length ? <p className="mt-0.5 text-xs text-fg-subtle">{meta.join(" · ")}</p> : null}
                       </div>
-                      <Badge tone={ELIGIBILITY_TONES[status]}>{ELIGIBILITY_LABELS[status]}</Badge>
+                      <div className="flex shrink-0 flex-col items-end gap-1.5">
+                        <Badge tone={ELIGIBILITY_TONES[status]}>{ELIGIBILITY_LABELS[status]}</Badge>
+                        {m.aiScore !== null && m.aiRecommendation ? (
+                          <Badge tone={SCORE_TONES[m.aiRecommendation] ?? "neutral"}>
+                            <span className="num">{m.aiScore}%</span> · {RECOMMENDATION_LABELS[m.aiRecommendation as Recommendation] ?? "Analisada"}
+                          </Badge>
+                        ) : null}
+                      </div>
                     </div>
                     {m.eligibility?.summary ? <p className="text-[13px] leading-snug text-fg-muted">{m.eligibility.summary}</p> : null}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">

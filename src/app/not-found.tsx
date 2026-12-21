@@ -12,7 +12,7 @@ export default function NotFound() {
       title="Esta página não existe"
       description="Confira o endereço ou volte para o início."
       action={
-        <ButtonLink href="/" variant="accent">
+        <ButtonLink href="/" prefetch={false} variant="accent">
           Ir para o início
         </ButtonLink>
       }

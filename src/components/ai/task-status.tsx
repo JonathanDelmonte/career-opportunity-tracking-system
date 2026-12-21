@@ -1,0 +1,56 @@
+import { Clock, Loader2, TriangleAlert } from "lucide-react";
+import { TASK_LABELS, type TaskView } from "@/modules/ai/queue";
+import { TaskControls } from "./request-forms";
+
+const time = (d: Date) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+
+export const isActive = (t: TaskView | null | undefined) => t?.status === "QUEUED" || t?.status === "RUNNING";
+
+/** Situação de uma tarefa de IA (na fila, rodando, falhou), com cancelar e tentar de novo. */
+export function TaskStatusLine({ task, path, now = new Date() }: { task: TaskView; path: string; now?: Date }) {
+  const label = TASK_LABELS[task.type];
+  if (task.status === "RUNNING") {
+    return (
+      <p className="flex items-center gap-2 text-[13px] text-fg-muted" role="status">
+        <Loader2 className="size-4 animate-spin text-accent" aria-hidden /> {label}: gerando agora
+        {task.attempts > 1 ? ` (tentativa ${task.attempts})` : ""}…
+      </p>
+    );
+  }
+  if (task.status === "QUEUED") {
+    const waiting = task.nextAttemptAt.getTime() - now.getTime() > 5_000;
+    return (
+      <div className="flex flex-col gap-2 rounded-xl border border-line px-4 py-3" role="status">
+        <p className="flex items-start gap-2 text-[13px] text-fg-muted">
+          {waiting ? <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden /> : <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-accent" aria-hidden />}
+          <span>
+            {label}: {waiting ? `na fila, nova tentativa às ${time(task.nextAttemptAt)}.` : "na fila, começa em instantes."}
+            {task.error ? <span className="block text-xs text-fg-subtle">{task.error}</span> : null}
+          </span>
+        </p>
+        <TaskControls taskId={task.id} status={task.status} path={path} />
+      </div>
+    );
+  }
+  if (task.status === "FAILED") {
+    return (
+      <div className="flex flex-col gap-2 rounded-xl border border-danger/25 bg-danger/[0.04] px-4 py-3" role="status">
+        <p className="flex items-start gap-2 text-[13px] text-fg-muted">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
+          <span>
+            {label}: não foi possível concluir. {task.error ?? ""}
+          </span>
+        </p>
+        <TaskControls taskId={task.id} status={task.status} path={path} />
+      </div>
+    );
+  }
+  if (task.status === "CANCELED") {
+    return (
+      <p className="text-xs text-fg-subtle">
+        {label}: cancelada{task.error ? ` (${task.error.replace(/\.$/, "")})` : ""}.
+      </p>
+    );
+  }
+  return null;
+}

@@ -4,6 +4,7 @@ import { isLegacyRecoveryHash, totpSecretContext } from "@/modules/auth/totp";
 import { storage } from "@/modules/documents/storage";
 import { piiContext } from "@/modules/profiles/aggregate";
 import { credentialContext } from "@/modules/search/credential-context";
+import { aiCredentialContext } from "@/modules/ai/credential-context";
 
 /**
  * Rotação da MASTER_KEY — recriptografa com a chave atual tudo o que ainda está com a anterior.
@@ -12,6 +13,7 @@ import { credentialContext } from "@/modules/search/credential-context";
  *  - PersonalInformation: contactEmailEnc, phoneEnc, addressEnc, guardianContactEnc
  *  - User: totpSecretEnc
  *  - SourceCredential: secretEnc (chaves de API das fontes de vagas)
+ *  - AiCredential: secretEnc (chaves de API dos provedores de IA)
  *  - Arquivos de Document no armazenamento
  *
  * Idempotente: pode rodar quantas vezes for preciso. Só remova MASTER_KEY_PREVIOUS depois de
@@ -84,6 +86,19 @@ export async function reencryptWithCurrentKey({ dryRun }: { dryRun: boolean }): 
     const value = encryptField(decryptField(cred.secretEnc, context), context);
     if (!dryRun) {
       await prisma.sourceCredential.update({ where: { id: cred.id }, data: { secretEnc: value } });
+      report.fields.reencrypted++;
+    }
+  }
+
+  const aiCredentials = await prisma.aiCredential.findMany({ select: { id: true, userId: true, provider: true, secretEnc: true } });
+  for (const cred of aiCredentials) {
+    report.fields.total++;
+    if (!isEncryptedWithPreviousKey(cred.secretEnc)) continue;
+    report.fields.pending++;
+    const context = aiCredentialContext(cred.userId, cred.provider);
+    const value = encryptField(decryptField(cred.secretEnc, context), context);
+    if (!dryRun) {
+      await prisma.aiCredential.update({ where: { id: cred.id }, data: { secretEnc: value } });
       report.fields.reencrypted++;
     }
   }

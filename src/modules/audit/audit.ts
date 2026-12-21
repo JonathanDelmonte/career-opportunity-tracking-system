@@ -57,7 +57,20 @@ export type AuditAction =
   | "opportunity.status"
   | "opportunity.link.register"
   | "alerts.token.create"
-  | "alerts.token.revoke";
+  | "alerts.token.revoke"
+  | "consent.ai_processing.grant"
+  | "consent.ai_processing.revoke"
+  | "ai.credential.save"
+  | "ai.credential.update"
+  | "ai.credential.delete"
+  | "ai.settings.update"
+  | "ai.task.create"
+  | "ai.task.cancel"
+  | "ai.letter.update"
+  | "ai.letter.delete"
+  | "ai.answer.create"
+  | "ai.answer.update"
+  | "ai.answer.delete";
 
 export interface RequestMeta {
   ipAddress?: string | null;
@@ -151,6 +164,19 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "opportunity.link.register": "Vaga registrada por link",
   "alerts.token.create": "Endereço de alertas por e-mail gerado",
   "alerts.token.revoke": "Endereço de alertas por e-mail revogado",
+  "consent.ai_processing.grant": "Uso de IA autorizado",
+  "consent.ai_processing.revoke": "Autorização de uso de IA revogada",
+  "ai.credential.save": "Chave de provedor de IA cadastrada",
+  "ai.credential.update": "Modelo ou plano de provedor de IA alterado",
+  "ai.credential.delete": "Chave de provedor de IA removida",
+  "ai.settings.update": "Preferências de IA alteradas",
+  "ai.task.create": "Tarefa de IA pedida",
+  "ai.task.cancel": "Tarefa de IA cancelada",
+  "ai.letter.update": "Carta de apresentação editada",
+  "ai.letter.delete": "Carta de apresentação excluída",
+  "ai.answer.create": "Resposta adicionada ao banco",
+  "ai.answer.update": "Resposta do banco editada",
+  "ai.answer.delete": "Resposta removida do banco",
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -167,4 +193,8 @@ export const ENTITY_LABELS: Record<string, string> = {
   opportunity: "vaga",
   sourceCredential: "chave de fonte",
   alertInbox: "alertas por e-mail",
+  aiCredential: "chave de provedor de IA",
+  aiTask: "tarefa de IA",
+  coverLetter: "carta de apresentação",
+  answer: "resposta",
 };

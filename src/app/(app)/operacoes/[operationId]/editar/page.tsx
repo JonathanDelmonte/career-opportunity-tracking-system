@@ -10,11 +10,14 @@ import { credentialStatus } from "@/modules/search/credentials";
 import { boardUrl } from "@/modules/sources/boards";
 import { Notice } from "@/components/ui/layout";
 import { OperationForm } from "@/components/operations/operation-form";
+import { TermsPanel } from "@/components/ai/terms-panel";
 
 export const metadata: Metadata = { title: "Editar operação" };
+// As sugestões de termos pedidas aqui rodam logo depois da resposta, dentro deste limite.
+export const maxDuration = 300;
 
-export default async function EditOperationPage({ params, searchParams }: { params: Promise<{ operationId: string }>; searchParams: Promise<{ copia?: string }> }) {
-  const [{ operationId }, { copia }] = await Promise.all([params, searchParams]);
+export default async function EditOperationPage({ params, searchParams }: { params: Promise<{ operationId: string }>; searchParams: Promise<{ copia?: string; termos?: string; adicionados?: string; fora?: string }> }) {
+  const [{ operationId }, { copia, termos, adicionados, fora }] = await Promise.all([params, searchParams]);
   const user = await requireUser();
   let op;
   try {
@@ -45,7 +48,16 @@ export default async function EditOperationPage({ params, searchParams }: { para
           Cópia criada pausada. Ajuste o que precisar e retome em Operações quando quiser que ela rode.
         </Notice>
       ) : null}
+      {adicionados ? (
+        <Notice tone="success" className="mb-4">
+          {Number(adicionados) === 1 ? "1 termo adicionado" : `${Number(adicionados) || 0} termos adicionados`} à operação.
+          {fora ? " Alguns ficaram de fora pelo limite de termos." : ""} A próxima rodada já usa os termos novos.
+        </Notice>
+      ) : null}
+      <TermsPanel userId={user.id} operation={{ id: op.id, profileId: op.profileId, keywords: op.keywords, excludedKeywords: op.excludedKeywords }} />
       <OperationForm
+        // Termos adicionados pela IA mudam a operação: o formulário recomeça com os valores novos.
+        key={termos ?? "form"}
         mode="edit"
         profileId={op.profileId}
         operationId={op.id}

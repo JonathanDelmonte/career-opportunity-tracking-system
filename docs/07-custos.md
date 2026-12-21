@@ -7,7 +7,7 @@ Preços verificados em dezembro de 2026, em dólar ou euro, sem impostos. Confir
 - Poucas contas e poucos perfis.
 - O banco deve ficar abaixo de 500 MB por anos: perfis, currículos, versões e auditoria são texto.
 - Os arquivos (certificados, históricos, currículos importados) somam dezenas a algumas centenas de MB. O limite é de 500 MB por conta em servidor próprio e de 100 MB por conta quando os arquivos ficam no banco (cenário A).
-- A IA (Fase 3) faz algumas centenas de análises por mês e algumas dezenas de currículos e cartas.
+- A IA faz algumas centenas de análises por mês e algumas dezenas de currículos e cartas.
 
 ## Hospedagem: três cenários
 
@@ -53,35 +53,69 @@ Tudo numa máquina só: aplicação, PostgreSQL e arquivos em disco. O driver de
 
 **Transferência de dados:** o plano gratuito da Neon inclui 5 GB de transferência por mês. Com os arquivos no banco, cada download de documento conta nesse total, o que não pesa no uso pessoal.
 
-## IA (Fase 3)
+## Inteligência artificial
 
-Preços da Anthropic por milhão de tokens: Claude Haiku 5.5 a US$ 0,10 na entrada e US$ 0,50 na saída (prompts de até 100 mil tokens); Claude Sonnet 5.5 a US$ 2 e US$ 10; Claude Opus 5.5 a US$ 4 e US$ 20.
+Cada conta paga a IA com a própria chave, direto ao provedor. O Farol não cobra nada por isso. Dá para começar sem gastar com o plano gratuito do Groq e trocar só a chave depois.
 
-### Custo estimado por operação
+### Preços por milhão de tokens
 
-| Operação | Tokens (entrada / saída) | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
-| --- | --- | --- | --- | --- |
-| Análise de compatibilidade | 4.000 / 800 | US$ 0,0008 | US$ 0,016 | US$ 0,032 |
-| Currículo personalizado | 6.000 / 2.500 | US$ 0,00185 | US$ 0,037 | US$ 0,074 |
-| Carta de apresentação | 5.000 / 1.000 | US$ 0,001 | US$ 0,02 | US$ 0,04 |
+| Provedor e modelo | Entrada | Saída |
+| --- | --- | --- |
+| Claude Opus 5.5 (padrão da Anthropic) | US$ 4 | US$ 20 |
+| Claude Sonnet 5.5 | US$ 2 | US$ 10 |
+| Claude Haiku 5.5 (prompts de até 100 mil tokens) | US$ 0,10 | US$ 0,50 |
+| GPT-6.3 Astra | US$ 8 | US$ 40 |
+| GPT-6.2 Sol (padrão da OpenAI) | US$ 2 | US$ 10 |
+| GPT-6.1 Terra | US$ 1 | US$ 5 |
+| GPT-6 Luna | US$ 0,10 | US$ 0,50 |
+| Groq GPT-OSS 120B, plano pago | US$ 0,33 | US$ 0,71 |
+| Groq, plano gratuito | US$ 0 | US$ 0 |
 
-As estimativas não incluem os tokens de raciocínio, que são cobrados como saída. No Opus 5.5 o raciocínio não pode ser desligado, só reduzido pelo nível de esforço, então o custo real tende a ser maior.
+No OpenRouter, vale o preço do modelo escolhido, e os modelos com final `:free` não cobram.
+
+### Custo estimado por tarefa
+
+A estimativa usa o consumo típico de cada tarefa, o mesmo que a tela de provedores mostra. A saída inclui o raciocínio do modelo, que é cobrado como saída.
+
+| Tarefa | Tokens (entrada / saída) | Opus 5.5 | Sonnet 5.5 ou GPT-6.2 Sol | Haiku 5.5 ou GPT-6 Luna | Groq pago | Groq gratuito |
+| --- | --- | --- | --- | --- | --- | --- |
+| Análise de compatibilidade | 4.000 / 3.000 | US$ 0,076 | US$ 0,038 | US$ 0,0019 | US$ 0,0035 | US$ 0 |
+| Currículo personalizado ou carta | 7.000 / 5.000 | US$ 0,128 | US$ 0,064 | US$ 0,0032 | US$ 0,0059 | US$ 0 |
+| Termos de busca | 1.500 / 1.500 | US$ 0,036 | US$ 0,018 | US$ 0,0009 | US$ 0,0016 | US$ 0 |
+| Resposta do banco de respostas | 3.500 / 1.500 | US$ 0,044 | US$ 0,022 | US$ 0,0011 | US$ 0,0022 | US$ 0 |
+
+O custo real de cada chamada fica registrado e aparece na página Consumo de IA (Configurações › Provedores de IA › Ver chamadas).
 
 ### Exemplo mensal
 
-Com 300 análises, 30 currículos personalizados e 30 cartas por mês:
+Com 300 análises, 60 currículos ou cartas, 10 sugestões de termos e 30 respostas por mês:
 
 | Modelo | Custo por mês |
 | --- | --- |
-| Haiku 5.5 | ≈ US$ 0,33 |
-| Sonnet 5.5 | ≈ US$ 6,51 |
-| Opus 5.5 | ≈ US$ 13,02 |
+| Claude Opus 5.5 | ≈ US$ 32,16 |
+| Claude Sonnet 5.5 ou GPT-6.2 Sol | ≈ US$ 16,08 |
+| GPT-6.1 Terra | ≈ US$ 8,04 |
+| Groq GPT-OSS 120B, plano pago | ≈ US$ 1,47 |
+| Claude Haiku 5.5 ou GPT-6 Luna | ≈ US$ 0,80 |
+| Groq, plano gratuito | US$ 0, dentro dos limites do plano |
 
-O controle de consumo da Fase 3 terá um limite mensal por conta. A rota sugerida é: modelo barato para a triagem das vagas e modelo mais capaz só para os documentos que a pessoa decidir enviar.
+Uma rota econômica usa um modelo barato (ou o Groq gratuito) nas análises e um modelo mais capaz só nos documentos. A rota de cada tipo de tarefa é escolhida em Configurações › Provedores de IA.
 
-### Níveis gratuitos
+### Limite de gasto
 
-Existem níveis gratuitos (Gemini, Groq, OpenRouter, Mistral), com limites baixos. Os do Gemini e do Mistral podem usar o conteúdo enviado para melhorar ou treinar modelos. Por isso não são adequados para dados de currículo (ver [06](06-fontes-e-integracoes.md)). Assinaturas de chat não incluem créditos de API.
+- O limite mensal por conta começa em US$ 5 e vai de zero (só planos gratuitos) a US$ 500.
+- Antes de cada chamada paga, o Farol reserva o pior caso. Com isso, o limite nunca é ultrapassado, mesmo com várias tarefas ao mesmo tempo.
+- Chamadas em plano gratuito declarado custam zero e não contam no limite.
+- Na Anthropic, a alternativa automática para recusas (Opus 5.5 e Sonnet 5.5) cobra a tentativa recusada e a da alternativa. A reserva já conta as duas.
+
+### Planos gratuitos
+
+| Provedor | Limite | Observação |
+| --- | --- | --- |
+| Groq | No GPT-OSS 120B: 8 mil tokens por minuto e cerca de 100 pedidos por dia | Sem cartão. Currículos e cartas de perfis longos podem passar do limite por minuto; nesse caso, o Farol usa a próxima opção da rota |
+| OpenRouter, modelos `:free` | 20 pedidos por minuto e 50 por dia; 1.000 por dia depois de comprar US$ 10 em créditos | O Farol só aceita provedores que não guardam os dados, o que pode deixar alguns modelos gratuitos de fora |
+
+Os níveis gratuitos do Gemini (API direta) e do Mistral podem usar o conteúdo enviado para melhorar ou treinar modelos. Por isso não são usados com dados de currículo (ver [06](06-fontes-e-integracoes.md#provedores-de-ia-fase-3)). Assinaturas de chat não incluem créditos de API.
 
 ## Fontes
 
@@ -91,4 +125,7 @@ Existem níveis gratuitos (Gemini, Groq, OpenRouter, Mistral), com limites baixo
 - Cloudflare R2: [preços](https://developers.cloudflare.com/r2/pricing/)
 - Hetzner: [reajuste de preços](https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/)
 - Anthropic: [preços da API](https://www.anthropic.com/pricing)
+- OpenAI: [preços da API](https://openai.com/api/pricing/)
+- Groq: [modelos e preços](https://console.groq.com/docs/models) e [limites](https://console.groq.com/docs/rate-limits)
+- OpenRouter: [modelos e preços](https://openrouter.ai/models) e [limites](https://openrouter.ai/docs/api_reference/limits)
 - Gemini API: [termos adicionais](https://ai.google.dev/gemini-api/terms)

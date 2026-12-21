@@ -2,7 +2,7 @@
 
 Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisar e acompanhar oportunidades profissionais e educacionais e eventos de desenvolvimento, com apoio de IA. Cobre vagas, estágios, trainee, jovem aprendiz, bolsas, projetos e voluntariado.
 
-> **Estado atual: Fase 2 (Operações e pesquisa) concluída.**
+> **Estado atual: Fase 3 (Inteligência artificial) concluída.**
 >
 > Funcionam:
 > - contas com senha Argon2id, verificação em duas etapas e sessões no servidor;
@@ -14,9 +14,14 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 > - vagas sem duplicatas entre fontes, com a elegibilidade de cada perfil (idade, cidadania, autorização de trabalho, idiomas) e a base legal;
 > - alertas de vagas que você já recebe por e-mail (LinkedIn, Gupy, Indeed...) e registro de vagas por link;
 > - visão geral, histórico de atividades e notificações;
-> - exportação e exclusão de dados (LGPD), com consentimento próprio para buscas automáticas e alertas.
+> - exportação e exclusão de dados (LGPD), com consentimento próprio para buscas automáticas, alertas e IA;
+> - IA com as chaves de cada conta (Groq, OpenRouter, Anthropic e OpenAI), com rota por tipo de tarefa, alternativa automática, fila e limite mensal de gasto;
+> - análise de compatibilidade explicável, com critérios ponderados e as evidências do perfil;
+> - currículo personalizado por vaga como versão nova, com comparação lado a lado, carta de apresentação, banco de respostas e termos de busca alternativos, sempre conferidos contra o perfil.
 >
-> IA, candidaturas e eventos chegam nas fases 3 a 7. Nada disso é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md) e da [Fase 2](docs/fase-2-relatorio.md).
+> Candidaturas, eventos e inteligência de mercado chegam nas fases 4 a 7. Nada disso é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md) e da [Fase 3](docs/fase-3-relatorio.md).
+>
+> **Começar a IA sem gastar:** crie uma chave gratuita no Groq, sem cartão, e cadastre em Configurações › Provedores de IA. Depois dá para trocar só a chave.
 >
 > **Hospedagem gratuita:** o projeto está pronto para a Vercel com banco Neon, para uso pessoal, com as buscas automáticas incluídas. Veja o [passo a passo](docs/10-implantacao-gratuita.md).
 
@@ -26,6 +31,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 - PostgreSQL 14+ com Prisma 7
 - Tailwind CSS 4
 - @react-pdf/renderer (PDF), docx (DOCX), unpdf e mammoth (importação)
+- SDK oficial da Anthropic e a API de Chat Completions (OpenAI, Groq, OpenRouter) para a IA
 - Vitest
 
 ## Rodando localmente
@@ -78,6 +84,7 @@ A verificação de saúde fica em `GET /api/health`. As buscas automáticas roda
 - Aceite da política de privacidade no primeiro acesso, autorização do responsável para perfis de menores, exportação e exclusão completa de dados. A política fica em `/privacidade`.
 - Buscas automáticas e alertas por e-mail só com consentimento próprio, por perfil, revogável a qualquer momento. As fontes recebem só os critérios da busca, nunca dados do perfil.
 - Chaves de API das fontes criptografadas, token dos alertas guardado só como resumo SHA-256 e leitura de links com proteção contra SSRF.
+- IA só com consentimento próprio por perfil. Ela recebe só dados profissionais: nunca nome, contato, endereço, documentos, data de nascimento ou nacionalidades. Chaves de IA criptografadas e nunca devolvidas ao navegador. Perguntas sensíveis de formulários nunca vão para a IA.
 
 Detalhes em [docs/04-seguranca-e-lgpd.md](docs/04-seguranca-e-lgpd.md).
 
@@ -100,7 +107,7 @@ A pasta [docs/](docs/README.md) reúne:
 
 1. Fundação: contas, perfis, currículos, documentos *(concluída)*
 2. Operações e pesquisa: conectores oficiais de vagas, normalização, deduplicação, agendador, alertas por e-mail *(concluída)*
-3. IA: compatibilidade, currículos personalizados, cartas, vários provedores
+3. IA: compatibilidade, currículos personalizados, cartas, vários provedores *(concluída)*
 4. Candidaturas: modo assistido, acompanhamento e limites
 5. Eventos e calendário
 6. Inteligência de mercado

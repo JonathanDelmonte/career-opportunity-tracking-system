@@ -1,6 +1,6 @@
 # 06 — Fontes e integrações
 
-**Situação atual (Fase 2):** oito fontes de vagas estão conectadas, além de dois canais privados: os alertas de vagas que a pessoa já recebe por e-mail e o registro de vagas por link. As fontes recebem só os critérios das operações, nunca dados do perfil. Provedores de IA, eventos, calendário e notificações externas ainda não estão conectados.
+**Situação atual (Fase 3):** oito fontes de vagas estão conectadas, além de dois canais privados: os alertas de vagas que a pessoa já recebe por e-mail e o registro de vagas por link. As fontes recebem só os critérios das operações, nunca dados do perfil. Quatro provedores de IA estão disponíveis (Groq, OpenRouter, Anthropic e OpenAI), com a chave de cada conta. Eventos, calendário e notificações externas ainda não estão conectados.
 
 As informações abaixo foram levantadas em dezembro de 2026, a partir da documentação dos serviços e de fontes secundárias quando a oficial não estava acessível. Limites e termos mudam: confira os termos vigentes antes de ampliar o uso de uma fonte.
 
@@ -99,17 +99,27 @@ Serve para encontrar páginas de carreira e quadros de ATS de empresas-alvo, nã
 
 ## Provedores de IA (Fase 3)
 
-| Provedor | Acesso | Observações |
-| --- | --- | --- |
-| Anthropic (Claude) | Pago por uso | Preços em [07 — Custos](07-custos.md) |
-| OpenAI | Pago por uso | Preços a confirmar na página oficial no momento da integração |
-| Google Gemini | Nível gratuito com limites | No nível gratuito, o Google usa o conteúdo enviado para melhorar produtos, com revisão humana, e recomenda não enviar dados pessoais ([termos](https://ai.google.dev/gemini-api/terms)). Para dados de perfil, só com faturamento ativo |
-| Groq | Nível gratuito sem cartão | Cerca de 30 requisições por minuto e 1.000 por dia em vários modelos; varia por modelo |
-| OpenRouter | Modelos `:free` | 20 requisições por minuto e 50 por dia, ou 1.000 por dia depois de comprar créditos |
-| Mistral | Plano gratuito "Experiment" | As requisições podem ser usadas para treinar os modelos. Não serve para dados pessoais |
-| Cerebras | Créditos únicos de avaliação | O nível gratuito permanente acabou |
+**Conectados:** Groq, OpenRouter, Anthropic e OpenAI, cada um com a chave de API da própria conta ([ADR 0007](adr/0007-ia-multiprovedor-com-chaves-do-usuario.md)). O Farol confere a chave com o provedor antes de salvar.
 
-**Assinaturas de chat** (ChatGPT, Claude, Gemini) **não incluem créditos de API.** Cada conta do Farol vai cadastrar as próprias chaves. Antes do primeiro envio, a pessoa verá quais dados vão para qual provedor e precisará dar um consentimento específico.
+| Provedor | Acesso | Modelos no Farol | O que o provedor faz com os dados da API |
+| --- | --- | --- | --- |
+| Groq | Plano gratuito sem cartão (no GPT-OSS 120B, 8 mil tokens por minuto e cerca de 100 pedidos por dia) ou pago por uso | GPT-OSS 120B (padrão), GPT-OSS 20B e Qwen 3.8 27B (prévia) | Não guarda o conteúdo por padrão; registros de confiabilidade e abuso ficam até 30 dias, e dá para ligar a retenção zero ([política](https://console.groq.com/docs/your-data)) |
+| OpenRouter | Pago por uso, com créditos. Modelos com final `:free` não cobram: 20 pedidos por minuto e 50 por dia, ou 1.000 por dia depois de comprar US$ 10 em créditos | Lista ao vivo do OpenRouter, inclusive os modelos Gemini; a pessoa escolhe o modelo | O Farol só aceita provedores que não guardam nem treinam com os dados (`data_collection: deny`). Um modelo sem provedor assim não responde ([política](https://openrouter.ai/privacy)) |
+| Anthropic (Claude) | Pago por uso, com créditos comprados antes | Claude Opus 5.5 (padrão), Claude Sonnet 5.5 e Claude Haiku 5.5 | Não usa o conteúdo para treinar e apaga em até 30 dias; conteúdo marcado por violar a política de uso pode ficar até 2 anos ([termos](https://www.anthropic.com/legal/commercial-terms)) |
+| OpenAI | Pago por uso, com créditos comprados antes | GPT-6.2 Sol (padrão), GPT-6.1 Terra, GPT-6 Luna e GPT-6.3 Astra | Não usa o conteúdo para treinar; registros para monitorar abuso ficam até 30 dias ([política](https://openai.com/enterprise-privacy/)) |
+
+Os preços por modelo e o custo de cada tarefa estão em [07 — Custos](07-custos.md#inteligência-artificial).
+
+**Não conectados:**
+
+| Provedor | Motivo |
+| --- | --- |
+| Google Gemini (API direta) | No nível gratuito, o Google usa o conteúdo enviado para melhorar produtos, com revisão humana, e recomenda não enviar dados pessoais ([termos](https://ai.google.dev/gemini-api/terms)). Os modelos Gemini continuam acessíveis pelo OpenRouter |
+| Modelos locais (Ollama) | Exigem um computador ligado o tempo todo e não rodam na hospedagem gratuita. Ficam como próximo passo |
+| Mistral | No plano gratuito "Experiment", as requisições podem ser usadas para treinar os modelos. Não serve para dados pessoais |
+| Cerebras | Só créditos únicos de avaliação: o nível gratuito permanente acabou |
+
+**Assinaturas de chat** (ChatGPT, Claude, Gemini) **não incluem créditos de API.** Cada conta cadastra as próprias chaves em Configurações › Provedores de IA. Antes do primeiro envio de cada perfil, a pessoa vê o que vai e o que nunca vai para a IA e dá um consentimento específico (ver [04 — Segurança e LGPD](04-seguranca-e-lgpd.md#inteligência-artificial)).
 
 ## Calendário, e-mail e notificações (Fases 5 e 7)
 

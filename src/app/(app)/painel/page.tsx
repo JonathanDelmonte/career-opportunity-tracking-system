@@ -16,6 +16,8 @@ import { TEMPLATE_INFO } from "@/modules/resumes/config";
 import { PLATFORM_MODULES } from "@/modules/platform/modules";
 import { operationsOverview } from "@/modules/operations/service";
 import { opportunitySummary } from "@/modules/opportunities/service";
+import { monthUsage } from "@/modules/ai/budget";
+import { formatUsd } from "@/modules/ai/catalog";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/layout";
 import { Meter } from "@/components/ui/meter";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +47,7 @@ export default async function DashboardPage() {
   const activeId = await resolveActiveProfileId(user.id, user.activeProfileId);
   const now = new Date();
 
-  const [profile, profiles, resumes, docs, unread, recent, opportunities, operations] = await Promise.all([
+  const [profile, profiles, resumes, docs, recent, opportunities, operations, aiAnalyzed, aiKeys, aiUsage] = await Promise.all([
     activeId ? loadProfileAggregate(user.id, activeId) : null,
     prisma.profile.findMany({ where: { userId: user.id }, select: { id: true, label: true } }),
     activeId
@@ -64,15 +66,17 @@ export default async function DashboardPage() {
         })
       : [],
     activeId ? prisma.document.aggregate({ where: { profileId: activeId }, _count: { _all: true }, _sum: { sizeBytes: true } }) : null,
-    prisma.notification.count({ where: { userId: user.id, readAt: null } }),
     prisma.auditLog.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
       take: 6,
-      select: { id: true, action: true, entityType: true, profileId: true, createdAt: true },
+      select: { id: true, action: true, entityType: true, profileId: true, createdAt: true, metadata: true },
     }),
     activeId ? opportunitySummary(user.id, activeId) : null,
     activeId ? operationsOverview(user.id, activeId) : null,
+    activeId ? prisma.opportunityMatch.count({ where: { profileId: activeId, aiScore: { not: null } } }) : 0,
+    prisma.aiCredential.count({ where: { userId: user.id } }),
+    monthUsage(user.id),
   ]);
   const profileLabels = new Map(profiles.map((p) => [p.id, p.label]));
   const firstName = user.name.split(/\s+/)[0] ?? user.name;
@@ -189,10 +193,14 @@ export default async function DashboardPage() {
           detail={docCount ? `${formatBytes(docs?._sum.sizeBytes ?? 0)} criptografados` : "Nenhum arquivo"}
         />
         <Figure
-          label="Notificações"
-          value={unread}
-          href="/notificacoes"
-          detail={unread ? (unread === 1 ? "não lida" : "não lidas") : "Tudo lido"}
+          label="Vagas analisadas pela IA"
+          value={aiAnalyzed}
+          href="/configuracoes/provedores-ia"
+          detail={
+            aiKeys
+              ? `${formatUsd(aiUsage.spentMicroUsd)} de ${formatUsd(aiUsage.limitMicroUsd)} neste mês`
+              : "Configure um provedor (há opção gratuita)"
+          }
         />
       </section>
 

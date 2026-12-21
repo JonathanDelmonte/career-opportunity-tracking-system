@@ -9,6 +9,9 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Notice, PageHeader, Panel } from "@/components/ui/layout";
 import { DeleteAccountForm, RevokeConsentForm, type RevocableConsent } from "@/components/settings/privacy-forms";
+import { AiConsentForm, AiDataLists } from "@/components/ai/consent-form";
+import { AI_DATA_NEVER_SENT, AI_DATA_SENT } from "@/modules/ai/consent";
+import { aiConsentViews } from "@/modules/ai/views";
 
 export const metadata: Metadata = { title: "Privacidade e dados" };
 
@@ -19,6 +22,7 @@ const CONSENT_LABELS: Record<string, string> = {
   email_alerts: "Alertas de vagas por e-mail",
   automation: "Operações automatizadas",
   mailbox_access: "Acesso à caixa de e-mail",
+  ai_processing: "Uso de IA com os dados do perfil",
 };
 
 /** Consentimentos que a pessoa revoga daqui mesmo (os demais têm fluxo próprio). */
@@ -26,7 +30,7 @@ const REVOCABLE = new Set<string>(["automated_search", "email_alerts"] satisfies
 
 export default async function PrivacyPage() {
   const user = await requireUser();
-  const [consents, profiles, counts] = await Promise.all([
+  const [consents, profiles, counts, aiConsents] = await Promise.all([
     prisma.consent.findMany({ where: { userId: user.id }, orderBy: { grantedAt: "desc" } }),
     prisma.profile.findMany({ where: { userId: user.id }, select: { id: true, label: true }, orderBy: { createdAt: "asc" } }),
     Promise.all([
@@ -36,6 +40,7 @@ export default async function PrivacyPage() {
       prisma.searchOperation.count({ where: { profile: { userId: user.id } } }),
       prisma.opportunityMatch.count({ where: { profile: { userId: user.id } } }),
     ]),
+    aiConsentViews(user.id),
   ]);
   const profileLabel = new Map(profiles.map((p) => [p.id, p.label]));
   const [docCount, resumeCount, auditCount, operationCount, matchCount] = counts;
@@ -54,14 +59,15 @@ export default async function PrivacyPage() {
               Conta, {profiles.length} {profiles.length === 1 ? "perfil" : "perfis"}, {resumeCount} {resumeCount === 1 ? "currículo" : "currículos"},{" "}
               {docCount} {docCount === 1 ? "documento" : "documentos"}, {operationCount} {operationCount === 1 ? "operação de busca" : "operações de busca"},{" "}
               {matchCount} {matchCount === 1 ? "vaga encontrada" : "vagas encontradas"} e {auditCount} registros de auditoria. Tudo fica no banco de dados desta
-              instalação do Farol; e-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API das fontes e arquivos são
-              criptografados (AES-256-GCM).
+              instalação do Farol; e-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API das fontes e dos provedores de IA e
+              arquivos são criptografados (AES-256-GCM).
             </p>
             <p>
               As buscas de vagas consultam APIs públicas de vagas (Remotive, Arbeitnow, Himalayas, Adzuna, Jooble e quadros oficiais de empresas) só com as
               palavras-chave e os locais das operações: nenhum dado pessoal é enviado às fontes, e a comparação com o perfil acontece dentro do Farol. Alertas por
-              e-mail só chegam se você instalar o script na sua conta do Google, e o Farol guarda só as vagas extraídas deles. IA e leitura da caixa de e-mail ainda
-              não existem; quando chegarem, cada uma exigirá configuração e consentimento explícitos.
+              e-mail só chegam se você instalar o script na sua conta do Google, e o Farol guarda só as vagas extraídas deles. A IA só recebe dados profissionais do
+              perfil, e só depois da autorização dele (abaixo), pelos provedores e chaves que você cadastrar. A leitura da caixa de e-mail ainda não existe; quando
+              chegar, exigirá configuração e consentimento explícitos.
             </p>
             <p>
               <Link href="/privacidade" className="text-accent hover:underline">
@@ -71,7 +77,25 @@ export default async function PrivacyPage() {
           </div>
         </Panel>
 
-        <Panel title="Exportar meus dados" description="Arquivo JSON com conta, perfis (dados descriptografados), currículos e versões, metadados de documentos, operações de busca e rodadas, vagas encontradas, estado das chaves de API (sem os segredos), alertas por e-mail (sem o token), consentimentos, notificações e auditoria.">
+        <Panel
+          id="ia"
+          title="Uso de IA por perfil"
+          description="Cada perfil autoriza à parte. Revogar interrompe na hora novos envios do perfil e cancela as tarefas na fila; o que já foi gerado continua salvo e pode ser excluído."
+        >
+          <div className="flex flex-col gap-5">
+            <AiDataLists sent={AI_DATA_SENT} neverSent={AI_DATA_NEVER_SENT} />
+            <ul className="flex flex-col divide-y divide-line border-t border-line">
+              {aiConsents.map((c) => (
+                <li key={c.profileId} className="flex flex-col gap-3 py-4 last:pb-0">
+                  <p className="text-[13px] font-medium text-fg">{c.profileLabel}</p>
+                  <AiConsentForm view={c} showLists={false} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Panel>
+
+        <Panel title="Exportar meus dados" description="Arquivo JSON com conta, perfis (dados descriptografados), currículos e versões, metadados de documentos, operações de busca e rodadas, vagas encontradas, estado das chaves de API (sem os segredos), alertas por e-mail (sem o token), análises, cartas e respostas da IA, chamadas de IA e consumo (sem as chaves), consentimentos, notificações e auditoria.">
           <a href="/api/v1/account/export" className={buttonClass("secondary", "md")} download>
             <Download aria-hidden /> Baixar exportação (JSON)
           </a>

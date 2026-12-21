@@ -29,17 +29,37 @@ Contas, 2FA, sessões, auditoria, consentimento, perfis completos, regras de ele
 
 **Ficou para depois:** excluir países e regiões (hoje a operação só inclui), filtrar por área ou categoria (a área de cada vaga já é detectada e gravada, mas ainda não aparece nem filtra) e uma pesquisa pontual sem criar operação (hoje se faz com uma operação sem busca automática e o botão Buscar agora).
 
-## Fase 3 — Inteligência artificial
+## Fase 3 — Inteligência artificial ✅
 
-**Entregas:** cadastro de chaves por provedor (Anthropic primeiro, depois OpenAI, Gemini pago e OpenRouter); análise de compatibilidade (nota, motivos, lacunas, idioma exigido e elegibilidade); currículo personalizado como nova versão, nunca no principal; carta de apresentação; roteamento por tipo de tarefa; alternativa automática entre provedores e fila; controle de consumo com limite mensal; consentimento para envio de dados à IA.
+**Entregas:**
+
+- chaves por provedor (Groq, OpenRouter, Anthropic e OpenAI), conferidas antes de salvar e guardadas criptografadas;
+- análise de compatibilidade explicável: nota calculada pelo código com critérios ponderados, evidências do perfil, lacunas, idiomas e elegibilidade;
+- currículo personalizado como currículo novo, nunca no principal, com comparação lado a lado;
+- carta de apresentação, banco de respostas e termos de busca alternativos;
+- verificador de fidelidade em todo texto gerado;
+- rota por tipo de tarefa, alternativa automática entre provedores e fila;
+- limite de gasto mensal com reserva do pior caso e tela de consumo;
+- consentimento por perfil para o envio de dados à IA.
+
+Ver o [relatório da Fase 3](fase-3-relatorio.md).
 
 **Critérios de aceite:**
 
-- Nenhuma experiência, competência ou certificado que não exista no perfil aparece no resultado, e há verificação automática para isso.
-- O currículo principal nunca é alterado.
-- Cada resultado registra provedor, modelo, tokens e custo.
-- O limite de gasto é respeitado.
-- Sem consentimento ou sem chave, nada é enviado.
+- ✅ Nenhuma experiência, competência ou certificado que não exista no perfil aparece no resultado. O verificador de fidelidade confere cada frase, e testes automáticos cobrem os casos.
+- ✅ O currículo principal nunca é alterado: a versão da vaga é um currículo novo.
+- ✅ Cada resultado registra o provedor e o modelo, e cada chamada registra tokens e custo.
+- ✅ O limite de gasto é respeitado, com o pior caso reservado antes de cada chamada paga.
+- ✅ Sem consentimento do perfil ou sem chave, nada é enviado.
+
+**Ficou para depois:**
+
+- testar com chaves reais (todos os testes usaram respostas simuladas);
+- modelos locais (Ollama);
+- Gemini pela API direta, se o Google oferecer um plano gratuito que não use os dados (hoje, só pelo OpenRouter);
+- pesos da nota ajustáveis pela pessoa;
+- uma conferência de fidelidade que entenda o sentido das frases, além das regras atuais;
+- a suíte de ponta a ponta versionada no repositório.
 
 ## Fase 4 — Candidaturas
 

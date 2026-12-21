@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { utcTimestamp } from "@/lib/sql";
+import { aiMaintenance, enqueueAutoAnalyses, processDueTasks } from "@/modules/ai/queue";
 import { claimDueFeeds, ensureFeeds, GLOBAL_FEEDS, refreshFeed, type FeedResult } from "./feeds";
 import { runOperation } from "./runner";
 import { closeExpired } from "./store";
@@ -10,7 +11,8 @@ import { closeExpired } from "./store";
  * Uma rodada do agendador (chamada a cada 30 minutos pela Vercel, ou manualmente):
  *  1. lê os feeds públicos vencidos (cada fonte no seu intervalo);
  *  2. executa as operações automáticas vencidas;
- *  3. de hora em hora, faz a limpeza (vagas encerradas há 30 dias, histórico antigo, cotas).
+ *  3. tarefas de IA: novas tentativas das que esperavam um provedor e análises automáticas (Fase 3);
+ *  4. de hora em hora, faz a limpeza (vagas encerradas há 30 dias, histórico antigo, cotas).
  * Tudo com reservas no banco: rodadas simultâneas não repetem trabalho.
  */
 
@@ -25,6 +27,7 @@ export interface TickSummary {
   feeds: FeedResult[];
   operations: { status: string; created: number }[];
   pendingOperations: number;
+  ai: { autoQueued: number; processed: number; pending: number };
   maintenance: boolean;
 }
 
@@ -104,7 +107,15 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
   const now = new Date(started);
   const budget = opts.budgetMs ?? 240_000;
   const deadline = started + budget;
-  const summary: TickSummary = { startedAt: now.toISOString(), durationMs: 0, feeds: [], operations: [], pendingOperations: 0, maintenance: false };
+  const summary: TickSummary = {
+    startedAt: now.toISOString(),
+    durationMs: 0,
+    feeds: [],
+    operations: [],
+    pendingOperations: 0,
+    ai: { autoQueued: 0, processed: 0, pending: 0 },
+    maintenance: false,
+  };
   await prisma.sourceFeed.upsert({
     where: { key: HEARTBEAT_KEY },
     create: { key: HEARTBEAT_KEY, source: "system", label: "Agendador", lastAttemptAt: now },
@@ -136,10 +147,21 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     where: { status: "ACTIVE", autoRun: true, OR: [{ nextRunAt: null }, { nextRunAt: { lte: new Date() } }] },
   });
 
-  // 3. Manutenção (no máximo uma vez por hora)
+  // 3. Tarefas de IA (o que esperava um provedor e as análises automáticas das vagas novas)
+  try {
+    summary.ai.autoQueued = await enqueueAutoAnalyses(new Date());
+    const ai = await processDueTasks({ deadline: deadline - 10_000 });
+    summary.ai.processed = ai.processed;
+    summary.ai.pending = ai.pending;
+  } catch (err) {
+    logger.error({ err }, "falha nas tarefas de IA do agendador");
+  }
+
+  // 4. Manutenção (no máximo uma vez por hora)
   if (Date.now() < deadline - 10_000 && (await claimMaintenance(new Date()))) {
     try {
       await maintenance(new Date());
+      await aiMaintenance(new Date());
       summary.maintenance = true;
     } catch (err) {
       logger.error({ err }, "falha na manutenção");

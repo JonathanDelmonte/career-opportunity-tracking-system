@@ -7,6 +7,7 @@ import { resetEnvCache } from "@/lib/env";
 import { beginTotpEnrollment, confirmTotpEnrollment, loginUser, verifySecondFactor } from "@/modules/auth/service";
 import { sessionIdFromToken } from "@/modules/auth/session-store";
 import { readDocument, storeDocument } from "@/modules/documents/service";
+import { loadAiCredentials, saveAiCredential } from "@/modules/ai/credentials";
 import { reencryptWithCurrentKey } from "@/modules/platform/key-rotation";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { updatePersonal } from "@/modules/profiles/profile-service";
@@ -67,5 +68,18 @@ describe("rotação da MASTER_KEY", () => {
     if (!login.ok) throw new Error(login.error);
     expect(await verifySecondFactor(sessionIdFromToken(login.token), enrolled.recoveryCodes[0]!, META)).toEqual({ ok: true });
     expect(await prisma.user.count()).toBe(1);
+  });
+
+  it("recriptografa as chaves dos provedores de IA", async () => {
+    const userId = await makeUser("ana@example.com");
+    const key = `gsk_${"r".repeat(40)}`;
+    await saveAiCredential(userId, "groq", key, { plan: "free" }, { status: "ok" });
+
+    useKeys(NEW_KEY, ORIGINAL_KEY);
+    const run = await reencryptWithCurrentKey({ dryRun: false });
+    expect(run.fields).toEqual({ total: 1, pending: 1, reencrypted: 1 });
+
+    useKeys(NEW_KEY);
+    expect((await loadAiCredentials(userId))[0]!.apiKey).toBe(key);
   });
 });

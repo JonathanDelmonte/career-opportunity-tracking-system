@@ -11,6 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { ACTION_LABELS, ENTITY_LABELS, type AuditAction } from "@/modules/audit/audit";
+import { TASK_LABELS } from "@/modules/ai/catalog";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,8 @@ export interface ActivityEntry {
   createdAt: Date;
   ipAddress?: string | null;
   userAgent?: string | null;
+  /** Detalhes do registro (ex.: o tipo da tarefa de IA). */
+  metadata?: unknown;
 }
 
 /** Ações que merecem atenção (possível acesso indevido). */
@@ -46,10 +49,16 @@ function iconFor(action: string): ReactNode {
   return <ShieldCheck />;
 }
 
-export function describeActivity(e: Pick<ActivityEntry, "action" | "entityType">): string {
+export function describeActivity(e: Pick<ActivityEntry, "action" | "entityType" | "metadata">): string {
   const base = ACTION_LABELS[e.action as AuditAction] ?? e.action;
+  if (e.entityType === "aiTask") {
+    const type = (e.metadata as { type?: unknown } | null | undefined)?.type;
+    const label = typeof type === "string" ? TASK_LABELS[type as keyof typeof TASK_LABELS] : undefined;
+    return label ? `${base} · ${label.toLowerCase()}` : base;
+  }
   const entity = e.entityType ? ENTITY_LABELS[e.entityType] : undefined;
-  return entity ? `${base} · ${entity}` : base;
+  // "Operação de busca editada · operação de busca": o rótulo da ação já diz o que foi.
+  return entity && !base.toLowerCase().includes(entity.toLowerCase()) ? `${base} · ${entity}` : base;
 }
 
 /** Navegador e sistema a partir do User-Agent, só para exibição (sem identificar a pessoa). */

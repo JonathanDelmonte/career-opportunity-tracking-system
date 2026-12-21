@@ -18,6 +18,7 @@
 | `INVITE_CODE` | Recomendada em endereço público | Código de convite com 12 caracteres ou mais. Com ele, toda conta criada pela página de cadastro precisa do código, inclusive a primeira |
 | `ALLOW_REGISTRATION` | Não (padrão `false`) | Com `true` e sem `INVITE_CODE`, qualquer pessoa cria conta. Com `false` e sem convite, só a primeira conta pode se cadastrar pela interface, e só fora de produção. As demais são criadas por `user:create` |
 | `CRON_SECRET` | Para as buscas automáticas | Segredo do agendador, com 16 caracteres ou mais (`npm run keys:generate` gera um). Quem chama `/api/v1/tarefas/busca` precisa enviá-lo em `Authorization: Bearer`. Sem ele, a rota responde 503 e as buscas automáticas não rodam; o botão Buscar agora continua funcionando |
+| `AI_ANTHROPIC_BASE_URL`, `AI_OPENAI_BASE_URL`, `AI_GROQ_BASE_URL`, `AI_OPENROUTER_BASE_URL` | Não | Endereço alternativo da API de cada provedor de IA, como um proxy da empresa ou um servidor de testes. Vazio usa o endereço oficial. As chaves de IA não ficam no ambiente: cada conta cadastra as suas em Configurações › Provedores de IA |
 | `STORAGE_DRIVER` | Não | `local` (disco) ou `database` (tabela `StoredFile`). Padrão: `database` na Vercel, `local` nos demais casos |
 | `STORAGE_DIR` | Não (padrão `./storage`) | Pasta dos arquivos criptografados no driver `local`. Precisa ser persistente e entrar no backup |
 | `SESSION_TTL_DAYS` | Não (padrão 30) | Duração da sessão, de 1 a 90 dias, renovada com o uso |
@@ -76,7 +77,7 @@ As duas opções podem ser combinadas. A redefinição desbloqueia a conta, ence
 
 ## Buscas automáticas
 
-Uma **rodada** do agendador lê os feeds vencidos, executa as operações automáticas vencidas e, de hora em hora, faz a limpeza do banco (ver [02 — Arquitetura](02-arquitetura.md#busca-e-agendador)). Rodadas simultâneas não repetem trabalho.
+Uma **rodada** do agendador lê os feeds vencidos, executa as operações automáticas vencidas, processa as tarefas de IA (novas tentativas e análises automáticas) e, de hora em hora, faz a limpeza do banco (ver [02 — Arquitetura](02-arquitetura.md#busca-e-agendador)). Rodadas simultâneas não repetem trabalho.
 
 - **Na Vercel:** o `vercel.json` agenda uma rodada a cada 30 minutos (`schedules` → `busca-de-vagas`), com `POST` e o `CRON_SECRET`. Basta cadastrar `CRON_SECRET` em Production e fazer um novo deploy (ver [10 — Implantação gratuita](10-implantacao-gratuita.md#7-buscas-automáticas)).
 - **No computador:** com o servidor ligado (`npm run dev` ou `npm start`) e `CRON_SECRET` no `.env`, rode uma rodada:
@@ -91,13 +92,22 @@ Uma **rodada** do agendador lê os feeds vencidos, executa as operações autom�
   npm run search:tick -- --url https://seu-endereco.exemplo
   ```
 
-  A resposta mostra os feeds lidos, as operações executadas e as que ficaram para a próxima rodada, sem dados pessoais.
+  A resposta mostra os feeds lidos, as operações executadas, as que ficaram para a próxima rodada e as tarefas de IA processadas, sem dados pessoais.
 - **Em servidor próprio:** agende o mesmo comando no `cron` do sistema, a cada 30 minutos.
 - **Outros agendadores:** GitHub Actions e cron-job.org podem chamar o endereço com o mesmo segredo (ver [10 — Implantação gratuita](10-implantacao-gratuita.md#outros-agendadores)).
 
 **Como saber se está funcionando:** em Configurações › Integrações, o painel **Busca automática** mostra a última rodada e avisa quando ficaram operações para a rodada seguinte. Na lista de fontes, cada feed mostra a última leitura, o número de vagas e o último erro. Cada operação mostra o histórico das execuções, com o resultado de cada fonte.
 
 **Cotas das fontes:** a Remotive permite no máximo 4 leituras por dia para a instalação inteira. Adzuna, Jooble e Himalayas têm tetos diários por conta, ajustáveis em Configurações › Integrações (ver [06 — Fontes e integrações](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fase-2)). Quando uma cota acaba, a fonte aparece como "limite diário" até a virada do dia em UTC.
+
+## Inteligência artificial
+
+- **Sem configuração no servidor:** cada conta cadastra as próprias chaves em Configurações › Provedores de IA, e elas ficam criptografadas no banco com a `MASTER_KEY`. Nenhuma variável de ambiente é necessária.
+- **Execução:** a tarefa roda logo depois do pedido, em segundo plano, dentro do tempo máximo da função (300 segundos nas páginas que pedem IA). Se nenhum provedor puder atender, ela volta para a fila. As rodadas do agendador tentam de novo, e também criam as análises automáticas quando a conta as liga. Sem `CRON_SECRET`, uma tarefa que voltou para a fila só roda de novo quando a pessoa clica em **Tentar de novo**.
+- **Consumo:** Configurações › Provedores de IA › Ver chamadas mostra o gasto do mês, por modelo e por tarefa, e cada chamada com tokens, custo e situação.
+- **Limite de gasto:** vale por conta e por mês (UTC). Ao atingir o limite, a conta recebe uma notificação e as tarefas pagas param até o mês virar ou o limite subir.
+- **Chave recusada:** quando o provedor recusa a chave, ela fica marcada como inválida e sai das rotas. Basta colar uma chave nova no mesmo cartão.
+- **Limpeza:** a manutenção de hora em hora fecha chamadas e tarefas presas, apaga tarefas encerradas há 90 dias e registros de chamadas com mais de 400 dias.
 
 ## Rotação da chave mestra
 
@@ -109,7 +119,7 @@ Uma **rodada** do agendador lê os feeds vencidos, executa as operações autom�
    npm run keys:rotate -- --dry-run
    ```
 
-4. Recriptografe os dados pessoais, os segredos do autenticador e os arquivos:
+4. Recriptografe os dados pessoais, os segredos do autenticador, as chaves de API (das fontes e dos provedores de IA) e os arquivos:
 
    ```bash
    npm run keys:rotate
@@ -155,8 +165,8 @@ Cada pessoa também pode baixar os próprios dados em Configurações → Privac
 
 | Comando | O que faz |
 | --- | --- |
-| `npm test` | Testes unitários (criptografia, datas, elegibilidade, TOTP, importação de currículo, conectores com respostas reais gravadas, classificação das vagas, leitura dos alertas por e-mail...) |
-| `npm run test:integration` | Testes de integração com PostgreSQL de verdade (contas, cadastro com convite, perfis, documentos nos dois drivers de armazenamento, exportações, rotação de chaves, operações e agendador, consentimentos, alertas por e-mail, registro por link e isolamento entre contas e perfis) |
+| `npm test` | Testes unitários (criptografia, datas, elegibilidade, TOTP, importação de currículo, conectores com respostas reais gravadas, classificação das vagas, leitura dos alertas por e-mail, adaptadores de IA, nota da análise de compatibilidade, verificador de fidelidade, comparação de currículos...) |
+| `npm run test:integration` | Testes de integração com PostgreSQL de verdade (contas, cadastro com convite, perfis, documentos nos dois drivers de armazenamento, exportações, rotação de chaves, operações e agendador, consentimentos, alertas por e-mail, registro por link, tarefas de IA com fila, rotas e limite de gasto, e isolamento entre contas e perfis) |
 | `npm run test:all` | Os dois |
 | `npm run typecheck` | Verificação de tipos |
 | `npm run lint` | ESLint |
@@ -168,7 +178,7 @@ Os testes de integração apagam todas as tabelas antes de cada caso. Por isso s
 createdb farol_test
 ```
 
-Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automaticamente antes dos testes. Os testes de busca não acessam a internet: as fontes respondem com os arquivos gravados em `tests/fixtures/sources`.
+Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automaticamente antes dos testes. Os testes não acessam a internet: as fontes respondem com os arquivos gravados em `tests/fixtures/sources`, e os provedores de IA, com respostas simuladas. Nenhum teste chama uma IA de verdade.
 
 ## Lista de verificação para implantar
 
@@ -181,3 +191,4 @@ Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automatic
 - [ ] Backup automático do banco e dos arquivos, com um teste de restauração.
 - [ ] Monitoramento de `/api/health`.
 - [ ] `CRON_SECRET` definido só em produção e uma rodada do agendador visível em Configurações › Integrações depois do deploy.
+- [ ] Para usar IA: uma chave cadastrada em Configurações › Provedores de IA (o Groq tem plano gratuito), o limite do mês conferido e a autorização de IA dada em cada perfil que vai usar.

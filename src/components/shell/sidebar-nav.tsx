@@ -14,6 +14,8 @@ import {
   FileText,
   FolderLock,
   LayoutDashboard,
+  Mail,
+  MessageSquareText,
   Plug,
   Radar,
   Send,
@@ -62,6 +64,8 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/perfis", label: "Perfis", icon: UsersRound },
       { href: "/curriculos", label: "Currículos", icon: FileText },
+      { href: "/cartas", label: "Cartas de apresentação", icon: Mail },
+      { href: "/respostas", label: "Banco de respostas", icon: MessageSquareText },
       { href: "/documentos", label: "Documentos", icon: FolderLock },
     ],
   },
@@ -70,7 +74,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/configuracoes/seguranca", label: "Segurança", icon: ShieldCheck },
       { href: "/configuracoes/privacidade", label: "Privacidade e dados", icon: DatabaseZap },
-      { href: "/configuracoes/provedores-ia", label: "Provedores de IA", icon: Cpu, phase: 3 },
+      { href: "/configuracoes/provedores-ia", label: "Provedores de IA", icon: Cpu },
       { href: "/configuracoes/integracoes", label: "Integrações", icon: Plug },
     ],
   },

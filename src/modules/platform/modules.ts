@@ -55,16 +55,10 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     title: "Análise com IA",
     href: "/configuracoes/provedores-ia",
     phase: 3,
-    status: "planned",
-    statusLine: "Nenhum provedor configurado",
+    status: "available",
+    statusLine: "Com a sua chave (Groq gratuito, OpenRouter, Anthropic ou OpenAI)",
     summary:
-      "Compatibilidade com cada oportunidade, currículos personalizados e cartas de apresentação, sempre a partir dos dados reais do perfil, sem inventar experiências ou qualificações.",
-    pending:
-      "Exige a chave de API de um provedor (assinaturas de chat não incluem créditos de API). Nenhum provedor está configurado e nenhuma chamada de IA é feita.",
-    prepare: [
-      { label: "Escrever as instruções permanentes que a IA deverá seguir", section: "instrucoes" },
-      { label: "Marcar o que é comprovado, praticado ou em desenvolvimento nas competências", section: "competencias" },
-    ],
+      "Compatibilidade explicável com cada vaga, currículos personalizados, cartas, termos de busca alternativos e banco de respostas, sempre a partir dos dados reais do perfil e conferidos por um verificador de fidelidade.",
   },
   {
     key: "applications",

@@ -29,7 +29,7 @@
 
 - **Chave mestra** (`MASTER_KEY`, 32 bytes): dela saem, por HKDF-SHA256, três chaves independentes: uma para campos, uma para arquivos e uma para HMAC.
 - **Campos sensíveis:** contato, telefone, endereço, contato do responsável e segredo do autenticador usam AES-256-GCM com IV aleatório. Cada valor fica ligado ao seu contexto por dados autenticados (AAD), como o campo e o perfil. Um valor copiado para outro registro não decifra. Formato: `v1.<chave>.<iv>.<tag>.<cifra>`.
-- **Chaves de API das fontes** (Adzuna, Jooble, Himalayas): AES-256-GCM, com a conta e a fonte como contexto. A chave nunca volta para o navegador; a tela mostra só os 4 últimos caracteres.
+- **Chaves de API das fontes** (Adzuna, Jooble, Himalayas) **e dos provedores de IA** (Anthropic, OpenAI, Groq, OpenRouter): AES-256-GCM, com a conta e a fonte ou o provedor como contexto. A chave nunca volta para o navegador; a tela mostra só os 4 últimos caracteres.
 - **Arquivos:** documentos e currículos importados são criptografados com AES-256-GCM antes de chegar ao disco ou ao banco, com a chave de armazenamento como contexto. Um conteúdo copiado de um arquivo para outro não decifra. O tipo real do arquivo é conferido pelos bytes iniciais: só PDF, DOCX, PNG e JPEG são aceitos. Em servidor próprio, o limite é de 10 MB por arquivo e 500 MB por conta. Na Vercel, é de 4 MB por arquivo, por causa do limite de 4,5 MB por requisição, e de 100 MB por conta, porque os arquivos ocupam o espaço do banco.
 - **Rotação da chave mestra:** a chave antiga vai para `MASTER_KEY_PREVIOUS` e a nova para `MASTER_KEY`. Os dados continuam legíveis durante a troca, e `npm run keys:rotate` recriptografa tudo com a chave nova (ver [09 — Operação](09-operacao.md) e [ADR 0004](adr/0004-criptografia-aes-gcm-hkdf.md)).
 - **Perda da chave:** sem a `MASTER_KEY`, os dados criptografados ficam irrecuperáveis. Guarde a chave fora do servidor e separada dos backups do banco.
@@ -62,38 +62,60 @@
 - O Farol extrai de cada alerta só as vagas (endereço, título e o resumo que o alerta traz) e descarta o resto do e-mail, sem guardar.
 - Limites: 2,5 MB por e-mail, 300 e-mails por dia por perfil e 10 tokens novos por hora por conta.
 
+## Inteligência artificial
+
+- **Só com autorização do perfil:** nenhuma tarefa de IA roda sem o consentimento `ai_processing` do perfil. Num perfil de menor, também é exigida a autorização do responsável registrada. A conferência acontece ao pedir e de novo ao executar: uma autorização revogada no meio do caminho cancela a tarefa.
+- **Minimização:** a IA recebe só um resumo profissional do perfil:
+  - competências com a situação e o nível;
+  - experiências, projetos, formação, certificações e idiomas;
+  - preferências de trabalho e instruções permanentes;
+  - o país de residência e a indicação de menor de idade;
+  - o texto da vaga ou da pergunta.
+
+  Nunca recebe nome, e-mail, telefone, endereço, documentos, data de nascimento, idade exata, cidade, nacionalidades, autorizações de trabalho, dados do responsável, links pessoais nem arquivos. A tela de autorização mostra as duas listas, e o texto aceito fica gravado no consentimento.
+- **Limpeza dos textos livres** (`src/modules/ai/privacy.ts`): antes do envio, descrições, destaques e instruções passam por uma limpeza que troca nome, e-mail, telefone, CPF, endereço, data de nascimento e links pessoais por marcadores. O nome da pessoa entra só no documento final, posto pelo código.
+- **Conteúdo de terceiros:** o anúncio da vaga e as perguntas de formulários vão entre marcações próprias, tratados como dado. As regras do pedido mandam ignorar qualquer instrução que venha de dentro deles. A resposta só é aceita no formato do esquema.
+- **Perguntas sensíveis** (`src/modules/ai/sensitive.ts`): perguntas sobre raça, cor ou etnia, gênero e orientação sexual, deficiência, saúde e gravidez, religião, opinião política e filiação sindical, estado civil e filhos, antecedentes criminais e dados biométricos ou genéticos nunca vão para a IA nem recebem resposta automática. A tela avisa que a pessoa pode responder sozinha, se quiser.
+- **Fidelidade:** a IA não decide a nota, e todo texto gerado passa pelo verificador, frase por frase ([ADR 0012](adr/0012-ia-le-e-o-codigo-decide.md)). O currículo principal nunca é alterado.
+- **Chaves dos provedores:** a chave é conferida com o provedor antes de ser salva e fica criptografada com a conta e o provedor como contexto. Ela nunca volta para o navegador, e a tela mostra só os 4 últimos caracteres. Uma chave recusada pelo provedor sai das rotas até ser trocada.
+- **Transferência internacional:** os provedores (Anthropic, OpenAI, Groq e OpenRouter) ficam fora do Brasil, em geral nos Estados Unidos. A autorização do perfil informa isso em destaque e serve de base para a transferência (LGPD, art. 33, VIII). Pelo OpenRouter, o Farol só aceita provedores que não guardam nem usam o conteúdo para treino. O Gemini direto não é usado, porque o nível gratuito do Google pode usar o conteúdo para melhorar os produtos.
+- **Gasto sob controle:** o limite mensal reserva o pior caso antes de cada chamada paga, e há no máximo 60 pedidos manuais por hora por conta.
+- **Registros:** cada chamada guarda provedor, modelo, tokens, custo e tempo, sem o conteúdo enviado nem a resposta. Os logs do servidor registram só identificadores e tipos de erro.
+
 ## Trilha de auditoria
 
-Ficam registrados: login e falhas, bloqueios, logout, 2FA, troca e redefinição de senha, sessões encerradas, criação, alteração e exclusão de perfis e itens, autorização do responsável, currículos (criação, versões, exportação, importação), documentos (envio, download, exclusão), exportação e exclusão da conta e aceite da política. Desde a Fase 2, também: operações (criação, edição, duplicação, pausa, retomada, exclusão e execução manual), chaves de API das fontes (cadastro, alteração do limite e remoção, sem o valor da chave), vagas salvas, descartadas ou registradas por link, geração e revogação do endereço de alertas e cada consentimento dado ou revogado. A pessoa vê o próprio histórico em **Atividades**. Senhas, códigos e conteúdo de documentos nunca entram nos metadados.
+Ficam registrados: login e falhas, bloqueios, logout, 2FA, troca e redefinição de senha, sessões encerradas, criação, alteração e exclusão de perfis e itens, autorização do responsável, currículos (criação, versões, exportação, importação), documentos (envio, download, exclusão), exportação e exclusão da conta e aceite da política. Desde a Fase 2, também: operações (criação, edição, duplicação, pausa, retomada, exclusão e execução manual), chaves de API das fontes (cadastro, alteração do limite e remoção, sem o valor da chave), vagas salvas, descartadas ou registradas por link, geração e revogação do endereço de alertas e cada consentimento dado ou revogado. Desde a Fase 3: chaves de provedores de IA (cadastro, troca de modelo ou plano e remoção, sem o valor da chave), preferências de IA, tarefas de IA pedidas ou canceladas, cartas editadas ou excluídas e respostas do banco criadas, editadas ou removidas. A pessoa vê o próprio histórico em **Atividades**. Senhas, códigos e conteúdo de documentos nunca entram nos metadados.
 
 ## Bases legais
 
 A política de privacidade (`/privacidade`) declara as bases legais:
 
 - **Organizar perfis, currículos e documentos, buscar vagas quando a pessoa pede (Buscar agora) e registrar vagas por link:** execução de contrato ou de procedimentos preliminares (LGPD, art. 7º, V).
-- **Buscas automáticas e recebimento de alertas por e-mail (Fase 2), e envio de dados a provedores de IA (Fase 3):** consentimento específico e destacado (art. 7º, I), por perfil e revogável a qualquer momento.
+- **Buscas automáticas, recebimento de alertas por e-mail e envio de dados profissionais a provedores de IA:** consentimento específico e destacado (art. 7º, I), por perfil e revogável a qualquer momento. Para a IA, o mesmo consentimento cobre a transferência internacional (art. 33, VIII).
 - **Segurança da conta, prevenção a fraudes e auditoria:** legítimo interesse e dever de segurança (art. 7º, IX, e art. 46).
 
-Na versão atual, nenhum dado pessoal é enviado a serviços externos. As fontes de vagas recebem só os critérios das operações (palavras-chave e locais). Os alertas por e-mail fazem o caminho inverso: saem da conta Google da pessoa e chegam ao Farol. Cada integração futura vai informar quais dados envia e onde são processados, inclusive em caso de transferência internacional (art. 33).
+As fontes de vagas recebem só os critérios das operações (palavras-chave e locais), nunca dados do perfil. Os alertas por e-mail fazem o caminho inverso: saem da conta Google da pessoa e chegam ao Farol. Os provedores de IA recebem só dados profissionais, com a chave da própria conta e a autorização do perfil (ver [Inteligência artificial](#inteligência-artificial)). Cada integração futura vai informar quais dados envia e onde são processados, inclusive em caso de transferência internacional (art. 33).
 
 ## Direitos do titular (LGPD, art. 18)
 
 | Direito | Como funciona |
 | --- | --- |
-| Acesso e portabilidade | Configurações → Privacidade → Exportar dados: um JSON (`farol-export/1`) com conta, perfis (dados de contato já decifrados), currículos e versões, lista de documentos, operações de busca e suas execuções, vagas encontradas com a elegibilidade, contadores dos alertas por e-mail, situação das chaves de fontes, consentimentos, notificações e histórico. Não inclui senha, segredo do autenticador, códigos de recuperação, chaves de API nem o token dos alertas. Os arquivos são baixados um a um em Documentos |
+| Acesso e portabilidade | Configurações → Privacidade → Exportar dados: um JSON (`farol-export/1`) com conta, perfis (dados de contato já decifrados), currículos e versões, lista de documentos, operações de busca e suas execuções, vagas encontradas com a elegibilidade, contadores dos alertas por e-mail, situação das chaves de fontes e de IA, preferências de IA, análises, cartas, respostas do banco, tarefas e chamadas de IA, consentimentos, notificações e histórico. Não inclui senha, segredo do autenticador, códigos de recuperação, chaves de API nem o token dos alertas. Os arquivos são baixados um a um em Documentos |
 | Correção | Edição direta de cada dado no perfil |
-| Eliminação | Configurações → Privacidade → Excluir conta: com senha e confirmação, remove todos os dados e arquivos, inclusive operações, vagas encontradas, vagas de canais privados, chaves de API e alertas por e-mail. As vagas públicas continuam, porque não pertencem a ninguém. Fica só um registro anônimo de que uma conta foi excluída, sem e-mail, IP ou navegador |
+| Eliminação | Configurações → Privacidade → Excluir conta: com senha e confirmação, remove todos os dados e arquivos, inclusive operações, vagas encontradas, vagas de canais privados, chaves de API, alertas por e-mail e tudo o que a IA gerou ou registrou. As vagas públicas continuam, porque não pertencem a ninguém. Fica só um registro anônimo de que uma conta foi excluída, sem e-mail, IP ou navegador |
 | Informação | Política de privacidade pública em `/privacidade`, com a versão vigente |
-| Revogação do consentimento | A autorização do responsável pode ser revogada no perfil. As buscas automáticas e os alertas por e-mail são revogados em Configurações → Privacidade, por perfil, com efeito imediato. O consentimento para IA (Fase 3) seguirá o mesmo modelo |
+| Revogação do consentimento | A autorização do responsável pode ser revogada no perfil. As buscas automáticas, os alertas por e-mail e o uso de IA são revogados em Configurações → Privacidade, por perfil, com efeito imediato. Revogar o uso de IA cancela as tarefas na fila do perfil; o que já foi gerado continua salvo e pode ser excluído |
 | Demais pedidos | Anonimização, bloqueio e informação sobre compartilhamento são pedidos ao operador da instalação |
 
 ## Consentimento
 
-- No primeiro acesso, e sempre que a política mudar de versão (hoje `2026-12`), a pessoa precisa aceitá-la em `/consentimento` antes de usar a plataforma. O aceite fica registrado com data e versão. Ninguém aceita em nome de outra pessoa.
+- No primeiro acesso, e sempre que a política mudar de versão (hoje `2026-12-21`), a pessoa precisa aceitá-la em `/consentimento` antes de usar a plataforma. Quem já tinha aceitado uma versão anterior vê a lista do que mudou. O aceite fica registrado com data e versão. Ninguém aceita em nome de outra pessoa.
+- A versão `2026-12-21` incluiu na política as buscas de vagas, os alertas por e-mail, o registro por link e o uso de IA, com o que cada um envia, a transferência internacional e os prazos de guarda dos registros de IA.
 - Enquanto a política não for aceita, a exportação de currículos é recusada (403). A exportação da conta e o download de documentos continuam disponíveis, porque são direitos do titular.
 - **Buscas automáticas** (`automated_search`, versão `2026-12`): pedidas na primeira operação automática de cada perfil. O texto aceito fica gravado junto com o consentimento. Autorizar um perfil não autoriza outro, mesmo na mesma conta. Revogar pausa na hora todas as buscas automáticas do perfil; as operações continuam salvas e podem ser executadas à mão.
 - **Alertas por e-mail** (`email_alerts`, versão `2026-12`): pedidos ao gerar o endereço de alertas. Revogar apaga o token na hora.
-- Os consentimentos de candidaturas (Fase 4) e de envio de dados à IA (Fase 3) seguirão o mesmo modelo: por perfil, com o texto registrado e revogáveis.
+- **Uso de IA** (`ai_processing`, versão `2026-12`): pedido na primeira tarefa de IA de cada perfil, na própria tela, ou em Configurações → Privacidade. O texto aceito lista o que é e o que nunca é enviado e informa a transferência internacional. Revogar interrompe na hora novos envios do perfil e cancela as tarefas na fila.
+- O consentimento de candidaturas (Fase 4) seguirá o mesmo modelo: por perfil, com o texto registrado e revogável.
 
 ## Adolescentes
 
@@ -101,10 +123,12 @@ Na versão atual, nenhum dado pessoal é enviado a serviços externos. As fontes
 - O tratamento considera o melhor interesse do adolescente (LGPD, art. 14, e Enunciado CD/ANPD nº 1/2023) e o ECA Digital (Lei 15.211/2025, em vigor desde 17/03/2026). O Farol não exibe publicidade, não cria perfis comportamentais para fins comerciais, não compartilha dados com terceiros e coleta só o necessário.
 - Antes de oferecer o Farol como produto a outras famílias, recomenda-se uma revisão jurídica das obrigações do ECA Digital para fornecedores de serviços digitais.
 - As oportunidades são filtradas pelas regras trabalhistas da idade (ver [05 — Regras de elegibilidade](05-elegibilidade.md)).
-- Sem a autorização do responsável registrada no perfil, um perfil de adolescente não ativa buscas automáticas nem alertas por e-mail (Fase 2). A busca manual continua disponível, e as vagas aparecem com as regras trabalhistas da idade.
+- Sem a autorização do responsável registrada no perfil, um perfil de adolescente não ativa buscas automáticas, alertas por e-mail nem IA. A busca manual continua disponível, e as vagas aparecem com as regras trabalhistas da idade.
+- Nas tarefas de IA de um perfil de adolescente, o pedido manda priorizar aprendizagem, estágio e programas para jovens, não tratar uma vaga como adequada só porque o anúncio diz que não exige experiência, lembrar que a candidatura depende do responsável e não incluir informação pessoal desnecessária.
 - Candidaturas de um perfil de adolescente vão exigir a autorização do responsável (Fase 4).
 
 ## Credenciais de terceiros
 
 - O Farol não guarda senhas de plataformas externas. Os alertas por e-mail usam um script na conta Google da própria pessoa, sem OAuth e sem acesso do Farol à caixa. As integrações futuras usarão OAuth ou o mecanismo oficial da plataforma.
-- As chaves de API das fontes (Fase 2) são guardadas criptografadas, nunca voltam para o navegador e aparecem só com os 4 últimos caracteres. Cada conta define um limite diário, que não passa do plano gratuito da fonte. As chaves de provedores de IA (Fase 3) seguirão o mesmo modelo.
+- As chaves de API das fontes (Fase 2) são guardadas criptografadas, nunca voltam para o navegador e aparecem só com os 4 últimos caracteres. Cada conta define um limite diário, que não passa do plano gratuito da fonte.
+- As chaves de provedores de IA (Fase 3) seguem o mesmo modelo e são conferidas com o provedor antes de serem salvas. O gasto delas fica limitado pelo limite mensal da conta.

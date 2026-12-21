@@ -255,6 +255,8 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
   const tr = new Translator(locale, locale === src.primaryLanguage);
   const hidden = new Set(config.hiddenItems);
   const p = src.personal;
+  // Textos próprios deste currículo (personalização conferida): substituem os do perfil.
+  const own = (id: string) => config.itemTexts[id];
 
   // ── Cabeçalho ──
   const name = p?.fullName ?? "";
@@ -336,15 +338,15 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
         const urls = [e.url, e.repositoryUrl].filter((u): u is string => Boolean(u)).map(displayUrl);
         return {
           id: e.id,
-          title: tr.pick(e.title, e.translations, "title", label),
+          title: own(e.id)?.title ?? tr.pick(e.title, e.translations, "title", label),
           subtitle: e.projectName ?? undefined,
           org: e.organization,
           client: e.client ? `${d.client}: ${e.client}` : undefined,
           location: e.location ?? undefined,
           period: period(e.startDate, e.endDate, e.isCurrent),
           tech: e.technologies.length ? e.technologies : undefined,
-          text: tr.pick(e.description, e.translations, "description", label) ?? undefined,
-          bullets: tr.pick(e.highlights, e.translations, "highlights", label),
+          text: own(e.id)?.description ?? tr.pick(e.description, e.translations, "description", label) ?? undefined,
+          bullets: own(e.id)?.highlights ?? tr.pick(e.highlights, e.translations, "highlights", label),
           extra: urls.length ? urls.join(" · ") : undefined,
           links: links([
             [d.site, e.url],
@@ -360,9 +362,10 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
       const items = ordered(src.educations.filter((e) => !hidden.has(e.id)), order);
       const entries = items.map((e): ResumeEntry => {
         const label = `Formação “${e.course ?? e.institution}”`;
-        const course = tr.pick(e.course, e.translations, "course", label);
-        const degree = tr.pick(e.degree, e.translations, "degree", label);
-        const title = course ? (degree ? `${degree} ${d.degreeIn} ${course}` : course) : (degree ?? d.education[e.level] ?? d.education.OUTRO!);
+        const ownTitle = own(e.id)?.title;
+        const course = ownTitle ? null : tr.pick(e.course, e.translations, "course", label);
+        const degree = ownTitle ? null : tr.pick(e.degree, e.translations, "degree", label);
+        const title = ownTitle ?? (course ? (degree ? `${degree} ${d.degreeIn} ${course}` : course) : (degree ?? d.education[e.level] ?? d.education.OUTRO!));
         const start = e.startDate ? formatMonthYear(e.startDate, locale) : null;
         const end = e.endDate ? formatMonthYear(e.endDate, locale) : null;
         const inProgress = e.status === "IN_PROGRESS";
@@ -392,8 +395,8 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
           period: periodText,
           status: inProgress ? (e.currentPeriod && tr.same ? `${d.enrolled} (${e.currentPeriod})` : d.enrolled) : undefined,
           statusDates: statusDates || undefined,
-          text: tr.pick(e.description, e.translations, "description", label) ?? undefined,
-          bullets: tr.pick(e.highlights, e.translations, "highlights", label),
+          text: own(e.id)?.description ?? tr.pick(e.description, e.translations, "description", label) ?? undefined,
+          bullets: own(e.id)?.highlights ?? tr.pick(e.highlights, e.translations, "highlights", label),
           extra: inProgress && e.currentPeriod && tr.same ? `${d.currentPeriod}: ${e.currentPeriod}` : undefined,
         };
       });
@@ -413,8 +416,8 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
           org: tr.pick(x.role, x.translations, "role", label) ?? undefined,
           period: period(x.startDate, x.endDate, x.isOngoing),
           tech: x.technologies.length ? x.technologies : undefined,
-          text: tr.pick(x.description, x.translations, "description", label) ?? undefined,
-          bullets: tr.pick(x.highlights, x.translations, "highlights", label),
+          text: own(x.id)?.description ?? tr.pick(x.description, x.translations, "description", label) ?? undefined,
+          bullets: own(x.id)?.highlights ?? tr.pick(x.highlights, x.translations, "highlights", label),
           extra: urls.length ? urls.join(" · ") : undefined,
           links: links([
             [d.site, x.url],
@@ -435,10 +438,10 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
           .join(" · ");
         return {
           id: x.id,
-          title: tr.pick(x.name, x.translations, "name", label),
+          title: own(x.id)?.title ?? tr.pick(x.name, x.translations, "name", label),
           org: x.issuer ?? undefined,
           period: x.issueDate ? year(x.issueDate) : undefined,
-          text: tr.pick(x.description, x.translations, "description", label) ?? undefined,
+          text: own(x.id)?.description ?? tr.pick(x.description, x.translations, "description", label) ?? undefined,
           bullets: [],
           extra: extra || undefined,
           links: links([[d.viewCredential, x.credentialUrl]]),
@@ -473,7 +476,8 @@ export function buildResumeModel(src: ResumeSource, rawConfig: unknown, language
         // Grupos definidos no perfil ("Linguagens", "Front-end"…), na ordem em que aparecem.
         const byLabel = new Map<string, string[]>();
         for (const s of established) {
-          const lbl = s.group?.trim() || categoryLabel(s.category);
+          const group = s.group?.trim();
+          const lbl = (group && config.groupLabels[group]) || group || categoryLabel(s.category);
           if (!byLabel.has(lbl)) byLabel.set(lbl, []);
           byLabel.get(lbl)!.push(fmt(s));
         }

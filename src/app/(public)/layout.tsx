@@ -7,7 +7,8 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
     <div className="min-h-dvh">
       <header className="border-b border-line">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-5">
-          <Link href="/" aria-label="Farol — início">
+          {/* "/" só existe como redirecionamento no proxy, que não atende pré-carregamentos: sem prefetch. */}
+          <Link href="/" prefetch={false} aria-label="Farol — início">
             <Logo />
           </Link>
           <Link href="/entrar" className="text-[13px] text-fg-muted hover:text-fg">

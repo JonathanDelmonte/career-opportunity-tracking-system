@@ -256,7 +256,7 @@ interface Snapshot extends Pick<Awaited<ReturnType<typeof currentModel>>, "model
 export async function snapshotResume(
   userId: string,
   resumeId: string,
-  opts: { label?: string | null; origin: "MANUAL_SNAPSHOT" | "EXPORT" },
+  opts: { label?: string | null; origin: "MANUAL_SNAPSHOT" | "EXPORT" | "AI_TAILORED" },
   meta: RequestMeta,
 ): Promise<Snapshot> {
   const { resume, model } = await currentModel(userId, resumeId);
