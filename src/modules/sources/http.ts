@@ -17,6 +17,8 @@ export interface HttpOptions {
   maxBytes?: number;
   /** Uma nova tentativa em falhas de rede e erros 5xx (padrão: sim para GET). */
   retry?: boolean;
+  /** A chamada leva uma chave de API: uma recusa costuma ser dela. */
+  keyed?: boolean;
 }
 
 async function readLimited(res: Response, maxBytes: number): Promise<string> {
@@ -39,9 +41,9 @@ async function readLimited(res: Response, maxBytes: number): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-function errorFor(status: number, label: string): SourceError {
+function errorFor(status: number, label: string, keyed: boolean): SourceError {
   if (status === 429) return new SourceError(`${label}: limite de consultas da fonte atingido (HTTP 429).`, "rate_limited", status);
-  if (status === 401 || status === 403) return new SourceError(`${label}: acesso recusado (HTTP ${status}). Confira a chave de API.`, "auth", status);
+  if (status === 401 || status === 403) return new SourceError(`${label}: acesso recusado (HTTP ${status}).${keyed ? " Confira a chave de API." : ""}`, "auth", status);
   if (status === 404) return new SourceError(`${label}: não encontrado (HTTP 404).`, "not_found", status);
   if (status >= 500) return new SourceError(`${label}: fonte indisponível no momento (HTTP ${status}).`, "unavailable", status);
   return new SourceError(`${label}: resposta inesperada (HTTP ${status}).`, "invalid_response", status);
@@ -66,7 +68,7 @@ export async function fetchText(url: string, label: string, opts: HttpOptions = 
       });
       if (!res.ok) {
         await res.body?.cancel().catch(() => undefined);
-        const err = errorFor(res.status, label);
+        const err = errorFor(res.status, label, opts.keyed ?? false);
         if (err.kind === "unavailable" && attempt < attempts) {
           lastError = err;
           await sleep(1500);

@@ -4,6 +4,8 @@ import { logger } from "@/lib/logger";
 import { exportApplications } from "@/modules/applications/export";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { verifyPassword } from "@/modules/auth/password";
+import { exportEvents } from "@/modules/events/export";
+import { deletePrivateFeeds } from "@/modules/events/private-feeds";
 import { storage } from "@/modules/documents/storage";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 
@@ -33,7 +35,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       orderBy: { createdAt: "asc" },
       select: { id: true, kind: true, name: true, mimeType: true, sizeBytes: true, sha256: true, notes: true, createdAt: true },
     });
-    const [operations, opportunities, alertInbox, analyses, coverLetters, answers, applicationData] = await Promise.all([
+    const [operations, opportunities, alertInbox, analyses, coverLetters, answers, applicationData, eventData] = await Promise.all([
       prisma.searchOperation.findMany({
         where: { profileId: id },
         orderBy: { createdAt: "asc" },
@@ -56,12 +58,13 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       prisma.coverLetter.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
       prisma.answerBankEntry.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
       exportApplications(userId, id),
+      exportEvents(id),
     ]);
     const { personal, ...rest } = aggregate;
     const cleanPersonal = personal
       ? Object.fromEntries(Object.entries(personal).filter(([k]) => !k.endsWith("Enc")))
       : null;
-    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers, ...applicationData });
+    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers, ...applicationData, ...eventData });
   }
   const [sourceCredentials, aiCredentials, aiSettings, aiTasks, aiCalls, consents, notifications, auditLog] = await Promise.all([
     // Só o estado das chaves de API: o segredo criptografado nunca sai do banco.
@@ -84,7 +87,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
     format: "farol-export/1",
     exportedAt: new Date().toISOString(),
     notice:
-      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e dos provedores de IA, tokens dos alertas por e-mail e da extensão e o segredo do envio pelo Gmail não são exportados. Os arquivos devem ser baixados um a um em Documentos e em cada candidatura.",
+      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e dos provedores de IA, tokens dos alertas por e-mail e da extensão, o segredo do envio pelo Gmail e os endereços da assinatura do calendário e das agendas .ics não são exportados. Os arquivos devem ser baixados um a um em Documentos e em cada candidatura.",
     account: {
       id: user.id,
       email: user.email,
@@ -111,8 +114,9 @@ export type DeleteAccountResult = { ok: true } | { ok: false; error: string; fie
 /**
  * Exclusão definitiva da conta (LGPD art. 18, VI): remove perfis, currículos, documentos e candidaturas
  * (inclusive os arquivos criptografados), operações de busca, vagas encontradas e vagas de canais
- * privados, chaves de API, conexões da extensão e do Gmail, alertas por e-mail, sessões, notificações,
- * consentimentos e o histórico de auditoria do titular.
+ * privados, eventos salvos e privados, agendas, a assinatura do calendário, chaves de API, conexões da
+ * extensão e do Gmail, alertas por e-mail, sessões, notificações, consentimentos e o histórico de
+ * auditoria do titular.
  * Fica apenas um registro anônimo de que uma conta foi excluída.
  */
 export async function deleteAccount(userId: string, password: string, confirmation: string, _meta: RequestMeta): Promise<DeleteAccountResult> {
@@ -126,6 +130,7 @@ export async function deleteAccount(userId: string, password: string, confirmati
     prisma.applicationFile.findMany({ where: { profile: { userId } }, select: { id: true, storageKey: true } }),
   ]);
   const profiles = await prisma.profile.count({ where: { userId } });
+  await deletePrivateFeeds({ userId });
   await prisma.$transaction([prisma.auditLog.deleteMany({ where: { userId } }), prisma.user.delete({ where: { id: userId } })]);
   for (const f of [...docs, ...sent]) {
     await storage()

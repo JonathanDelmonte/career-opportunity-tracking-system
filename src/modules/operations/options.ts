@@ -12,6 +12,37 @@ export const BOARDS_MAX = 30;
 /** Operações por perfil: cada uma custa execuções do agendador e consultas às fontes. */
 export const OPERATIONS_PER_PROFILE_MAX = 12;
 
+/** "A cada 30 min", "A cada 12 h", "Uma vez por dia". */
+export function frequencyLabel(minutes: number): string {
+  if (minutes >= 10_080) return "Uma vez por semana";
+  if (minutes === 1440) return "Uma vez por dia";
+  return minutes >= 60 ? `A cada ${minutes / 60} h` : `A cada ${minutes} min`;
+}
+
+const COUNT_WORDS = {
+  EVENTS: { fetched: ["lido", "lidos"], matched: ["combina", "combinam"], created: ["novo", "novos"] },
+  JOBS: { fetched: ["lida", "lidas"], matched: ["compatível", "compatíveis"], created: ["nova", "novas"] },
+} as const;
+
+interface SourceResult {
+  status: string;
+  matched: number;
+  created: number;
+  /** Quando vem, entra na conta: "120 lidos". */
+  fetched?: number;
+  message?: string | null;
+}
+
+/** "120 lidos · 1 combina · 1 novo · Lida em 22/12". Uma fonte que não foi consultada mostra só o motivo. */
+export function sourceDetail(kind: keyof typeof COUNT_WORDS, s: SourceResult): string {
+  const count = (key: "fetched" | "matched" | "created") => {
+    const n = s[key];
+    return n === undefined ? "" : `${n.toLocaleString("pt-BR")} ${COUNT_WORDS[kind][key][n === 1 ? 0 : 1]}`;
+  };
+  const consulted = s.matched > 0 || !s.message || ["ok", "up_to_date"].includes(s.status);
+  return [...(consulted ? [count("fetched"), count("matched"), count("created")] : []), s.message].filter(Boolean).join(" · ");
+}
+
 export const SENIORITY_OPTIONS = SENIORITIES.map((value) => ({ value, label: SENIORITY_LABELS[value] }));
 
 /** Idiomas que o Farol reconhece no texto dos anúncios. */

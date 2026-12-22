@@ -5,6 +5,7 @@ import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { Loader2, Radar } from "lucide-react";
 import { runOperationNowAction } from "@/modules/operations/actions";
+import { sourceDetail } from "@/modules/operations/options";
 import { SOURCE_STATUS_LABELS, SOURCE_STATUS_TONES } from "@/modules/opportunities/labels";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -30,7 +31,8 @@ function Pending() {
 }
 
 /** "Buscar agora": executa a operação na hora e mostra o resultado de cada fonte. */
-export function RunNow({ operationId }: { operationId: string }) {
+export function RunNow({ operationId, kind }: { operationId: string; kind: "JOBS" | "EVENTS" }) {
+  const events = kind === "EVENTS";
   const [state, action] = useActionState(runOperationNowAction, undefined);
   const result = state?.data;
   return (
@@ -50,16 +52,15 @@ export function RunNow({ operationId }: { operationId: string }) {
                     <Badge tone={SOURCE_STATUS_TONES[s.status]}>{SOURCE_STATUS_LABELS[s.status]}</Badge>
                   </span>
                   <span className="text-xs text-fg-subtle">
-                    {s.matched} compatíveis · {s.created} novas
-                    {s.message ? ` · ${s.message}` : ""}
+                    {sourceDetail(kind, { ...s, fetched: undefined })}
                   </span>
                 </li>
               ))}
             </ul>
           ) : null}
           {result && result.matched > 0 ? (
-            <Link href={`/oportunidades?operacao=${operationId}&aba=all`} className={buttonClass("secondary", "sm", "self-start sm:self-end")}>
-              Ver as vagas
+            <Link href={events ? `/eventos?operacao=${operationId}` : `/oportunidades?operacao=${operationId}&aba=all`} className={buttonClass("secondary", "sm", "self-start sm:self-end")}>
+              {events ? "Ver os eventos" : "Ver as vagas"}
             </Link>
           ) : null}
         </div>

@@ -7,6 +7,7 @@ import { SourceError } from "@/modules/sources/types";
 import { ensureFeeds } from "@/modules/search/feeds";
 import { runOperation, type RunSummary, type SourceRunResult } from "@/modules/search/runner";
 import type { Prisma, SearchOperation } from "@/generated/prisma/client";
+import type { OperationKind } from "@/generated/prisma/enums";
 import { grantAutomatedSearch, hasAutomatedSearchConsent, minorWithoutGuardian } from "./consent";
 import { DEFAULT_SOURCES, OPERATIONS_PER_PROFILE_MAX } from "./options";
 import type { OperationInput } from "./schemas";
@@ -43,13 +44,22 @@ export async function listOperations(userId: string, profileId: string) {
     orderBy: [{ status: "asc" }, { createdAt: "asc" }],
     include: { runs: { orderBy: { startedAt: "desc" }, take: 1 } },
   });
-  // Vagas novas (ainda não vistas) por operação.
-  const fresh = ops.length
-    ? await prisma.opportunityMatch.findMany({
-        where: { profileId, status: "NEW", seenAt: null, operationIds: { hasSome: ops.map((o) => o.id) } },
-        select: { operationIds: true },
-      })
-    : [];
+  // Vagas e eventos novos (ainda não vistos) por operação.
+  const idsOf = (kind: OperationKind) => ops.filter((o) => o.kind === kind).map((o) => o.id);
+  const [jobs, events] = [idsOf("JOBS"), idsOf("EVENTS")];
+  const fresh = (
+    await Promise.all([
+      jobs.length
+        ? prisma.opportunityMatch.findMany({ where: { profileId, status: "NEW", seenAt: null, operationIds: { hasSome: jobs } }, select: { operationIds: true } })
+        : [],
+      events.length
+        ? prisma.eventMatch.findMany({
+            where: { profileId, seenAt: null, dismissedAt: null, operationIds: { hasSome: events }, event: { lastsUntil: { gt: new Date() } } },
+            select: { operationIds: true },
+          })
+        : [],
+    ])
+  ).flat();
   const newCount = new Map<string, number>();
   for (const m of fresh) for (const id of m.operationIds) newCount.set(id, (newCount.get(id) ?? 0) + 1);
   return ops.map((op) => ({ ...op, lastRun: op.runs[0] ?? null, newMatches: newCount.get(op.id) ?? 0 }));
@@ -154,18 +164,25 @@ async function resolveBoards(inputs: string[], already: string[]): Promise<{ key
   return { keys, labels };
 }
 
+/** Teto de operações do perfil, de vagas e de eventos juntas. */
+export async function assertRoomForOperation(userId: string, profileId: string): Promise<void> {
+  const count = await prisma.searchOperation.count({ where: { profileId, profile: { userId } } });
+  if (count >= OPERATIONS_PER_PROFILE_MAX)
+    throw new OperationError(`Cada perfil pode ter até ${OPERATIONS_PER_PROFILE_MAX} operações. Exclua ou combine alguma antes de criar outra.`);
+}
+
 /**
  * Busca automática exige consentimento do perfil (e, para menores, a autorização do responsável).
  * Devolve true quando o consentimento acabou de ser dado no formulário e precisa ser registrado.
  */
-async function autoRunConsent(userId: string, profileId: string, input: OperationInput, consentGiven: boolean): Promise<boolean> {
-  if (!input.autoRun) return false;
+export async function autoRunConsent(userId: string, profileId: string, autoRun: boolean, consentGiven: boolean, kind: OperationKind = "JOBS"): Promise<boolean> {
+  if (!autoRun) return false;
   if (await minorWithoutGuardian(profileId))
     throw new OperationError(
       "Este perfil é de menor de idade: registre antes a autorização do responsável legal (Perfil › Dados pessoais) para ligar a busca automática.",
       "autoRun",
     );
-  if (await hasAutomatedSearchConsent(userId, profileId)) return false;
+  if (await hasAutomatedSearchConsent(userId, profileId, kind)) return false;
   if (!consentGiven) throw new OperationError("Para a busca automática, marque a autorização abaixo.", "consent");
   return true;
 }
@@ -199,10 +216,8 @@ async function saveBoardFeeds(keys: string[], labels: Record<string, string>) {
 }
 
 export async function createOperation(userId: string, profileId: string, input: OperationInput, opts: { consent: boolean; meta: RequestMeta }) {
-  const count = await prisma.searchOperation.count({ where: { profileId, profile: { userId } } });
-  if (count >= OPERATIONS_PER_PROFILE_MAX)
-    throw new OperationError(`Cada perfil pode ter até ${OPERATIONS_PER_PROFILE_MAX} operações. Exclua ou combine alguma antes de criar outra.`);
-  const grant = await autoRunConsent(userId, profileId, input, opts.consent);
+  await assertRoomForOperation(userId, profileId);
+  const grant = await autoRunConsent(userId, profileId, input.autoRun, opts.consent);
   const { keys, labels } = await resolveBoards(input.boards, []);
   await saveBoardFeeds(keys, labels);
   if (grant) await grantAutomatedSearch(userId, profileId, opts.meta);
@@ -215,7 +230,8 @@ export async function createOperation(userId: string, profileId: string, input: 
 
 export async function updateOperation(userId: string, operationId: string, input: OperationInput, opts: { consent: boolean; meta: RequestMeta }) {
   const current = await getOwnedOperation(userId, operationId);
-  const grant = await autoRunConsent(userId, current.profileId, input, opts.consent);
+  if (current.kind !== "JOBS") throw new NotFoundError("Operação não encontrada");
+  const grant = await autoRunConsent(userId, current.profileId, input.autoRun, opts.consent);
   const { keys, labels } = await resolveBoards(input.boards, current.boards);
   await saveBoardFeeds(keys, labels);
   if (grant) await grantAutomatedSearch(userId, current.profileId, opts.meta);
@@ -231,8 +247,11 @@ export async function updateOperation(userId: string, operationId: string, input
 export async function deleteOperation(userId: string, operationId: string, meta: RequestMeta) {
   const op = await getOwnedOperation(userId, operationId);
   await prisma.$transaction([
-    // As vagas encontradas continuam no perfil; só perdem a ligação com a operação.
-    prisma.$executeRaw`UPDATE "OpportunityMatch" SET "operationIds" = array_remove("operationIds", ${op.id}) WHERE "profileId" = ${op.profileId} AND ${op.id} = ANY("operationIds")`,
+    // O que ela encontrou continua no perfil; só perde a ligação com a operação.
+    op.kind === "EVENTS"
+      ? prisma.$executeRaw`UPDATE "EventMatch" SET "operationIds" = array_remove("operationIds", ${op.id}) WHERE "profileId" = ${op.profileId} AND ${op.id} = ANY("operationIds")`
+      : prisma.$executeRaw`UPDATE "OpportunityMatch" SET "operationIds" = array_remove("operationIds", ${op.id}) WHERE "profileId" = ${op.profileId} AND ${op.id} = ANY("operationIds")`,
+    prisma.eventWebPage.updateMany({ where: { profileId: op.profileId, operationId: op.id }, data: { operationId: null } }),
     prisma.searchOperation.delete({ where: { id: op.id } }),
   ]);
   await audit({ action: "operation.delete", userId, profileId: op.profileId, entityType: "operation", entityId: op.id, subject: op.name, ...meta });
@@ -241,11 +260,11 @@ export async function deleteOperation(userId: string, operationId: string, meta:
 
 export async function duplicateOperation(userId: string, operationId: string, meta: RequestMeta) {
   const op = await getOwnedOperation(userId, operationId);
-  const count = await prisma.searchOperation.count({ where: { profileId: op.profileId } });
-  if (count >= OPERATIONS_PER_PROFILE_MAX) throw new OperationError(`Cada perfil pode ter até ${OPERATIONS_PER_PROFILE_MAX} operações.`);
+  await assertRoomForOperation(userId, op.profileId);
   const copy = await prisma.searchOperation.create({
     data: {
       profileId: op.profileId,
+      kind: op.kind,
       name: `${op.name} (cópia)`.slice(0, 80),
       status: "PAUSED",
       autoRun: op.autoRun,
@@ -265,6 +284,12 @@ export async function duplicateOperation(userId: string, operationId: string, me
       maxAgeDays: op.maxAgeDays,
       sources: op.sources,
       boards: op.boards,
+      intervalMinutes: op.intervalMinutes,
+      excludedCountries: op.excludedCountries,
+      eventCategories: op.eventCategories,
+      eventFormats: op.eventFormats,
+      horizonDays: op.horizonDays,
+      freeOnly: op.freeOnly,
     },
   });
   await audit({ action: "operation.duplicate", userId, profileId: op.profileId, entityType: "operation", entityId: copy.id, metadata: { from: op.id }, ...meta });
@@ -276,7 +301,7 @@ export async function setOperationStatus(userId: string, operationId: string, st
   if (status === "ACTIVE" && op.autoRun) {
     if (await minorWithoutGuardian(op.profileId))
       throw new OperationError("Registre a autorização do responsável legal no perfil antes de retomar a busca automática.");
-    if (!(await hasAutomatedSearchConsent(userId, op.profileId)))
+    if (!(await hasAutomatedSearchConsent(userId, op.profileId, op.kind)))
       throw new OperationError("A autorização de buscas automáticas deste perfil foi revogada. Edite a operação e autorize de novo para retomar.");
   }
   await prisma.searchOperation.update({
@@ -307,7 +332,7 @@ export async function runOperationNow(userId: string, operationId: string, meta:
   return runOperation(op.id, "MANUAL", { deadline: Date.now() + (opts.deadlineMs ?? 80_000), now });
 }
 
-/** Resumo para o painel e a lista: quantas operações ativas e quando roda a próxima. */
+/** Resumo para o painel: quantas operações ativas, de vagas e de eventos, e quando roda a próxima. */
 export async function operationsOverview(userId: string, profileId: string) {
   const [active, paused, nextRun] = await Promise.all([
     prisma.searchOperation.count({ where: { profileId, profile: { userId }, status: "ACTIVE", autoRun: true } }),

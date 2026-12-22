@@ -2,7 +2,7 @@
 
 Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisar e acompanhar oportunidades profissionais e educacionais e eventos de desenvolvimento, com apoio de IA. Cobre vagas, estágios, trainee, jovem aprendiz, bolsas, projetos e voluntariado.
 
-> **Estado atual: Fase 4 (Candidaturas) concluída.**
+> **Estado atual: Fase 5 (Eventos) concluída.**
 >
 > Funcionam:
 > - contas com senha Argon2id, verificação em duas etapas e sessões no servidor;
@@ -20,11 +20,15 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 > - currículo personalizado por vaga como versão nova, com comparação lado a lado, carta de apresentação, banco de respostas e termos de busca alternativos, sempre conferidos contra o perfil;
 > - candidaturas: uma extensão para Chrome e Edge preenche o formulário oficial e para antes do Enviar, e vagas que pedem currículo por e-mail saem pelo seu próprio Gmail;
 > - aprovação antes de cada envio, modo automático com os seus critérios, limites por dia, semana, fonte e operação, e registro exato do que foi enviado;
-> - acompanhamento em quadro, lista e números, com etapas, lembretes, entrevistas e histórico.
+> - acompanhamento em quadro, lista e números, com etapas, lembretes, entrevistas e histórico;
+> - eventos: busca por frase em português ou por filtros, em fontes abertas (confs.tech, developers.events, Agenda Tech Brasil, Sebrae, OpenAgenda e Luma), mais os links, os grupos do Meetup e os calendários que você acrescentar;
+> - calendário por mês, semana e dia, com lembretes, aviso de cancelamento e de mudança de data ou local, exportação `.ics` e assinatura no Google Agenda, no Outlook e no celular.
 >
 > **O Farol não passa por CAPTCHA, login nem testes,** e não automatiza sites que proíbem isso, como o LinkedIn. Nesses pontos, ele prepara tudo e você conclui.
 >
-> Eventos e inteligência de mercado chegam nas próximas fases. Nada disso é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md) e da [Fase 4](docs/fase-4-relatorio.md).
+> **As fontes abertas de eventos são fracas no Brasil.** O Sebrae publica em 15 dos 27 estados. Para Sympla, Even3, Eventbrite e outros, você cola o link do evento, e o Farol cuida das datas.
+>
+> A inteligência de mercado chega na próxima fase. Nada disso é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md), da [Fase 4](docs/fase-4-relatorio.md) e da [Fase 5](docs/fase-5-relatorio.md).
 >
 > **Começar a IA sem gastar:** crie uma chave gratuita no Groq, sem cartão, e cadastre em Configurações › Provedores de IA. Depois dá para trocar só a chave.
 >
@@ -37,6 +41,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 - Tailwind CSS 4
 - @react-pdf/renderer (PDF), docx (DOCX), unpdf e mammoth (importação)
 - SDK oficial da Anthropic e a API de Chat Completions (OpenAI, Groq, OpenRouter) para a IA
+- ical.js para ler calendários `.ics`
 - Extensão de navegador em Manifest V3, sem etapa de build (pasta `extension/`)
 - Vitest
 
@@ -89,8 +94,9 @@ A verificação de saúde fica em `GET /api/health`. As buscas automáticas roda
 - Campos sensíveis e arquivos criptografados com AES-256-GCM, com chaves derivadas da `MASTER_KEY` e rotação sem perda de dados. Nunca versione o `.env`.
 - Separação estrita por conta e por perfil, e trilha de auditoria.
 - Aceite da política de privacidade no primeiro acesso, autorização do responsável para perfis de menores, exportação e exclusão completa de dados. A política fica em `/privacidade`.
-- Buscas automáticas e alertas por e-mail só com consentimento próprio, por perfil, revogável a qualquer momento. As fontes recebem só os critérios da busca, nunca dados do perfil.
+- Buscas automáticas (de vagas e de eventos, cada uma com a sua autorização) e alertas por e-mail só com consentimento próprio, por perfil, revogável a qualquer momento. As fontes recebem só os critérios da busca, nunca dados do perfil.
 - Chaves de API das fontes criptografadas, token dos alertas guardado só como resumo SHA-256 e leitura de links com proteção contra SSRF.
+- Eventos salvos, observações e agendas ficam só no perfil. O endereço de assinatura do calendário é guardado como resumo SHA-256 e pode ser trocado ou desligado na hora. A busca na web, opcional, recebe só o texto da busca, mostrado antes na tela.
 - Extensão do navegador, envio pelo Gmail e modo automático só com consentimento próprio de cada um, por perfil. O Farol nunca vê senhas de sites de vagas nem recebe acesso à conta do Google. Respostas sobre dados sensíveis não são preenchidas nem guardadas.
 - IA só com consentimento próprio por perfil. Ela recebe só dados profissionais: nunca nome, contato, endereço, documentos, data de nascimento ou nacionalidades. Chaves de IA criptografadas e nunca devolvidas ao navegador. Perguntas sensíveis de formulários nunca vão para a IA.
 
@@ -117,8 +123,8 @@ A pasta [docs/](docs/README.md) reúne:
 2. Operações e pesquisa: conectores oficiais de vagas, normalização, deduplicação, agendador, alertas por e-mail *(concluída)*
 3. IA: compatibilidade, currículos personalizados, cartas, vários provedores *(concluída)*
 4. Candidaturas: modo assistido com extensão do navegador, envio pelo Gmail, modo automático com aprovação, limites e acompanhamento *(concluída)*
-5. Eventos e calendário
+5. Eventos: busca em fontes abertas, agendas, registro por link, calendário, lembretes e assinatura em outros aplicativos *(concluída)*
 6. Inteligência de mercado
-7. Expansão: e-mail, calendários, notificações externas
+7. Expansão: e-mail, gravação direta no Google Agenda e no Outlook, notificações externas
 
 Critérios de aceite de cada fase em [docs/08-roteiro.md](docs/08-roteiro.md).

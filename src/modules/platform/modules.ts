@@ -46,9 +46,9 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     href: "/operacoes",
     phase: 2,
     status: "available",
-    statusLine: "Buscas automáticas a cada 30 minutos",
+    statusLine: "Buscas automáticas de vagas e de eventos",
     summary:
-      "Buscas por perfil, com fontes, filtros e execução automática a cada 30 minutos, histórico de execuções e aviso quando uma busca não cobriu todas as fontes.",
+      "Buscas de vagas e de eventos por perfil, com fontes, filtros e execução automática (vagas a cada 30 minutos, eventos de 6 em 6 horas a uma vez por semana), histórico e aviso quando uma busca não cobriu todas as fontes.",
   },
   {
     key: "ai",
@@ -72,14 +72,13 @@ export const PLATFORM_MODULES: PlatformModule[] = [
   },
   {
     key: "events",
-    title: "Eventos e desenvolvimento",
+    title: "Eventos e calendário",
     href: "/eventos",
     phase: 5,
-    status: "planned",
-    statusLine: "Nenhuma fonte conectada",
-    summary: "Hackathons, cursos, palestras, feiras e programas de desenvolvimento, com calendário e lembretes.",
-    pending: "Nenhuma fonte de eventos está conectada ainda.",
-    prepare: [{ label: "Cadastrar as competências que você quer desenvolver", section: "competencias" }],
+    status: "available",
+    statusLine: "Listas e agendas públicas, com lembretes",
+    summary:
+      "Eventos de listas e agendas públicas, registrados por link ou achados na web com a sua chave, com categorias, filtros de lugar, calendário, lembretes e avisos de mudança. O calendário pode ser assinado no Google Agenda, no Outlook e no celular.",
   },
   {
     key: "intelligence",

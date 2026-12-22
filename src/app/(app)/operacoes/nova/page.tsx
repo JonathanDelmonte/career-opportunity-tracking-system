@@ -1,27 +1,40 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { Briefcase, CalendarDays, ChevronLeft } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { requireUser } from "@/modules/auth/dal";
-import { AUTOMATED_SEARCH_TERMS, hasAutomatedSearchConsent, minorWithoutGuardian } from "@/modules/operations/consent";
+import { parseEventParams, type SearchParams } from "@/modules/events/params";
+import { hasAutomatedSearchConsent, minorWithoutGuardian, SEARCH_CONSENTS } from "@/modules/operations/consent";
+import { eventOperationDraft } from "@/modules/operations/event-service";
 import { operationDraft } from "@/modules/operations/service";
 import { assertProfileOwner, resolveActiveProfileId } from "@/modules/profiles/access";
 import { credentialStatus } from "@/modules/search/credentials";
+import { EVENT_FORM_OPTIONS } from "@/components/operations/event-form-options";
+import { EventOperationForm } from "@/components/operations/event-operation-form";
 import { OperationForm } from "@/components/operations/operation-form";
 
 export const metadata: Metadata = { title: "Nova operação" };
 
-export default async function NewOperationPage() {
+const KINDS = [
+  { value: "JOBS", href: "/operacoes/nova", label: "Vagas", icon: Briefcase },
+  { value: "EVENTS", href: "/operacoes/nova?tipo=eventos", label: "Eventos", icon: CalendarDays },
+] as const;
+
+export default async function NewOperationPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const user = await requireUser();
-  const activeId = await resolveActiveProfileId(user.id, user.activeProfileId);
+  const [activeId, params] = await Promise.all([resolveActiveProfileId(user.id, user.activeProfileId), searchParams]);
   if (!activeId) redirect("/operacoes");
   const profile = await assertProfileOwner(user.id, activeId);
-  const [draft, hasConsent, minorBlocked, credentials] = await Promise.all([
-    operationDraft(profile.id),
-    hasAutomatedSearchConsent(user.id, profile.id),
+  const kind = params.tipo === "eventos" ? "EVENTS" : "JOBS";
+  const [hasConsent, minorBlocked, credentials] = await Promise.all([
+    hasAutomatedSearchConsent(user.id, profile.id, kind),
     minorWithoutGuardian(profile.id),
     credentialStatus(user.id),
   ]);
+  const common = { mode: "create" as const, profileId: profile.id, hasConsent, consentTerms: SEARCH_CONSENTS[kind].terms, minorBlocked, keyed: Object.keys(credentials) };
+  // A busca de eventos na web só entra marcada quando já existe a chave.
+  const events = kind === "EVENTS" ? await eventOperationDraft(profile.id, parseEventParams(params)) : null;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -29,19 +42,26 @@ export default async function NewOperationPage() {
         <ChevronLeft className="size-4" aria-hidden /> Operações
       </Link>
       <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-fg">Nova operação</h1>
-      <p className="mb-6 mt-1.5 text-sm text-fg-muted">
-        Para o perfil <span className="text-fg">{profile.label}</span>. Os campos já vêm das preferências do perfil; ajuste à vontade.
+      <p className="mt-1.5 text-sm text-fg-muted">
+        Para o perfil <span className="text-fg">{profile.label}</span>.{" "}
+        {events?.name ? "Os campos já vêm da busca que você fez; ajuste à vontade." : "Os campos já vêm das preferências do perfil; ajuste à vontade."}
       </p>
-      <OperationForm
-        mode="create"
-        profileId={profile.id}
-        values={{ ...draft, workModes: draft.workModes, contractTypes: draft.contractTypes }}
-        hasConsent={hasConsent}
-        consentTerms={AUTOMATED_SEARCH_TERMS}
-        minorBlocked={minorBlocked}
-        keyed={Object.keys(credentials)}
-        boardNames={[]}
-      />
+      <nav aria-label="Tipo de operação" className="mb-6 mt-4 flex gap-1.5">
+        {KINDS.map(({ value, href, label, icon: Icon }) => (
+          <Link
+            key={value}
+            href={href}
+            aria-current={value === kind ? "page" : undefined}
+            className={cn(
+              "inline-flex h-10 items-center gap-2 rounded-[10px] border px-4 text-sm transition-colors",
+              value === kind ? "border-accent/60 bg-accent/[0.12] font-medium text-fg" : "border-line-strong bg-ink-850 text-fg-muted hover:border-white/25 hover:text-fg",
+            )}
+          >
+            <Icon className={cn("size-4", value === kind ? "text-accent" : "text-fg-subtle")} aria-hidden /> {label}
+          </Link>
+        ))}
+      </nav>
+      {events ? <EventOperationForm {...common} {...EVENT_FORM_OPTIONS} values={events} /> : <OperationForm {...common} values={await operationDraft(profile.id)} boardNames={[]} />}
     </div>
   );
 }

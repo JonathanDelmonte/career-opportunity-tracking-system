@@ -1,13 +1,40 @@
 import { access } from "node:fs/promises";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { deleteAccount, exportAccountData } from "@/modules/account/service";
 import { loginUser } from "@/modules/auth/service";
 import { storeDocument } from "@/modules/documents/service";
+import { followAgenda } from "@/modules/events/agendas";
+import { setEventNotes, setSavedStatus } from "@/modules/events/saved";
+import { createCalendarFeed } from "@/modules/events/subscription";
 import { updatePersonal } from "@/modules/profiles/profile-service";
+import { icsFixture, saveEvent } from "./events-fixture";
+import { pages, resetPages } from "./fake-web";
 import { META, PASSWORD, makeProfile, makeUser, personalInput, resetDatabase, storedFilePath } from "./helpers";
 
-beforeEach(resetDatabase);
+vi.mock("@/lib/safe-fetch", async (importOriginal) => (await import("./fake-web")).fakeSafeFetch(await importOriginal()));
+
+beforeEach(async () => {
+  resetPages();
+  await resetDatabase();
+});
+
+const ICS = "https://exemplo.org/agenda-secreta.ics?chave=abc123";
+
+/** Um perfil com evento salvo, evento privado, agenda .ics e assinatura do calendário. */
+async function withEvents(userId: string, profileId: string) {
+  // Datas relativas a hoje: estes testes usam o relógio de verdade.
+  const soon = { at: new Date(Date.now() + 10 * 86_400_000) };
+  const now = new Date();
+  const eventId = await saveEvent("luma", { title: "Encontro público", start: soon }, { now });
+  await setSavedStatus(userId, profileId, eventId, "INTERESTED", META);
+  await setEventNotes(userId, profileId, eventId, "Levar notebook", META);
+  await saveEvent("manual", { title: "Reunião da turma", url: null, start: soon }, { owner: profileId, now });
+  pages.set(ICS, icsFixture("google-agenda.ics"));
+  const agenda = await followAgenda(userId, profileId, ICS, META);
+  const { url } = await createCalendarFeed(userId, profileId, { meta: META });
+  return { eventId, agenda, token: /farol_agenda_([\w-]+)/.exec(url)![1]! };
+}
 
 const PDF = Buffer.from("%PDF-1.4\n% arquivo de teste\n%%EOF\n", "latin1");
 
@@ -30,6 +57,31 @@ describe("exportação de dados (LGPD)", () => {
       expect(json).not.toContain(forbidden);
     }
     expect(await prisma.auditLog.count({ where: { userId: ana, action: "account.export" } })).toBe(1);
+  });
+});
+
+describe("eventos na conta (LGPD)", () => {
+  it("a exportação traz salvos, privados e agendas, sem os endereços que dão acesso ao calendário", async () => {
+    const ana = await makeUser("ana@example.com");
+    const profile = await makeProfile(ana);
+    const { token } = await withEvents(ana, profile.id);
+    const [exported] = (await exportAccountData(ana, META)).profiles;
+    expect(exported?.savedEvents).toMatchObject([{ status: "INTERESTED", notes: "Levar notebook", event: { title: "Encontro público", source: "luma" } }]);
+    expect(exported?.savedEvents[0]?.reminders.length).toBeGreaterThan(0);
+    expect(exported?.privateEvents.map((e) => e.title)).toContain("Reunião da turma");
+    expect(exported?.eventAgendas).toMatchObject([{ kind: "ics", label: "Agenda da comunidade", urlHint: "exemplo.org" }]);
+    expect(exported?.calendarFeed).toMatchObject({ includeApplications: false });
+    const json = JSON.stringify(exported);
+    for (const secret of ["urlEnc", "tokenHash", "chave=abc123", "agenda-secreta", token]) expect(json).not.toContain(secret);
+  });
+
+  it("a exclusão leva tudo o que é da pessoa e deixa os eventos públicos", async () => {
+    const ana = await makeUser("ana@example.com");
+    const profile = await makeProfile(ana);
+    const { eventId } = await withEvents(ana, profile.id);
+    expect(await deleteAccount(ana, PASSWORD, "EXCLUIR", META)).toEqual({ ok: true });
+    expect((await prisma.event.findMany({ select: { id: true } })).map((e) => e.id)).toEqual([eventId]);
+    expect(await Promise.all([prisma.savedEvent.count(), prisma.calendarReminder.count(), prisma.eventAgenda.count(), prisma.calendarFeed.count(), prisma.sourceFeed.count(), prisma.eventMatch.count()])).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
 

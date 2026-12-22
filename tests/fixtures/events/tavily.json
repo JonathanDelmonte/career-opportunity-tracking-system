@@ -1,0 +1,34 @@
+{
+  "query": "eventos de empreendedorismo em São Paulo janeiro 2027",
+  "follow_up_questions": null,
+  "answer": null,
+  "images": [],
+  "results": [
+    {
+      "url": "https://exemplo.org/encontro-empreendedor?utm_source=busca",
+      "title": "Encontro Empreendedor 2027 - São Paulo",
+      "content": "Encontro em 20 de janeiro de 2027, das 9h às 18h, no Centro de Convenções Exemplo.",
+      "score": 0.91,
+      "raw_content": "# Encontro Empreendedor 2027\n\n20 de janeiro de 2027, das 9h às 18h\nCentro de Convenções Exemplo, São Paulo - SP\nIngressos a partir de R$ 80,00"
+    },
+    {
+      "url": "ftp://exemplo.org/arquivo",
+      "title": "Endereço que não é página",
+      "content": "",
+      "score": 0.5,
+      "raw_content": null
+    },
+    {
+      "url": "https://exemplo.org/agenda",
+      "title": "Agenda de eventos",
+      "content": "Lista de eventos do mês.",
+      "score": 0.42,
+      "raw_content": null
+    }
+  ],
+  "response_time": 1.2,
+  "usage": {
+    "credits": 1
+  },
+  "request_id": "00000000-0000-0000-0000-000000000000"
+}

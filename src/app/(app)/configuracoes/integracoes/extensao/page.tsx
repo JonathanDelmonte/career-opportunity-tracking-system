@@ -90,7 +90,7 @@ export default async function ExtensionPage() {
         <Panel title="Onde ela preenche" bodyClassName="p-0">
           <dl className="divide-y divide-line">
             {SITES.map((s) => (
-              <div key={s.name} className="grid gap-x-6 gap-y-0.5 px-5 py-3.5 sm:grid-cols-[220px_minmax(0,1fr)]">
+              <div key={s.name} className="grid grid-cols-1 gap-x-6 gap-y-0.5 px-5 py-3.5 sm:grid-cols-[220px_minmax(0,1fr)]">
                 <dt className="text-[13px] font-medium text-fg">{s.name}</dt>
                 <dd className="text-[13px] leading-relaxed text-fg-muted">{s.detail}</dd>
               </div>
@@ -99,7 +99,7 @@ export default async function ExtensionPage() {
         </Panel>
 
         <Panel title="O que ela faz e o que não faz">
-          <div className="grid gap-x-8 gap-y-3 text-[13px] leading-relaxed text-fg-muted sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-3 text-[13px] leading-relaxed text-fg-muted sm:grid-cols-2">
             <ul className="flex flex-col gap-3">
               {DOES.map((t) => (
                 <li key={t} className="flex gap-2.5">

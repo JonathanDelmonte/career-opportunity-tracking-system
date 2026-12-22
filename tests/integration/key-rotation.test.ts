@@ -14,12 +14,17 @@ import { connectEmailSender, createEmailSender, sendDueEmails } from "@/modules/
 import { readApplicationFile } from "@/modules/applications/files";
 import { changeStage, createApplication, getApplication, ownedApplication, setDocuments } from "@/modules/applications/service";
 import { approveApplications } from "@/modules/applications/submissions";
+import { followAgenda, refreshAgenda } from "@/modules/events/agendas";
 import { reencryptWithCurrentKey } from "@/modules/platform/key-rotation";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { updatePersonal } from "@/modules/profiles/profile-service";
 import { fakeGoogle, googleFetch, SCRIPT_URL } from "../apps-script";
 import { makeJob, openLimits, setupPerson } from "./applications-fixture";
+import { icsFixture } from "./events-fixture";
+import { pages, resetPages, visits } from "./fake-web";
 import { META, PASSWORD, makeProfile, makeUser, personalInput, resetDatabase, storedFilePath } from "./helpers";
+
+vi.mock("@/lib/safe-fetch", async (importOriginal) => (await import("./fake-web")).fakeSafeFetch(await importOriginal()));
 
 const ORIGINAL_KEY = process.env.MASTER_KEY!;
 const NEW_KEY = Buffer.alloc(32, 9).toString("base64");
@@ -92,6 +97,22 @@ describe("rotação da MASTER_KEY", () => {
 
     useKeys(NEW_KEY);
     expect((await loadAiCredentials(userId))[0]!.apiKey).toBe(key);
+  });
+
+  it("recriptografa o endereço das agendas .ics, que continuam sendo lidas", async () => {
+    resetPages();
+    const ICS = "https://exemplo.org/agenda.ics?chave=abc";
+    pages.set(ICS, icsFixture("google-agenda.ics"));
+    const userId = await makeUser("ana@example.com");
+    const profile = await makeProfile(userId);
+    const agenda = await followAgenda(userId, profile.id, ICS, META);
+
+    useKeys(NEW_KEY, ORIGINAL_KEY);
+    expect((await reencryptWithCurrentKey({ dryRun: false })).fields).toEqual({ total: 1, pending: 1, reencrypted: 1 });
+    useKeys(NEW_KEY);
+    visits.length = 0;
+    await refreshAgenda(userId, agenda.id, new Date(Date.now() + 3_600_000));
+    expect(visits).toEqual([ICS]);
   });
 
   it("recriptografa candidaturas: rascunho, respostas, registro do envio, arquivos e segredo do script", async () => {

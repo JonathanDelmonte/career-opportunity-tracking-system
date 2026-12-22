@@ -1,0 +1,56 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Meetup//Meetup Calendar 1.0//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+NAME:Grupo de Exemplo SP
+X-WR-CALNAME:Grupo de Exemplo SP
+BEGIN:VTIMEZONE
+TZID:America/Sao_Paulo
+TZURL:http://tzurl.org/zoneinfo-outlook/America/Sao_Paulo
+X-LIC-LOCATION:America/Sao_Paulo
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0300
+TZOFFSETTO:-0200
+TZNAME:-02
+DTSTART:19701101T000000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0300
+TZOFFSETTO:-0300
+TZNAME:-03
+DTSTART:19700215T000000
+RRULE:FREQ=YEARLY;BYMONTH=2;BYDAY=3SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:event_100000001@meetup.com
+SEQUENCE:1
+DTSTAMP:20261222T171059Z
+DTSTART;TZID=America/Sao_Paulo:20270114T193000
+DTEND;TZID=America/Sao_Paulo:20270114T223000
+SUMMARY:Encontro de Python (Presencial)
+DESCRIPTION:Grupo de Exemplo SP\nReunimos pessoas que programam para troca
+ r experiências.\n\n**FORMATO**\nPalestras curtas e conversa. Veja o [site
+  do grupo](https://exemplo.org/grupo).
+URL;VALUE=URI:https://www.meetup.com/grupo-exemplo/events/100000001/
+STATUS:CONFIRMED
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_100000002@meetup.com
+SEQUENCE:1
+DTSTAMP:20261222T171059Z
+DTSTART;TZID=America/Sao_Paulo:20270211T193000
+DTEND;TZID=America/Sao_Paulo:20270211T213000
+SUMMARY:Oficina de testes
+DESCRIPTION:Grupo de Exemplo SP\nTraga o seu computador.
+LOCATION:Biblioteca Exemplo (Sala 2), Rua das Palmeiras, 10, São Paulo, br
+URL;VALUE=URI:https://www.meetup.com/grupo-exemplo/events/100000002/
+STATUS:CANCELLED
+CLASS:PUBLIC
+END:VEVENT
+X-ORIGINAL-URL:https://www.meetup.com/grupo-exemplo/events/ical/
+X-WR-CALNAME:Grupo de Exemplo SP
+END:VCALENDAR

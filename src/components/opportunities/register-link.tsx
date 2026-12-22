@@ -25,7 +25,7 @@ export function RegisterLink({ profileId, profileLabel }: { profileId: string; p
           icon={<Link2 />}
           onClose={() => setOpen(false)}
         >
-          <form action={action} className="flex flex-col gap-5" noValidate>
+          <form action={action} className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-6 sm:px-6" noValidate>
             <input type="hidden" name="_profileId" value={profileId} />
             <Field label="Endereço da vaga" htmlFor="url" required error={e("url")} hint="O Farol lê a página uma vez para pegar título, empresa, local e descrição. LinkedIn, Indeed e Glassdoor não permitem leitura automatizada: para eles, preencha o título.">
               <Input id="url" name="url" type="url" inputMode="url" required defaultValue={pickValue(state, "url", "")} placeholder="https://…" aria-describedby="url-msg" />

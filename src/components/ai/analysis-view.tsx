@@ -94,7 +94,7 @@ export function AnalysisResult({ analysis }: { analysis: AnalysisView }) {
       </section>
 
       {a.reasons.for.length || a.reasons.against.length ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <h3 className="text-[13px] font-semibold text-fg">A favor</h3>
             <ul className="mt-2 flex flex-col gap-1.5 text-[13px] leading-relaxed text-fg-muted">

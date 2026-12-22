@@ -43,6 +43,7 @@ export function SaveForm({
   state,
   dirty: known,
   saveLabel = "Salvar",
+  idle,
   className,
   children,
 }: {
@@ -52,6 +53,8 @@ export function SaveForm({
   /** Há mudanças não salvas, para quem já sabe disso. Sem este aviso, o próprio formulário compara os campos. */
   dirty?: boolean;
   saveLabel?: string;
+  /** Texto da barra enquanto nada foi preenchido, num cadastro novo: ali, "Tudo salvo" não seria verdade. */
+  idle?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -105,10 +108,10 @@ export function SaveForm({
                 <AlertCircle className="size-4 shrink-0" aria-hidden />
               ) : dirty ? (
                 <PencilLine className="size-4 shrink-0 text-accent" aria-hidden />
-              ) : (
+              ) : idle && !state ? null : (
                 <CircleCheck className={cn("size-4 shrink-0", state?.ok && "text-success")} aria-hidden />
               )}
-              <span className="min-w-0">{failed ? state.message : dirty ? "Alterações não salvas" : state?.ok ? state.message : "Tudo salvo"}</span>
+              <span className="min-w-0">{failed ? state.message : dirty ? (idle ? "Ainda não salvo" : "Alterações não salvas") : state?.ok ? state.message : (idle ?? "Tudo salvo")}</span>
             </p>
             <SaveButton dirty={dirty} label={saveLabel} />
           </>
@@ -125,7 +128,7 @@ export function FormCard({ id, title, description, children }: { id?: string; ti
       <div className="@container">
         <h3 className="text-base font-semibold tracking-tight text-fg">{title}</h3>
         {description ? <p className="mt-0.5 text-[13px] leading-snug text-fg-subtle">{description}</p> : null}
-        <div className="mt-5 grid gap-x-4 gap-y-5 @md:grid-cols-2">{children}</div>
+        <div className="mt-5 grid grid-cols-1 gap-x-4 gap-y-5 @md:grid-cols-2">{children}</div>
       </div>
     </section>
   );

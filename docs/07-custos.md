@@ -60,6 +60,14 @@ Tudo numa máquina só: aplicação, PostgreSQL e arquivos em disco. O driver de
 - **Espaço:** cada candidatura guarda o currículo e a carta em PDF (dezenas de KB cada um) e, com a extensão, uma imagem da confirmação (até 0,9 MB). O mesmo currículo enviado a várias vagas é guardado uma vez. Tudo entra na cota da conta (100 MB no cenário A), e excluir uma candidatura libera o espaço dela.
 - **IA:** uma candidatura completa usa até quatro pedidos: a análise da vaga, o currículo, a carta e as perguntas abertas do formulário, até 20 numa chamada só. Os custos estão na tabela abaixo. O modo automático começa com um teto de 5 candidaturas por dia, para o gasto não surpreender.
 
+## Eventos e calendário
+
+- **Fontes de eventos:** gratuitas e sem chave.
+- **Calendário, lembretes e assinatura em outros aplicativos:** gratuitos.
+- **Busca na web (opcional):** a Tavily dá [1.000 créditos por mês](https://docs.tavily.com/documentation/api-credits), sem cartão, e cada busca gasta 1. O limite padrão do Farol é de 30 buscas por dia, o que cabe no mês gratuito. Uma operação que usa a web faz no máximo uma busca por dia.
+- **IA nas páginas da web (opcional):** até 5 páginas por busca. Com o Groq gratuito, nada. O custo de cada página com outros modelos está na tabela abaixo.
+- **Produto pago:** o [developers.events](https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br) não permite uso comercial, e o Sebrae e a Agenda Tech Brasil exigem autorização. Para vender o Farol, é preciso pedir essas autorizações ou desligar as três fontes (ver [06](06-fontes-e-integracoes.md#eventos-fase-5)).
+
 ## Inteligência artificial
 
 Cada conta paga a IA com a própria chave, direto ao provedor. O Farol não cobra nada por isso. Dá para começar sem gastar com o plano gratuito do Groq e trocar só a chave depois.
@@ -90,6 +98,7 @@ A estimativa usa o consumo típico de cada tarefa, o mesmo que a tela de provedo
 | Currículo personalizado ou carta | 7.000 / 5.000 | US$ 0,128 | US$ 0,064 | US$ 0,0032 | US$ 0,0059 | US$ 0 |
 | Termos de busca | 1.500 / 1.500 | US$ 0,036 | US$ 0,018 | US$ 0,0009 | US$ 0,0016 | US$ 0 |
 | Resposta do banco ou perguntas de um formulário | 3.500 / 1.500 | US$ 0,044 | US$ 0,022 | US$ 0,0011 | US$ 0,0022 | US$ 0 |
+| Leitura de uma página de eventos | 4.000 / 1.000 | US$ 0,036 | US$ 0,018 | US$ 0,0009 | US$ 0,0020 | US$ 0 |
 
 O custo real de cada chamada fica registrado e aparece na página Consumo de IA (Configurações › Provedores de IA › Ver chamadas).
 
@@ -139,3 +148,4 @@ Os níveis gratuitos do Gemini (API direta) e do Mistral podem usar o conteúdo 
 - OpenRouter: [modelos e preços](https://openrouter.ai/models) e [limites](https://openrouter.ai/docs/api_reference/limits)
 - Gemini API: [termos adicionais](https://ai.google.dev/gemini-api/terms)
 - Google Apps Script: [cotas](https://developers.google.com/apps-script/guides/services/quotas)
+- Tavily: [créditos e planos](https://docs.tavily.com/documentation/api-credits)

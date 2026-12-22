@@ -1,8 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import Link from "next/link";
-import { KeyRound } from "lucide-react";
 import { createOperationAction, updateOperationAction } from "@/modules/operations/actions";
 import {
   AD_LANGUAGES,
@@ -14,13 +13,13 @@ import {
 } from "@/modules/operations/options";
 import { CONTRACT_TYPE_LABELS, SALARY_PERIOD_LABELS, WORK_MODE_LABELS, options } from "@/modules/profiles/labels";
 import { cn } from "@/lib/utils";
-import { GuardianNotice } from "@/components/profiles/guardian-notice";
-import { ChoiceGroup, MultiChoice, Switch, chipClass } from "@/components/ui/choice";
-import { Checkbox, Field, Input } from "@/components/ui/field";
+import { ChoiceGroup, MultiChoice, Switch } from "@/components/ui/choice";
+import { Field, Input } from "@/components/ui/field";
 import { errorsFor, pickBool, pickList, pickValue } from "@/components/ui/form-controls";
 import { TagInput } from "@/components/ui/list-input";
 import { FormCard, SaveForm } from "@/components/ui/save-form";
 import { CountriesPicker } from "@/components/profiles/country-fields";
+import { ExecutionCard, SourcePicker } from "./form-parts";
 
 export interface OperationFormValues {
   name: string;
@@ -63,51 +62,14 @@ interface Props {
 const wide = "@md:col-span-2";
 const WORK_MODES = options(WORK_MODE_LABELS);
 
-function SourcePicker({ name, defaultValue, keyed }: { name: string; defaultValue: string[]; keyed: string[] }) {
-  const [selected, setSelected] = useState<string[]>(defaultValue);
-  return (
-    <div className="grid gap-2 @lg:grid-cols-2">
-      {selected.map((s) => (
-        <input key={s} type="hidden" name={name} value={s} />
-      ))}
-      {SOURCE_OPTIONS.map((o) => {
-        const missingKey = o.needsKey && !keyed.includes(o.value);
-        const on = selected.includes(o.value);
-        return (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={on}
-            disabled={missingKey && !on}
-            onClick={() => setSelected((v) => (on ? v.filter((x) => x !== o.value) : [...v, o.value]))}
-            className={cn(chipClass(on), "flex-col items-start gap-1 py-2.5 disabled:cursor-not-allowed disabled:opacity-60")}
-          >
-            <span className="flex w-full items-center justify-between gap-2 font-medium text-fg">
-              {o.label}
-              {o.needsKey ? (
-                <span className={cn("inline-flex items-center gap-1 text-[11px] font-normal", missingKey ? "text-warning" : "text-fg-subtle")}>
-                  <KeyRound className="size-3" aria-hidden />
-                  {missingKey ? "precisa de chave" : "chave cadastrada"}
-                </span>
-              ) : null}
-            </span>
-            <span className="text-xs font-normal leading-snug text-fg-subtle">{o.description}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function OperationForm({ mode, profileId, operationId, values, hasConsent, consentTerms, minorBlocked, keyed, boardNames }: Props) {
   const [state, action] = useActionState(mode === "create" ? createOperationAction : updateOperationAction, undefined);
   const e = (name: string) => errorsFor(state, name);
   const list = (name: keyof OperationFormValues) => pickList(state, name, (values[name] as string[]) ?? []);
-  const [autoRun, setAutoRun] = useState(pickBool(state, "autoRun", values.autoRun && !minorBlocked));
   const missingKeys = SOURCE_OPTIONS.filter((o) => o.needsKey && !keyed.includes(o.value));
 
   return (
-    <SaveForm action={action} state={state} saveLabel={mode === "create" ? "Criar operação" : "Salvar"}>
+    <SaveForm action={action} state={state} saveLabel={mode === "create" ? "Criar operação" : "Salvar"} idle={mode === "create" ? "Operação ainda não criada" : undefined}>
       {mode === "create" ? <input type="hidden" name="_profileId" value={profileId} /> : <input type="hidden" name="_operationId" value={operationId} />}
 
       <FormCard title="O que buscar" description="Uma vaga entra quando o título (ou as etiquetas da vaga) tem todas as palavras de pelo menos uma das palavras-chave.">
@@ -185,7 +147,7 @@ export function OperationForm({ mode, profileId, operationId, values, hasConsent
 
       <FormCard title="Fontes" description="Cada fonte é consultada no intervalo que os termos dela permitem; as vagas iguais vindas de fontes diferentes aparecem uma vez só.">
         <Field label="Fontes de vagas" htmlFor="sources" group error={e("sources")} className={wide}>
-          <SourcePicker name="sources" defaultValue={list("sources")} keyed={keyed} />
+          <SourcePicker name="sources" options={SOURCE_OPTIONS} defaultValue={list("sources")} keyed={keyed} />
         </Field>
         {missingKeys.length ? (
           <p className={cn(wide, "text-[13px] text-fg-subtle")}>
@@ -216,43 +178,17 @@ export function OperationForm({ mode, profileId, operationId, values, hasConsent
         ) : null}
       </FormCard>
 
-      <FormCard title="Execução">
-        {minorBlocked ? (
-          <GuardianNotice profileId={profileId} className={wide}>
-            Em perfis de menor de idade, a busca automática só liga depois dela. Dá para executar a operação à mão.
-          </GuardianNotice>
-        ) : null}
-        <Switch
-          name={minorBlocked ? undefined : "autoRun"}
-          label="Buscar sozinha a cada 30 minutos"
-          help="O agendador roda a operação e guarda as vagas novas, mesmo com o Farol fechado."
-          checked={autoRun}
-          onChange={(on) => setAutoRun(on && !minorBlocked)}
-          className={wide}
-        />
-        <Switch
-          name="notify"
-          label="Avisar quando aparecerem vagas novas"
-          help="Aviso dentro do Farol (sino de notificações), só nas execuções automáticas."
-          defaultChecked={pickBool(state, "notify", values.notify)}
-          className={wide}
-        />
-        {autoRun && !hasConsent ? (
-          <div className={cn(wide, "rounded-xl border border-accent/20 bg-accent/[0.04] p-4")}>
-            <Checkbox name="consent" label="Autorizo as buscas automáticas deste perfil" help={consentTerms} defaultChecked={pickBool(state, "consent", false)} />
-            {e("consent") ? (
-              <p id="consent-msg" role="alert" className="mt-2 text-[13px] text-danger">
-                {e("consent")![0]}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        {e("autoRun") ? (
-          <p role="alert" className={cn(wide, "text-[13px] text-danger")}>
-            {e("autoRun")![0]}
-          </p>
-        ) : null}
-      </FormCard>
+      <ExecutionCard
+        state={state}
+        profileId={profileId}
+        values={values}
+        hasConsent={hasConsent}
+        consentTerms={consentTerms}
+        minorBlocked={minorBlocked}
+        autoLabel="Buscar sozinha a cada 30 minutos"
+        autoHelp="O agendador roda a operação e guarda as vagas novas, mesmo com o Farol fechado."
+        notifyLabel="Avisar quando aparecerem vagas novas"
+      />
     </SaveForm>
   );
 }

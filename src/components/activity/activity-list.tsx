@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  CalendarDays,
   CircleAlert,
   DatabaseZap,
   FileCheck2,
@@ -48,6 +49,7 @@ function iconFor(action: string): ReactNode {
   if (action.startsWith("document.")) return <FolderLock />;
   if (action.startsWith("account.")) return <DatabaseZap />;
   if (/^(application|extension|email_sender)\./.test(action)) return <Send />;
+  if (/^(event|agenda|calendar)\./.test(action)) return <CalendarDays />;
   return <ShieldCheck />;
 }
 

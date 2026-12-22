@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<title>Eventos | Universidade Exemplo</title>
+<script type="application/ld+json">{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "name": "Universidade Exemplo"
+  },
+  {
+   "@type": "EducationEvent",
+   "name": "Semana de Engenharia",
+   "startDate": "2027-03-15",
+   "endDate": "2027-03-19",
+   "location": {
+    "@type": "Place",
+    "name": "Câmpus Exemplo",
+    "address": "Rua José Exemplo, 100 - Centro, Juiz de Fora - MG, 36000-000"
+   },
+   "isAccessibleForFree": true,
+   "typicalAgeRange": "16-",
+   "description": "<p>Palestras e minicursos.</p>"
+  },
+  {
+   "@type": [
+    "Event",
+    "BusinessEvent"
+   ],
+   "name": "Feira de Profissões",
+   "startDate": "2027-05-08T09:00:00-03:00",
+   "endDate": "2027-05-08T17:00:00-03:00",
+   "eventStatus": "https://schema.org/EventPostponed",
+   "location": [
+    {
+     "@type": "Place",
+     "name": "Ginásio",
+     "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Juiz de Fora",
+      "addressRegion": "MG",
+      "addressCountry": "Brasil"
+     }
+    },
+    {
+     "@type": "VirtualLocation",
+     "url": "https://exemplo.edu.br/ao-vivo"
+    }
+   ],
+   "audience": {
+    "@type": "EducationalAudience",
+    "audienceType": "Estudantes do ensino médio"
+   }
+  },
+  {
+   "@type": "Event",
+   "name": "Aula aberta que já passou",
+   "startDate": "2026-05-08T09:00:00-03:00"
+  },
+  {
+   "@type": "EducationEvent",
+   "name": "Semana de Engenharia",
+   "startDate": "2027-03-15",
+   "endDate": "2027-03-19"
+  }
+ ]
+}</script>
+</head>
+<body><h1>Eventos | Universidade Exemplo</h1></body>
+</html>

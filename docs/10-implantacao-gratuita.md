@@ -99,6 +99,16 @@ Tudo é ligado por perfil, no Farol publicado, sem variável de ambiente:
 
 Se você passar a usar um domínio próprio, baixe a extensão e conecte de novo. O passo a passo com mais detalhes está em [06 — Fontes e integrações](06-fontes-e-integracoes.md#candidaturas-fase-4).
 
+### 11. Eventos e calendário (opcional)
+
+As fontes de eventos funcionam sem chave e sem variável de ambiente. O que dá para ligar, no Farol publicado:
+
+1. **Lembretes:** em **Eventos → Calendário → Lembretes e assinatura**, confira o fuso horário, os dias de antecedência e a hora dos avisos.
+2. **Google Agenda, Outlook ou celular:** na mesma tela, crie o endereço de assinatura e siga os passos do aplicativo. O endereço leva o domínio do Farol: se ele mudar, crie a assinatura de novo.
+3. **Busca na web:** crie uma chave gratuita em [app.tavily.com](https://app.tavily.com), sem cartão, e cadastre em **Configurações → Integrações**. Com a IA também ligada, o Farol lê os eventos nas páginas encontradas.
+
+Mais detalhes em [06 — Fontes e integrações](06-fontes-e-integracoes.md#eventos-fase-5).
+
 ## Como gerar a MASTER_KEY
 
 Use uma das opções. O resultado é um texto de 44 caracteres terminado em `=`.
@@ -202,6 +212,8 @@ Mantenha a aplicação e o banco na mesma região: cada página faz várias cons
 | Build: `INVALID_CRON_SECRET` | O valor do `CRON_SECRET` tem quebra de linha ou menos de 16 caracteres. Cole de novo, sem espaço nem Enter no fim |
 | A extensão mostra "Sem resposta do Farol" | Confira se o Farol abre no mesmo navegador. Se o endereço mudou, baixe o pacote de novo |
 | "O endereço não respondeu como o script do Farol" ao conectar o Gmail | Na implantação do script, "Quem pode acessar" precisa ser "Qualquer pessoa", e o endereço precisa terminar em `/exec`. Depois de mudar o script, crie uma nova implantação |
+| "Este Farol não está publicado na internet" ao assinar o calendário | A tela foi aberta num endereço local ou sem HTTPS. Use o Farol publicado |
+| O Google Agenda não mostra um evento salvo há pouco | O Google escolhe quando reler o endereço, e pode levar de 12 a 24 horas. O calendário e os lembretes do Farol mudam na hora |
 | O script de alertas registra "O Farol recusou o envio" | O token foi trocado ou os alertas foram desativados. Gere o script de novo em Integrações → Alertas por e-mail |
 
 ## Fontes

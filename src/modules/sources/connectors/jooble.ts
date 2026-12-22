@@ -75,6 +75,7 @@ export async function searchJooble(q: JoobleQuery, creds: JoobleCredentials): Pr
     method: "POST",
     headers: { "content-type": "application/json" },
     body,
+    keyed: true,
   });
   return parseJooble(json, creds.host);
 }

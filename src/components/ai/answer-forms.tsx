@@ -30,7 +30,7 @@ export function AnswerForm({ profileId, entry }: { profileId: string; entry?: An
       <Field label="Resposta" htmlFor={`answer-text-${id}`} error={errorsFor(state, "answer")}>
         <Textarea id={`answer-text-${id}`} ref={answer} name="answer" rows={6} maxLength={4000} defaultValue={pickValue(state, "answer", entry?.answer ?? "")} />
       </Field>
-      <div className="grid gap-3 @md:grid-cols-[minmax(0,14rem)_1fr] @md:items-end">
+      <div className="grid grid-cols-1 gap-3 @md:grid-cols-[minmax(0,14rem)_1fr] @md:items-end">
         <Field label="Idioma" htmlFor={`answer-language-${id}`}>
           <Select id={`answer-language-${id}`} name="language" defaultValue={entry?.language ?? "pt-BR"}>
             {RESUME_LOCALES.map((l) => (

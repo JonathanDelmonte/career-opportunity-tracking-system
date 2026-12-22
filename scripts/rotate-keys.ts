@@ -15,8 +15,9 @@ import { reencryptWithCurrentKey } from "@/modules/platform/key-rotation";
 
 const HELP = `Uso: npm run keys:rotate -- [--dry-run]
 
-Recriptografa com a MASTER_KEY atual os dados pessoais, os segredos do autenticador e os
-arquivos que ainda estiverem com a chave anterior (MASTER_KEY_PREVIOUS).
+Recriptografa com a MASTER_KEY atual tudo o que ainda estiver com a chave anterior
+(MASTER_KEY_PREVIOUS): dados pessoais, segredos do autenticador, chaves de API, endereços de
+agendas .ics, respostas e mensagens das candidaturas e arquivos.
 
   --dry-run   só verifica e mostra o relatório, sem gravar nada
   --help      mostra esta ajuda`;

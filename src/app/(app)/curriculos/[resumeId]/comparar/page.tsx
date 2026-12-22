@@ -202,7 +202,7 @@ export default async function CompareResumePage({ params }: { params: Promise<{ 
         {diff.total ? `${diff.total} ${diff.total === 1 ? "diferença marcada" : "diferenças marcadas"} na coluna da direita.` : "Nenhuma diferença entre as duas versões."}
       </p>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel title="Original" description={base.title}>
           <Outline model={before} diff={diff} side="base" />
         </Panel>

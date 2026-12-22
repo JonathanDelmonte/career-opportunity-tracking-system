@@ -4,18 +4,21 @@ import { logger } from "@/lib/logger";
 import { utcTimestamp } from "@/lib/sql";
 import { aiMaintenance, enqueueAutoAnalyses, processDueTasks } from "@/modules/ai/queue";
 import { applicationsAfterAi, applicationsBeforeAi, applicationsMaintenance, type ApplicationsTick } from "@/modules/applications/tick";
-import { claimDueFeeds, ensureFeeds, GLOBAL_FEEDS, refreshFeed, type FeedResult } from "./feeds";
+import { eventsMaintenance, eventsTick, type EventsTick } from "@/modules/events/tick";
+import { claimDueFeeds } from "./feed-state";
+import { ensureFeeds, GLOBAL_FEEDS, refreshFeed, type FeedResult } from "./feeds";
 import { runOperation } from "./runner";
 import { closeExpired } from "./store";
 
 /**
  * Uma rodada do agendador (chamada a cada 30 minutos pela Vercel, ou manualmente):
- *  1. lê os feeds públicos vencidos (cada fonte no seu intervalo);
- *  2. executa as operações automáticas vencidas;
- *  3. candidaturas: lembretes, prazos e escolha das vagas do modo automático (Fase 4);
- *  4. tarefas de IA: novas tentativas das que esperavam um provedor e análises automáticas (Fase 3);
- *  5. candidaturas prontas para aprovar e e-mails aprovados cuja hora chegou;
- *  6. de hora em hora, faz a limpeza (vagas encerradas há 30 dias, histórico antigo, cotas).
+ *  1. lê os feeds de vagas vencidos (cada fonte no seu intervalo);
+ *  2. eventos: listas e agendas vencidas, conferência dos salvos e lembretes (Fase 5);
+ *  3. executa as operações automáticas vencidas, de vagas e de eventos;
+ *  4. candidaturas: lembretes, prazos e escolha das vagas do modo automático (Fase 4);
+ *  5. tarefas de IA: novas tentativas das que esperavam um provedor e análises automáticas (Fase 3);
+ *  6. candidaturas prontas para aprovar e e-mails aprovados cuja hora chegou;
+ *  7. de hora em hora, faz a limpeza (vagas encerradas, eventos passados, histórico antigo, cotas).
  * Tudo com reservas no banco: rodadas simultâneas não repetem trabalho.
  */
 
@@ -28,6 +31,7 @@ export interface TickSummary {
   startedAt: string;
   durationMs: number;
   feeds: FeedResult[];
+  events: EventsTick;
   operations: { status: string; created: number }[];
   pendingOperations: number;
   ai: { autoQueued: number; processed: number; pending: number };
@@ -35,9 +39,9 @@ export interface TickSummary {
   maintenance: boolean;
 }
 
-/** Feeds usados por pelo menos uma operação automática ativa. */
+/** Feeds de vagas usados por pelo menos uma operação automática ativa. */
 export async function neededFeedKeys(): Promise<string[]> {
-  const ops = await prisma.searchOperation.findMany({ where: { status: "ACTIVE", autoRun: true }, select: { sources: true, boards: true } });
+  const ops = await prisma.searchOperation.findMany({ where: { kind: "JOBS", status: "ACTIVE", autoRun: true }, select: { sources: true, boards: true } });
   const keys = new Set<string>();
   for (const op of ops) {
     for (const s of op.sources) if ((GLOBAL_FEEDS as readonly string[]).includes(s)) keys.add(s);
@@ -115,6 +119,7 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     startedAt: now.toISOString(),
     durationMs: 0,
     feeds: [],
+    events: { feeds: 0, failed: 0, checked: 0, changed: 0, reminders: 0 },
     operations: [],
     pendingOperations: 0,
     ai: { autoQueued: 0, processed: 0, pending: 0 },
@@ -141,7 +146,10 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
   }
   await closeExpired(new Date());
 
-  // 2. Operações automáticas
+  // 2. Eventos: no máximo um minuto e meio, para sobrar tempo às operações
+  summary.events = await eventsTick({ deadline: Math.min(deadline - 60_000, Date.now() + 90_000) });
+
+  // 3. Operações automáticas
   while (Date.now() < deadline - 45_000) {
     const [id] = await claimDueOperations(1, new Date());
     if (!id) break;
@@ -152,14 +160,14 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     where: { status: "ACTIVE", autoRun: true, OR: [{ nextRunAt: null }, { nextRunAt: { lte: new Date() } }] },
   });
 
-  // 3. Candidaturas: lembretes, prazos e modo automático
+  // 4. Candidaturas: lembretes, prazos e modo automático
   try {
     Object.assign(summary.applications, await applicationsBeforeAi({ deadline }));
   } catch (err) {
     logger.error({ err }, "falha nas candidaturas do agendador");
   }
 
-  // 4. Tarefas de IA (o que esperava um provedor e as análises automáticas das vagas novas)
+  // 5. Tarefas de IA (o que esperava um provedor e as análises automáticas das vagas novas)
   try {
     summary.ai.autoQueued = await enqueueAutoAnalyses(new Date());
     const ai = await processDueTasks({ deadline: deadline - 10_000 });
@@ -169,19 +177,20 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     logger.error({ err }, "falha nas tarefas de IA do agendador");
   }
 
-  // 5. Candidaturas prontas e e-mails aprovados
+  // 6. Candidaturas prontas e e-mails aprovados
   try {
     Object.assign(summary.applications, await applicationsAfterAi({ deadline }));
   } catch (err) {
     logger.error({ err }, "falha no envio de candidaturas do agendador");
   }
 
-  // 6. Manutenção (no máximo uma vez por hora)
+  // 7. Manutenção (no máximo uma vez por hora)
   if (Date.now() < deadline - 10_000 && (await claimMaintenance(new Date()))) {
     try {
       await maintenance(new Date());
       await aiMaintenance(new Date());
       await applicationsMaintenance(new Date());
+      await eventsMaintenance(new Date());
       summary.maintenance = true;
     } catch (err) {
       logger.error({ err }, "falha na manutenção");
@@ -200,7 +209,8 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
 export async function schedulerStatus() {
   const [control, feeds] = await Promise.all([
     prisma.sourceFeed.findMany({ where: { key: { in: [MAINTENANCE_KEY, HEARTBEAT_KEY] } } }),
-    prisma.sourceFeed.findMany({ where: { NOT: { key: { startsWith: "_" } } }, orderBy: { key: "asc" } }),
+    // Pela fonte: num filtro de texto, o "_" das linhas de controle seria um curinga do SQL.
+    prisma.sourceFeed.findMany({ where: { source: { not: "system" } }, orderBy: { key: "asc" } }),
   ]);
   const heartbeat = control.find((c) => c.key === HEARTBEAT_KEY);
   return {

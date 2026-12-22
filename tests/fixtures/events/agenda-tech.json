@@ -1,0 +1,86 @@
+{
+  "eventos": [
+    {
+      "ano": 2026,
+      "meses": [
+        {
+          "mes": "novembro",
+          "arquivado": true,
+          "eventos": [
+            {
+              "nome": "Dia que não existe",
+              "data": [
+                "31"
+              ],
+              "url": "https://exemplo.org/31",
+              "cidade": "Recife",
+              "uf": "PE",
+              "tipo": "presencial"
+            }
+          ]
+        },
+        {
+          "mes": "dezembro",
+          "arquivado": false,
+          "eventos": [
+            {
+              "nome": "Encontro de Fim de Ano",
+              "data": [
+                "05"
+              ],
+              "url": "https://exemplo.org/fim",
+              "cidade": "Curitiba",
+              "uf": "PR",
+              "tipo": "presencial"
+            },
+            {
+              "nome": "Maratona de Código",
+              "data": [
+                "21",
+                "22",
+                "23"
+              ],
+              "url": "https://exemplo.org/maratona",
+              "cidade": "Juiz de Fora",
+              "uf": "MG",
+              "tipo": "híbrido"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "ano": 2027,
+      "meses": [
+        {
+          "mes": "março",
+          "arquivado": false,
+          "eventos": [
+            {
+              "nome": "Conversa de Dados",
+              "data": [
+                "10"
+              ],
+              "url": "",
+              "cidade": "",
+              "uf": "",
+              "tipo": "online"
+            },
+            {
+              "nome": "Festival de Software",
+              "data": [
+                "30",
+                "31"
+              ],
+              "url": "https://exemplo.org/festival",
+              "cidade": "São Paulo · Centro de Convenções",
+              "uf": "SP",
+              "tipo": "presencial"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tba": []
+}

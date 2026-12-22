@@ -64,7 +64,7 @@ function NewResumeDrawer({ people, personId, onClose }: { people: ResumePerson[]
           <Field label="Modelo" group>
             <TemplateTiles name="template" value={template} onChange={setTemplate} />
           </Field>
-          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
             <Field label="Área ou vaga" htmlFor={`${uid}-area`} hint="Opcional. Só para você se organizar.">
               <Input id={`${uid}-area`} name="targetArea" value={area} onChange={(e) => setArea(e.target.value)} placeholder="Ex.: Desenvolvimento web" maxLength={60} autoComplete="off" />
             </Field>

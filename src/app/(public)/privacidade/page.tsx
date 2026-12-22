@@ -56,6 +56,11 @@ export default function PrivacyPolicyPage() {
             vagas registradas por link e as vagas extraídas dos alertas recebidos por e-mail (o restante do e-mail é descartado).
           </li>
           <li>
+            <strong>Eventos e calendário:</strong> eventos encontrados, salvos e cadastrados pelo titular, situação (interesse, inscrição, presença),
+            observações, lembretes, agendas acompanhadas, páginas achadas nas buscas na web, preferências do calendário e a impressão do endereço de
+            assinatura.
+          </li>
+          <li>
             <strong>Inteligência artificial:</strong> análises de compatibilidade, currículos personalizados, cartas de apresentação, respostas do banco de
             respostas, tarefas, registros de uso (provedor, modelo, tokens e custo) e as chaves de API dos provedores cadastradas pelo titular.
           </li>
@@ -69,13 +74,13 @@ export default function PrivacyPolicyPage() {
             conta Google do titular e o segredo que assina os pedidos.
           </li>
           <li>
-            <strong>Consentimentos:</strong> aceite desta política, autorizações de responsáveis legais e autorizações por perfil (buscas automáticas,
-            alertas por e-mail, uso de inteligência artificial, extensão do navegador, envio pelo Gmail e modo automático), com data e versão.
+            <strong>Consentimentos:</strong> aceite desta política, autorizações de responsáveis legais e autorizações por perfil (buscas automáticas de
+            vagas e de eventos, alertas por e-mail, uso de inteligência artificial, extensão do navegador, envio pelo Gmail e modo automático), com data e versão.
           </li>
         </ul>
         <p>
-          E-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API (das fontes de vagas e dos provedores de
-          inteligência artificial), respostas de formulários, e-mails de candidatura, segredo do script e todos os arquivos são criptografados com
+          E-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API (das fontes de vagas, da busca na web e dos
+          provedores de inteligência artificial), endereços de agendas .ics, respostas de formulários, e-mails de candidatura, segredo do script e todos os arquivos são criptografados com
           AES-256-GCM.
         </p>
         <p>
@@ -88,8 +93,8 @@ export default function PrivacyPolicyPage() {
       <Section title="3. Finalidades e bases legais">
         <ul>
           <li>
-            Organizar perfis, currículos e documentos, encontrar, analisar e acompanhar oportunidades e preparar e registrar candidaturas a pedido do
-            titular (por exemplo, o botão Buscar agora e o registro de vagas por link) — execução de contrato ou de procedimentos preliminares a pedido
+            Organizar perfis, currículos e documentos, encontrar, analisar e acompanhar oportunidades e eventos, avisar sobre datas e preparar e registrar
+            candidaturas a pedido do titular (por exemplo, o botão Buscar agora, o registro de vagas e eventos por link e os lembretes do calendário) — execução de contrato ou de procedimentos preliminares a pedido
             do titular (LGPD, art. 7º, V).
           </li>
           <li>
@@ -123,18 +128,36 @@ export default function PrivacyPolicyPage() {
             busca (palavras-chave, países e cidades). Nenhum dado do perfil é enviado; a comparação com o perfil acontece dentro do Farol.
           </li>
           <li>
+            <strong>Fontes de eventos:</strong> das listas e agendas públicas (confs.tech, developers.events, Agenda Tech Brasil, lojas estaduais do Sebrae, Luma,
+            Meetup e os endereços .ics informados pelo titular), o Farol baixa a lista inteira da fonte, da cidade ou do estado, sem dizer o que procura. O OpenAgenda recebe os critérios da busca (assunto, lugar e
+            período). Nenhum dado do perfil é enviado.
+          </li>
+          <li>
+            <strong>Busca de eventos na web (Tavily):</strong> opcional, com a chave do próprio titular. A Tavily, empresa dos Estados Unidos, recebe só o texto
+            da busca (assunto, lugar e período), que aparece na tela antes do envio, e, segundo os termos dela, pode usá-lo para melhorar os próprios serviços. Por
+            isso, dados pessoais não devem ser escritos nas palavras-chave.
+          </li>
+          <li>
             <strong>Alertas por e-mail:</strong> o script roda na conta Google do próprio titular e envia ao Farol só os alertas de vagas. O Farol não
             acessa a caixa de e-mail.
           </li>
           <li>
-            <strong>Registro por link:</strong> o Farol lê uma vez a página pública da vaga indicada, sem enviar dados do perfil.
+            <strong>Registro por link:</strong> o Farol lê a página pública da vaga ou do evento indicado, sem enviar dados do perfil. A página de um evento
+            salvo é relida de tempos em tempos, até ele acontecer, para avisar de mudanças.
+          </li>
+          <li>
+            <strong>Calendários do titular:</strong> se o titular criar o endereço de assinatura e o entregar ao Google Agenda, ao Outlook ou a outro
+            aplicativo, esse serviço passa a ler os eventos do perfil (nome, data, local, link e situação) e, se o titular marcar essa opção, as entrevistas e tarefas das
+            candidaturas. Quem tiver o endereço lê o mesmo conteúdo; o titular pode trocá-lo ou desligá-lo quando quiser. Os botões “Adicionar ao Google Agenda” e
+            “Adicionar ao Outlook” abrem o site escolhido com os dados do evento.
           </li>
           <li>
             <strong>Provedores de inteligência artificial</strong> (Anthropic, OpenAI, Groq e OpenRouter), com a chave de API do próprio titular e só
             depois da autorização do perfil: recebem os dados profissionais necessários para cada tarefa (competências, experiências, projetos,
             formação, certificações, idiomas, preferências e instruções permanentes), o país de residência, a indicação de menor de idade e o texto da
             vaga ou da pergunta. Na importação, se o titular pedir a leitura com IA, recebem também o texto do currículo, do qual o Farol retira antes os
-            dados de identificação. <strong>Nunca recebem</strong> nome, contato, endereço, documentos, data de nascimento, cidade, nacionalidades, dados do
+            dados de identificação. Para ler uma página de eventos achada na web, recebem o texto público da página e o da busca, sem dados do perfil.{" "}
+            <strong>Nunca recebem</strong> nome, contato, endereço, documentos, data de nascimento, cidade, nacionalidades, dados do
             responsável, links pessoais nem arquivos. Cada provedor trata os dados segundo a própria política, indicada na tela de configuração; pelo
             OpenRouter, o Farol só aceita provedores que não guardam nem usam o conteúdo para treino.
           </li>
@@ -167,13 +190,18 @@ export default function PrivacyPolicyPage() {
           Os dados são mantidos enquanto a conta existir. Sessões expiram automaticamente. Perfis podem ser excluídos individualmente e a conta pode ser
           excluída a qualquer momento em Configurações → Privacidade e dados: a exclusão remove perfis, currículos, documentos (inclusive os arquivos),
           operações de busca, vagas encontradas, dados de inteligência artificial, candidaturas (inclusive as cópias do que foi enviado), conexões da
-          extensão e do Gmail, sessões, consentimentos, notificações e o histórico de auditoria. Fica apenas um registro anônimo de que uma exclusão
+          extensão e do Gmail, eventos salvos e cadastrados, agendas, a assinatura do calendário, sessões, consentimentos, notificações e o histórico de
+          auditoria. Fica apenas um registro anônimo de que uma exclusão
           ocorreu, sem dados pessoais. O que já foi enviado a uma empresa fica com ela, segundo a política dela.
         </p>
         <p>
           As tarefas de inteligência artificial encerradas ficam guardadas por 90 dias. Os registros de uso (provedor, modelo, tokens e custo, sem o
           conteúdo enviado) ficam por até 400 dias, para o controle de gasto. As análises acompanham a vaga encontrada e são apagadas com ela; currículos
           personalizados, cartas e respostas ficam até o titular excluí-los.
+        </p>
+        <p>
+          Os eventos salvos, com observações e lembretes, ficam até o titular tirá-los do calendário. Os que ninguém salvou são apagados até 60 dias depois de
+          acontecerem, e as páginas achadas na web, em 14 dias (90, se descartadas).
         </p>
         <p>
           As candidaturas e as cópias do que foi enviado ficam até o titular excluir a candidatura, o perfil ou a conta. Revogar a autorização da extensão
@@ -187,6 +215,7 @@ export default function PrivacyPolicyPage() {
           <li>Sessões guardadas no servidor, com cookie HttpOnly, limite de tentativas e encerramento remoto.</li>
           <li>Criptografia AES-256-GCM de campos sensíveis e arquivos; chaves fora do banco de dados.</li>
           <li>Chaves de API de terceiros guardadas criptografadas e nunca devolvidas ao navegador.</li>
+          <li>Endereço de assinatura do calendário guardado só como resumo SHA-256: o Farol o mostra uma vez, na criação.</li>
           <li>Código de conexão da extensão guardado só como resumo SHA-256; pedidos ao script de e-mail assinados e com validade de 10 minutos.</li>
           <li>Senhas de sites de vagas nunca são pedidas, lidas nem guardadas.</li>
           <li>Separação estrita entre usuários e entre perfis; registro de auditoria das operações.</li>

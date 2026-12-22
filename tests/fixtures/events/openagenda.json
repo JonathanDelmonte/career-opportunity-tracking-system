@@ -1,0 +1,128 @@
+{
+  "total_count": 4,
+  "results": [
+    {
+      "uid": "95762766",
+      "canonicalurl": "https://openagenda.com/orientation/events/atelier-cree-ta-lettre-de-motivation-avec-lia-8764049",
+      "title_fr": "Atelier \"Crée ta lettre de motivation avec l'IA\"",
+      "description_fr": "Apprenez à faire votre lettre de motivation avec l'intelligence artificielle.",
+      "longdescription_fr": "<p>Prérequis :&nbsp;</p>\n<ul>\n<li>Avoir fait en amont l’atelier CV ou avoir un CV correct et venir avec&nbsp;;</li>\n<li>Avoir clairement identifié une cible (entreprise, poste, fonction…)&nbsp;;</li>\n<li>Avoir une base de compréhension en français niveau minimum 3e ou B1&nbsp;;</li>\n<li>Avoir une base minimum en informatique.</li>\n</ul>",
+      "conditions_fr": null,
+      "keywords_fr": [
+        "CV",
+        "candidature",
+        "lettre de motivation"
+      ],
+      "firstdate_begin": "2026-12-23T08:00:00+00:00",
+      "lastdate_end": "2026-12-23T11:30:00+00:00",
+      "timings": "[{\"end\": \"2026-12-23T12:30:00+01:00\", \"begin\": \"2026-12-23T09:00:00+01:00\"}]",
+      "location_name": "ERIP du Bergeracois",
+      "location_address": "16 rue du Petit Sol 24100 Bergerac",
+      "location_city": "Bergerac",
+      "location_region": "Nouvelle-Aquitaine",
+      "location_countrycode": "FR",
+      "location_coordinates": {
+        "lon": 0.483887,
+        "lat": 44.856862
+      },
+      "attendancemode": "{\"id\": 1}",
+      "onlineaccesslink": null,
+      "status": "{\"id\": 1}",
+      "age_min": null,
+      "age_max": null,
+      "registration": "[{\"type\": \"phone\", \"value\": \"0100000000\"}, {\"type\": \"email\", \"value\": \"contact@example.org\"}, {\"type\": \"link\", \"value\": \"https://www.linscription.com/pro/activite.php?P1=189326\"}]",
+      "originagenda_title": "Cap Métiers"
+    },
+    {
+      "uid": "97734485",
+      "canonicalurl": "https://openagenda.com/programme-mediatheque-labouheyre-2027/events/atelier-numerique-chatgpt-et-ia-les-bases-pour-tous",
+      "title_fr": "Atelier numérique /  ChatGPT et IA : les bases pour tous",
+      "description_fr": "Découverte de l’IA : apprenez à utiliser ChatGPT et explorez les fondamentaux de l’intelligence artificielle.",
+      "longdescription_fr": "<p>Intitulé : Atelier numérique (IA) / ChatGPT et IA : les bases pour tous<br>Heure : 14h-16h<br>Public : +13ans<br>Descriptif : Découverte de l’IA : apprenez à utiliser ChatGPT et explorez les fondamentaux de l’intelligence artificielle.<br>Modalité : Sur inscription</p>",
+      "conditions_fr": "Sur inscription, +13ans",
+      "keywords_fr": null,
+      "firstdate_begin": "2027-01-14T13:00:00+00:00",
+      "lastdate_end": "2027-01-14T15:00:00+00:00",
+      "timings": "[{\"end\": \"2027-01-14T16:00:00+01:00\", \"begin\": \"2027-01-14T14:00:00+01:00\"}]",
+      "location_name": "Médiathèque Jean-Louis Villenave",
+      "location_address": "142 rue Marie Labeyrie",
+      "location_city": "Labouheyre",
+      "location_region": "Nouvelle-Aquitaine",
+      "location_countrycode": "FR",
+      "location_coordinates": {
+        "lon": -0.9188,
+        "lat": 44.213328
+      },
+      "attendancemode": "{\"id\": 1}",
+      "onlineaccesslink": null,
+      "status": "{\"id\": 1}",
+      "age_min": 13,
+      "age_max": 99,
+      "registration": "[{\"type\": \"email\", \"value\": \"contact@example.org\"}, {\"type\": \"phone\", \"value\": \"0100000000\"}]",
+      "originagenda_title": "Programme Médiathèque Labouheyre 2027"
+    },
+    {
+      "uid": "79168679",
+      "canonicalurl": "https://openagenda.com/museum-dorleans-pour-la-biodiversite-et-lenvironnement/events/lia-pense-t-elle",
+      "title_fr": "L'IA pense-t-elle?",
+      "description_fr": "Les intelligences artificielles comprennent-elles le monde ou ne font-elles que reproduire ce qu'elles ont appris ?",
+      "longdescription_fr": "<p>Les modèles d'intelligence artificielle peuvent aujourd'hui produire des textes, des images ou des idées inédites. Mais s'agit-il d'une forme de créativité, ou d'un processus sophistiqué de mémorisation et de recombinaison ?<br>Pour ouvrir ce cycle consacré aux enjeux scientifiques de l'IA, nous vous proposons une plongée dans les fondements de l'apprentissage automatique.<br>En mobilisant les outils de la physique statistique, on explorera comment ces systèmes traitent l'information, apprennent à généraliser à partir de données et développent parfois des comportements inattendus. Une occasion de dépasser les discours enthousiastes ou alarmistes pour mieux comprendre ce que l'intelligence",
+      "conditions_fr": "Entrée gratuite sans réservation",
+      "keywords_fr": [
+        "IA",
+        "intelligence artificielle",
+        "sciences",
+        "gratuit",
+        "conférence",
+        "musée"
+      ],
+      "firstdate_begin": "2027-01-21T18:00:00+00:00",
+      "lastdate_end": "2027-01-21T19:30:00+00:00",
+      "timings": "[{\"end\": \"2027-01-21T20:30:00+01:00\", \"begin\": \"2027-01-21T19:00:00+01:00\"}]",
+      "location_name": "Muséum d'Orléans pour la Biodiversité et l'Environnement (MOBE)",
+      "location_address": "6 rue Marcel Proust 45000 Orléans",
+      "location_city": "Orléans",
+      "location_region": "Centre-Val de Loire",
+      "location_countrycode": "FR",
+      "location_coordinates": {
+        "lon": 1.907382,
+        "lat": 47.908385
+      },
+      "attendancemode": "{\"id\": 1}",
+      "onlineaccesslink": null,
+      "status": "{\"id\": 1}",
+      "age_min": 15,
+      "age_max": 99,
+      "registration": null,
+      "originagenda_title": "MOBE - Muséum d’Orléans pour la Biodiversité et l’Environnement"
+    },
+    {
+      "uid": "20622241",
+      "canonicalurl": "https://openagenda.com/bicentenaire-photographie-fr/events/les-titis-annoneens",
+      "title_fr": "Les Titis Annonéens s'exposent : Du studio à l'IA",
+      "description_fr": "Projet photographique participatif : Quand la mémoire d'Annonay rencontre l'intelligence artificielle",
+      "longdescription_fr": "<h3>Projet photographique participatif : Quand la mémoire d'Annonay rencontre l'intelligence artificielle</h3>\n<p>En 2026, la galerie Moustache et Dentelles, en partenariat avec le collectif Photographies Rencontres (PR), a mené un projet artistique et participatif d'envergure avec les habitants d’Annonay. L'objectif ? Associer les citoyens à une réflexion créative autour du patrimoine local et de l’image de soi, en faisant dialoguer histoire et technologies contemporaines.<br>Le projet s'est déroulé en plusieurs temps forts :<br>10 juillet 2026 – « Les Titis Annonéens » : À l'occasion de la friperie annuelle du quartier, un studio photo éphémère en plein air a été installé. Les habitants on",
+      "conditions_fr": null,
+      "keywords_fr": null,
+      "firstdate_begin": "2027-01-08T16:00:00+00:00",
+      "lastdate_end": "2027-01-29T16:00:00+00:00",
+      "timings": "[{\"end\": \"2027-01-08T19:30:00+01:00\", \"begin\": \"2027-01-08T17:00:00+01:00\"}, {\"end\": \"2027-01-12T17:00:00+01:00\", \"begin\": \"2027-01-12T14:00:00+01:00\"}, {\"end\": \"2027-01-13T17:00:00+01:00\", \"begin\": \"2027-01-13T14:00:00+01:00\"}, {\"end\": \"2027-01-14T17:00:00+01:00\", \"begin\": \"2027-01-14T14:00:00+01:00\"}, {\"end\": \"2027-01-15T17:00:00+01:00\", \"begin\": \"2027-01-15T14:00:00+01:00\"}, {\"end\": \"2027-01-16T13:30:00+01:00\", \"begin\": \"2027-01-16T13:00:00+01:00\"}]",
+      "location_name": "Galeries Moustache et dentelles (La Boul et 26FK)",
+      "location_address": "24 et 22 RUE FRANKI KRAMER ANNONAY 07100",
+      "location_city": "Annonay",
+      "location_region": "Auvergne-Rhône-Alpes",
+      "location_countrycode": "FR",
+      "location_coordinates": {
+        "lon": 4.669102,
+        "lat": 45.24019
+      },
+      "attendancemode": "{\"id\": 1}",
+      "onlineaccesslink": null,
+      "status": "{\"id\": 1}",
+      "age_min": null,
+      "age_max": null,
+      "registration": null,
+      "originagenda_title": "Bicentenaire de la Photographie - 2026-2027"
+    }
+  ]
+}

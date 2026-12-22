@@ -16,6 +16,7 @@ export function TagInput({
   name,
   defaultValue = [],
   separator = ", ",
+  commas = true,
   placeholder,
   suggestions = [],
   invalid,
@@ -24,6 +25,8 @@ export function TagInput({
   name: string;
   defaultValue?: readonly string[];
   separator?: string;
+  /** A vírgula também fecha a etiqueta. Desligue onde ela faz parte do texto ("Santa Luzia, MG"). */
+  commas?: boolean;
   placeholder?: string;
   suggestions?: readonly string[];
   invalid?: boolean;
@@ -32,9 +35,10 @@ export function TagInput({
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const breaks = commas ? /[,;\n]/ : /[;\n]/;
   const merge = (current: readonly string[], text: string) => {
     const next = [...current];
-    for (const part of text.split(/[,;\n]/)) {
+    for (const part of text.split(breaks)) {
       const tag = part.replace(/\s+/g, " ").trim();
       if (tag && !next.some((t) => sameText(t, tag))) next.push(tag);
     }
@@ -83,7 +87,7 @@ export function TagInput({
           placeholder={tags.length ? "Adicionar…" : placeholder}
           aria-invalid={invalid || undefined}
           aria-describedby={`${id}-msg`}
-          onChange={(e) => (/[,;\n]/.test(e.target.value) ? commit(e.target.value) : setDraft(e.target.value))}
+          onChange={(e) => (breaks.test(e.target.value) ? commit(e.target.value) : setDraft(e.target.value))}
           onBlur={() => draft && commit(draft)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {

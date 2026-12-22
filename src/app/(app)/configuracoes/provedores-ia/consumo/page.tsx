@@ -107,7 +107,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
           )}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { label: "Gasto", value: formatUsd(spent), detail: isCurrent ? `limite de ${formatUsd(settings.monthlyLimitMicroUsd)}` : "no mês" },
             { label: "Chamadas", value: num(total._count._all), detail: errors ? `${num(errors)} com erro` : "nenhuma com erro" },
@@ -126,7 +126,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
           <EmptyState title="Nenhuma chamada neste mês" description="As chamadas aparecem aqui assim que uma tarefa de IA rodar." />
         ) : (
           <>
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <Panel title="Por modelo" bodyClassName="p-0">
                 <table className="w-full text-[13px]">
                   <thead>

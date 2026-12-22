@@ -43,7 +43,7 @@ export function AiSettingsForm({ view }: { view: AiSettingsFormView }) {
 
   return (
     <form action={action} className="@container flex flex-col gap-6" noValidate>
-      <div className="grid gap-x-4 gap-y-4 @md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-4 @md:grid-cols-2">
         <Field
           label="Limite de gasto por mês (US$)"
           htmlFor="ai-monthly-limit"
@@ -87,7 +87,7 @@ export function AiSettingsForm({ view }: { view: AiSettingsFormView }) {
               <p className="-mt-1 text-xs leading-relaxed text-fg-subtle">
                 {k.description} Sem escolha: {k.automatic}.
               </p>
-              <div className="grid gap-3 @lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 @lg:grid-cols-3">
                 {Array.from({ length: view.maxRouteEntries }, (_, i) => {
                   const current = k.chosen[i] ?? "";
                   const warn = view.options.find((o) => o.value === current)?.warning?.[k.kind];

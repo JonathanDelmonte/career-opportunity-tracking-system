@@ -1,13 +1,22 @@
 # 06 — Fontes e integrações
 
-**Situação atual (Fase 4):** oito fontes de vagas estão conectadas, além de dois canais privados: os alertas de vagas que a pessoa já recebe por e-mail e o registro de vagas por link. As fontes recebem só os critérios das operações, nunca dados do perfil. Quatro provedores de IA estão disponíveis (Groq, OpenRouter, Anthropic e OpenAI), com a chave de cada conta. As candidaturas saem pela [extensão do navegador](#candidaturas-fase-4) ou pelo [Gmail da própria pessoa](#envio-pelo-gmail). Eventos, calendário e notificações externas ainda não estão conectados.
+**Situação atual (Fase 5):**
+
+- **Vagas:** oito fontes conectadas, além de dois canais privados: os alertas que a pessoa já recebe por e-mail e o registro por link.
+- **Eventos:** seis fontes abertas, sem chave. A pessoa ainda pode acompanhar grupos do Meetup e calendários `.ics`, registrar eventos por link ou à mão e ligar a busca na web, com a chave gratuita dela na Tavily.
+- **Calendário:** o do Farol pode ser assinado pelo Google Agenda, pelo Outlook e por outros aplicativos, ou baixado em arquivo.
+- **IA:** quatro provedores (Groq, OpenRouter, Anthropic e OpenAI), com a chave de cada conta.
+- **Candidaturas:** pela [extensão do navegador](#candidaturas-fase-4) ou pelo [Gmail da própria pessoa](#envio-pelo-gmail).
+- **Ainda não conectados:** Google Calendar e Outlook por autorização direta (OAuth), leitura de respostas por e-mail e notificações fora do Farol.
+
+As fontes recebem só os critérios das buscas, nunca dados do perfil.
 
 As informações abaixo foram levantadas em dezembro de 2026, a partir da documentação dos serviços e de fontes secundárias quando a oficial não estava acessível. Limites e termos mudam: confira os termos vigentes antes de ampliar o uso de uma fonte.
 
 ## Critérios para aceitar uma fonte
 
-1. API oficial, feed público (RSS ou JSON) ou quadro público de vagas mantido pelo sistema de recrutamento (ATS) da própria empresa.
-2. Termos de uso que permitam o uso pretendido, com atribuição e link para a vaga original quando exigidos.
+1. API oficial, dados abertos, feed público (RSS, JSON ou calendário iCal), quadro público de vagas mantido pelo sistema de recrutamento (ATS) da própria empresa ou lista de páginas que o site declara no `robots.txt` para leitura automática (sitemap).
+2. Termos de uso que permitam o uso pretendido, com atribuição e link para a página original quando exigidos.
 3. Nada de raspagem de sites que a proíbem, nem de contornar login, CAPTCHA ou limites de uso. Endpoints internos não documentados só entram quando o próprio órgão ou a comunidade os documenta abertamente, e ficam marcados como instáveis.
 
 ## Vagas: fontes conectadas (Fase 2)
@@ -111,29 +120,94 @@ Em Configurações › Integrações › Envio pelo Gmail, a pessoa gera o scrip
 
 É um script diferente do que envia os alertas de vagas ao Farol. Dá para usar um, outro ou os dois.
 
-## Eventos
+## Eventos (Fase 5)
 
-| Fonte | Situação |
+A pessoa escreve o que procura ("Eventos de empreendedorismo em São Paulo nos próximos 60 dias") ou usa os filtros, e o Farol consulta as fontes abaixo. A frase é lida por regras, sem IA, e vira filtros que a pessoa vê e corrige. As decisões estão nos ADRs [0017](adr/0017-eventos-de-fontes-abertas-e-da-propria-pessoa.md), [0018](adr/0018-calendario-proprio-e-assinatura-por-endereco-privado.md) e [0019](adr/0019-eventos-publicos-privados-e-aviso-de-mudancas.md).
+
+### Fontes conectadas
+
+Todas funcionam sem chave. O catálogo com os mesmos dados fica em `src/modules/events/registry.ts` e aparece em Configurações › Integrações. Os conectores têm testes com respostas gravadas em `tests/fixtures/events`, sem dados pessoais.
+
+| Fonte | O que cobre | Leitura | Termos respeitados |
+| --- | --- | --- | --- |
+| [confs.tech](https://confs.tech/) | Conferências de tecnologia, desenvolvimento e design no mundo todo. Não informa horário nem preço | Uma vez por dia, para toda a instalação | [Repositório público](https://github.com/tech-conferences/conference-data) com licença MIT |
+| [developers.events](https://developers.events/) | Conferências e encontros de desenvolvimento, com mais força na Europa. Não informa horário nem preço | Uma vez por dia, para toda a instalação | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br): exige o crédito e **não permite uso comercial** |
+| [Agenda Tech Brasil](https://github.com/agenda-tech-brasil/agenda-tech-brasil) | Eventos de tecnologia no Brasil, por estado | Uma vez por dia, para toda a instalação | Sem licença declarada. O Farol guarda só os fatos (nome, data, lugar e link), com o crédito. Uso comercial precisa de autorização |
+| [Sebrae](https://loja.sebrae.com.br/) | Palestras, oficinas e cursos das lojas estaduais, quase todos gratuitos, com horário, endereço, público e preço | Cada loja, uma vez por dia, até 8 lojas por vez. Só abre as páginas novas, as alteradas e as que não confere há 3 dias | Lê a lista de páginas que cada loja declara no `robots.txt`. Os [termos](https://sp.loja.sebrae.com.br/termo-de-uso-loja-sebrae) permitem o uso pessoal com a citação da fonte e **proíbem a distribuição comercial sem autorização** |
+| [OpenAgenda](https://openagenda.com/) | Eventos de prefeituras, universidades, serviços de emprego e associações. Quase todos na França, com alguns em países vizinhos | Consulta por assunto, lugar e período; cada consulta, a cada 12 horas | [Base pública do OpenDataSoft](https://public.opendatasoft.com/explore/assets/evenements-publics-openagenda/), Licence Ouverte 1.0, com o crédito. Os contatos de quem cadastrou o evento não são pedidos nem guardados |
+| [Luma](https://luma.com/discover) | Agenda pública de 87 cidades, entre elas São Paulo, Rio de Janeiro e Lisboa. É uma seleção curta, feita pelo próprio Luma | Calendário `.ics` de cada cidade, a cada 12 horas, até 8 cidades por vez | Usa a assinatura de calendário que o Luma oferece ao público. Os nomes de quem organiza não são guardados |
+
+Cada evento mostra a origem, a data da última conferência e o link oficial. Quando o mesmo evento está em duas fontes, ele aparece uma vez, com as duas origens.
+
+### O que as fontes têm no Brasil
+
+As fontes abertas são fortes na Europa e fracas no Brasil. Em 22/12/2026, sem o Sebrae, elas somavam **10 eventos futuros no Brasil**. As lojas do Sebrae acrescentam cerca de 300 páginas de eventos, mas **só em 15 dos 27 estados**:
+
+| Páginas de eventos | Estados |
 | --- | --- |
-| Ticketmaster Discovery API | Chave gratuita, 5.000 chamadas por dia. Foco em shows e esportes, com poucos eventos profissionais |
-| confs.tech (`tech-conferences/conference-data`) | Conferências de tecnologia em JSON aberto no GitHub, licença MIT |
-| Eventbrite | A busca pública foi encerrada em 2019–2020. A API só acessa eventos da própria organização ou por local |
-| Meetup | API GraphQL exclusiva para assinantes do Meetup Pro, com aprovação |
-| Sympla | API voltada a organizadores, para os próprios eventos |
-| Luma | API exige Luma Plus e cada chave vale para um calendário. Não há API do feed público de descoberta |
-| PredictHQ | O plano gratuito é limitado ou de avaliação |
+| Mais de 50 | RO (86), RJ (59) e GO (56) |
+| De 10 a 50 | MS (27), PE (25), BA (12) e SP (12) |
+| Menos de 10 | PB (7), RN (7), AP (4), PI (2), RR (2), AM (1), ES (1) e TO (1) |
+| Nenhuma | AC, AL, CE, DF, MA, MG, MT, PA, PR, RS, SC e SE |
 
-As alternativas para a Fase 5 são feeds iCal públicos de comunidades, páginas oficiais de eventos que publicam dados estruturados e o cadastro manual. A exportação de lembretes em `.ics` funciona com qualquer calendário, sem credenciais.
+A lista de cada loja pode levar alguns dias para mostrar um evento novo. Para o resto do Brasil, o caminho são os canais abaixo.
+
+### O que cada pessoa acrescenta
+
+| Canal | Como funciona |
+| --- | --- |
+| **Registrar por link** | A pessoa cola o endereço da página do evento, inclusive de Sympla, Even3, Doity, Eventbrite, Luma e Meetup. O Farol lê os dados que a página publica. Se faltar algo, abre o formulário já preenchido com o que conseguiu ler. Até 30 links por hora |
+| **Cadastrar à mão** | Para eventos sem página ou que chegam por mensagem |
+| **Acompanhar uma agenda** | Uma cidade do Luma, um grupo do Meetup (a cada 12 horas) ou qualquer calendário com endereço `.ics` (a cada 6 horas), como o de uma universidade, de uma comunidade ou o próprio Google Agenda. Até 20 por perfil. Os eventos de um `.ics` aparecem só para aquele perfil, e o endereço fica criptografado |
+| **Buscar na web** | Opcional, com a chave gratuita da pessoa na [Tavily](https://app.tavily.com). Cada busca gasta 1 crédito e devolve até 10 páginas. O Farol lê os dados estruturados das que permitem. Com a IA autorizada no perfil, ela procura eventos no texto de até 5 páginas por busca; as outras ficam para a pessoa conferir |
+
+**Atalhos para outros sites:** a tela de busca traz links com as mesmas palavras para a Sympla, o Even3, o Eventbrite, o Meetup e o Google. O Farol não lê esses resultados. A pessoa abre, escolhe um evento e cola o link dele.
+
+**Meetup:** o `robots.txt` do site libera o calendário público de cada grupo, mas a página de termos recusa leitura automática e não pôde ser conferida. Por isso o Farol só lê os grupos que a pessoa escolher e não procura grupos sozinho.
+
+**Tavily:** recebe só o texto da busca (assunto, lugar e período), que aparece na tela antes do envio. Pelos [termos](https://www.tavily.com/terms) e pela [política de privacidade](https://www.tavily.com/privacy), ela pode usar esse texto para melhorar os serviços dela. O limite diário padrão é de 30 buscas, ajustável.
+
+**Eventos lidos pela IA** entram como "informações incompletas" até a pessoa conferir. O código compara a resposta com o texto da página e recusa datas, preços e idades que não estejam nele.
+
+### Sites abertos só quando a pessoa cola o link
+
+Os termos destes sites proíbem a leitura automatizada ou a reprodução do conteúdo, ou o site não tem busca pública. O Farol abre a página uma vez, a pedido da pessoa, guarda só os fatos (nome, data, lugar e preço), sem a descrição, e não a relê sozinho.
+
+| Site | Motivo |
+| --- | --- |
+| Even3 | Os [termos](https://legal.even3.com/even3-eventos/participante/termos-de-uso-2/) restringem a coleta automatizada e a reprodução |
+| Doity | Os termos proíbem a coleta automatizada (cláusula 31.4) |
+| Eventbrite | A busca pública da API foi encerrada, e os [termos](https://www.eventbrite.co.uk/support/articleredirect?anum=8477) proíbem a coleta automatizada (seção 13) |
+| Sympla | A API é só para organizadores, sobre os próprios eventos |
+| Luma e Meetup (páginas de eventos) | Só os calendários públicos servem para leitura automática |
+
+Páginas do LinkedIn, Facebook, Instagram e X não são abertas nem por link: a pessoa preenche os dados.
+
+### Fontes avaliadas e deixadas de fora
+
+| Fonte | Motivo |
+| --- | --- |
+| Ticketmaster Discovery API | Estava no roteiro. Tem chave gratuita, mas cobre shows, esportes e teatro, e quase nada de eventos profissionais |
+| API do Meetup | Exclusiva para assinantes do Meetup Pro, com aprovação |
+| API do Luma | Exige Luma Plus, e cada chave vale para um calendário |
+| Senac São Paulo | O site recusa a leitura automática (403) |
+| Eventos da USP e da UFJF | O primeiro encerra a conexão; o segundo só oferece notícias, sem as datas dos eventos |
+| Mapas culturais do governo federal | Protegidos por um desafio contra robôs, que o Farol não contorna |
+| Google Developer Groups | O `robots.txt` não permite |
+| Portais da União Europeia | Não oferecem feed de eventos |
+| Feiras profissionais no Brasil | Não foi encontrado um calendário aberto |
+| Busca interna da loja do Sebrae | Serviço sem documentação para terceiros. O Farol usa só a lista de páginas declarada no `robots.txt` |
+| PredictHQ | O plano gratuito é limitado ou de avaliação |
 
 ## Pesquisa na web (descoberta ampla)
 
-Serve para encontrar páginas de carreira e quadros de ATS de empresas-alvo, não para raspar resultados.
+A Fase 5 usa a Tavily para achar páginas de eventos (ver [acima](#o-que-cada-pessoa-acrescenta)). O mesmo tipo de serviço pode servir, mais adiante, para encontrar páginas de carreira e quadros de ATS de empresas-alvo.
 
 | Serviço | Situação |
 | --- | --- |
 | Google Programmable Search (Custom Search JSON API) | Fechada para novos clientes desde 20/01/2026; encerra para todos em 01/01/2027. Não será usada |
 | Brave Search API | US$ 5 por 1.000 buscas, com US$ 5 de crédito por mês (cerca de 1.000 buscas). Exige cartão |
-| Tavily | 1.000 créditos gratuitos por mês, sem cartão |
+| Tavily | **Conectada para eventos (Fase 5),** com a chave de cada conta: [1.000 créditos gratuitos por mês](https://docs.tavily.com/documentation/api-credits), sem cartão. Uma busca básica gasta 1 |
 | Exa | Créditos iniciais e crédito mensal gratuito |
 
 ## Provedores de IA (Fase 3)
@@ -160,8 +234,26 @@ Os preços por modelo e o custo de cada tarefa estão em [07 — Custos](07-cust
 
 **Assinaturas de chat** (ChatGPT, Claude, Gemini) **não incluem créditos de API.** Cada conta cadastra as próprias chaves em Configurações › Provedores de IA. Antes do primeiro envio de cada perfil, a pessoa vê o que vai e o que nunca vai para a IA e dá um consentimento específico (ver [04 — Segurança e LGPD](04-seguranca-e-lgpd.md#inteligência-artificial)).
 
-## Calendário, e-mail e notificações (Fases 5 e 7)
+## Calendário em outros aplicativos (Fase 5)
 
-- **Calendários:** Google Calendar e Microsoft Graph, via OAuth, para criar lembretes. Até lá, a exportação `.ics` cobre o uso pessoal.
+O Farol tem o próprio calendário, com os próprios lembretes, e não depende de nenhum aplicativo externo. Para ver os eventos também em outro lugar, há três caminhos, todos sem senha nem autorização de acesso à conta da pessoa:
+
+| Caminho | Como funciona | Quando usar |
+| --- | --- | --- |
+| **Assinar o calendário** | O Farol cria um endereço privado, e o Google Agenda, o Outlook ou o calendário do celular passam a ler os eventos salvos sozinhos. Dá para incluir entrevistas e tarefas das candidaturas | Uso contínuo. Só funciona com o Farol publicado na internet, em `https://` |
+| **Adicionar um evento** | Botões que abrem o Google Agenda ou o Outlook com o evento preenchido | Um evento isolado |
+| **Baixar em arquivo** | Um `.ics` com um evento ou com todos os salvos | Qualquer calendário. É uma cópia: não se atualiza |
+
+O que saber sobre cada aplicativo:
+
+- **Google Agenda:** a assinatura por endereço é feita [no computador](https://support.google.com/calendar/answer/37100?hl=en); depois, os eventos aparecem também no celular. Quem decide quando reler o endereço é o Google. Há relatos de 12 a 24 horas de espera ([exemplo](https://usecarly.com/blog/google-calendar-ics-refresh-rate/)). Um arquivo importado [não se atualiza](https://support.google.com/calendar/answer/37118?hl=en).
+- **Outlook:** o botão da tela abre a versão web, que pede a conta da pessoa.
+- **Lembretes:** os do Farol são os confiáveis. O arquivo leva os avisos de cada evento, mas cada aplicativo decide se os usa num calendário assinado.
+
+O endereço funciona como uma chave: quem o tiver vê os eventos. Ele aparece uma vez, na criação, e pode ser trocado ou desligado quando a pessoa quiser (ver [04 — Segurança e LGPD](04-seguranca-e-lgpd.md#eventos-e-calendário)).
+
+## E-mail, calendários por OAuth e notificações (Fase 7)
+
+- **Calendários:** Google Calendar e Microsoft Graph, via OAuth, para gravar direto na agenda da pessoa e atualizar na hora.
 - **E-mail:** leitura de respostas de candidaturas pela Gmail API ou pelo Microsoft Graph, via OAuth, com escopos mínimos e consentimento explícito. Escopos de leitura do Gmail exigem verificação do aplicativo pelo Google para uso público. Em modo de teste, os tokens de atualização expiram em 7 dias. Por isso, os alertas de vagas da Fase 2 usam um Apps Script na conta da própria pessoa, sem OAuth.
-- **Notificações externas:** e-mail transacional e notificações push do navegador, que não têm custo.
+- **Notificações externas:** e-mail transacional e notificações push do navegador, que não têm custo. Até lá, os lembretes aparecem só dentro do Farol.

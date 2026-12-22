@@ -25,13 +25,15 @@
 - Os testes de integração cobrem o acesso cruzado: uma conta tenta ver, alterar e excluir perfis de outra e baixar documentos dela, e não consegue. O teste de ponta a ponta da Fase 1 verificou também currículos e exportações.
 - Na Fase 2, os testes cobrem também operações, execuções, vagas encontradas e alertas por e-mail: uma conta não executa a operação de outra, não abre as vagas dela, e as vagas de canais privados de um perfil não aparecem nem para outro perfil da mesma conta.
 - Na Fase 4, o mesmo vale para candidaturas, arquivos enviados e conexões da extensão: o código de um navegador só alcança o perfil em que ele foi conectado, e nem outro perfil da mesma conta responde a ele.
+- Na Fase 5, os testes cobrem eventos salvos e privados, observações, lembretes, agendas, páginas da web e o endereço de assinatura: nada disso é lido, alterado nem exportado por outra conta ou por outro perfil.
 
 ## Criptografia
 
 - **Chave mestra** (`MASTER_KEY`, 32 bytes): dela saem, por HKDF-SHA256, três chaves independentes: uma para campos, uma para arquivos e uma para HMAC.
 - **Campos sensíveis:** contato, telefone, endereço, contato do responsável e segredo do autenticador usam AES-256-GCM com IV aleatório. Cada valor fica ligado ao seu contexto por dados autenticados (AAD), como o campo e o perfil. Um valor copiado para outro registro não decifra. Formato: `v1.<chave>.<iv>.<tag>.<cifra>`.
-- **Chaves de API das fontes** (Adzuna, Jooble, Himalayas) **e dos provedores de IA** (Anthropic, OpenAI, Groq, OpenRouter): AES-256-GCM, com a conta e a fonte ou o provedor como contexto. A chave nunca volta para o navegador; a tela mostra só os 4 últimos caracteres.
+- **Chaves de API das fontes** (Adzuna, Jooble, Himalayas e Tavily) **e dos provedores de IA** (Anthropic, OpenAI, Groq, OpenRouter): AES-256-GCM, com a conta e a fonte ou o provedor como contexto. A chave nunca volta para o navegador; a tela mostra só os 4 últimos caracteres.
 - **Candidaturas:** as respostas dos formulários, o rascunho e o texto dos e-mails, as respostas que saíram e o segredo que assina os pedidos ao Gmail usam AES-256-GCM, com o registro como contexto.
+- **Endereços de calendários `.ics`:** muitos trazem um código de acesso. O endereço inteiro é criptografado, com a agenda como contexto, e a tela mostra só o site.
 - **Arquivos:** documentos, currículos importados e os arquivos das candidaturas (currículo e carta enviados, imagem da confirmação) são criptografados com AES-256-GCM antes de chegar ao disco ou ao banco, com a chave de armazenamento como contexto. Um conteúdo copiado de um arquivo para outro não decifra. O tipo real do arquivo é conferido pelos bytes iniciais: só PDF, DOCX, PNG e JPEG são aceitos. Em servidor próprio, o limite é de 10 MB por arquivo e 500 MB por conta. Na Vercel, é de 4 MB por arquivo, por causa do limite de 4,5 MB por requisição, e de 100 MB por conta, porque os arquivos ocupam o espaço do banco.
 - **Rotação da chave mestra:** a chave antiga vai para `MASTER_KEY_PREVIOUS` e a nova para `MASTER_KEY`. Os dados continuam legíveis durante a troca, e `npm run keys:rotate` recriptografa tudo com a chave nova (ver [09 — Operação](09-operacao.md) e [ADR 0004](adr/0004-criptografia-aes-gcm-hkdf.md)).
 - **Perda da chave:** sem a `MASTER_KEY`, os dados criptografados ficam irrecuperáveis. Guarde a chave fora do servidor e separada dos backups do banco.
@@ -46,14 +48,15 @@
 
 ## Buscas e páginas externas
 
-- **O que sai do Farol:** as fontes recebem só os critérios da operação (palavras-chave, países e cidades). Nenhum dado do perfil é enviado. As requisições se identificam com um `User-Agent` genérico (`Farol/0.2 (busca de vagas)`), sem e-mail nem endereço da instalação.
+- **O que sai do Farol:** as fontes de vagas recebem só os critérios da operação (palavras-chave, países e cidades). O que cada fonte de eventos recebe está em [Eventos e calendário](#eventos-e-calendário). Nenhum dado do perfil é enviado. As requisições se identificam com um `User-Agent` genérico (`Farol/0.2 (busca de vagas)`), sem e-mail nem endereço da instalação.
 - **Leitura de links registrados** (`src/lib/safe-fetch.ts`), com proteção contra SSRF:
   - só `http` e `https`, nas portas 80 e 443;
   - o endereço é resolvido na hora da conexão, e qualquer endereço interno é recusado: rede local, loopback, link-local, CGNAT, faixas de documentação, multicast, NAT64, 6to4 e Teredo. Isso também barra a troca de DNS entre a checagem e a conexão (DNS rebinding);
   - cada redirecionamento é checado de novo, até 4;
-  - limite de 10 segundos e 2 MB, e só páginas HTML;
+  - limite de 10 segundos e 2 MB, e só páginas HTML. Para calendários `.ics`, 20 segundos e 5 MB;
   - até 30 registros por hora por conta;
   - sites que proíbem leitura automatizada ou exigem login (LinkedIn, Indeed, Glassdoor, Facebook, Instagram, X) não são abertos.
+- **Leituras sem a pessoa pedir** (lojas do Sebrae, conferência diária de eventos e páginas achadas na web) seguem o `robots.txt` do site. Se o site recusar a leitura, o Farol para e mostra a fonte como indisponível.
 - **Rodada do agendador** (`/api/v1/tarefas/busca`): exige `Authorization: Bearer <CRON_SECRET>`, comparado em tempo constante. Sem `CRON_SECRET` configurado, a rota responde 503 e não faz nada. A resposta traz só contagens, sem dados pessoais.
 
 ## Alertas por e-mail
@@ -126,38 +129,70 @@ As decisões estão nos ADRs [0014](adr/0014-extensao-no-navegador-da-pessoa.md)
 - O Farol só envia dentro dos limites do perfil (dia, semana, fonte, operação, intervalo e horário). Três erros seguidos param os envios.
 - Sem a autorização do responsável registrada, um perfil de menor não conecta a extensão, não envia pelo Gmail e não usa o modo automático. Com ela, cada candidatura ainda precisa ser aprovada: o envio de e-mails sem confirmação não existe para menores.
 
+## Eventos e calendário
+
+As decisões estão nos ADRs [0017](adr/0017-eventos-de-fontes-abertas-e-da-propria-pessoa.md), [0018](adr/0018-calendario-proprio-e-assinatura-por-endereco-privado.md) e [0019](adr/0019-eventos-publicos-privados-e-aviso-de-mudancas.md).
+
+### Quem recebe o quê
+
+| Quem | O que recebe |
+| --- | --- |
+| confs.tech, developers.events, Agenda Tech Brasil, Sebrae, Luma e Meetup | Nada sobre a busca. O Farol baixa a lista inteira da fonte, da cidade ou do estado e filtra aqui |
+| OpenAgenda | Os critérios da busca: assunto, lugar e período |
+| Tavily (opcional) | O texto da busca, mostrado na tela antes do envio. A empresa fica nos Estados Unidos e pode usar esse texto para melhorar os serviços dela. Por isso, a tela pede para não escrever dados pessoais nas palavras-chave |
+| Provedor de IA (opcional) | O texto público da página do evento e o da busca, sem nenhum dado do perfil. Exige a mesma autorização de IA das outras tarefas |
+| Google Agenda, Outlook ou outro calendário | Os eventos salvos, se a pessoa entregar a eles o endereço de assinatura |
+
+### Endereço de assinatura do calendário
+
+- É um endereço `https` com 256 bits aleatórios. Quem o tiver lê os eventos salvos do perfil. As entrevistas e tarefas das candidaturas só entram se a pessoa marcar essa opção. As observações pessoais não saem.
+- Aparece uma vez, na criação. O banco guarda o resumo SHA-256 e os 4 últimos caracteres.
+- A pessoa pode trocar ou desligar o endereço, e o antigo para de funcionar na hora. A tela mostra a última leitura e o total de leituras.
+- Limites: 1.000 leituras por dia e 10 endereços novos por hora. A resposta não fica em cache nem aparece em buscadores.
+
+### Dados de outras pessoas
+
+- O Luma e o OpenAgenda trazem o nome ou o contato de quem organiza ou cadastra o evento. O Farol não guarda esses dados.
+- A descrição pública do evento é guardada como foi publicada. Num calendário `.ics` da própria pessoa, o nome do organizador também fica guardado, só no perfil dela.
+- Os testes usam respostas sem dados pessoais.
+
+### Eventos e idade
+
+Quando o organizador informa a idade mínima, o Farol compara com a idade do perfil e avisa. A decisão de participar é da pessoa e, no caso de adolescentes, do responsável.
+
 ## Trilha de auditoria
 
-Ficam registrados: login e falhas, bloqueios, logout, 2FA, troca e redefinição de senha, sessões encerradas, criação, alteração e exclusão de perfis e itens, autorização do responsável, currículos (criação, versões, exportação, importação), documentos (envio, download, exclusão), exportação e exclusão da conta e aceite da política. Desde a Fase 2, também: operações (criação, edição, duplicação, pausa, retomada, exclusão e execução manual), chaves de API das fontes (cadastro, alteração do limite e remoção, sem o valor da chave), vagas salvas, descartadas ou registradas por link, geração e revogação do endereço de alertas e cada consentimento dado ou revogado. Desde a Fase 3: chaves de provedores de IA (cadastro, troca de modelo ou plano e remoção, sem o valor da chave), preferências de IA, tarefas de IA pedidas ou canceladas, cartas editadas ou excluídas e respostas do banco criadas, editadas ou removidas. Desde a Fase 4: candidaturas criadas, editadas, aprovadas, retiradas da fila, enviadas ou excluídas, mudanças de etapa, arquivos baixados, limites e modo automático alterados, pausas, navegadores conectados ou desconectados e o envio pelo Gmail configurado, testado ou removido, sem o conteúdo das respostas nem dos e-mails. A pessoa vê o próprio histórico em **Atividades**. Senhas, códigos e conteúdo de documentos nunca entram nos metadados.
+Ficam registrados: login e falhas, bloqueios, logout, 2FA, troca e redefinição de senha, sessões encerradas, criação, alteração e exclusão de perfis e itens, autorização do responsável, currículos (criação, versões, exportação, importação), documentos (envio, download, exclusão), exportação e exclusão da conta e aceite da política. Desde a Fase 2, também: operações (criação, edição, duplicação, pausa, retomada, exclusão e execução manual), chaves de API das fontes (cadastro, alteração do limite e remoção, sem o valor da chave), vagas salvas, descartadas ou registradas por link, geração e revogação do endereço de alertas e cada consentimento dado ou revogado. Desde a Fase 3: chaves de provedores de IA (cadastro, troca de modelo ou plano e remoção, sem o valor da chave), preferências de IA, tarefas de IA pedidas ou canceladas, cartas editadas ou excluídas e respostas do banco criadas, editadas ou removidas. Desde a Fase 4: candidaturas criadas, editadas, aprovadas, retiradas da fila, enviadas ou excluídas, mudanças de etapa, arquivos baixados, limites e modo automático alterados, pausas, navegadores conectados ou desconectados e o envio pelo Gmail configurado, testado ou removido, sem o conteúdo das respostas nem dos e-mails. Desde a Fase 5: eventos salvos, alterados, cadastrados, registrados por link ou excluídos, buscas na web, agendas acompanhadas ou deixadas, preferências do calendário, exportações `.ics` e o endereço de assinatura criado, trocado ou desligado. A pessoa vê o próprio histórico em **Atividades**. Senhas, códigos e conteúdo de documentos nunca entram nos metadados.
 
 ## Bases legais
 
 A política de privacidade (`/privacidade`) declara as bases legais:
 
-- **Organizar perfis, currículos e documentos, buscar vagas quando a pessoa pede (Buscar agora), registrar vagas por link e preparar e acompanhar candidaturas:** execução de contrato ou de procedimentos preliminares (LGPD, art. 7º, V).
-- **Buscas automáticas, recebimento de alertas por e-mail e envio de dados profissionais a provedores de IA:** consentimento específico e destacado (art. 7º, I), por perfil e revogável a qualquer momento. Para a IA, o mesmo consentimento cobre a transferência internacional (art. 33, VIII).
+- **Organizar perfis, currículos e documentos, buscar vagas quando a pessoa pede (Buscar agora), registrar vagas por link, preparar e acompanhar candidaturas, buscar e salvar eventos e avisar das datas:** execução de contrato ou de procedimentos preliminares (LGPD, art. 7º, V).
+- **Buscas automáticas de vagas e de eventos, recebimento de alertas por e-mail e envio de dados profissionais a provedores de IA:** consentimento específico e destacado (art. 7º, I), por perfil e revogável a qualquer momento. Para a IA, o mesmo consentimento cobre a transferência internacional (art. 33, VIII).
 - **Extensão do navegador, envio pelo Gmail e modo automático:** consentimento específico (art. 7º, I), um para cada, por perfil e revogável. O envio a uma empresa de outro país acontece a pedido da pessoa, para uma contratação do interesse dela (art. 33, IX).
 - **Segurança da conta, prevenção a fraudes e auditoria:** legítimo interesse e dever de segurança (art. 7º, IX, e art. 46).
 
-As fontes de vagas recebem só os critérios das operações (palavras-chave e locais), nunca dados do perfil. Os alertas por e-mail fazem o caminho inverso: saem da conta Google da pessoa e chegam ao Farol. Os provedores de IA recebem só dados profissionais, com a chave da própria conta e a autorização do perfil (ver [Inteligência artificial](#inteligência-artificial)). Cada integração futura vai informar quais dados envia e onde são processados, inclusive em caso de transferência internacional (art. 33).
+As fontes de vagas e de eventos recebem no máximo os critérios da busca (palavras-chave, locais e período), nunca dados do perfil. Os alertas por e-mail fazem o caminho inverso: saem da conta Google da pessoa e chegam ao Farol. Os provedores de IA recebem só dados profissionais, com a chave da própria conta e a autorização do perfil (ver [Inteligência artificial](#inteligência-artificial)). Cada integração futura vai informar quais dados envia e onde são processados, inclusive em caso de transferência internacional (art. 33).
 
 ## Direitos do titular (LGPD, art. 18)
 
 | Direito | Como funciona |
 | --- | --- |
-| Acesso e portabilidade | Configurações → Privacidade → Exportar dados: um JSON (`farol-export/1`) com conta, perfis (dados de contato já decifrados), currículos e versões, lista de documentos, operações de busca e suas execuções, vagas encontradas com a elegibilidade, contadores dos alertas por e-mail, situação das chaves de fontes e de IA, preferências de IA, análises, cartas, respostas do banco, tarefas e chamadas de IA, candidaturas (respostas, e-mails, envios, histórico, lembretes e lista de arquivos com a impressão SHA-256), limites, navegadores conectados, consentimentos, notificações e histórico. Não inclui senha, segredo do autenticador, códigos de recuperação, chaves de API, o token dos alertas, o código da extensão nem o segredo do envio por e-mail. Os arquivos são baixados um a um, em Documentos e em cada candidatura |
+| Acesso e portabilidade | Configurações → Privacidade → Exportar dados: um JSON (`farol-export/1`) com conta, perfis (dados de contato já decifrados), currículos e versões, lista de documentos, operações de busca e suas execuções, vagas encontradas com a elegibilidade, contadores dos alertas por e-mail, situação das chaves de fontes e de IA, preferências de IA, análises, cartas, respostas do banco, tarefas e chamadas de IA, candidaturas (respostas, e-mails, envios, histórico, lembretes e lista de arquivos com a impressão SHA-256), limites, navegadores conectados, eventos salvos (com observações e lembretes), cadastrados e encontrados, páginas da web, agendas e preferências do calendário, consentimentos, notificações e histórico. Não inclui senha, segredo do autenticador, códigos de recuperação, chaves de API, o token dos alertas, o código da extensão, o segredo do envio por e-mail, o endereço de assinatura nem os endereços das agendas `.ics`. Os arquivos são baixados um a um, em Documentos e em cada candidatura |
 | Correção | Edição direta de cada dado no perfil |
-| Eliminação | Configurações → Privacidade → Excluir conta: com senha e confirmação, remove todos os dados e arquivos, inclusive operações, vagas encontradas, vagas de canais privados, chaves de API, alertas por e-mail, candidaturas com os arquivos enviados e tudo o que a IA gerou ou registrou. Uma candidatura também pode ser excluída sozinha. O que a empresa já recebeu está com ela, e o pedido de exclusão é feito a ela. As vagas públicas continuam, porque não pertencem a ninguém. Fica só um registro anônimo de que uma conta foi excluída, sem e-mail, IP ou navegador |
+| Eliminação | Configurações → Privacidade → Excluir conta: com senha e confirmação, remove todos os dados e arquivos, inclusive operações, vagas encontradas, vagas de canais privados, chaves de API, alertas por e-mail, candidaturas com os arquivos enviados, eventos salvos e cadastrados, agendas e tudo o que a IA gerou ou registrou. Uma candidatura ou um evento também pode ser excluído sozinho. O que a empresa já recebeu está com ela, e o pedido de exclusão é feito a ela. As vagas e os eventos públicos continuam, porque não pertencem a ninguém. Fica só um registro anônimo de que uma conta foi excluída, sem e-mail, IP ou navegador |
 | Informação | Política de privacidade pública em `/privacidade`, com a versão vigente |
-| Revogação do consentimento | A autorização do responsável pode ser revogada no perfil. As buscas automáticas, os alertas por e-mail, o uso de IA, a extensão, o envio pelo Gmail e o modo automático são revogados em Configurações → Privacidade, por perfil, com efeito imediato. Revogar o uso de IA cancela as tarefas na fila do perfil; o que já foi gerado continua salvo e pode ser excluído. Revogar a extensão desconecta os navegadores; revogar o envio pelo Gmail apaga o segredo e cancela os e-mails que ainda não saíram |
+| Revogação do consentimento | A autorização do responsável pode ser revogada no perfil. As buscas automáticas (de vagas e de eventos, uma autorização para cada), os alertas por e-mail, o uso de IA, a extensão, o envio pelo Gmail e o modo automático são revogados em Configurações → Privacidade, por perfil, com efeito imediato. Revogar o uso de IA cancela as tarefas na fila do perfil; o que já foi gerado continua salvo e pode ser excluído. Revogar a extensão desconecta os navegadores; revogar o envio pelo Gmail apaga o segredo e cancela os e-mails que ainda não saíram |
 | Demais pedidos | Anonimização, bloqueio e informação sobre compartilhamento são pedidos ao operador da instalação |
 
 ## Consentimento
 
-- No primeiro acesso, e sempre que a política mudar de versão (hoje `2026-12-22.2`), a pessoa precisa aceitá-la em `/consentimento` antes de usar a plataforma. Quem já tinha aceitado uma versão anterior vê só o que mudou desde ela. O aceite fica registrado com data e versão. Ninguém aceita em nome de outra pessoa.
-- A versão `2026-12-21` incluiu na política as buscas de vagas, os alertas por e-mail, o registro por link e o uso de IA, com o que cada um envia, a transferência internacional e os prazos de guarda dos registros de IA. A versão `2026-12-22` incluiu a leitura de currículo com IA na importação. A versão `2026-12-22.2` incluiu as candidaturas: o que fica registrado, a extensão, o envio pelo Gmail, o modo automático, os dados sensíveis e os prazos.
+- No primeiro acesso, e sempre que a política mudar de versão (hoje `2026-12-22.3`), a pessoa precisa aceitá-la em `/consentimento` antes de usar a plataforma. Quem já tinha aceitado uma versão anterior vê só o que mudou desde ela. O aceite fica registrado com data e versão. Ninguém aceita em nome de outra pessoa.
+- A versão `2026-12-21` incluiu na política as buscas de vagas, os alertas por e-mail, o registro por link e o uso de IA, com o que cada um envia, a transferência internacional e os prazos de guarda dos registros de IA. A versão `2026-12-22` incluiu a leitura de currículo com IA na importação. A versão `2026-12-22.2` incluiu as candidaturas: o que fica registrado, a extensão, o envio pelo Gmail, o modo automático, os dados sensíveis e os prazos. A versão `2026-12-22.3` incluiu os eventos e o calendário, a busca na web pela Tavily, a leitura de páginas de eventos pela IA e a assinatura do calendário por outros aplicativos.
 - Enquanto a política não for aceita, a exportação de currículos é recusada (403). A exportação da conta e o download de documentos continuam disponíveis, porque são direitos do titular.
 - **Buscas automáticas** (`automated_search`, versão `2026-12`): pedidas na primeira operação automática de cada perfil. O texto aceito fica gravado junto com o consentimento. Autorizar um perfil não autoriza outro, mesmo na mesma conta. Revogar pausa na hora todas as buscas automáticas do perfil; as operações continuam salvas e podem ser executadas à mão.
+- **Buscas automáticas de eventos** (`automated_event_search`, versão `2026-12`): pedidas na primeira operação automática de eventos. É uma autorização separada da de vagas: dar ou revogar uma não muda a outra.
 - **Alertas por e-mail** (`email_alerts`, versão `2026-12`): pedidos ao gerar o endereço de alertas. Revogar apaga o token na hora.
 - **Uso de IA** (`ai_processing`, versão `2026-12.2`): pedido na primeira tarefa de IA de cada perfil, na própria tela, ou em Configurações → Privacidade. O texto aceito lista o que é e o que nunca é enviado e informa a transferência internacional. Revogar interrompe na hora novos envios do perfil e cancela as tarefas na fila.
 - **Extensão do navegador** (`browser_extension`), **envio pelo Gmail** (`email_sending`) **e modo automático** (`automation`), versão `2026-12`: pedidos na tela em que cada recurso é ligado, com o texto aceito gravado. Um não autoriza o outro. Revogar desconecta os navegadores, apaga o segredo do envio e cancela os e-mails na fila, ou desliga o modo automático.
@@ -168,12 +203,13 @@ As fontes de vagas recebem só os critérios das operações (palavras-chave e l
 - O tratamento considera o melhor interesse do adolescente (LGPD, art. 14, e Enunciado CD/ANPD nº 1/2023) e o ECA Digital (Lei 15.211/2025, em vigor desde 17/03/2026). O Farol não exibe publicidade, não cria perfis comportamentais para fins comerciais, não vende nem cede dados e coleta só o necessário. Só saem os envios que a pessoa pede ou autoriza.
 - Antes de oferecer o Farol como produto a outras famílias, recomenda-se uma revisão jurídica das obrigações do ECA Digital para fornecedores de serviços digitais.
 - As oportunidades são filtradas pelas regras trabalhistas da idade (ver [05 — Regras de elegibilidade](05-elegibilidade.md)).
-- Sem a autorização do responsável registrada no perfil, um perfil de adolescente não ativa buscas automáticas, alertas por e-mail nem IA. A busca manual continua disponível, e as vagas aparecem com as regras trabalhistas da idade.
+- Sem a autorização do responsável registrada no perfil, um perfil de adolescente não ativa buscas automáticas (de vagas ou de eventos), alertas por e-mail nem IA. A busca manual, o calendário e os lembretes continuam disponíveis, e as vagas aparecem com as regras trabalhistas da idade.
 - Nas tarefas de IA de um perfil de adolescente, o pedido manda priorizar aprendizagem, estágio e programas para jovens, não tratar uma vaga como adequada só porque o anúncio diz que não exige experiência, lembrar que a candidatura depende do responsável e não incluir informação pessoal desnecessária.
 - Nas candidaturas, o adolescente pode preparar tudo e registrar o que enviou com o responsável. A extensão, o envio pelo Gmail e o modo automático só funcionam com a autorização registrada, e nenhuma candidatura sai sem aprovação.
 
 ## Credenciais de terceiros
 
 - O Farol não guarda senhas de plataformas externas. Os alertas e o envio de candidaturas por e-mail usam scripts na conta Google da própria pessoa, sem OAuth no Farol e sem acesso dele à caixa. A extensão usa a sessão que a pessoa já tem em cada site. As integrações futuras usarão OAuth ou o mecanismo oficial da plataforma.
-- As chaves de API das fontes (Fase 2) são guardadas criptografadas, nunca voltam para o navegador e aparecem só com os 4 últimos caracteres. Cada conta define um limite diário, que não passa do plano gratuito da fonte.
+- Para ver o calendário em outro aplicativo, a pessoa entrega a ele um endereço privado. O Farol não pede acesso à conta Google nem à Microsoft.
+- As chaves de API das fontes (Fase 2) e da busca na web (Fase 5) são guardadas criptografadas, nunca voltam para o navegador e aparecem só com os 4 últimos caracteres. Cada conta define um limite diário, que não passa do plano gratuito da fonte.
 - As chaves de provedores de IA (Fase 3) seguem o mesmo modelo e são conferidas com o provedor antes de serem salvas. O gasto delas fica limitado pelo limite mensal da conta.

@@ -107,7 +107,7 @@ export function CreateProfileForm({ suggestSelf, userName }: { suggestSelf: bool
   };
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+    <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
       <form ref={formRef} action={action} className="flex min-w-0 flex-col gap-4" noValidate>
         <Step number={1} title="De quem é este perfil?" description="Cada pessoa tem o seu: dados e currículos nunca se misturam.">
           <ChoiceGroup
@@ -142,7 +142,7 @@ export function CreateProfileForm({ suggestSelf, userName }: { suggestSelf: bool
         </Step>
 
         <Step number={2} title="Nascimento e residência" description="A idade e o lugar definem quais vagas e regras se aplicam.">
-          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
             <Field label="Data de nascimento" htmlFor="birthDate" error={errorsFor(state, "birthDate")}>
               <DateField
                 id="birthDate"

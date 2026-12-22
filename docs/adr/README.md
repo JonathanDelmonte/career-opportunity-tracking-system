@@ -20,3 +20,6 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0014](0014-extensao-no-navegador-da-pessoa.md) | Os formulários são preenchidos por uma extensão no navegador da pessoa | Aceita |
 | [0015](0015-candidatura-por-email-pelo-gmail-da-pessoa.md) | Candidaturas por e-mail saem do Gmail da pessoa, por um script dela | Aceita |
 | [0016](0016-aprovacao-limites-e-envio-incerto.md) | Nada sai sem aprovação, todo envio cabe nos limites e um envio incerto nunca se repete sozinho | Aceita |
+| [0017](0017-eventos-de-fontes-abertas-e-da-propria-pessoa.md) | Eventos vêm de fontes abertas e do que a própria pessoa traz | Aceita |
+| [0018](0018-calendario-proprio-e-assinatura-por-endereco-privado.md) | Calendário e lembretes próprios, com assinatura por endereço privado em vez de OAuth | Aceita |
+| [0019](0019-eventos-publicos-privados-e-aviso-de-mudancas.md) | Eventos públicos guardados uma vez, eventos privados por perfil e aviso do que muda | Aceita |

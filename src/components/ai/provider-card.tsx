@@ -182,7 +182,7 @@ export function AiProviderCard({ view }: { view: AiProviderView }) {
           </p>
         )}
 
-        <form action={save} className="grid gap-x-4 gap-y-4 @md:grid-cols-2" noValidate>
+        <form action={save} className="grid grid-cols-1 gap-x-4 gap-y-4 @md:grid-cols-2" noValidate>
           <input type="hidden" name="provider" value={view.provider} />
           <Field
             label={configured ? "Nova chave de API (opcional)" : "Chave de API"}

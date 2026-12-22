@@ -52,7 +52,7 @@ function ReminderForm({ applicationId, reminder, nowInput, onClose }: { applicat
           <Field label="Título" htmlFor="reminder-title" error={e("title")} required={kind !== "INTERVIEW"}>
             <Input id="reminder-title" name="title" maxLength={120} placeholder={kind === "INTERVIEW" ? "Entrevista" : kind === "TASK" ? "Ex.: fazer o teste de lógica" : "Ex.: perguntar sobre o andamento"} defaultValue={pickValue(state, "title", reminder?.title ?? "")} />
           </Field>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <Field label="Data e hora" htmlFor="reminder-when" required error={e("when")}>
               <Input id="reminder-when" name="when" type="datetime-local" min={reminder ? undefined : nowInput} defaultValue={pickValue(state, "when", reminder?.when ?? "")} />
             </Field>

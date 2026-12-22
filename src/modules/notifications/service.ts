@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 
-export type NotificationType = "security" | "system" | "profile" | "resume" | "opportunity" | "operation" | "source" | "application";
+export type NotificationType = "security" | "system" | "profile" | "resume" | "opportunity" | "operation" | "source" | "application" | "event";
 
 export async function notify(input: {
   userId: string;
@@ -28,6 +28,10 @@ export async function listNotifications(userId: string, opts: { unreadOnly?: boo
     orderBy: { createdAt: "desc" },
     take: opts.take ?? 50,
   });
+}
+
+export async function getNotification(userId: string, id: string) {
+  return prisma.notification.findFirst({ where: { id, userId } });
 }
 
 export async function unreadCount(userId: string) {

@@ -184,7 +184,7 @@ export function ResumeEditor({
         {Object.entries(fields).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
-        <div className="grid items-start gap-6 lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[392px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[392px_minmax(0,1fr)]">
           <div id={`${formId}-view-ajustar-panel`} className={cn("surface min-w-0 p-3 sm:p-4", view !== "ajustar" && "max-lg:hidden")}>
             <Tabs id={`${formId}-tab`} label="O que ajustar" items={TABS} value={tab} onChange={setTab} />
             <TabPanel id={`${formId}-tab`} value={tab} className="px-1 pb-2 pt-5">

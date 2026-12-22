@@ -48,6 +48,8 @@ export function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
+  // Para voltar a esta página depois de aceitar uma versão nova da política (src/app/(app)/layout.tsx).
+  requestHeaders.set("x-farol-path", `${pathname}${search}`);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);

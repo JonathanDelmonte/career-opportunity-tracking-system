@@ -138,7 +138,7 @@ export function ImportWizard({
           {done ? <ImportDone data={review} {...done} onBack={() => setDone(null)} onRestart={restart} /> : null}
         </>
       ) : (
-        <div className="grid max-w-[1000px] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_270px]">
+        <div className="grid grid-cols-1 max-w-[1000px] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_270px]">
           <div className="surface flex flex-col gap-6 p-5 sm:p-6">
             <FileDrop
               id={`${uid}-file`}

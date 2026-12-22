@@ -53,7 +53,7 @@ export default async function ProfilesPage({ searchParams }: { searchParams: Pro
           />
         </div>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {profiles.map((p) => {
             const { score } = profileCompleteness(p);
             const { name, nickname } = profileNames({ label: p.label, fullName: p.personal?.fullName });

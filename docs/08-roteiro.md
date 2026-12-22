@@ -12,7 +12,7 @@ Contas, 2FA, sessões, auditoria, consentimento, perfis completos, regras de ele
 - ✅ Agendador gratuito a cada 30 minutos, com alternativas fora da Vercel (ver [ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)).
 - Backups automáticos do banco de produção.
 - Driver de armazenamento compatível com S3 (Cloudflare R2), para quando os arquivos não couberem mais no banco.
-- Testes de ponta a ponta (Playwright) versionados no repositório.
+- Testes de ponta a ponta (Playwright) versionados no repositório (hoje, só o do leitor de formulários da extensão).
 - Importação do perfil a partir de um arquivo `farol-export/1`, para mudar de instalação sem redigitar.
 
 ## Fase 2 — Operações e pesquisa ✅
@@ -94,11 +94,39 @@ Ver o [relatório da Fase 4](fase-4-relatorio.md).
 - enviar por outros provedores de e-mail, como o Outlook;
 - reconhecer respostas das empresas por e-mail (Fase 7, com autorização).
 
-## Fase 5 — Eventos
+## Fase 5 — Eventos ✅
 
-**Entregas:** conectores (confs.tech, Ticketmaster, feeds iCal) e cadastro manual; categorias; filtros geográficos; calendário; lembretes; exportação `.ics`.
+**Entregas:**
 
-**Critério de aceite:** cada evento mostra origem, data de coleta e link oficial.
+- busca por frase em português ou por filtros: assunto, tipo, cidade, estado, país ou região, período, formato, preço e idioma;
+- seis fontes abertas, sem chave: confs.tech, developers.events, Agenda Tech Brasil, lojas estaduais do Sebrae, OpenAgenda e Luma;
+- agendas que a pessoa acompanha: cidades do Luma, grupos do Meetup e qualquer calendário `.ics`;
+- registro por link (Sympla, Even3, Doity, Eventbrite e outros) e cadastro à mão;
+- busca na web opcional, com a chave da pessoa na Tavily, e leitura das páginas pela IA;
+- 20 categorias e distinção entre eventos confirmados e com informações incompletas;
+- operações de eventos, com histórico e aviso do que é novo;
+- calendário por mês, semana e dia, com interesse, inscrição, presença e observações;
+- lembretes configuráveis e aviso de cancelamento, adiamento e mudança de data, horário ou local;
+- exportação `.ics`, links para o Google Agenda e o Outlook e endereço privado de assinatura.
+
+Ver o [relatório da Fase 5](fase-5-relatorio.md).
+
+**Critérios de aceite:**
+
+- ✅ Cada evento mostra a origem, a data da última conferência e o link oficial. Quando falta algo, a página diz o que falta.
+- ✅ Uma busca mostra a situação de cada fonte. Uma que não respondeu aparece como tal, e a busca é identificada como parcial.
+- ✅ Cada conector tem testes com respostas gravadas, sem dados pessoais, e respeita os limites, o `robots.txt` e a atribuição.
+- ✅ A pessoa não precisa lembrar das datas: os lembretes são criados ao salvar e refeitos quando a data muda.
+
+**Mudança em relação ao plano:** o Ticketmaster ficou de fora. A API dele cobre shows, esportes e teatro, e quase nada de eventos profissionais. No lugar, entraram fontes que cobrem o que o Farol procura, como o Sebrae e o OpenAgenda.
+
+**Ficou para depois:**
+
+- testar com contas reais a busca na web, a leitura por IA e a assinatura no Google Agenda e no Outlook;
+- fontes de eventos nos 12 estados em que o Sebrae não publica, entre eles Minas Gerais;
+- lembretes por e-mail e no celular (Fase 7);
+- gravação direta no Google Agenda e no Outlook, por OAuth (Fase 7);
+- autorização do Sebrae, da Agenda Tech Brasil e do developers.events, se o Farol virar um produto pago.
 
 ## Fase 6 — Inteligência de mercado
 

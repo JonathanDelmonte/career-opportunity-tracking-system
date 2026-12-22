@@ -8,11 +8,18 @@ import { Field, Input } from "@/components/ui/field";
 import { ConfirmSubmit, FormMessage, SubmitButton, errorsFor } from "@/components/ui/form-controls";
 
 export interface CredentialView {
-  source: "adzuna" | "jooble" | "himalayas";
+  source: "adzuna" | "jooble" | "himalayas" | "tavily";
   label: string;
+  /** Sem a chave, a fonte não funciona. */
   required: boolean;
   signupUrl: string;
   signupHint: string;
+  /** O que muda sem a chave, quando ela é opcional. */
+  withoutKey?: string;
+  /** "consultas" ou "buscas", nos textos do limite. */
+  unit?: string;
+  /** De onde vem o limite máximo. */
+  limitHint?: string;
   defaultLimit: number;
   maxLimit: number;
   usedToday: number;
@@ -52,6 +59,7 @@ export function SourceCredentialCard({ view }: { view: CredentialView }) {
   const e = (n: string) => errorsFor(saveState, n);
   const configured = view.status !== null;
   const limit = view.status?.dailyLimit ?? view.defaultLimit;
+  const unit = view.unit ?? "consultas";
 
   return (
     <section className="surface p-5 sm:p-6">
@@ -81,7 +89,7 @@ export function SourceCredentialCard({ view }: { view: CredentialView }) {
         {configured ? (
           <p className="text-[13px] text-fg-muted">
             Chave cadastrada <span className="num text-fg">{view.status!.hint || "(oculta)"}</span>
-            {view.status!.host ? ` · ${view.status!.host}` : ""} · {view.usedToday} de {limit} consultas hoje
+            {view.status!.host ? ` · ${view.status!.host}` : ""} · {view.usedToday} de {limit} {unit} hoje
             {view.status!.lastError ? <span className="mt-1 block text-danger">{view.status!.lastError}</span> : null}
           </p>
         ) : (
@@ -90,11 +98,11 @@ export function SourceCredentialCard({ view }: { view: CredentialView }) {
               Criar a chave gratuita
             </a>{" "}
             e colar aqui. Ela fica criptografada e nunca volta a ser exibida.
-            {!view.required ? ` Sem chave, a ${view.label} funciona com um limite menor, dividido por toda a instalação.` : ""}
+            {view.withoutKey ? ` ${view.withoutKey}` : ""}
           </p>
         )}
 
-        <form action={save} className="grid gap-x-4 gap-y-4 @md:grid-cols-2" noValidate>
+        <form action={save} className="grid grid-cols-1 gap-x-4 gap-y-4 @md:grid-cols-2" noValidate>
           <input type="hidden" name="source" value={view.source} />
           <SecretFields source={view.source} e={e} />
           {view.source === "jooble" ? (
@@ -102,7 +110,7 @@ export function SourceCredentialCard({ view }: { view: CredentialView }) {
               <Input id="jooble-host" name="host" defaultValue={view.status?.host ?? "br.jooble.org"} spellCheck={false} />
             </Field>
           ) : null}
-          <Field label="Limite de consultas por dia" htmlFor={`${view.source}-limit`} error={e("dailyLimit")} hint={`Até ${view.maxLimit} (limite do plano gratuito).`}>
+          <Field label={`Limite de ${unit} por dia`} htmlFor={`${view.source}-limit`} error={e("dailyLimit")} hint={view.limitHint ?? `Até ${view.maxLimit} (limite do plano gratuito).`}>
             <Input id={`${view.source}-limit`} name="dailyLimit" inputMode="numeric" defaultValue={String(limit)} />
           </Field>
           <div className="flex flex-wrap items-center gap-2 @md:col-span-2">

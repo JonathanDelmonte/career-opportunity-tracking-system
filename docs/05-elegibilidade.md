@@ -27,6 +27,8 @@ Para quem tem menos de 18 anos, valem também estas proteções:
 
 **Prioridades por idade:** para 16 ou 17 anos, a interface recomenda, nesta ordem, jovem aprendiz, estágio, cursos e eventos, competições, programas juvenis, bolsas, voluntariado e, por último, emprego com as proteções acima. Para 14 ou 15 anos, a lista não tem estágio nem emprego. Abaixo de 14, fica só com cursos, competições, programas juvenis e bolsas.
 
+**Idade mínima dos eventos:** quando o organizador informa a idade mínima, o Farol a mostra em cada evento e a compara com a idade do perfil. Se o perfil for mais novo, o evento aparece com um aviso. Quando a fonte não informa, a página diz "Não informado": o Farol não presume que qualquer idade é aceita.
+
 **Outros países:** fora do Brasil e da Europa, enquanto as regras locais não estiverem cadastradas, o resultado para menores em categorias de trabalho é "desconhecido". O sistema nunca presume "elegível".
 
 ## Menores de idade na Europa

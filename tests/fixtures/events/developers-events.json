@@ -1,0 +1,89 @@
+[
+  {
+    "name": "dotPy",
+    "date": [
+      1582934400000
+    ],
+    "hyperlink": "https://2020.dotpy.io/",
+    "location": "Paris (France)",
+    "city": "Paris",
+    "country": "France",
+    "cfp": {},
+    "status": "Canceled",
+    "tags": []
+  },
+  {
+    "name": "M365 Con 27",
+    "date": [
+      1799625600000,
+      1800576000000
+    ],
+    "hyperlink": "https://m365con.net",
+    "location": "Online",
+    "city": "Online",
+    "country": "Online",
+    "cfp": {},
+    "status": "open",
+    "tags": [
+      {
+        "key": "topic",
+        "value": "microsoft-365"
+      },
+      {
+        "key": "tech",
+        "value": "microsoft-power-platform"
+      },
+      {
+        "key": "topic",
+        "value": "azure"
+      }
+    ]
+  },
+  {
+    "name": "Devopsdays Vitoria",
+    "date": [
+      1800662400000
+    ],
+    "hyperlink": "https://devopsdays.org/events/2027-vitoria",
+    "location": "Vitória, ES (Brazil)",
+    "city": "Vitória, ES",
+    "country": "Brazil",
+    "cfp": {
+      "link": "https://talks.devopsdays.org/devopsdays-vitoria-2027/",
+      "until": "09-December-2026",
+      "untilDate": 1796774400000
+    },
+    "status": "open",
+    "tags": [
+      {
+        "key": "language",
+        "value": "english"
+      },
+      {
+        "key": "tech",
+        "value": "devops"
+      },
+      {
+        "key": "topic",
+        "value": "cloud"
+      },
+      {
+        "key": "topic",
+        "value": "infrastructure"
+      }
+    ]
+  },
+  {
+    "name": "BCS Software Testing Conference 2027",
+    "date": [
+      1805414400000
+    ],
+    "hyperlink": "https://www.bcs.org/events-calendar/2027/march/hybrid-different-perspectives-stronger-futures-quality-innovation-and-inclusion",
+    "location": "London (UK) & Online",
+    "city": "London",
+    "country": "UK",
+    "cfp": {},
+    "status": "open",
+    "tags": []
+  }
+]

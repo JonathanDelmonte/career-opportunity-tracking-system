@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Bell, BellOff, Briefcase, Check, CheckCheck, FileText, Info, Send, ShieldAlert, UserRound } from "lucide-react";
+import { Bell, BellOff, Briefcase, CalendarDays, Check, CheckCheck, FileText, Info, Send, ShieldAlert, UserRound } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/modules/auth/dal";
 import { listNotifications } from "@/modules/notifications/service";
-import { markAllNotificationsReadAction, markNotificationReadAction } from "@/modules/notifications/actions";
+import { markAllNotificationsReadAction, markNotificationReadAction, openNotificationAction } from "@/modules/notifications/actions";
+import { listProfiles } from "@/modules/profiles/access";
 import { EmptyState, PageHeader } from "@/components/ui/layout";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Notificações" };
 
@@ -24,17 +25,21 @@ const TYPE: Record<string, NotificationStyle> = {
   resume: { icon: <FileText />, label: "Currículo" },
   opportunity: { icon: <Briefcase />, label: "Vagas" },
   application: { icon: <Send />, label: "Candidatura" },
+  event: { icon: <CalendarDays />, label: "Eventos" },
 };
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ filtro?: string }> }) {
   const user = await requireUser();
   const unreadOnly = (await searchParams).filtro === "nao-lidas";
-  const [items, unread, total] = await Promise.all([
+  const [profiles, items, unread, total] = await Promise.all([
+    listProfiles(user.id),
     listNotifications(user.id, { unreadOnly, take: LIMIT }),
     prisma.notification.count({ where: { userId: user.id, readAt: null } }),
     prisma.notification.count({ where: { userId: user.id } }),
   ]);
   const now = new Date();
+  // Com mais de uma pessoa na conta, cada aviso diz de quem é.
+  const labels = new Map(profiles.length > 1 ? profiles.map((p) => [p.id, p.label]) : []);
   const tabs = [
     { href: "/notificacoes", label: "Todas", count: total, active: !unreadOnly },
     { href: "/notificacoes?filtro=nao-lidas", label: "Não lidas", count: unread, active: unreadOnly },
@@ -45,7 +50,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       <PageHeader
         eyebrow="Visão geral"
         title="Notificações"
-        description="Avisos da conta, das buscas e das candidaturas: envios, erros, entrevistas e lembretes. Eles aparecem somente aqui; o aviso por e-mail ainda não está disponível."
+        description="Avisos da conta, das buscas, das candidaturas e dos eventos: envios, erros, entrevistas, lembretes e mudanças. Eles aparecem somente aqui; o aviso por e-mail ainda não está disponível."
         actions={
           unread > 0 ? (
             <form action={markAllNotificationsReadAction}>
@@ -79,6 +84,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           {items.map((n) => {
             const type: NotificationStyle = TYPE[n.type] ?? { icon: <Bell />, label: "Aviso" };
             const isUnread = !n.readAt;
+            const profile = n.profileId ? labels.get(n.profileId) : null;
             return (
               <li key={n.id} className="flex gap-3 px-5 py-4">
                 <span
@@ -91,13 +97,14 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                   {type.icon}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-sm">
-                    {isUnread ? <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-label="Não lida" /> : null}
+                  <p className="flex items-start gap-2 text-sm">
+                    {isUnread ? <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-accent" role="img" aria-label="Não lida" /> : null}
                     <span className={isUnread ? "font-medium text-fg" : "text-fg-muted"}>{n.title}</span>
                   </p>
                   <p className="mt-0.5 text-[13px] leading-relaxed text-fg-muted">{n.body}</p>
                   <p className="mt-1 text-xs text-fg-subtle">
-                    {type.label} ·{" "}
+                    {type.label}
+                    {profile ? ` · ${profile}` : ""} ·{" "}
                     <time dateTime={n.createdAt.toISOString()} title={formatDateTime(n.createdAt)}>
                       {formatRelative(n.createdAt, now)}
                     </time>
@@ -105,9 +112,12 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-start">
                   {n.link?.startsWith("/") && !n.link.startsWith("//") ? (
-                    <ButtonLink href={n.link} size="sm" variant="ghost">
-                      Abrir
-                    </ButtonLink>
+                    <form action={openNotificationAction}>
+                      <input type="hidden" name="id" value={n.id} />
+                      <Button type="submit" size="sm" variant="ghost">
+                        Abrir
+                      </Button>
+                    </form>
                   ) : null}
                   {isUnread ? (
                     <form action={markNotificationReadAction}>
@@ -127,7 +137,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           <EmptyState
             icon={<BellOff />}
             title={unreadOnly ? "Nenhuma notificação não lida" : "Nenhuma notificação"}
-            description="Avisos de segurança, vagas novas, envios e lembretes de candidaturas aparecem aqui."
+            description="Avisos de segurança, vagas e eventos novos, envios de candidaturas e lembretes aparecem aqui."
           />
         </div>
       )}

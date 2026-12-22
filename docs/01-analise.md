@@ -24,7 +24,7 @@ O Farol encontra, analisa e organiza oportunidades profissionais e educacionais 
 | Motor de descoberta | Conectores modulares, normalização, deduplicação e histórico de pesquisas | 2 | Implementado |
 | IA | Compatibilidade, currículo personalizado, carta de apresentação, vários provedores, alternativa automática e controle de consumo | 3 | Implementado |
 | Candidaturas | Modo assistido com extensão do navegador, envio pelo Gmail da pessoa, modo automático com aprovação, limites, histórico e acompanhamento | 4 | Implementado |
-| Eventos | Pesquisa, categorias, calendário, lembretes e integrações | 5 | Planejado |
+| Eventos | Pesquisa por frase ou filtros, categorias, filtros geográficos, operações, calendário, lembretes, aviso de mudanças e ligação com outros calendários | 5 | Implementado |
 | Inteligência de mercado | Países, profissões, salários e tendências | 6 | Planejado |
 | Expansão | E-mail, calendários, notificações externas e novos conectores | 7 | Planejado |
 
@@ -45,20 +45,21 @@ As páginas das fases futuras já existem na navegação. Elas informam claramen
 | PostgreSQL 14+ | Todos os dados | Obrigatória. Local, Docker, Neon, Supabase ou outro |
 | Armazenamento de arquivos | Documentos e currículos importados, sempre criptografados | Disco local em servidor próprio; o próprio banco na Vercel. Armazenamento compatível com S3 (ex.: Cloudflare R2) fica como opção para volumes maiores |
 | Provedores de IA | Análise, currículo por vaga, carta, respostas e termos de busca | Opcionais. Cada conta usa a própria chave de API (Groq, OpenRouter, Anthropic ou OpenAI); o Groq tem plano gratuito sem cartão. Assinaturas de chat não dão créditos de API |
-| Fontes de vagas e eventos | Fases 2 e 5 | Algumas são abertas; outras exigem chave gratuita ou paga (ver [06](06-fontes-e-integracoes.md)) |
+| Fontes de vagas e de eventos | Buscas | As de eventos são abertas e não pedem chave. Entre as de vagas, algumas são abertas e outras exigem chave gratuita (ver [06](06-fontes-e-integracoes.md)) |
+| Tavily | Busca de eventos na web | Opcional. Cada conta usa a própria chave, com 1.000 créditos gratuitos por mês, sem cartão |
 | Chrome ou Edge para computador (versão 116 ou mais recente) | Extensão que preenche os formulários de candidatura | Opcional. Sem ela, a pessoa preenche à mão com os textos prontos |
 | Conta do Google com Apps Script | Alertas de vagas por e-mail e envio de candidaturas pelo Gmail | Opcional. Dois scripts separados, instalados pela própria pessoa, sem senha nem token no Farol |
 | E-mail transacional | Redefinição de senha por e-mail, alertas | Ainda não configurado; a redefinição é feita pelo administrador (`npm run user:reset`) |
-| OAuth de e-mail e calendário | Fase 7 (ler retornos de candidaturas, criar lembretes) | Só com autorização explícita da pessoa |
+| OAuth de e-mail e calendário | Fase 7 (ler retornos de candidaturas, gravar direto no Google Agenda ou no Outlook) | Só com autorização explícita da pessoa. O calendário já funciona sem isso, com lembretes próprios e um endereço de assinatura |
 
 ## Limitações reais
 
 Estas limitações vêm das próprias fontes, não do código. O Farol as trata abertamente:
 
-1. **LinkedIn, Indeed e Glassdoor não oferecem API pública de busca de vagas.** Coletar dessas plataformas exigiria raspagem, proibida pelos termos de uso. O Farol não fará isso. Vagas delas poderão ser registradas a partir de um link colado pela pessoa ou, na Fase 7 e com autorização, de alertas recebidos por e-mail.
+1. **LinkedIn, Indeed e Glassdoor não oferecem API pública de busca de vagas.** Coletar dessas plataformas exigiria raspagem, proibida pelos termos de uso. O Farol não faz isso. Vagas delas entram por um link colado pela pessoa ou pelos alertas que ela já recebe por e-mail, com autorização.
 2. **A API da Gupy é destinada às empresas clientes.** Ela não oferece busca aberta para candidatos.
 3. **Enviar uma candidatura por API exige credenciais da empresa contratante** nos ATS que publicam vagas abertamente (Greenhouse, Lever e similares). Por isso a Fase 4 é de **modo assistido**: o Farol prepara currículo, carta e respostas e preenche o formulário oficial por uma extensão no navegador da pessoa, que confere e envia ([ADR 0014](adr/0014-extensao-no-navegador-da-pessoa.md)). Não há contorno de CAPTCHA nem envio em massa.
-4. **Eventos:** a busca pública do Eventbrite foi descontinuada; a API do Meetup exige assinatura Pro; a do Sympla atende só organizadores. Detalhes em [06](06-fontes-e-integracoes.md).
+4. **Eventos:** as fontes abertas são fortes na Europa e fracas no Brasil. A busca pública do Eventbrite foi descontinuada, a API do Meetup exige assinatura Pro, a da Sympla atende só organizadores, e Even3 e Doity proíbem a coleta automatizada. Um evento desses sites entra quando a pessoa cola o link. O Sebrae publica eventos em 15 dos 27 estados. Detalhes em [06](06-fontes-e-integracoes.md#eventos-fase-5).
 5. **IA:** assinaturas como ChatGPT Plus, Claude Pro ou Gemini não incluem créditos de API. Os níveis gratuitos de API têm limites baixos: no Groq, 8 mil tokens por minuto e cerca de 100 pedidos por dia por modelo. No caso do Gemini, os termos do nível gratuito permitem usar o conteúdo enviado para melhorar produtos, inclusive com revisão humana. Por isso o Farol não usa a API do Gemini diretamente: os modelos Gemini ficam acessíveis pelo OpenRouter, que só encaminha a provedores que não guardam os dados (ver [06](06-fontes-e-integracoes.md) e [07 — Custos](07-custos.md)).
 6. **Hospedagem serverless** (ex.: Vercel) não tem disco persistente, e cada requisição tem no máximo 4,5 MB. Por isso, lá os arquivos ficam no próprio banco, com até 4 MB por arquivo e 100 MB por conta (ver [10 — Implantação gratuita](10-implantacao-gratuita.md)). Volumes maiores vão precisar de armazenamento compatível com S3. Além disso, o plano gratuito da Vercel é só para uso pessoal e não comercial.
 7. **Adolescentes:** o tratamento de dados de menores exige atenção ao melhor interesse (LGPD, art. 14) e às regras do ECA Digital (Lei 15.211/2025). O Farol registra a autorização do responsável por perfil e restringe as categorias de oportunidade conforme a idade (ver [05](05-elegibilidade.md)).

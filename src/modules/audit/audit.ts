@@ -93,7 +93,22 @@ export type AuditAction =
   | "extension.disconnect"
   | "email_sender.save"
   | "email_sender.test"
-  | "email_sender.delete";
+  | "email_sender.delete"
+  | "event.save"
+  | "event.update"
+  | "event.unsave"
+  | "event.create"
+  | "event.link.register"
+  | "event.edit"
+  | "event.delete"
+  | "event.web_search"
+  | "agenda.follow"
+  | "agenda.unfollow"
+  | "calendar.settings.update"
+  | "calendar.export"
+  | "calendar.feed.create"
+  | "calendar.feed.update"
+  | "calendar.feed.revoke";
 
 export interface RequestMeta {
   ipAddress?: string | null;
@@ -223,6 +238,21 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "email_sender.save": "Envio pelo Gmail configurado",
   "email_sender.test": "Envio pelo Gmail testado",
   "email_sender.delete": "Envio pelo Gmail removido",
+  "event.save": "Evento salvo",
+  "event.update": "Evento salvo alterado",
+  "event.unsave": "Evento removido dos salvos",
+  "event.create": "Evento cadastrado",
+  "event.link.register": "Evento registrado por link",
+  "event.edit": "Evento editado",
+  "event.delete": "Evento excluído",
+  "event.web_search": "Busca de eventos na web",
+  "agenda.follow": "Agenda de eventos acompanhada",
+  "agenda.unfollow": "Agenda de eventos removida",
+  "calendar.settings.update": "Lembretes de eventos alterados",
+  "calendar.export": "Eventos baixados para o calendário",
+  "calendar.feed.create": "Endereço do calendário gerado",
+  "calendar.feed.update": "Conteúdo do calendário assinado alterado",
+  "calendar.feed.revoke": "Endereço do calendário desativado",
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -246,4 +276,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   application: "candidatura",
   extension: "extensão do navegador",
   emailSender: "envio pelo Gmail",
+  event: "evento",
+  eventAgenda: "agenda de eventos",
+  calendarFeed: "calendário",
 };

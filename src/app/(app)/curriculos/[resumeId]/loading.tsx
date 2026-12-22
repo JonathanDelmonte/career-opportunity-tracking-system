@@ -10,7 +10,7 @@ export default function Loading() {
         </div>
         <div className="hidden h-9 w-72 rounded-lg bg-white/[0.05] sm:block" />
       </div>
-      <div className="grid gap-6 lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[392px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[392px_minmax(0,1fr)]">
         <div className="surface h-[560px]" />
         <div className="hidden h-[640px] rounded-2xl bg-white/[0.04] lg:block" />
       </div>

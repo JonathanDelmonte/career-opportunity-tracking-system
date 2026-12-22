@@ -51,7 +51,7 @@ export function TailoredResumeForm({ matchId, resumes, defaultLanguage, disabled
   return (
     <form action={action} className="@container flex flex-col gap-3" noValidate>
       <input type="hidden" name="matchId" value={matchId} />
-      <div className="grid gap-3 @md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
         <Field label="Idioma" htmlFor={`tailored-lang-${matchId}`}>
           <LanguageSelect id={`tailored-lang-${matchId}`} defaultValue={defaultLanguage} />
         </Field>
@@ -110,7 +110,7 @@ export function AnswerDraftForm({ profileId, matchId, defaultLanguage = "pt-BR",
       >
         <Textarea id={`answer-q-${id}`} name="question" rows={3} maxLength={1000} defaultValue={question} key={state?.nonce} />
       </Field>
-      <div className="grid gap-3 @md:grid-cols-[minmax(0,14rem)_1fr] @md:items-end">
+      <div className="grid grid-cols-1 gap-3 @md:grid-cols-[minmax(0,14rem)_1fr] @md:items-end">
         <Field label="Idioma da resposta" htmlFor={`answer-lang-${id}`}>
           <LanguageSelect id={`answer-lang-${id}`} defaultValue={defaultLanguage} />
         </Field>

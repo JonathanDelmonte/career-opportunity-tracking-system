@@ -1,5 +1,6 @@
 import type { SalaryPeriod, WorkMode } from "@/generated/prisma/enums";
-import { decodeEntities, htmlToText, oneLine, parseDate } from "@/modules/sources/text";
+import { isObj, jsonLdBlocks, list, metaContent, pageTitle, text, typesOf, walk, type Json, type Obj } from "@/lib/jsonld";
+import { htmlToText, oneLine, parseDate } from "@/modules/sources/text";
 
 /**
  * Dados estruturados de vaga (schema.org/JobPosting em JSON-LD), que os sites de vagas publicam
@@ -21,53 +22,6 @@ export interface PagePosting {
   postedAt: Date | null;
   expiresAt: Date | null;
   canonicalUrl: string | null;
-}
-
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-type Obj = { [key: string]: Json };
-
-const isObj = (v: Json | undefined): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
-const list = (v: Json | undefined): Json[] => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
-const text = (v: Json | undefined): string | null => {
-  if (typeof v === "string") return v.trim() || null;
-  if (typeof v === "number") return String(v);
-  if (isObj(v)) return text(v.name) ?? text(v["@value"]);
-  return null;
-};
-
-function typesOf(o: Obj): string[] {
-  return list(o["@type"]).map((t) => (typeof t === "string" ? t.replace(/^.*[/#]/, "") : "")).filter(Boolean);
-}
-
-/** Todos os objetos de um bloco JSON-LD (inclui @graph e listas). */
-function walk(node: Json, out: Obj[] = [], depth = 0): Obj[] {
-  if (depth > 6) return out;
-  if (Array.isArray(node)) for (const n of node) walk(n, out, depth + 1);
-  else if (isObj(node)) {
-    out.push(node);
-    if (node["@graph"]) walk(node["@graph"], out, depth + 1);
-  }
-  return out;
-}
-
-function jsonLdBlocks(html: string): Json[] {
-  const blocks: Json[] = [];
-  const re = /<script[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi;
-  for (const m of html.matchAll(re)) {
-    const body = (m[1] ?? "").trim().replace(/^<!\[CDATA\[|\]\]>$/g, "");
-    if (!body || body.length > 500_000) continue;
-    try {
-      blocks.push(JSON.parse(body) as Json);
-    } catch {
-      // Alguns sites deixam quebras de linha cruas dentro das strings.
-      try {
-        blocks.push(JSON.parse(body.replace(/[\u0000-\u001f]+/g, " ")) as Json);
-      } catch {
-        /* bloco inválido: ignora */
-      }
-    }
-  }
-  return blocks;
 }
 
 const COUNTRY_CODE = /^[A-Z]{2}$/;
@@ -138,14 +92,6 @@ function fromJsonLd(o: Obj): PagePosting | null {
   };
 }
 
-function metaContent(html: string, key: string): string | null {
-  const re = new RegExp(`<meta[^>]+(?:property|name)\\s*=\\s*["']${key}["'][^>]*>`, "i");
-  const tag = re.exec(html)?.[0];
-  if (!tag) return null;
-  const content = /content\s*=\s*("([^"]*)"|'([^']*)')/i.exec(tag);
-  return content ? decodeEntities(content[2] ?? content[3] ?? "").trim() || null : null;
-}
-
 /** Lê a vaga da página: JSON-LD JobPosting ou, sem ele, só o título. */
 export function extractJobPosting(html: string): PagePosting | null {
   for (const block of jsonLdBlocks(html))
@@ -154,7 +100,7 @@ export function extractJobPosting(html: string): PagePosting | null {
         const posting = fromJsonLd(o);
         if (posting) return posting;
       }
-  const title = oneLine(metaContent(html, "og:title") ?? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? null, 240);
+  const title = oneLine(pageTitle(html), 240);
   if (!title) return null;
   return {
     from: "meta",

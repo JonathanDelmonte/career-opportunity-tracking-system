@@ -6,6 +6,15 @@ import { countryName } from "@/lib/countries";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { languageName } from "@/lib/languages";
 import { requireUser } from "@/modules/auth/dal";
+import { categoryLabel } from "@/modules/events/categories";
+import { criteriaOfOperation, placeCodeLabel } from "@/modules/events/criteria";
+import { FORMAT_LABELS } from "@/modules/events/present";
+import { EVENT_SOURCE_INFO } from "@/modules/events/registry";
+import { profileTimeZone } from "@/modules/events/settings";
+import { isEventSource } from "@/modules/events/types";
+import { webPages } from "@/modules/events/web";
+import { webQuery } from "@/modules/events/web-query";
+import { frequencyLabel, sourceDetail } from "@/modules/operations/options";
 import { boardLabels, getOwnedOperation, listRuns } from "@/modules/operations/service";
 import {
   contractLabel,
@@ -19,9 +28,11 @@ import {
 } from "@/modules/opportunities/present";
 import { NotFoundError } from "@/modules/profiles/access";
 import { credentialStatus } from "@/modules/search/credentials";
-import { OPERATION_INTERVAL_MINUTES } from "@/modules/search/runner";
+import { intervalOf } from "@/modules/search/runner";
 import { boardUrl, parseBoardKey } from "@/modules/sources/boards";
 import { SOURCE_INFO } from "@/modules/sources/registry";
+import type { SearchOperation } from "@/generated/prisma/client";
+import { WebPageList } from "@/components/events/web-pages";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -30,12 +41,47 @@ import { OperationMenu } from "@/components/operations/operation-menu";
 import { RunNow } from "@/components/operations/run-now";
 
 export const metadata: Metadata = { title: "Operação" };
-// "Buscar agora" roda dentro desta página: até 2 minutos para consultar as fontes.
-export const maxDuration = 120;
+// "Buscar agora" roda dentro desta página; a leitura por IA das páginas da web continua depois da resposta.
+export const maxDuration = 300;
 
-function intervalLabel(minutes: number | null): string {
-  if (!minutes) return "";
-  return minutes >= 60 ? `a cada ${minutes / 60} h` : `a cada ${minutes} min`;
+const intervalLabel = (minutes: number | null) => (minutes ? frequencyLabel(minutes).toLowerCase() : "");
+
+interface Row {
+  label: string;
+  value: string;
+}
+
+function jobCriteria(op: SearchOperation): Row[] {
+  return [
+    { label: "Palavras-chave", value: op.keywords.length ? op.keywords.join(", ") : "Nenhuma (todas as vagas dos quadros)" },
+    ...(op.excludedKeywords.length ? [{ label: "Ignorar no título", value: op.excludedKeywords.join(", ") }] : []),
+    { label: "Busca na descrição", value: op.searchDescription ? "Sim" : "Não, só título e etiquetas" },
+    { label: "Países", value: op.countries.length ? op.countries.map((c) => countryName(c)).join(", ") : "Qualquer país" },
+    ...(op.cities.length ? [{ label: "Cidades", value: op.cities.join(", ") }] : []),
+    { label: "Modalidade", value: op.workModes.length ? op.workModes.map((m) => workModeLabel(m)).join(", ") : "Todas" },
+    ...(op.contractTypes.length ? [{ label: "Contrato", value: op.contractTypes.map((c) => contractLabel(c)).join(", ") }] : []),
+    ...(op.seniorities.length ? [{ label: "Nível", value: op.seniorities.map((s) => seniorityLabel(s)).join(", ") }] : []),
+    ...(op.languages.length ? [{ label: "Idioma do anúncio", value: op.languages.map((l) => languageName(l)).join(", ") }] : []),
+    ...(op.salaryMin
+      ? [{ label: "Salário mínimo", value: formatSalary({ salaryMin: op.salaryMin, salaryMax: null, salaryCurrency: op.salaryCurrency, salaryPeriod: op.salaryPeriod }) ?? "" }]
+      : []),
+    { label: "Publicadas há", value: op.maxAgeDays ? `até ${op.maxAgeDays} dias` : "qualquer data" },
+  ];
+}
+
+function eventCriteria(op: SearchOperation): Row[] {
+  const c = criteriaOfOperation(op);
+  return [
+    { label: "Categorias", value: c.categories.length ? c.categories.map(categoryLabel).join(", ") : "Qualquer uma" },
+    ...(c.keywords.length ? [{ label: "Palavras-chave", value: c.keywords.join(", ") }] : []),
+    ...(c.excludedKeywords.length ? [{ label: "Ignorar", value: c.excludedKeywords.join(", ") }] : []),
+    { label: "Lugares", value: [...c.cities, ...c.places.map(placeCodeLabel)].join(", ") || "Qualquer lugar" },
+    ...(c.excludedCountries.length ? [{ label: "Fora da busca", value: c.excludedCountries.map(placeCodeLabel).join(", ") }] : []),
+    { label: "Modalidade", value: c.formats.length ? c.formats.map((f) => FORMAT_LABELS[f]).join(", ") : c.places.length || c.cities.length ? "Presenciais e híbridos" : "Todas" },
+    { label: "Período", value: `Próximos ${c.horizonDays ?? 365} dias` },
+    ...(c.freeOnly ? [{ label: "Preço", value: "Só gratuitos" }] : []),
+    ...(c.languages.length ? [{ label: "Idioma", value: c.languages.map((l) => languageName(l)).join(", ") }] : []),
+  ];
 }
 
 export default async function OperationPage({ params, searchParams }: { params: Promise<{ operationId: string }>; searchParams: Promise<{ criada?: string }> }) {
@@ -56,29 +102,24 @@ export default async function OperationPage({ params, searchParams }: { params: 
   const now = new Date();
   const automatic = op.status === "ACTIVE" && op.autoRun;
 
+  const events = op.kind === "EVENTS";
   const criteria = [
-    { label: "Palavras-chave", value: op.keywords.length ? op.keywords.join(", ") : "Nenhuma (todas as vagas dos quadros)" },
-    ...(op.excludedKeywords.length ? [{ label: "Ignorar no título", value: op.excludedKeywords.join(", ") }] : []),
-    { label: "Busca na descrição", value: op.searchDescription ? "Sim" : "Não, só título e etiquetas" },
-    { label: "Países", value: op.countries.length ? op.countries.map((c) => countryName(c)).join(", ") : "Qualquer país" },
-    ...(op.cities.length ? [{ label: "Cidades", value: op.cities.join(", ") }] : []),
-    { label: "Modalidade", value: op.workModes.length ? op.workModes.map((m) => workModeLabel(m)).join(", ") : "Todas" },
-    ...(op.contractTypes.length ? [{ label: "Contrato", value: op.contractTypes.map((c) => contractLabel(c)).join(", ") }] : []),
-    ...(op.seniorities.length ? [{ label: "Nível", value: op.seniorities.map((s) => seniorityLabel(s)).join(", ") }] : []),
-    ...(op.languages.length ? [{ label: "Idioma do anúncio", value: op.languages.map((l) => languageName(l)).join(", ") }] : []),
-    ...(op.salaryMin
-      ? [{ label: "Salário mínimo", value: formatSalary({ salaryMin: op.salaryMin, salaryMax: null, salaryCurrency: op.salaryCurrency, salaryPeriod: op.salaryPeriod }) }]
-      : []),
-    { label: "Publicadas há", value: op.maxAgeDays ? `até ${op.maxAgeDays} dias` : "qualquer data" },
-    {
-      label: "Execução",
-      value: op.status === "PAUSED" ? "Pausada" : op.autoRun ? `Automática, a cada ${OPERATION_INTERVAL_MINUTES} minutos` : "Só quando você pedir",
-    },
+    ...(events ? eventCriteria(op) : jobCriteria(op)),
+    { label: "Execução", value: op.status === "PAUSED" ? "Pausada" : op.autoRun ? `Automática, ${intervalLabel(intervalOf(op))}` : "Só quando você pedir" },
     { label: "Avisos", value: op.notify ? "Sim, nas execuções automáticas" : "Não" },
   ];
+  const pages = events && op.sources.includes("web") ? await webPages(op.profileId, { operationId: op.id }, now) : [];
+  const query = events && op.sources.includes("web") ? webQuery(criteriaOfOperation(op), { timeZone: await profileTimeZone(op.profileId), now }) : null;
+  const [one, many, fresh, freshes] = events ? ["evento encontrado", "eventos encontrados", "novo", "novos"] : ["vaga compatível", "vagas compatíveis", "nova", "novas"];
+  const resultsHref = events ? `/eventos?operacao=${op.id}` : `/oportunidades?operacao=${op.id}&aba=all`;
 
   const sourceRows = [
     ...op.sources.map((key) => {
+      if (events && isEventSource(key)) {
+        const info = EVENT_SOURCE_INFO[key];
+        const how = key === "sebrae" ? "Lojas dos estados" : { feed: "Lista pública", query: "Consulta por assunto e lugar", agenda: "Agendas públicas de cidades", private: "" }[info.kind];
+        return { key, label: info.label, detail: key === "web" ? "Busca na web, no máximo uma vez por dia" : `${how} · ${intervalLabel(info.intervalMinutes)}`, needsKey: info.apiKey === "required" && !credentials[key] };
+      }
       const info = SOURCE_INFO[key as keyof typeof SOURCE_INFO];
       const needsKey = info?.apiKey === "required" && !credentials[key];
       return { key, label: info?.label ?? key, detail: `${info?.kind === "query" ? "Busca por palavra-chave" : "Feed público"} · ${intervalLabel(info?.intervalMinutes ?? null)}`, needsKey };
@@ -99,7 +140,7 @@ export default async function OperationPage({ params, searchParams }: { params: 
           </Link>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="break-words text-[22px] font-semibold leading-tight tracking-tight text-fg">{op.name}</h1>
-            {op.status === "PAUSED" ? <Badge>Pausada</Badge> : op.autoRun ? <Badge tone="accent">A cada 30 min</Badge> : <Badge>Só manual</Badge>}
+            {op.status === "PAUSED" ? <Badge>Pausada</Badge> : op.autoRun ? <Badge tone="accent">{frequencyLabel(intervalOf(op))}</Badge> : <Badge>Só manual</Badge>}
           </div>
           <p className="mt-1.5 text-sm text-fg-muted">
             {op.lastRunAt ? `Última execução ${formatRelative(op.lastRunAt, now)}` : "Ainda não executada"}
@@ -107,20 +148,20 @@ export default async function OperationPage({ params, searchParams }: { params: 
           </p>
         </div>
         <div className="flex items-start gap-2">
-          <RunNow operationId={op.id} />
-          <OperationMenu operationId={op.id} name={op.name} status={op.status} />
+          <RunNow operationId={op.id} kind={op.kind} />
+          <OperationMenu operationId={op.id} name={op.name} status={op.status} kind={op.kind} />
         </div>
       </div>
 
       {criada ? (
         <Notice tone="success" title="Operação criada">
           {automatic
-            ? "Ela entra na próxima rodada do agendador (a cada 30 minutos). Para ver resultados já, use “Buscar agora”."
+            ? "A primeira busca acontece na próxima rodada do agendador, que roda a cada 30 minutos. Para ver resultados já, use “Buscar agora”."
             : "Ela roda quando você usar “Buscar agora”."}
         </Notice>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Panel title="Critérios" actions={<Link href={`/operacoes/${op.id}/editar`} className={buttonClass("ghost", "sm")}>Editar</Link>}>
           <DefinitionList items={criteria} />
         </Panel>
@@ -133,7 +174,7 @@ export default async function OperationPage({ params, searchParams }: { params: 
                 <li key={s.key} className="flex items-start gap-3 px-5 py-3">
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] text-fg">{s.label}</span>
-                    <span className="block truncate text-xs text-fg-subtle">{s.detail}</span>
+                    <span className="block text-xs text-fg-subtle">{s.detail}</span>
                     {s.needsKey ? (
                       <Link href="/configuracoes/integracoes" className="mt-1 inline-flex items-center gap-1 text-xs text-warning hover:underline">
                         <KeyRound className="size-3" aria-hidden /> Cadastre a chave para esta fonte funcionar
@@ -148,12 +189,22 @@ export default async function OperationPage({ params, searchParams }: { params: 
         </Panel>
       </div>
 
+      {events && op.sources.includes("web") ? (
+        <Panel
+          title="Páginas encontradas na web"
+          description={query ? `Texto que vai para a Tavily: “${query.text}”. Cada busca gasta 1 crédito da sua chave.` : "A busca na web precisa de uma categoria ou de uma palavra-chave."}
+          bodyClassName="p-0"
+        >
+          <WebPageList profileId={op.profileId} pages={pages} empty="Nenhuma página ainda. Elas aparecem depois da primeira busca na web desta operação." />
+        </Panel>
+      ) : null}
+
       <Panel
         title="Histórico de execuções"
         description="As 30 execuções mais recentes. Uma execução parcial significa que alguma fonte ficou de fora (sem chave, limite atingido, tempo esgotado ou erro): abra a execução para ver o motivo de cada uma."
         actions={
-          <Link href={`/oportunidades?operacao=${op.id}&aba=all`} className={buttonClass("secondary", "sm")}>
-            Ver vagas encontradas
+          <Link href={resultsHref} className={buttonClass("secondary", "sm")}>
+            {events ? "Ver eventos encontrados" : "Ver vagas encontradas"}
           </Link>
         }
         bodyClassName={runs.length ? "flex flex-col gap-2 p-4" : "p-0"}
@@ -169,7 +220,7 @@ export default async function OperationPage({ params, searchParams }: { params: 
                 <span className="flex flex-wrap items-center gap-2">
                   <Badge tone={RUN_STATUS_TONES[run.status]}>{RUN_STATUS_LABELS[run.status]}</Badge>
                   <span>
-                    {run.matched} {run.matched === 1 ? "vaga compatível" : "vagas compatíveis"}, {run.created} {run.created === 1 ? "nova" : "novas"}
+                    {run.matched} {run.matched === 1 ? one : many}, {run.created} {run.created === 1 ? fresh : freshes}
                   </span>
                 </span>
               }
@@ -183,7 +234,7 @@ export default async function OperationPage({ params, searchParams }: { params: 
                         <Badge tone={SOURCE_STATUS_TONES[s.status]}>{SOURCE_STATUS_LABELS[s.status]}</Badge>
                       </span>
                       <span className="text-xs text-fg-subtle">
-                        {s.fetched} lidas · {s.matched} compatíveis · {s.created} novas{s.message ? ` · ${s.message}` : ""}
+                        {sourceDetail(op.kind, s)}
                       </span>
                     </li>
                   ))}

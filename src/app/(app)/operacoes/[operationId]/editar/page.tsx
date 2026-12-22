@@ -3,12 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { requireUser } from "@/modules/auth/dal";
-import { AUTOMATED_SEARCH_TERMS, hasAutomatedSearchConsent, minorWithoutGuardian } from "@/modules/operations/consent";
+import { hasAutomatedSearchConsent, minorWithoutGuardian, SEARCH_CONSENTS } from "@/modules/operations/consent";
+import { eventOperationValues } from "@/modules/operations/event-service";
 import { boardLabels, getOwnedOperation, operationValues } from "@/modules/operations/service";
 import { NotFoundError } from "@/modules/profiles/access";
 import { credentialStatus } from "@/modules/search/credentials";
 import { boardUrl } from "@/modules/sources/boards";
 import { Notice } from "@/components/ui/layout";
+import { EVENT_FORM_OPTIONS } from "@/components/operations/event-form-options";
+import { EventOperationForm } from "@/components/operations/event-operation-form";
 import { OperationForm } from "@/components/operations/operation-form";
 import { TermsPanel } from "@/components/ai/terms-panel";
 
@@ -28,11 +31,20 @@ export default async function EditOperationPage({ params, searchParams }: { para
   }
   const [labels, hasConsent, minorBlocked, credentials] = await Promise.all([
     boardLabels(op.boards),
-    hasAutomatedSearchConsent(user.id, op.profileId),
+    hasAutomatedSearchConsent(user.id, op.profileId, op.kind),
     minorWithoutGuardian(op.profileId),
     credentialStatus(user.id),
   ]);
-  const values = operationValues(op);
+  const events = op.kind === "EVENTS";
+  const common = {
+    mode: "edit" as const,
+    profileId: op.profileId,
+    operationId: op.id,
+    hasConsent,
+    consentTerms: SEARCH_CONSENTS[op.kind].terms,
+    minorBlocked,
+    keyed: Object.keys(credentials),
+  };
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -41,7 +53,7 @@ export default async function EditOperationPage({ params, searchParams }: { para
       </Link>
       <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-fg">Editar operação</h1>
       <p className="mb-6 mt-1.5 text-sm text-fg-muted">
-        Perfil <span className="text-fg">{op.profile.label}</span>. Ao salvar, a próxima rodada reavalia as vagas com os critérios novos.
+        Perfil <span className="text-fg">{op.profile.label}</span>. Ao salvar, a próxima rodada reavalia {events ? "os eventos" : "as vagas"} com os critérios novos.
       </p>
       {copia ? (
         <Notice tone="accent" className="mb-4">
@@ -54,20 +66,20 @@ export default async function EditOperationPage({ params, searchParams }: { para
           {fora ? " Alguns ficaram de fora pelo limite de termos." : ""} A próxima rodada já usa os termos novos.
         </Notice>
       ) : null}
-      <TermsPanel userId={user.id} operation={{ id: op.id, profileId: op.profileId, keywords: op.keywords, excludedKeywords: op.excludedKeywords }} />
-      <OperationForm
-        // Termos adicionados pela IA mudam a operação: o formulário recomeça com os valores novos.
-        key={termos ?? "form"}
-        mode="edit"
-        profileId={op.profileId}
-        operationId={op.id}
-        values={{ ...values, boards: op.boards.map(boardUrl) }}
-        hasConsent={hasConsent}
-        consentTerms={AUTOMATED_SEARCH_TERMS}
-        minorBlocked={minorBlocked}
-        keyed={Object.keys(credentials)}
-        boardNames={op.boards.map((b) => ({ url: boardUrl(b), label: labels[b] ?? b }))}
-      />
+      {events ? (
+        <EventOperationForm {...common} {...EVENT_FORM_OPTIONS} values={eventOperationValues(op)} />
+      ) : (
+        <>
+          <TermsPanel userId={user.id} operation={{ id: op.id, profileId: op.profileId, keywords: op.keywords, excludedKeywords: op.excludedKeywords }} />
+          <OperationForm
+            // Termos adicionados pela IA mudam a operação: o formulário recomeça com os valores novos.
+            key={termos ?? "form"}
+            {...common}
+            values={{ ...operationValues(op), boards: op.boards.map(boardUrl) }}
+            boardNames={op.boards.map((b) => ({ url: boardUrl(b), label: labels[b] ?? b }))}
+          />
+        </>
+      )}
     </div>
   );
 }

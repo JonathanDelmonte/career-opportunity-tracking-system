@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { notify } from "@/modules/notifications/service";
 import { storage } from "@/modules/documents/storage";
+import { deletePrivateFeeds } from "@/modules/events/private-feeds";
 import { defaultResumeConfig } from "@/modules/resumes/config";
 import { MAIN_RESUME_TITLE } from "@/modules/resumes/naming";
 import { assertProfileOwner } from "./access";
@@ -182,6 +183,7 @@ export async function deleteProfile(userId: string, profileId: string, meta: Req
       logger.error({ err, storageKey: f.storageKey }, "falha ao remover arquivo do perfil");
     }
   }
+  await deletePrivateFeeds({ id: profileId });
   await prisma.profile.delete({ where: { id: profileId } });
   await audit({
     action: "profile.delete",
@@ -196,6 +198,6 @@ export async function deleteProfile(userId: string, profileId: string, meta: Req
     userId,
     type: "profile",
     title: "Perfil excluído",
-    body: `O perfil "${profile.label}" e todos os seus dados, currículos, documentos e candidaturas foram excluídos definitivamente.`,
+    body: `O perfil "${profile.label}" e todos os seus dados, currículos, documentos, candidaturas e eventos foram excluídos definitivamente.`,
   });
 }

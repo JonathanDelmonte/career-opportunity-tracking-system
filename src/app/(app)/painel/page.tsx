@@ -7,12 +7,14 @@ import { formatRelative } from "@/lib/dates";
 import { placeText } from "@/lib/place";
 import { RESUME_LOCALES } from "@/lib/languages";
 import { formatDayTime } from "@/lib/timezone";
-import { cn, formatBytes } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { sendingAttention } from "@/modules/applications/attention";
 import { upcomingReminders } from "@/modules/applications/reminders";
 import { applicationSettings } from "@/modules/applications/settings";
 import { applicationOverview } from "@/modules/applications/stats";
 import { requireUser } from "@/modules/auth/dal";
+import { eventsOverview, upcomingItems } from "@/modules/events/calendar";
+import { ITEM_LABELS, itemWhen } from "@/modules/events/calendar-view";
 import { resolveActiveProfileId } from "@/modules/profiles/access";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { nextSteps, profileCompleteness } from "@/modules/profiles/completeness";
@@ -24,16 +26,20 @@ import { opportunitySummary } from "@/modules/opportunities/service";
 import { monthUsage } from "@/modules/ai/budget";
 import { formatUsd } from "@/modules/ai/catalog";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/layout";
-import { Meter } from "@/components/ui/meter";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { ActivityList } from "@/components/activity/activity-list";
 
 export const metadata: Metadata = { title: "Painel" };
 
+/** Compromissos mostrados na Agenda do painel. */
+const AGENDA_MAX = 6;
+/** Um compromisso de hoje continua na lista por algumas horas; depois, só se ficou pendente. */
+const OVERDUE_MS = 3 * 3_600_000;
+
 type Step = { key: string; label: string; detail: string; href: string; urgent?: boolean };
 
-function Figure({ label, value, detail, href, children }: { label: string; value: ReactNode; detail?: ReactNode; href: string; children?: ReactNode }) {
+function Figure({ label, value, detail, href }: { label: string; value: ReactNode; detail?: ReactNode; href: string }) {
   return (
     <Link href={href} className="group flex min-w-0 flex-col gap-1.5 bg-ink-900 px-5 py-4 transition-colors hover:bg-ink-850">
       <span className="flex items-center justify-between gap-2 text-[13px] text-fg-subtle">
@@ -41,7 +47,6 @@ function Figure({ label, value, detail, href, children }: { label: string; value
         <ArrowRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
       </span>
       <span className="text-2xl font-semibold leading-none tracking-tight text-fg">{value}</span>
-      {children}
       {detail ? <span className="text-xs text-fg-subtle max-sm:line-clamp-2 sm:truncate">{detail}</span> : null}
     </Link>
   );
@@ -52,7 +57,7 @@ export default async function DashboardPage() {
   const activeId = await resolveActiveProfileId(user.id, user.activeProfileId);
   const now = new Date();
 
-  const [profile, profiles, resumes, docs, recent, opportunities, operations, aiAnalyzed, aiKeys, aiUsage, applications, sending, reminders, sendSettings] = await Promise.all([
+  const [profile, profiles, resumes, recent, opportunities, operations, aiAnalyzed, aiKeys, aiUsage, applications, sending, reminders, sendSettings, events, upcoming] = await Promise.all([
     activeId ? loadProfileAggregate(user.id, activeId) : null,
     prisma.profile.findMany({ where: { userId: user.id }, select: { id: true, label: true } }),
     activeId
@@ -70,7 +75,6 @@ export default async function DashboardPage() {
           },
         })
       : [],
-    activeId ? prisma.document.aggregate({ where: { profileId: activeId }, _count: { _all: true }, _sum: { sizeBytes: true } }) : null,
     prisma.auditLog.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
@@ -86,6 +90,8 @@ export default async function DashboardPage() {
     activeId ? sendingAttention(user.id, activeId) : null,
     activeId ? upcomingReminders(user.id, activeId, 6) : [],
     activeId ? applicationSettings(activeId) : null,
+    activeId ? eventsOverview(activeId, now) : null,
+    activeId ? upcomingItems(activeId, { now, take: AGENDA_MAX, days: 90 }) : null,
   ]);
   const profileLabels = new Map(profiles.map((p) => [p.id, p.label]));
   const firstName = user.name.split(/\s+/)[0] ?? user.name;
@@ -119,6 +125,13 @@ export default async function DashboardPage() {
   const queued = sending!.forms + sending!.emails + sending!.sending;
   const { awaiting, preparing } = applications!;
   const nextInterview = reminders.find((r) => r.kind === "INTERVIEW" && r.dueAt >= now);
+  // O que passou da hora sem ser concluído vem antes; depois, eventos e candidaturas na ordem em que acontecem.
+  const agenda = [
+    ...reminders
+      .filter((r) => r.dueAt.getTime() <= now.getTime() - OVERDUE_MS)
+      .map((r) => ({ key: r.id, href: `/candidaturas/${r.application.id}`, title: r.title, when: formatDayTime(r.dueAt, now, timeZone), detail: [r.application.title, r.application.company].filter(Boolean).join(" · "), late: true })),
+    ...upcoming!.items.map((i) => ({ key: i.key, href: i.href, title: i.title, when: itemWhen(i, timeZone, now), detail: [i.kind === "event" ? "" : ITEM_LABELS[i.kind], i.place].filter(Boolean).join(" · "), late: false })),
+  ].slice(0, AGENDA_MAX);
 
   const steps: Step[] = [];
   if (uncertain.length)
@@ -162,8 +175,8 @@ export default async function DashboardPage() {
     nickname,
     profile.age !== null ? `${profile.age} anos` : null,
     placeText(profile.personal && { city: profile.personal.city, state: profile.personal.state, country: profile.personal.countryOfResidence }),
+    `${completeness.score}% preenchido`,
   ].filter(Boolean);
-  const docCount = docs?._count._all ?? 0;
 
   return (
     <>
@@ -215,6 +228,13 @@ export default async function DashboardPage() {
           detail={nextInterview ? `próxima ${formatDayTime(nextInterview.dueAt, now, timeZone)}` : "Nenhuma marcada"}
         />
         <Figure
+          label="Eventos encontrados"
+          value={events!.found}
+          href="/eventos"
+          detail={events!.unseen ? `${events!.unseen} ${events!.unseen === 1 ? "novo" : "novos"}` : events!.found ? "Todos vistos" : "Procure ou crie uma operação"}
+        />
+        <Figure label="Próximos eventos" value={events!.saved} href="/eventos/calendario" detail={events!.next ? `${events!.next.when}: ${events!.next.title}` : "Nenhum salvo"} />
+        <Figure
           label="Operações automáticas"
           value={operations?.active ?? 0}
           href="/operacoes"
@@ -238,18 +258,9 @@ export default async function DashboardPage() {
               : "Configure um provedor (há opção gratuita)"
           }
         />
-        <Figure
-          label="Documentos"
-          value={docCount}
-          href="/documentos"
-          detail={docCount ? `${formatBytes(docs?._sum.sizeBytes ?? 0)} criptografados` : "Nenhum arquivo"}
-        />
-        <Figure label="Perfil preenchido" value={`${completeness.score}%`} href={`/perfis/${profile.id}`}>
-          <Meter value={completeness.score} label="Perfil preenchido" tone={completeness.score >= 80 ? "success" : "accent"} className="mt-1" />
-        </Figure>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Panel title="Próximos passos" description="O que espera por você nas candidaturas, no perfil e na conta.">
             {steps.length ? (
@@ -329,20 +340,25 @@ export default async function DashboardPage() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
-          {reminders.length ? (
-            <Panel title="Agenda" bodyClassName="p-0">
+          {agenda.length ? (
+            <Panel
+              title="Agenda"
+              actions={
+                <Link href="/eventos/calendario" className="text-[13px] text-fg-muted hover:text-fg">
+                  Ver calendário
+                </Link>
+              }
+              bodyClassName="p-0"
+            >
               <ul className="divide-y divide-line">
-                {reminders.map((r) => (
-                  <li key={r.id}>
-                    <Link href={`/candidaturas/${r.application.id}`} className="block px-5 py-3 hover:bg-white/[0.02]">
+                {agenda.map((i) => (
+                  <li key={i.key}>
+                    <Link href={i.href} className="block px-5 py-3 hover:bg-white/[0.02]">
                       <span className="flex items-baseline justify-between gap-3">
-                        <span className="min-w-0 truncate text-[13px] text-fg">{r.title}</span>
-                        <span className={cn("shrink-0 text-xs", r.dueAt < now ? "text-warning" : "text-fg-subtle")}>{formatDayTime(r.dueAt, now, timeZone)}</span>
+                        <span className="min-w-0 truncate text-[13px] text-fg">{i.title}</span>
+                        <span className={cn("shrink-0 text-xs", i.late ? "text-warning" : "text-fg-subtle")}>{i.when}</span>
                       </span>
-                      <span className="mt-0.5 block truncate text-xs text-fg-subtle">
-                        {r.application.title}
-                        {r.application.company ? ` · ${r.application.company}` : ""}
-                      </span>
+                      {i.detail ? <span className="mt-0.5 block truncate text-xs text-fg-subtle">{i.detail}</span> : null}
                     </Link>
                   </li>
                 ))}

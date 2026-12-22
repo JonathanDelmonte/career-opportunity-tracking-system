@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
-import { ModuleUnavailable } from "@/components/platform/module-unavailable";
+import type { SearchParams } from "@/modules/events/params";
+import { EventSearchPage } from "@/components/events/search-page";
 
 export const metadata: Metadata = { title: "Descobrir eventos" };
+// A leitura das fontes e das páginas da web continua depois da resposta, dentro deste limite.
+export const maxDuration = 300;
 
-export default function EventsPage() {
-  return <ModuleUnavailable moduleKey="events" eyebrow="Eventos" title="Descobrir eventos" />;
+export default async function DiscoverEventsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  return (
+    <EventSearchPage
+      params={await searchParams}
+      description="Escreva o que procura, ou use os filtros. O Farol consulta listas e agendas públicas de eventos e junta tudo aqui, com a origem e a data da última conferência."
+    />
+  );
 }

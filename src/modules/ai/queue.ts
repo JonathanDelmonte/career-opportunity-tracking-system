@@ -24,6 +24,7 @@ export const TASK_KIND: Record<AiTaskType, AiTaskKind> = {
   SEARCH_TERMS: "terms",
   ANSWER_DRAFT: "answers",
   FORM_ANSWERS: "answers",
+  EVENT_EXTRACTION: "events",
 };
 
 export { TASK_LABELS } from "./catalog";

@@ -12,6 +12,15 @@ interface PolicyVersion {
  */
 const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
   {
+    version: "2026-12-22.3",
+    changes: [
+      "Inclui os eventos e o calendário: eventos encontrados, salvos e cadastrados, observações, lembretes e as agendas que você acompanha.",
+      "Inclui a busca de eventos na web pela Tavily, opcional e com a sua chave. Ela recebe só o texto da busca (assunto, lugar e período) e pode usá-lo para melhorar os serviços dela.",
+      "Inclui a leitura, pela IA, das páginas de eventos encontradas na web, nos perfis que autorizaram a IA. Vão o texto público da página e o da busca, sem dados do perfil.",
+      "Inclui a assinatura do calendário por outros aplicativos: quem tiver o endereço vê os eventos do perfil. Você decide se cria, troca ou desliga esse endereço.",
+    ],
+  },
+  {
     version: "2026-12-22.2",
     changes: [
       "Inclui as candidaturas: etapas, documentos enviados, perguntas e respostas dos formulários, lembretes, observações e histórico.",

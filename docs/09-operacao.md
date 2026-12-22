@@ -77,7 +77,7 @@ As duas opções podem ser combinadas. A redefinição desbloqueia a conta, ence
 
 ## Buscas automáticas
 
-Uma **rodada** do agendador lê os feeds vencidos, executa as operações automáticas vencidas, cuida das candidaturas (lembretes, prazos, modo automático e e-mails aprovados), processa as tarefas de IA (novas tentativas e análises automáticas) e, de hora em hora, faz a limpeza do banco (ver [02 — Arquitetura](02-arquitetura.md#busca-e-agendador)). Rodadas simultâneas não repetem trabalho.
+Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, agendas, conferência dos salvos e lembretes), executa as operações automáticas vencidas, cuida das candidaturas (lembretes, prazos, modo automático e e-mails aprovados), processa as tarefas de IA (novas tentativas e análises automáticas) e, de hora em hora, faz a limpeza do banco (ver [02 — Arquitetura](02-arquitetura.md#busca-e-agendador)). Rodadas simultâneas não repetem trabalho.
 
 - **Na Vercel:** o `vercel.json` agenda uma rodada a cada 30 minutos (`schedules` → `busca-de-vagas`), com `POST` e o `CRON_SECRET`. Basta cadastrar `CRON_SECRET` em Production e fazer um novo deploy (ver [10 — Implantação gratuita](10-implantacao-gratuita.md#7-buscas-automáticas)).
 - **No computador:** com o servidor ligado (`npm run dev` ou `npm start`) e `CRON_SECRET` no `.env`, rode uma rodada:
@@ -92,11 +92,11 @@ Uma **rodada** do agendador lê os feeds vencidos, executa as operações autom�
   npm run search:tick -- --url https://seu-endereco.exemplo
   ```
 
-  A resposta mostra os feeds lidos, as operações executadas, as que ficaram para a próxima rodada, as tarefas de IA processadas e o que foi feito nas candidaturas, sem dados pessoais.
+  A resposta mostra os feeds lidos, o que foi feito nos eventos, as operações executadas, as que ficaram para a próxima rodada, as tarefas de IA processadas e o que foi feito nas candidaturas, sem dados pessoais.
 - **Em servidor próprio:** agende o mesmo comando no `cron` do sistema, a cada 30 minutos.
 - **Outros agendadores:** GitHub Actions e cron-job.org podem chamar o endereço com o mesmo segredo (ver [10 — Implantação gratuita](10-implantacao-gratuita.md#outros-agendadores)).
 
-**Como saber se está funcionando:** em Configurações › Integrações, o painel **Busca automática** mostra a última rodada e avisa quando ficaram operações para a rodada seguinte. Na lista de fontes, cada feed mostra a última leitura, o número de vagas e o último erro. Cada operação mostra o histórico das execuções, com o resultado de cada fonte.
+**Como saber se está funcionando:** em Configurações › Integrações, o painel **Busca automática** mostra a última rodada e avisa quando ficaram operações para a rodada seguinte. Na lista de fontes, cada feed mostra a última leitura, o número de vagas ou de eventos e o último erro. Cada operação mostra o histórico das execuções, com o resultado de cada fonte.
 
 **Cotas das fontes:** a Remotive permite no máximo 4 leituras por dia para a instalação inteira. Adzuna, Jooble e Himalayas têm tetos diários por conta, ajustáveis em Configurações › Integrações (ver [06 — Fontes e integrações](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fase-2)). Quando uma cota acaba, a fonte aparece como "limite diário" até a virada do dia em UTC.
 
@@ -119,6 +119,16 @@ Uma **rodada** do agendador lê os feeds vencidos, executa as operações autom�
 - **Nova versão da extensão:** o número fica em `extension/manifest.json`. A tela avisa quem está com uma versão antiga. Para atualizar, a pessoa baixa o pacote, substitui a pasta e clica em **Recarregar** na página de extensões.
 - **Limpeza:** a manutenção de hora em hora apaga os arquivos que nenhuma candidatura usa.
 
+## Eventos e calendário
+
+- **Sem configuração no servidor:** as fontes de eventos funcionam sem chave. A busca na web é opcional: cada conta cadastra a chave da Tavily em Configurações › Integrações.
+- **`APP_URL`:** vai dentro do endereço de assinatura do calendário e dos links do arquivo `.ics`. O Google Agenda e o Outlook só leem um Farol publicado, em `https://`. Se o endereço do Farol mudar, a pessoa cria a assinatura de novo em cada calendário.
+- **Frequência:** as listas e as lojas do Sebrae são lidas uma vez por dia; o Luma, o Meetup e o OpenAgenda, a cada 12 horas; os calendários `.ics`, a cada 6 horas. A primeira busca num estado com muitos eventos do Sebrae pode levar algumas rodadas para ler todas as páginas. A tela mostra quais fontes ainda estão sendo lidas.
+- **Sem agendador** (`CRON_SECRET` vazio): os lembretes e os avisos de mudança não saem, as agendas que a pessoa acompanha só são relidas com o botão **Ler agora** e as operações de eventos não rodam sozinhas. A busca, o calendário e a assinatura funcionam normalmente.
+- **Horário dos lembretes:** o aviso sai na rodada mais próxima da hora marcada, até 15 minutos antes ou cerca de 30 minutos depois.
+- **Fonte indisponível:** o motivo aparece em Configurações › Integrações e no histórico da operação. Os eventos já guardados continuam na busca, com a data da última conferência.
+- **Limpeza:** a manutenção de hora em hora apaga os eventos que ninguém salvou, 60 dias depois de acontecerem, os públicos que ninguém procura há 30 dias e as páginas da web depois de 14 dias. O que alguém salvou fica.
+
 ## Rotação da chave mestra
 
 1. Gere uma chave nova com `npm run keys:generate`.
@@ -129,7 +139,7 @@ Uma **rodada** do agendador lê os feeds vencidos, executa as operações autom�
    npm run keys:rotate -- --dry-run
    ```
 
-4. Recriptografe os dados pessoais, os segredos do autenticador, as chaves de API (das fontes e dos provedores de IA), as respostas e os e-mails das candidaturas, os segredos do envio pelo Gmail e os arquivos:
+4. Recriptografe os dados pessoais, os segredos do autenticador, as chaves de API (das fontes, da busca na web e dos provedores de IA), os endereços das agendas `.ics`, as respostas e os e-mails das candidaturas, os segredos do envio pelo Gmail e os arquivos:
 
    ```bash
    npm run keys:rotate
@@ -175,8 +185,8 @@ Cada pessoa também pode baixar os próprios dados em Configurações → Privac
 
 | Comando | O que faz |
 | --- | --- |
-| `npm test` | Testes unitários (criptografia, datas, elegibilidade, TOTP, importação de currículo por regras e com IA, conectores com respostas reais gravadas, classificação das vagas, leitura dos alertas por e-mail, adaptadores de IA, nota da análise de compatibilidade, verificador de fidelidade, comparação de currículos, perguntas de formulários, reconhecimento do endereço de candidatura, script de envio e limites...) |
-| `npm run test:integration` | Testes de integração com PostgreSQL de verdade (contas, cadastro com convite, perfis, documentos nos dois drivers de armazenamento, exportações, rotação de chaves, operações e agendador, consentimentos, alertas por e-mail, registro por link, tarefas de IA com fila, rotas e limite de gasto, candidaturas com aprovação, limites, e-mail, extensão e modo automático, e isolamento entre contas e perfis) |
+| `npm test` | Testes unitários (criptografia, datas, elegibilidade, TOTP, importação de currículo por regras e com IA, conectores com respostas reais gravadas, classificação das vagas, leitura dos alertas por e-mail, adaptadores de IA, nota da análise de compatibilidade, verificador de fidelidade, comparação de currículos, perguntas de formulários, reconhecimento do endereço de candidatura, script de envio, limites, leitura da busca de eventos em português, categorias, lugares, fontes de eventos, calendários `.ics` e lembretes...) |
+| `npm run test:integration` | Testes de integração com PostgreSQL de verdade (contas, cadastro com convite, perfis, documentos nos dois drivers de armazenamento, exportações, rotação de chaves, operações e agendador, consentimentos, alertas por e-mail, registro por link, tarefas de IA com fila, rotas e limite de gasto, candidaturas com aprovação, limites, e-mail, extensão e modo automático, eventos com fontes, mudanças, lembretes, agendas, busca na web e assinatura, e isolamento entre contas e perfis) |
 | `npm run test:extension` | O leitor de formulários da extensão (`extension/page.js`) num Chromium de verdade, sobre formulários de exemplo (`tests/extension/forms`). Precisa do Playwright, que não é dependência do projeto: `npm install -g playwright` e `npx playwright install chromium`. Sem ele, o comando só avisa |
 | `npm run test:all` | Os dois |
 | `npm run typecheck` | Verificação de tipos |
@@ -189,7 +199,7 @@ Os testes de integração apagam todas as tabelas antes de cada caso. Por isso s
 createdb farol_test
 ```
 
-Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automaticamente antes dos testes. Os testes não acessam a internet: as fontes respondem com os arquivos gravados em `tests/fixtures/sources`, e os provedores de IA e o Google, com respostas simuladas. Nenhum teste chama uma IA, envia um e-mail nem se candidata a uma vaga de verdade.
+Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automaticamente antes dos testes. Os testes não acessam a internet: as fontes respondem com os arquivos gravados em `tests/fixtures/sources` e `tests/fixtures/events`, e os provedores de IA, a Tavily e o Google, com respostas simuladas. Nenhum teste chama uma IA, envia um e-mail nem se candidata a uma vaga de verdade.
 
 ## Lista de verificação para implantar
 
@@ -204,3 +214,4 @@ Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automatic
 - [ ] `CRON_SECRET` definido só em produção e uma rodada do agendador visível em Configurações › Integrações depois do deploy.
 - [ ] Para usar IA: uma chave cadastrada em Configurações › Provedores de IA (o Groq tem plano gratuito), o limite do mês conferido e a autorização de IA dada em cada perfil que vai usar.
 - [ ] Para candidaturas: a extensão conectada em cada navegador, o Gmail conectado (se for usar) e os limites conferidos em Configurações › Limites de automação.
+- [ ] Para eventos: o fuso horário de cada perfil conferido em Eventos › Calendário › Lembretes e assinatura e, se for usar, a chave da Tavily e a assinatura do calendário, criada a partir do Farol publicado.

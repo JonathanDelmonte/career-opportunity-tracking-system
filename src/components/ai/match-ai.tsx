@@ -86,7 +86,7 @@ export async function MatchAi({ userId, matchId, profileId, adLanguage }: { user
       >
         <div className="flex flex-col gap-6">
           {blocked ? <p className="text-[13px] text-fg-subtle">Disponível depois de configurar a IA e autorizar o uso neste perfil (acima).</p> : null}
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <section className="flex flex-col gap-3">
               <h3 className="flex items-center gap-2 text-[13px] font-semibold text-fg">
                 <FileText className="size-4 text-fg-subtle" aria-hidden /> Currículo personalizado

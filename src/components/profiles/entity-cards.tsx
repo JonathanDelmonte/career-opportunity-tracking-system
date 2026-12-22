@@ -134,7 +134,7 @@ export function SkillCards({ items, onEdit }: CardsProps) {
       </ul>
       <div className="surface divide-y divide-line">
         {[...groups].map(([name, list]) => (
-          <section key={name} className="grid gap-x-6 gap-y-3 p-4 sm:grid-cols-[170px_minmax(0,1fr)] sm:p-5">
+          <section key={name} className="grid grid-cols-1 gap-x-6 gap-y-3 p-4 sm:grid-cols-[170px_minmax(0,1fr)] sm:p-5">
             <h3 className="text-sm font-medium text-fg-muted sm:pt-2">{name}</h3>
             <ul className="flex flex-wrap gap-2">
               {list.map((item) => {
@@ -167,7 +167,7 @@ export function SkillCards({ items, onEdit }: CardsProps) {
 
 export function LanguageCards({ items, onEdit }: CardsProps) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {items.map((item) => {
         const level = levelText(String(item.values.level));
         return (
@@ -196,7 +196,7 @@ export function LanguageCards({ items, onEdit }: CardsProps) {
 /** Nacionalidades e vistos: a bandeira identifica antes do texto. */
 export function FlagCards({ items, onEdit }: CardsProps) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {items.map((item) => (
         <li key={item.id} className={cn(CARD, "flex items-center gap-4 p-4")}>
           <Flag code={String(item.values.countryCode)} size="lg" className="size-12" />
@@ -224,7 +224,7 @@ export function FlagCards({ items, onEdit }: CardsProps) {
 
 export function NoteCards({ items, onEdit }: CardsProps) {
   return (
-    <ul className="grid gap-3 md:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {items.map((item) => (
         <li key={item.id} className={cn(CARD, "flex flex-col p-4 sm:p-5", !item.values.isActive && "opacity-70")}>
           <div className="flex items-start gap-3">

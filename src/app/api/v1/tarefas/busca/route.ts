@@ -29,7 +29,7 @@ async function handle(request: Request) {
   try {
     const summary = await runTick({ budgetMs: 240_000 });
     logger.info(
-      { feeds: summary.feeds.length, operations: summary.operations.length, pending: summary.pendingOperations, ai: summary.ai, applications: summary.applications, ms: summary.durationMs },
+      { feeds: summary.feeds.length, events: summary.events, operations: summary.operations.length, pending: summary.pendingOperations, ai: summary.ai, applications: summary.applications, ms: summary.durationMs },
       "rodada do agendador concluída",
     );
     return Response.json({
@@ -37,6 +37,7 @@ async function handle(request: Request) {
       startedAt: summary.startedAt,
       durationMs: summary.durationMs,
       feeds: summary.feeds.map((f) => ({ key: f.key, status: f.status, fetched: f.fetched, created: f.created, closed: f.closed })),
+      events: summary.events,
       operations: summary.operations,
       pendingOperations: summary.pendingOperations,
       ai: summary.ai,

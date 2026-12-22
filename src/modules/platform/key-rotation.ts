@@ -5,6 +5,7 @@ import { storage } from "@/modules/documents/storage";
 import { piiContext } from "@/modules/profiles/aggregate";
 import { credentialContext } from "@/modules/search/credential-context";
 import { aiCredentialContext } from "@/modules/ai/credential-context";
+import { agendaContext } from "@/modules/events/crypto-context";
 import { answerContext, emailDraftContext, senderSecretContext, submissionAnswersContext, submissionEmailContext } from "@/modules/applications/crypto-context";
 
 /**
@@ -13,11 +14,12 @@ import { answerContext, emailDraftContext, senderSecretContext, submissionAnswer
  * Inventário do que é criptografado (manter atualizado ao criar novos campos *Enc):
  *  - PersonalInformation: contactEmailEnc, phoneEnc, addressEnc, guardianContactEnc
  *  - User: totpSecretEnc
- *  - SourceCredential: secretEnc (chaves de API das fontes de vagas)
+ *  - SourceCredential: secretEnc (chaves de API das fontes de vagas e de eventos)
  *  - AiCredential: secretEnc (chaves de API dos provedores de IA)
  *  - Application: emailDraftEnc; ApplicationAnswer: answerEnc
  *  - ApplicationSubmission: emailEnc, answersEnc
  *  - EmailSender: secretEnc (assinatura do script de envio)
+ *  - EventAgenda: urlEnc (endereço de calendário .ics)
  *  - Arquivos de Document e de ApplicationFile no armazenamento
  *
  * Idempotente: pode rodar quantas vezes for preciso. Só remova MASTER_KEY_PREVIOUS depois de
@@ -115,6 +117,9 @@ export async function reencryptWithCurrentKey({ dryRun }: { dryRun: boolean }): 
 
   for (const e of await prisma.emailSender.findMany({ select: { profileId: true, secretEnc: true } }))
     await rotate(e.secretEnc, senderSecretContext(e.profileId), (secretEnc) => prisma.emailSender.update({ where: { profileId: e.profileId }, data: { secretEnc } }));
+
+  for (const a of await prisma.eventAgenda.findMany({ where: { urlEnc: { not: null } }, select: { id: true, urlEnc: true } }))
+    await rotate(a.urlEnc, agendaContext(a.id), (urlEnc) => prisma.eventAgenda.update({ where: { id: a.id }, data: { urlEnc } }));
 
   const files = [
     ...(await prisma.document.findMany({ select: { id: true, storageKey: true } })),

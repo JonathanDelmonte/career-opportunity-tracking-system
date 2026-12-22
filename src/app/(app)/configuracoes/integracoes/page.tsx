@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, ChevronRight, CircleCheck, ExternalLink, Mail, MailCheck, Puzzle, TriangleAlert } from "lucide-react";
+import { CalendarClock, CalendarDays, ChevronRight, CircleCheck, ExternalLink, Mail, MailCheck, Puzzle, TriangleAlert } from "lucide-react";
 import { env } from "@/lib/env";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { getEmailSender } from "@/modules/applications/email/service";
 import { listConnections } from "@/modules/applications/extension/connections";
 import { requireUser } from "@/modules/auth/dal";
+import { listAgendas } from "@/modules/events/agendas";
+import { OPENAGENDA_PREFIX } from "@/modules/events/feeds";
+import { EVENT_SOURCE_INFO, type EventSourceInfo } from "@/modules/events/registry";
+import { getCalendarFeed } from "@/modules/events/subscription";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
-import { credentialStatus, MAX_DAILY_LIMIT } from "@/modules/search/credentials";
+import { credentialStatus, keyedInfo, MAX_DAILY_LIMIT } from "@/modules/search/credentials";
 import { schedulerStatus } from "@/modules/search/scheduler";
 import { usageToday } from "@/modules/search/usage";
 import { parseBoardKey } from "@/modules/sources/boards";
@@ -26,19 +30,36 @@ const KIND_LABELS: Record<SourceInfo["kind"], string> = {
   private: "Canal privado",
 };
 
-const SIGNUP: Record<(typeof KEYED_SOURCES)[number], { url: string; hint: string }> = {
-  adzuna: { url: "https://developer.adzuna.com/signup", hint: "Obrigatória. Cadastro gratuito no portal de desenvolvedores da Adzuna (App ID + App Key)." },
-  jooble: { url: "https://jooble.org/api/about", hint: "Obrigatória. Peça a chave gratuita no site do Jooble (chega por e-mail; 100 consultas por dia)." },
-  himalayas: { url: "https://himalayas.app/api", hint: "Opcional. Com a sua chave, a Himalayas libera mais consultas só para você." },
+type Signup = Pick<CredentialView, "required" | "withoutKey" | "unit" | "limitHint"> & { url: string; hint: string };
+const SIGNUP: Record<(typeof KEYED_SOURCES)[number], Signup> = {
+  adzuna: { required: true, url: "https://developer.adzuna.com/signup", hint: "Vagas. Cadastro gratuito no portal de desenvolvedores da Adzuna (App ID + App Key)." },
+  jooble: { required: true, url: "https://jooble.org/api/about", hint: "Vagas. Peça a chave gratuita no site do Jooble (chega por e-mail; 100 consultas por dia)." },
+  himalayas: {
+    required: false,
+    url: "https://himalayas.app/api",
+    hint: "Vagas. Com a sua chave, a Himalayas libera mais consultas só para você.",
+    withoutKey: "Sem chave, a Himalayas funciona com um limite menor, dividido por toda a instalação.",
+  },
+  tavily: {
+    required: false,
+    url: "https://app.tavily.com/",
+    hint: "Busca de eventos na web. O plano gratuito dá 1.000 créditos por mês, sem cartão, e cada busca gasta 1.",
+    withoutKey: "Sem chave, os eventos vêm só das listas e agendas públicas. A Tavily recebe o texto da busca (tema, lugar e período), nada do seu perfil, e pode usá-lo para melhorar os serviços dela.",
+    unit: "buscas",
+    limitHint: "Uma trava do Farol, para uma operação não gastar os créditos do mês de uma vez.",
+  },
 };
 
+const EVENT_KIND_LABELS: Record<EventSourceInfo["kind"], string> = { feed: "Lista pública", query: "Busca por tema e lugar", agenda: "Agenda", private: "Só do seu perfil" };
+
 const FUTURE = [
-  { name: "Calendário", detail: "Prazos de candidaturas e eventos na sua agenda, conectada por OAuth.", phase: 5, href: "/eventos/calendario" },
-  { name: "Caixa de e-mail", detail: "Leitura de respostas de candidaturas somente com autorização explícita, por OAuth — nunca com a sua senha.", phase: 7, href: null },
+  { name: "Google Agenda e Outlook com a sua conta", detail: "Criar e atualizar os compromissos direto na sua agenda, por OAuth. Hoje já funcionam a assinatura do calendário, os links prontos e o arquivo .ics.", phase: 7 },
+  { name: "Caixa de e-mail", detail: "Leitura de respostas de candidaturas somente com autorização explícita, por OAuth, nunca com a sua senha.", phase: 7 },
 ];
 
 function interval(minutes: number | null) {
   if (!minutes) return "—";
+  if (minutes === 24 * 60) return "uma vez por dia";
   return minutes >= 60 ? `a cada ${minutes / 60} h` : `a cada ${minutes} min`;
 }
 
@@ -53,7 +74,9 @@ export default async function IntegrationsPage() {
     resolveActiveProfileId(user.id, user.activeProfileId),
   ]);
   const profile = profiles.find((p) => p.id === activeId);
-  const [browsers, sender] = profile ? await Promise.all([listConnections(profile.id), getEmailSender(profile.id)]) : [[], null];
+  const [browsers, sender, calendarFeed, agendas] = profile
+    ? await Promise.all([listConnections(profile.id), getEmailSender(profile.id), getCalendarFeed(profile.id), listAgendas(profile.id)])
+    : [[], null, null, []];
   const cronReady = Boolean(env().CRON_SECRET);
   const now = new Date();
   const feeds = new Map(scheduler.feeds.map((f) => [f.key, f]));
@@ -61,13 +84,15 @@ export default async function IntegrationsPage() {
 
   const views: CredentialView[] = KEYED_SOURCES.map((source, i) => {
     const c = credentials[source];
+    const { url, hint, ...texts } = SIGNUP[source];
+    const { label, dailyLimit } = keyedInfo(source);
     return {
       source,
-      label: SOURCE_INFO[source].label,
-      required: SOURCE_INFO[source].apiKey === "required",
-      signupUrl: SIGNUP[source].url,
-      signupHint: SIGNUP[source].hint,
-      defaultLimit: SOURCE_INFO[source].dailyLimit ?? 100,
+      label,
+      ...texts,
+      signupUrl: url,
+      signupHint: hint,
+      defaultLimit: dailyLimit,
       maxLimit: MAX_DAILY_LIMIT[source],
       usedToday: usage[i] ?? 0,
       status: c
@@ -107,18 +132,41 @@ export default async function IntegrationsPage() {
       detail: "Traz para o Farol as vagas dos alertas que o LinkedIn, a Gupy, o Indeed, a Catho e outros mandam para você.",
       status: null,
     },
+    {
+      href: "/eventos/calendario/configurar",
+      icon: <CalendarDays />,
+      title: "Calendário no Google Agenda, no Outlook e no celular",
+      detail: "Um endereço privado que esses aplicativos assinam: os eventos salvos aparecem lá e acompanham as mudanças.",
+      status: calendarFeed ? <Badge tone="success">Endereço criado</Badge> : <Badge>Não criado</Badge>,
+    },
   ];
+
+  /** O que cada fonte de eventos leu por último, nesta instalação ou nas agendas deste perfil. */
+  const eventReading = (key: EventSourceInfo["key"]): { text: string | null; error: string | null } => {
+    if (key === "web") return { text: null, error: null };
+    if (key === "meetup" || key === "ics") {
+      const mine = agendas.filter((a) => a.kind === key);
+      return { text: mine.length ? `${mine.length} ${mine.length === 1 ? "acompanhada" : "acompanhadas"} por ${profile?.label}` : "Nenhuma acompanhada neste perfil", error: null };
+    }
+    const rows = scheduler.feeds.filter((f) => f.key === key || f.key.startsWith(key === "openagenda" ? OPENAGENDA_PREFIX : `${key}:`));
+    const last = rows.filter((f) => f.lastSuccessAt).sort((a, b) => b.lastSuccessAt!.getTime() - a.lastSuccessAt!.getTime())[0];
+    const failed = rows.length > 0 && rows.every((f) => f.lastStatus !== null && f.lastStatus !== "ok") ? rows[0]!.lastError : null;
+    if (!last) return { text: "Ainda não lida", error: failed };
+    const stores = rows.reduce((n, f) => n + f.itemCount, 0);
+    const amount = key === "luma" ? `${rows.length} ${rows.length === 1 ? "cidade" : "cidades"}` : key === "sebrae" ? `${rows.length} ${rows.length === 1 ? "estado" : "estados"}, ${stores} ${stores === 1 ? "evento" : "eventos"} por vir` : key === "openagenda" ? `${rows.length} ${rows.length === 1 ? "consulta guardada" : "consultas guardadas"}` : `${last.itemCount} eventos por vir`;
+    return { text: `Última leitura ${formatRelative(last.lastSuccessAt!, now)} · ${amount}`, error: failed };
+  };
 
   return (
     <>
       <PageHeader
         eyebrow="Configurações"
         title="Integrações"
-        description="Como as candidaturas saem, de onde vêm as vagas e o que os termos de cada fonte exigem. Chaves de API ficam criptografadas e nunca são exibidas de volta."
+        description="Como as candidaturas saem, de onde vêm as vagas e os eventos e o que os termos de cada fonte exigem. Chaves de API ficam criptografadas e nunca são exibidas de volta."
       />
       <div className="flex max-w-4xl flex-col gap-6">
         <Panel
-          title="No seu navegador e no seu Gmail"
+          title="No seu navegador, no seu Gmail e na sua agenda"
           description={`O que age com a sua conta, com a sua autorização e sem as suas senhas${profile ? `. Perfil ativo: ${profile.label}` : ""}.`}
           bodyClassName="p-0"
         >
@@ -142,7 +190,7 @@ export default async function IntegrationsPage() {
           </ul>
         </Panel>
 
-        <Panel title="Busca automática" description="O agendador roda a cada 30 minutos: lê as fontes que venceram o intervalo e executa as operações automáticas.">
+        <Panel title="Busca automática" description="O agendador roda a cada 30 minutos: lê as fontes que venceram o intervalo, executa as operações automáticas e manda os lembretes.">
           {cronReady ? (
             <div className="flex flex-col gap-3 text-[13px] text-fg-muted">
               <p className="flex items-center gap-2 text-fg">
@@ -245,6 +293,48 @@ export default async function IntegrationsPage() {
           </Panel>
         ) : null}
 
+        <Panel title="Fontes de eventos" description="Listas e agendas públicas, cada uma com os seus termos. Sympla, Even3, Eventbrite e Doity não oferecem busca para outros programas: deles, o Farol lê só a página que você registrar pelo link." bodyClassName="p-0">
+          <ul className="divide-y divide-line">
+            {Object.values(EVENT_SOURCE_INFO)
+              .filter((s) => s.kind !== "private")
+              .map((s) => {
+                const reading = eventReading(s.key);
+                return (
+                  <li key={s.key} className="flex flex-col gap-1.5 px-5 py-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium text-fg">{s.label}</span>
+                      <Badge>{EVENT_KIND_LABELS[s.kind]}</Badge>
+                      {s.key === "web" ? credentials.tavily ? <Badge tone="success">Chave cadastrada</Badge> : <Badge>Opcional, com chave</Badge> : <Badge tone="success">Ativa</Badge>}
+                      {s.docsUrl ?? s.site ? (
+                        <a href={(s.docsUrl ?? s.site) as string} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-fg-subtle hover:text-fg">
+                          {s.docsUrl ? "Termos e documentação" : "Site"} <ExternalLink className="size-3" aria-hidden />
+                        </a>
+                      ) : null}
+                    </div>
+                    <p className="text-[13px] leading-snug text-fg-muted">{s.coverage}</p>
+                    <p className="text-xs leading-snug text-fg-subtle">
+                      {s.key === "web" ? "" : `${interval(s.intervalMinutes)} · `}
+                      {s.terms}
+                    </p>
+                    {reading.text ? (
+                      <p className="text-xs text-fg-subtle">
+                        {reading.text}
+                        {reading.error ? <span className="text-warning"> · {reading.error}</span> : null}
+                      </p>
+                    ) : null}
+                  </li>
+                );
+              })}
+          </ul>
+          <p className="border-t border-line px-5 py-3 text-[13px] text-fg-subtle">
+            Para acompanhar um grupo do Meetup, uma cidade do Luma ou um calendário .ics, use{" "}
+            <Link href="/eventos/agendas" className="text-accent hover:underline">
+              Agendas
+            </Link>
+            .
+          </p>
+        </Panel>
+
         <div className="flex flex-col gap-3">
           <h2 className="text-sm font-semibold text-fg">Chaves de API das fontes</h2>
           {views.map((v) => (
@@ -258,13 +348,7 @@ export default async function IntegrationsPage() {
               <li key={i.name} className="flex items-start gap-3 px-5 py-3.5">
                 <CalendarClock className="mt-0.5 size-4 text-fg-subtle" aria-hidden />
                 <span className="min-w-0 flex-1">
-                  {i.href ? (
-                    <Link href={i.href} className="block text-[13px] text-fg hover:text-accent">
-                      {i.name}
-                    </Link>
-                  ) : (
-                    <span className="block text-[13px] text-fg">{i.name}</span>
-                  )}
+                  <span className="block text-[13px] text-fg">{i.name}</span>
                   <span className="mt-0.5 block text-xs leading-relaxed text-fg-subtle">{i.detail}</span>
                 </span>
                 <Badge>Fase {i.phase}</Badge>

@@ -1,5 +1,6 @@
 import "server-only";
 import type { AiTask, Prisma } from "@/generated/prisma/client";
+import { runEventExtraction } from "@/modules/events/extraction";
 import { runMatchAnalysis } from "../analysis/service";
 import { runAnswerDraft } from "./answers";
 import { runFormAnswers } from "./form-answers";
@@ -22,5 +23,7 @@ export async function runTaskHandler(task: AiTask, ctx: { deadline: number }): P
       return runFormAnswers(task, ctx);
     case "SEARCH_TERMS":
       return (await runSearchTerms(task, ctx)) as unknown as Prisma.InputJsonValue;
+    case "EVENT_EXTRACTION":
+      return runEventExtraction(task, ctx);
   }
 }

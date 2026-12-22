@@ -123,7 +123,7 @@ export function GuardianForm({ profileId, values }: { profileId: string; values:
   return (
     <form action={action} className="flex flex-col gap-5" noValidate>
       <input type="hidden" name="_profileId" value={profileId} />
-      <div className="grid gap-x-4 gap-y-5 @md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-5 @md:grid-cols-2">
         <Field label="Nome do responsável" htmlFor="guardianName" required error={errorsFor(state, "guardianName")}>
           <Input id="guardianName" name="guardianName" defaultValue={v("guardianName")} maxLength={160} autoComplete="off" />
         </Field>

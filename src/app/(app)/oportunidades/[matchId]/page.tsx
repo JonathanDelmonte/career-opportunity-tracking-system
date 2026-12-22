@@ -185,7 +185,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
 
       <MatchAi userId={user.id} matchId={match.id} profileId={match.profileId} adLanguage={o.language} />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <Panel title="Detalhes">
           <DefinitionList items={details} />
         </Panel>

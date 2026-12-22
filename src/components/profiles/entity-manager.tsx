@@ -89,7 +89,7 @@ export function EntityManager({
           <h3 className="flex items-center gap-2 text-sm font-medium text-fg-muted">
             <Sparkles className="size-4 text-accent" aria-hidden /> Começar de um modelo
           </h3>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {templates.map((t) => (
               <li key={t.label}>
                 <button

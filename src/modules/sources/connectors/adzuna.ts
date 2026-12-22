@@ -114,5 +114,5 @@ export function adzunaUrl(q: AdzunaQuery, creds: AdzunaCredentials): string {
 
 export async function searchAdzuna(q: AdzunaQuery, creds: AdzunaCredentials): Promise<RawPosting[]> {
   if (!ADZUNA_COUNTRIES[q.country]) throw new SourceError(`Adzuna não atende o país "${q.country}".`, "invalid_response");
-  return parseAdzuna(await fetchJson(adzunaUrl(q, creds), "Adzuna"), q.country);
+  return parseAdzuna(await fetchJson(adzunaUrl(q, creds), "Adzuna", { keyed: true }), q.country);
 }

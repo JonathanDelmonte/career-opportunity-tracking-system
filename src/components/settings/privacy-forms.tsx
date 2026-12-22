@@ -10,7 +10,8 @@ import { Field, Input } from "@/components/ui/field";
 import { ConfirmSubmit, FormMessage, SubmitButton, errorsFor } from "@/components/ui/form-controls";
 
 const REVOKE = {
-  automated_search: { action: revokeAutomatedSearchAction, confirm: "Confirmar: pausa as buscas automáticas" },
+  automated_search: { action: revokeAutomatedSearchAction, confirm: "Confirmar: pausa as buscas de vagas" },
+  automated_event_search: { action: revokeAutomatedSearchAction, confirm: "Confirmar: pausa as operações de eventos" },
   email_alerts: { action: revokeEmailAlertsAction, confirm: "Confirmar: o script passa a ser recusado" },
   browser_extension: { action: revokeApplicationConsentAction, confirm: "Confirmar: desconecta os navegadores" },
   email_sending: { action: revokeApplicationConsentAction, confirm: "Confirmar: cancela os e-mails na fila" },

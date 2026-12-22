@@ -1,7 +1,5 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { utcTimestamp } from "@/lib/sql";
-import { logger } from "@/lib/logger";
 import { parseBoardKey } from "@/modules/sources/boards";
 import { fetchArbeitnow } from "@/modules/sources/connectors/arbeitnow";
 import { fetchAshby } from "@/modules/sources/connectors/ashby";
@@ -11,6 +9,7 @@ import { fetchRemotive } from "@/modules/sources/connectors/remotive";
 import { normalizePosting } from "@/modules/sources/normalize";
 import { SOURCE_INFO } from "@/modules/sources/registry";
 import { SourceError, type NormalizedPosting, type RawPosting, type SourceKey } from "@/modules/sources/types";
+import { ensureFeedRows, recordFeedFailure, recordFeedSuccess, type FeedStatus } from "./feed-state";
 import { closeMissing, upsertPostings } from "./store";
 import { consumeUsage } from "./usage";
 
@@ -21,12 +20,9 @@ import { consumeUsage } from "./usage";
 
 export const GLOBAL_FEEDS = ["remotive", "arbeitnow"] as const;
 
-const LEASE_MS = 4 * 60_000;
-const MAX_BACKOFF_MINUTES = 24 * 60;
-
 export interface FeedResult {
   key: string;
-  status: "ok" | "error" | "not_found" | "rate_limited" | "skipped";
+  status: FeedStatus;
   fetched: number;
   created: number;
   closed: number;
@@ -43,49 +39,12 @@ export function feedSpec(key: string): { source: SourceKey; intervalMinutes: num
 
 /** Garante uma linha de estado para cada feed necessário. */
 export async function ensureFeeds(keys: string[], labels: Record<string, string> = {}): Promise<void> {
-  if (!keys.length) return;
-  const existing = new Set((await prisma.sourceFeed.findMany({ where: { key: { in: keys } }, select: { key: true } })).map((f) => f.key));
-  const missing = keys.filter((k) => !existing.has(k) && feedSpec(k));
-  if (missing.length)
-    await prisma.sourceFeed.createMany({
-      data: missing.map((key) => {
-        const spec = feedSpec(key)!;
-        // Vencido desde sempre: a primeira leitura acontece na hora, mesmo com diferença de relógio entre app e banco.
-        return { key, source: spec.source, ref: spec.ref, label: labels[key] ?? null, nextFetchAt: new Date(0) };
-      }),
-      skipDuplicates: true,
-    });
-}
-
-/**
- * Reserva feeds vencidos para esta execução (UPDATE ... FOR UPDATE SKIP LOCKED): duas execuções
- * simultâneas nunca leem o mesmo feed. Funciona com o pooler da Neon (sem locks de sessão).
- */
-export async function claimDueFeeds(keys: string[], limit: number, now = new Date()): Promise<string[]> {
-  if (!keys.length || limit <= 0) return [];
-  const leaseUntil = new Date(now.getTime() + LEASE_MS);
-  const rows = await prisma.$queryRaw<{ key: string }[]>`
-    UPDATE "SourceFeed" SET "leaseUntil" = ${utcTimestamp(leaseUntil)}
-    WHERE "key" IN (
-      SELECT "key" FROM "SourceFeed"
-      WHERE "key" = ANY(${keys}::text[]) AND "nextFetchAt" <= ${utcTimestamp(now)}
-        AND ("leaseUntil" IS NULL OR "leaseUntil" < ${utcTimestamp(now)})
-      ORDER BY "nextFetchAt" ASC
-      LIMIT ${limit}
-      FOR UPDATE SKIP LOCKED
-    )
-    RETURNING "key"`;
-  return rows.map((r) => r.key);
-}
-
-/** Reserva um feed específico, se estiver vencido ou nunca tiver sido lido (usado em "Buscar agora"). */
-export async function claimFeedIfDue(key: string, now = new Date()): Promise<boolean> {
-  const leaseUntil = new Date(now.getTime() + LEASE_MS);
-  const { count } = await prisma.sourceFeed.updateMany({
-    where: { key, nextFetchAt: { lte: now }, OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }] },
-    data: { leaseUntil },
-  });
-  return count > 0;
+  await ensureFeedRows(
+    keys.flatMap((key) => {
+      const spec = feedSpec(key);
+      return spec ? [{ key, source: spec.source, ref: spec.ref, label: labels[key] ?? null }] : [];
+    }),
+  );
 }
 
 async function fetchRaw(key: string, label: string | null): Promise<{ postings: RawPosting[]; complete: boolean }> {
@@ -131,39 +90,14 @@ export async function refreshFeed(key: string, now = new Date()): Promise<FeedRe
     const normalized = raw.map((r) => normalizePosting(spec.source, r, { feedKey: key })).filter((p): p is NormalizedPosting => p !== null);
     const refs = await upsertPostings(normalized, { now });
     const closed = complete ? await closeMissing(key, normalized.map((p) => p.externalId), now) : 0;
-    await prisma.sourceFeed.update({
-      where: { key },
-      data: {
-        lastAttemptAt: now,
-        lastSuccessAt: now,
-        lastStatus: "ok",
-        lastError: null,
-        consecutiveErrors: 0,
-        itemCount: complete ? normalized.length : await prisma.opportunity.count({ where: { feedKey: key, closedAt: null } }),
-        nextFetchAt: new Date(now.getTime() + spec.intervalMinutes * 60_000),
-        leaseUntil: null,
-      },
+    await recordFeedSuccess(key, {
+      now,
+      intervalMinutes: spec.intervalMinutes,
+      itemCount: complete ? normalized.length : await prisma.opportunity.count({ where: { feedKey: key, closedAt: null } }),
     });
     return { key, status: "ok", fetched: normalized.length, created: refs.filter((r) => r.isNew).length, closed };
   } catch (err) {
-    const kind = err instanceof SourceError ? err.kind : "unavailable";
-    const message = err instanceof SourceError ? err.message : "Falha inesperada ao ler a fonte.";
-    if (!(err instanceof SourceError)) logger.error({ err, feed: key }, "falha ao ler feed");
-    const errors = feed.consecutiveErrors + 1;
-    // Erro: espera crescente (intervalo × 2^erros, até 24 h). Limite diário: tenta no dia seguinte.
-    const backoff = Math.min(spec.intervalMinutes * 2 ** Math.min(errors, 6), MAX_BACKOFF_MINUTES);
-    const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 5));
-    await prisma.sourceFeed.update({
-      where: { key },
-      data: {
-        lastAttemptAt: now,
-        lastStatus: kind === "rate_limited" ? "rate_limited" : kind === "not_found" ? "not_found" : "error",
-        lastError: message.slice(0, 300),
-        consecutiveErrors: errors,
-        nextFetchAt: kind === "rate_limited" ? tomorrow : new Date(now.getTime() + backoff * 60_000),
-        leaseUntil: null,
-      },
-    });
-    return { key, status: kind === "rate_limited" ? "rate_limited" : kind === "not_found" ? "not_found" : "error", fetched: 0, created: 0, closed: 0, message };
+    const { status, message } = await recordFeedFailure(key, err, { now, intervalMinutes: spec.intervalMinutes, consecutiveErrors: feed.consecutiveErrors });
+    return { key, status, fetched: 0, created: 0, closed: 0, message };
   }
 }

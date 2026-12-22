@@ -98,7 +98,7 @@ export function DefinitionList({ items, className }: { items: { label: ReactNode
   return (
     <dl className={cn("divide-y divide-line", className)}>
       {items.map((it, i) => (
-        <div key={i} className="grid grid-cols-[minmax(0,10rem)_1fr] gap-4 py-2.5 first:pt-0 last:pb-0">
+        <div key={i} className="grid grid-cols-[minmax(0,7.5rem)_1fr] gap-3 py-2.5 sm:grid-cols-[minmax(0,10rem)_1fr] sm:gap-4 first:pt-0 last:pb-0">
           <dt className="text-[13px] text-fg-subtle">{it.label}</dt>
           <dd className="text-[13px] text-fg min-w-0 break-words">{it.value}</dd>
         </div>

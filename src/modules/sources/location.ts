@@ -1,5 +1,6 @@
 import { COUNTRY_NAMES } from "@/lib/locale-names";
 import { COUNTRY_CODES, EEA_NON_EU, EU_MEMBERS, SWITZERLAND } from "@/lib/countries";
+import { isRegion, type Region } from "@/lib/regions";
 import { normalizeText } from "./text";
 
 /**
@@ -10,21 +11,9 @@ import { normalizeText } from "./text";
  * "local não identificado", nunca como compatível ou incompatível por suposição.
  */
 
+export { isRegion, REGION_LABELS, REGIONS, type Region } from "@/lib/regions";
+
 export type WorkModeGuess = "REMOTE" | "HYBRID" | "ONSITE";
-
-export const REGIONS = ["WORLDWIDE", "EU", "EUROPE", "EMEA", "LATAM", "AMERICAS", "NORTH_AMERICA", "APAC"] as const;
-export type Region = (typeof REGIONS)[number];
-
-export const REGION_LABELS: Record<Region, string> = {
-  WORLDWIDE: "qualquer país",
-  EU: "União Europeia",
-  EUROPE: "Europa",
-  EMEA: "Europa, Oriente Médio e África",
-  LATAM: "América Latina",
-  AMERICAS: "Américas",
-  NORTH_AMERICA: "América do Norte",
-  APAC: "Ásia-Pacífico",
-};
 
 const EUROPE_EXTRA = ["GB", "AL", "BA", "ME", "MK", "RS", "MD", "UA", "AD", "MC", "SM", "VA", "GI", "IM", "JE", "GG", "FO"];
 const LATAM = ["AR", "BO", "BR", "CL", "CO", "CR", "CU", "DO", "EC", "SV", "GT", "HN", "MX", "NI", "PA", "PY", "PE", "PR", "UY", "VE"];
@@ -45,10 +34,6 @@ const REGION_COUNTRIES: Record<Region, readonly string[]> = {
   NORTH_AMERICA: ["US", "CA", "MX"],
   APAC,
 };
-
-export function isRegion(code: string): code is Region {
-  return (REGIONS as readonly string[]).includes(code);
-}
 
 /** Expande códigos de país e regiões num conjunto de países. */
 export function expandScope(scope: readonly string[]): Set<string> {
@@ -247,6 +232,26 @@ function buildDictionary(): Dictionary {
 function dict(): Dictionary {
   dictionary ??= buildDictionary();
   return dictionary;
+}
+
+/**
+ * País de um campo que só traz o país ("Brazil", "U.K.", "Deutschland", "pt"), em qualquer idioma do
+ * dicionário. Ao contrário de `parseLocation`, "Georgia" e "Jordan" aqui são os países.
+ */
+export function countryFromName(value: string | null | undefined): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  if (/^[a-z]{2}$/i.test(raw) && COUNTRY_CODES.includes(raw.toUpperCase())) return raw.toUpperCase();
+  const n = normalizeText(raw);
+  if (n === "georgia") return "GE";
+  if (n === "jordan") return "JO";
+  // "Bosnia and Herzegovina" e "Bosnia & Herzegovina" são o mesmo nome.
+  return dict().names.get(n) ?? dict().names.get(n.replace(/ (and|e|y|et|und) /g, " ")) ?? null;
+}
+
+/** Região do mundo citada num texto já normalizado ("na europa" → EUROPE). */
+export function regionFromText(normalized: string): Region | null {
+  return REGION_PATTERNS.find(([re]) => re.test(normalized))?.[1] ?? null;
 }
 
 export interface ParsedLocation {

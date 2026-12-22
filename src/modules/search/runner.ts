@@ -4,7 +4,10 @@ import { logger } from "@/lib/logger";
 import { countryName } from "@/lib/countries";
 import type { Prisma, SearchOperation } from "@/generated/prisma/client";
 import { evaluatePostingEligibility, evaluationKey, type ProfileEligibilityContext } from "@/modules/eligibility/posting";
-import { notify } from "@/modules/notifications/service";
+import { collectEvents } from "@/modules/events/runner";
+import { EVENT_INTERVAL_DEFAULT } from "@/modules/events/types";
+import type { WebState } from "@/modules/events/web";
+import { notify, type NotificationType } from "@/modules/notifications/service";
 import { parseBoardKey } from "@/modules/sources/boards";
 import { ADZUNA_COUNTRIES, adzunaCountry, searchAdzuna } from "@/modules/sources/connectors/adzuna";
 import { searchHimalayas } from "@/modules/sources/connectors/himalayas";
@@ -13,14 +16,20 @@ import { normalizePosting } from "@/modules/sources/normalize";
 import { SOURCE_INFO } from "@/modules/sources/registry";
 import { SourceError, type NormalizedPosting, type RawPosting, type SearchableSource } from "@/modules/sources/types";
 import { loadCredential, markCredential } from "./credentials";
-import { claimFeedIfDue, ensureFeeds, GLOBAL_FEEDS, refreshFeed } from "./feeds";
+import { claimFeedIfDue, feedAfterFirstRead } from "./feed-state";
+import { ensureFeeds, GLOBAL_FEEDS, refreshFeed } from "./feeds";
 import { matchPosting, POSTING_MATCH_SELECT, prepareCriteria, type PostingForMatch, type PreparedCriteria } from "./matching";
 import { eligibilityContextFor } from "./profile-context";
 import { upsertPostings } from "./store";
 import { consumeUsage } from "./usage";
 
-/** Intervalo entre execuções automáticas de cada operação (o agendador roda a cada 30 minutos). */
+/** Intervalo entre execuções automáticas de uma operação de vagas (o agendador roda a cada 30 minutos). */
 export const OPERATION_INTERVAL_MINUTES = 30;
+
+/** Minutos entre execuções automáticas: o escolhido na operação ou o padrão do tipo dela. */
+export function intervalOf(op: Pick<SearchOperation, "kind" | "intervalMinutes">): number {
+  return op.intervalMinutes ?? (op.kind === "EVENTS" ? EVENT_INTERVAL_DEFAULT : OPERATION_INTERVAL_MINUTES);
+}
 /** "Buscar agora" pode repetir uma fonte de consulta depois deste intervalo. */
 const MANUAL_QUERY_COOLDOWN_MINUTES = 15;
 /**
@@ -31,7 +40,6 @@ const INCREMENTAL_OVERLAP_MS = 10 * 60_000;
 /** Quanto esperar por outra execução que está lendo um feed pela primeira vez. */
 const FIRST_READ_WAIT_MS = 25_000;
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Consultas por execução, por fonte (o rodízio cobre as demais combinações nas execuções seguintes). */
 const QUERIES_PER_RUN: Record<"himalayas" | "adzuna" | "jooble", number> = { himalayas: 3, adzuna: 4, jooble: 3 };
 
@@ -60,11 +68,9 @@ export interface RunSummary {
   sources: SourceRunResult[];
 }
 
-interface SourceState {
-  lastRunAt?: string;
+interface SourceState extends WebState {
   evaluatedAt?: string;
   cursor?: number;
-  lastStatus?: SourceRunStatus;
 }
 
 type StateMap = Record<string, SourceState>;
@@ -140,13 +146,7 @@ async function evaluateFeed(
   // Feed vencido ou nunca lido: lê agora (o agendador normalmente já leu antes de rodar as operações).
   const readAt = new Date();
   if (await claimFeedIfDue(key, readAt)) await refreshFeed(key, readAt);
-  let feed = await prisma.sourceFeed.findUnique({ where: { key } });
-  // Outra execução está lendo este feed pela primeira vez: espera a leitura terminar (com limite).
-  const waitUntil = Math.min(Date.now() + FIRST_READ_WAIT_MS, opts.deadline - 5_000);
-  while (feed && !feed.lastSuccessAt && feed.leaseUntil && feed.leaseUntil > new Date() && Date.now() < waitUntil) {
-    await sleep(500);
-    feed = await prisma.sourceFeed.findUnique({ where: { key } });
-  }
+  const feed = await feedAfterFirstRead(key, Math.min(Date.now() + FIRST_READ_WAIT_MS, opts.deadline - 5_000));
   if (!feed?.lastSuccessAt) {
     const status: SourceRunStatus = feed?.lastStatus === "rate_limited" ? "rate_limited" : "error";
     return { result: { ...base, status, message: feed?.lastError ?? "A fonte ainda não pôde ser lida." }, hits: [] };
@@ -410,10 +410,85 @@ function overallStatus(results: SourceRunResult[]): "SUCCESS" | "PARTIAL" | "FAI
   return worked.length ? "PARTIAL" : "FAILED";
 }
 
-/**
- * Executa uma operação: avalia os feeds públicos que ela usa, consulta as fontes de busca dentro
- * das cotas, grava as vagas compatíveis no perfil e registra o resultado de cada fonte.
- */
+type RunnableOperation = SearchOperation & { profile: { userId: string; label: string } };
+
+interface Collected {
+  matched: number;
+  /** Novidades para o perfil. */
+  created: number;
+  notice: { type: NotificationType; title: string; body: string; link: string } | null;
+}
+
+interface CollectOptions {
+  manual: boolean;
+  now: Date;
+  deadline: number;
+  state: StateMap;
+  /** Preenchido fonte a fonte: o que já foi feito aparece no histórico mesmo se o resto falhar. */
+  results: SourceRunResult[];
+}
+
+/** Vagas: avalia os feeds públicos que a operação usa, consulta as fontes de busca dentro das cotas e grava as compatíveis. */
+async function collectJobs(op: RunnableOperation, { manual, now, deadline, state, results }: CollectOptions): Promise<Collected> {
+  const hits: Hit[] = [];
+  const ctx = await eligibilityContextFor(op.profileId);
+  const criteria = criteriaOf(op);
+  const feeds = [...op.sources.filter((s) => (GLOBAL_FEEDS as readonly string[]).includes(s)), ...op.boards];
+  const queries = op.sources.filter((s): s is "himalayas" | "adzuna" | "jooble" => s === "himalayas" || s === "adzuna" || s === "jooble");
+
+  for (const key of feeds) {
+    if (Date.now() > deadline) {
+      results.push({ source: key, label: key, status: "timed_out", fetched: 0, matched: 0, created: 0, message: "Tempo da execução esgotado; fica para a próxima." });
+      continue;
+    }
+    try {
+      const r = await evaluateFeed(key, op, criteria, state, { manual, now, deadline });
+      results.push(r.result);
+      hits.push(...r.hits);
+    } catch (err) {
+      logger.error({ err, feed: key }, "falha ao avaliar feed");
+      results.push({ source: key, label: key, status: "error", fetched: 0, matched: 0, created: 0, message: "Falha inesperada ao avaliar a fonte." });
+    }
+  }
+  for (const source of queries) {
+    if (Date.now() > deadline) {
+      results.push({ source, label: SOURCE_INFO[source].label, status: "timed_out", fetched: 0, matched: 0, created: 0, message: "Tempo da execução esgotado; fica para a próxima." });
+      continue;
+    }
+    try {
+      const r = await runQuerySource(source, op, criteria, state, ctx, { manual, now, deadline });
+      results.push(r.result);
+      hits.push(...r.hits);
+    } catch (err) {
+      logger.error({ err, source }, "falha em fonte de consulta");
+      results.push({ source, label: SOURCE_INFO[source].label, status: "error", fetched: 0, matched: 0, created: 0, message: "Falha inesperada ao consultar a fonte." });
+    }
+  }
+
+  const { created, matched } = await saveMatches(op, hits, ctx, now);
+  // Novas por fonte (para o histórico)
+  const createdSet = new Set(created);
+  for (const r of results) {
+    const viaKey = parseBoardKey(r.source)?.source ?? r.source;
+    r.created = new Set(hits.filter((h) => h.via === viaKey && createdSet.has(h.posting.canonicalId ?? h.posting.id)).map((h) => h.posting.canonicalId ?? h.posting.id)).size;
+  }
+  if (!created.length) return { matched, created: 0, notice: null };
+  const eligible = await prisma.opportunityMatch.count({
+    where: { profileId: op.profileId, opportunityId: { in: created }, eligibilityStatus: { in: ["ELIGIBLE", "CONDITIONAL"] } },
+  });
+  return {
+    matched,
+    created: created.length,
+    notice: {
+      type: "opportunity",
+      title: `${created.length} ${created.length === 1 ? "nova vaga" : "novas vagas"} em “${op.name}”`,
+      body: `${eligible} sem impedimento ou com condições a cumprir, no perfil ${op.profile.label}.`,
+      link: `/oportunidades?operacao=${op.id}`,
+    },
+  };
+}
+
+/** Executa uma operação (de vagas ou de eventos) e registra o resultado de cada fonte. */
 export async function runOperation(operationId: string, trigger: "SCHEDULE" | "MANUAL", opts: { deadline?: number; now?: Date } = {}): Promise<RunSummary> {
   const now = opts.now ?? new Date();
   const deadline = opts.deadline ?? Date.now() + 50_000;
@@ -422,82 +497,30 @@ export async function runOperation(operationId: string, trigger: "SCHEDULE" | "M
   const manual = trigger === "MANUAL";
   const state: StateMap = { ...((op.sourceState ?? {}) as StateMap) };
   const results: SourceRunResult[] = [];
-  const hits: Hit[] = [];
+  const nextRunAt = new Date(now.getTime() + intervalOf(op) * 60_000);
 
   try {
-    const ctx = await eligibilityContextFor(op.profileId);
-    const criteria = criteriaOf(op);
-    const feeds = [...op.sources.filter((s) => (GLOBAL_FEEDS as readonly string[]).includes(s)), ...op.boards];
-    const queries = op.sources.filter((s): s is "himalayas" | "adzuna" | "jooble" => s === "himalayas" || s === "adzuna" || s === "jooble");
+    let found: Collected;
+    if (op.kind === "EVENTS") {
+      const events = await collectEvents(op, { manual, now, deadline, web: state.web });
+      results.push(...events.results);
+      if (events.web) state.web = events.web;
+      found = events;
+    } else found = await collectJobs(op, { manual, now, deadline, state, results });
 
-    for (const key of feeds) {
-      if (Date.now() > deadline) {
-        results.push({ source: key, label: key, status: "timed_out", fetched: 0, matched: 0, created: 0, message: "Tempo da execução esgotado; fica para a próxima." });
-        continue;
-      }
-      try {
-        const r = await evaluateFeed(key, op, criteria, state, { manual, now, deadline });
-        results.push(r.result);
-        hits.push(...r.hits);
-      } catch (err) {
-        logger.error({ err, feed: key }, "falha ao avaliar feed");
-        results.push({ source: key, label: key, status: "error", fetched: 0, matched: 0, created: 0, message: "Falha inesperada ao avaliar a fonte." });
-      }
-    }
-    for (const source of queries) {
-      if (Date.now() > deadline) {
-        results.push({ source, label: SOURCE_INFO[source].label, status: "timed_out", fetched: 0, matched: 0, created: 0, message: "Tempo da execução esgotado; fica para a próxima." });
-        continue;
-      }
-      try {
-        const r = await runQuerySource(source, op, criteria, state, ctx, { manual, now, deadline });
-        results.push(r.result);
-        hits.push(...r.hits);
-      } catch (err) {
-        logger.error({ err, source }, "falha em fonte de consulta");
-        results.push({ source, label: SOURCE_INFO[source].label, status: "error", fetched: 0, matched: 0, created: 0, message: "Falha inesperada ao consultar a fonte." });
-      }
-    }
-
-    const { created, matched } = await saveMatches(op, hits, ctx, now);
-    // Novas por fonte (para o histórico)
-    const createdSet = new Set(created);
-    for (const r of results) {
-      const viaKey = parseBoardKey(r.source)?.source ?? r.source;
-      r.created = new Set(hits.filter((h) => h.via === viaKey && createdSet.has(h.posting.canonicalId ?? h.posting.id)).map((h) => h.posting.canonicalId ?? h.posting.id)).size;
-    }
     const status = overallStatus(results);
     await prisma.$transaction([
       prisma.searchRun.update({
         where: { id: run.id },
-        data: { status, finishedAt: new Date(), sources: results as unknown as Prisma.InputJsonValue, matched, created: created.length },
+        data: { status, finishedAt: new Date(), sources: results as unknown as Prisma.InputJsonValue, matched: found.matched, created: found.created },
       }),
       prisma.searchOperation.update({
         where: { id: op.id },
-        data: {
-          lastRunAt: now,
-          lastRunStatus: status,
-          nextRunAt: new Date(now.getTime() + OPERATION_INTERVAL_MINUTES * 60_000),
-          leaseUntil: null,
-          sourceState: state as unknown as Prisma.InputJsonValue,
-        },
+        data: { lastRunAt: now, lastRunStatus: status, nextRunAt, leaseUntil: null, sourceState: state as unknown as Prisma.InputJsonValue },
       }),
     ]);
-
-    if (created.length && op.notify && trigger === "SCHEDULE") {
-      const eligible = await prisma.opportunityMatch.count({
-        where: { profileId: op.profileId, opportunityId: { in: created }, eligibilityStatus: { in: ["ELIGIBLE", "CONDITIONAL"] } },
-      });
-      await notify({
-        userId: op.profile.userId,
-        profileId: op.profileId,
-        type: "opportunity",
-        title: `${created.length} ${created.length === 1 ? "nova vaga" : "novas vagas"} em “${op.name}”`,
-        body: `${eligible} sem impedimento ou com condições a cumprir, no perfil ${op.profile.label}.`,
-        link: `/oportunidades?operacao=${op.id}`,
-      });
-    }
-    return { runId: run.id, status, matched, created: created.length, sources: results };
+    if (found.notice && op.notify && trigger === "SCHEDULE") await notify({ userId: op.profile.userId, profileId: op.profileId, ...found.notice });
+    return { runId: run.id, status, matched: found.matched, created: found.created, sources: results };
   } catch (err) {
     logger.error({ err, operationId }, "falha ao executar operação");
     await prisma.$transaction([
@@ -509,10 +532,7 @@ export async function runOperation(operationId: string, trigger: "SCHEDULE" | "M
           sources: (results.length ? results : [{ source: "farol", label: "Farol", status: "error", fetched: 0, matched: 0, created: 0, message: "Falha inesperada na execução." }]) as unknown as Prisma.InputJsonValue,
         },
       }),
-      prisma.searchOperation.update({
-        where: { id: op.id },
-        data: { lastRunAt: now, lastRunStatus: "FAILED", nextRunAt: new Date(now.getTime() + OPERATION_INTERVAL_MINUTES * 60_000), leaseUntil: null },
-      }),
+      prisma.searchOperation.update({ where: { id: op.id }, data: { lastRunAt: now, lastRunStatus: "FAILED", nextRunAt, leaseUntil: null } }),
     ]);
     return { runId: run.id, status: "FAILED", matched: 0, created: 0, sources: results };
   }

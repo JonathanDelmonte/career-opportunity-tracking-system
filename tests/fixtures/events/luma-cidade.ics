@@ -1,0 +1,48 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Luma//What’s Happening in São Paulo//EN
+X-WR-CALNAME:What’s Happening in São Paulo
+X-WR-CALDESC:Luma Calendar
+REFRESH-INTERVAL;VALUE=DURATION:PT12H
+X-PUBLISHED-TTL:PT12H
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+DTSTART:20270109T123000Z
+DTEND:20270109T173000Z
+DTSTAMP:20261222T172637Z
+ORGANIZER;CN="Comunidade Exemplo":MAILTO:calendar-invite@lu.ma
+UID:evt-exemplo1@events.lu.ma
+SUMMARY:Encontro de Inteligência Artificial
+DESCRIPTION:Get up-to-date information at: https://luma.com/exemplo1\n\nAd
+ dress:\nAuditório Exemplo\nBarueri, SP\nBrazil\n\nPalestras sobre intelig
+ ência artificial e networking.\nEvento gratuito, para maiores de 16 anos.
+ \n\nHosted by Comunidade Exemplo, Fulano de Tal & Beltrana Exemplo
+LOCATION:Auditório Exemplo, Rua das Palmeiras, 10 - Centro, Barueri - SP, 
+ Brazil
+GEO:-23.5105;-46.8761
+SEQUENCE:220123597
+STATUS:TENTATIVE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20270112T220000Z
+DTEND:20270113T003000Z
+DTSTAMP:20261222T172637Z
+UID:evt-exemplo2@events.lu.ma
+SUMMARY:Café com startups
+DESCRIPTION:Get up-to-date information at: https://luma.com/exemplo2\n\nAd
+ dress:\nCheck event page for more details.\n\nConversa entre pessoas que 
+ empreendem.\n\nHosted by Fulano de Tal
+LOCATION:https://luma.com/event/evt-exemplo2
+STATUS:TENTATIVE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261201T220000Z
+DTEND:20261202T003000Z
+DTSTAMP:20261222T172637Z
+UID:evt-exemplo3@events.lu.ma
+SUMMARY:Evento que já passou
+DESCRIPTION:Get up-to-date information at: https://luma.com/exemplo3
+STATUS:TENTATIVE
+END:VEVENT
+END:VCALENDAR

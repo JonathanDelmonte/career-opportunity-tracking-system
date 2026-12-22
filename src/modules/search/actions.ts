@@ -6,12 +6,12 @@ import { logger } from "@/lib/logger";
 import { requireUser } from "@/modules/auth/dal";
 import { audit } from "@/modules/audit/audit";
 import { requestMeta } from "@/modules/audit/request-meta";
+import { tavilyUsage } from "@/modules/events/connectors/tavily";
 import { searchAdzuna } from "@/modules/sources/connectors/adzuna";
 import { searchHimalayas } from "@/modules/sources/connectors/himalayas";
 import { JOOBLE_DEFAULT_HOST, isValidJoobleHost, searchJooble } from "@/modules/sources/connectors/jooble";
-import { SOURCE_INFO } from "@/modules/sources/registry";
 import { KEYED_SOURCES, SourceError, type KeyedSource } from "@/modules/sources/types";
-import { cleanSettings, deleteCredential, loadCredential, markCredential, MAX_DAILY_LIMIT, parseSecret, saveCredential, updateCredentialSettings, type CredentialSettings } from "./credentials";
+import { cleanSettings, deleteCredential, keyedInfo, loadCredential, markCredential, MAX_DAILY_LIMIT, parseSecret, saveCredential, updateCredentialSettings, type CredentialSettings } from "./credentials";
 import { consumeUsage } from "./usage";
 
 function keyedSource(value: string): KeyedSource | null {
@@ -28,13 +28,19 @@ function readSettings(fd: FormData, source: KeyedSource): CredentialSettings | F
   return { dailyLimit: limit ?? undefined, host: host ?? undefined };
 }
 
-/** Uma consulta real para confirmar a chave (conta na cota do dia). */
-async function testKey(userId: string, source: KeyedSource): Promise<{ ok: true } | { ok: false; auth: boolean; message: string }> {
+type KeyTest = { ok: true; detail: string } | { ok: false; auth: boolean; message: string };
+
+/** Uma consulta real para confirmar a chave (conta na cota do dia; a da Tavily não gasta crédito). */
+async function testKey(userId: string, source: KeyedSource): Promise<KeyTest> {
   const cred = await loadCredential(userId, source);
   if (!cred) return { ok: false, auth: false, message: "Chave não encontrada." };
-  if (!(await consumeUsage({ scope: `${source}:${userId}`, limit: cred.dailyLimit, userId })))
+  if (source !== "tavily" && !(await consumeUsage({ scope: `${source}:${userId}`, limit: cred.dailyLimit, userId })))
     return { ok: false, auth: false, message: "A cota de hoje já acabou; a chave será usada a partir de amanhã." };
   try {
+    if (source === "tavily") {
+      const { used, limit } = await tavilyUsage((cred.secret as { apiKey: string }).apiKey);
+      return { ok: true, detail: `a chave foi aceita. Créditos usados no mês: ${used.toLocaleString("pt-BR")}${limit === null ? "" : ` de ${limit.toLocaleString("pt-BR")}`}.` };
+    }
     if (source === "adzuna") {
       const secret = cred.secret as { appId: string; appKey: string };
       await searchAdzuna({ country: "br", keyword: "desenvolvedor", where: null, maxDaysOld: 7 }, secret);
@@ -45,11 +51,11 @@ async function testKey(userId: string, source: KeyedSource): Promise<{ ok: true 
       const secret = cred.secret as { apiKey: string };
       await searchHimalayas({ keyword: "developer" }, secret.apiKey);
     }
-    return { ok: true };
+    return { ok: true, detail: "a chave foi testada com uma consulta real." };
   } catch (err) {
     if (err instanceof SourceError) return { ok: false, auth: err.kind === "auth", message: err.message };
     logger.error({ err, source }, "falha ao testar chave de fonte");
-    return { ok: false, auth: false, message: `${SOURCE_INFO[source].label}: falha inesperada ao testar a chave.` };
+    return { ok: false, auth: false, message: `${keyedInfo(source).label}: falha inesperada ao testar a chave.` };
   }
 }
 
@@ -66,7 +72,7 @@ export async function saveCredentialAction(_prev: FormState, fd: FormData): Prom
     secret = parseSecret(source, raw);
   } catch {
     return fail(
-      source === "adzuna" ? "Confira o App ID e a App Key copiados do painel da Adzuna." : "Confira a chave copiada do site da fonte.",
+      source === "adzuna" ? "Confira o App ID e a App Key copiados do painel da Adzuna." : source === "tavily" ? "A chave da Tavily começa com “tvly-”. Confira se copiou inteira." : "Confira a chave copiada do site da fonte.",
       source === "adzuna" ? { appId: ["Obrigatório"], appKey: ["Obrigatório"] } : { apiKey: ["Chave inválida"] },
     );
   }
@@ -84,7 +90,7 @@ export async function saveCredentialAction(_prev: FormState, fd: FormData): Prom
   await audit({ action: "source.credential.save", userId: user.id, entityType: "sourceCredential", subject: source, metadata: { tested: test.ok }, ...(await requestMeta()) });
   revalidatePath("/configuracoes/integracoes");
   return test.ok
-    ? success(`${SOURCE_INFO[source].label} conectada: a chave foi testada com uma consulta real.`)
+    ? success(`${keyedInfo(source).label} conectada: ${test.detail}`)
     : success(`Chave salva, mas o teste não foi concluído: ${test.message}`);
 }
 
@@ -111,5 +117,5 @@ export async function deleteCredentialAction(_prev: FormState, fd: FormData): Pr
   const removed = await deleteCredential(user.id, source);
   if (removed) await audit({ action: "source.credential.delete", userId: user.id, entityType: "sourceCredential", subject: source, ...(await requestMeta()) });
   revalidatePath("/configuracoes/integracoes");
-  return success(`Chave da ${SOURCE_INFO[source].label} removida.`);
+  return success(`Chave da ${keyedInfo(source).label} removida.`);
 }

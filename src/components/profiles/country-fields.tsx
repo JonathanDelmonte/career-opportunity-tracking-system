@@ -126,7 +126,7 @@ export function NationalityPicker({
       />
 
       {codes.length ? (
-        <ul className="grid gap-2 sm:grid-cols-2" aria-label="Nacionalidades escolhidas">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Nacionalidades escolhidas">
           {codes.map((code, i) => (
             <li
               key={code}

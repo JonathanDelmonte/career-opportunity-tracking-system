@@ -7,15 +7,16 @@ import zlib from "node:zlib";
 import { USER_AGENT } from "@/modules/sources/http";
 
 /**
- * Leitura de uma página pública a pedido da pessoa (ex.: registrar uma vaga por link), protegida
- * contra SSRF: só http/https nas portas padrão, nenhum endereço interno (checado na conexão, o que
- * também barra DNS rebinding), redirecionamentos revalidados, tempo e tamanho limitados.
+ * Leitura de uma página ou de um calendário a pedido da pessoa (registrar uma vaga ou um evento por link,
+ * acompanhar uma agenda .ics), protegida contra SSRF: só http/https nas portas padrão, nenhum endereço
+ * interno (checado na conexão, o que também barra DNS rebinding), redirecionamentos revalidados, tempo e
+ * tamanho limitados.
  */
 
 export class SafeFetchError extends Error {
   constructor(
     message: string,
-    readonly kind: "invalid_url" | "blocked" | "timeout" | "too_large" | "not_html" | "http" | "network",
+    readonly kind: "invalid_url" | "blocked" | "timeout" | "too_large" | "not_html" | "gone" | "http" | "network",
   ) {
     super(message);
     this.name = "SafeFetchError";
@@ -106,7 +107,31 @@ interface Hop {
   body: Buffer | null;
 }
 
-function requestOnce(url: URL, opts: { maxBytes: number; deadline: number }): Promise<Hop> {
+/** O que se espera encontrar no endereço. */
+interface Expected {
+  accept: string;
+  allows: (contentType: string) => boolean;
+  /** Mensagem quando o conteúdo é de outro tipo. */
+  wrongType: string;
+  gone: string;
+}
+
+const HTML: Expected = {
+  accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+  allows: (type) => type.includes("html") || type.includes("xml"),
+  wrongType: "O endereço não leva a uma página (é um arquivo ou outro tipo de conteúdo).",
+  gone: "A página não existe mais.",
+};
+
+const CALENDAR: Expected = {
+  accept: "text/calendar, text/plain;q=0.8, */*;q=0.1",
+  // Muitos servidores enviam o .ics como texto simples ou arquivo genérico; o conteúdo é conferido depois.
+  allows: (type) => type.includes("calendar") || type.includes("text/plain") || type.includes("octet-stream") || type.includes("force-download"),
+  wrongType: "O endereço não devolveu um calendário (.ics).",
+  gone: "O calendário não existe mais nesse endereço.",
+};
+
+function requestOnce(url: URL, opts: { maxBytes: number; deadline: number; expected: Expected }): Promise<Hop> {
   return new Promise((resolve, reject) => {
     const remaining = opts.deadline - Date.now();
     if (remaining <= 0) return reject(new SafeFetchError("A página demorou demais para responder.", "timeout"));
@@ -118,7 +143,7 @@ function requestOnce(url: URL, opts: { maxBytes: number; deadline: number }): Pr
         lookup: safeLookup as unknown as typeof dnsLookup,
         headers: {
           "user-agent": USER_AGENT,
-          accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+          accept: opts.expected.accept,
           "accept-language": "pt-BR,pt;q=0.9,en;q=0.8",
           "accept-encoding": "gzip, deflate, br",
         },
@@ -135,9 +160,9 @@ function requestOnce(url: URL, opts: { maxBytes: number; deadline: number }): Pr
           return resolve({ status, headers: res.headers, body: null });
         }
         const type = String(res.headers["content-type"] ?? "").toLowerCase();
-        if (type && !type.includes("html") && !type.includes("xml")) {
+        if (type && !opts.expected.allows(type)) {
           res.destroy();
-          return reject(new SafeFetchError("O endereço não leva a uma página (é um arquivo ou outro tipo de conteúdo).", "not_html"));
+          return reject(new SafeFetchError(opts.expected.wrongType, "not_html"));
         }
         const declared = Number(res.headers["content-length"] ?? 0);
         if (declared > opts.maxBytes * 4) {
@@ -196,24 +221,52 @@ function charsetOf(headers: http.IncomingHttpHeaders, head: Buffer): string {
   }
 }
 
-/** Lê uma página HTML pública. Devolve o endereço final (depois dos redirecionamentos) e o HTML. */
-export async function safeFetchHtml(raw: string, opts: { maxBytes?: number; timeoutMs?: number; maxRedirects?: number } = {}): Promise<{ url: string; html: string }> {
+interface FetchLimits {
+  maxBytes?: number;
+  timeoutMs?: number;
+  maxRedirects?: number;
+}
+
+async function safeFetch(raw: string, expected: Expected, opts: FetchLimits): Promise<{ url: string; text: string }> {
   const maxBytes = opts.maxBytes ?? 2 * 1024 * 1024;
   const deadline = Date.now() + (opts.timeoutMs ?? 10_000);
   let url = checkPublicUrl(raw);
   for (let hop = 0; hop <= (opts.maxRedirects ?? 4); hop++) {
-    const res = await requestOnce(url, { maxBytes, deadline });
+    const res = await requestOnce(url, { maxBytes, deadline, expected });
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.location;
       if (!location) throw new SafeFetchError("A página redirecionou sem destino.", "http");
       url = checkPublicUrl(new URL(location, url).toString());
       continue;
     }
-    if (res.status === 404 || res.status === 410) throw new SafeFetchError("A página não existe mais (a vaga pode ter sido encerrada).", "http");
+    if (res.status === 404 || res.status === 410) throw new SafeFetchError(expected.gone, "gone");
     if (res.status === 401 || res.status === 403) throw new SafeFetchError("O site não permite a leitura desta página sem login.", "http");
     if (res.status !== 200 || !res.body) throw new SafeFetchError(`O site respondeu com erro (${res.status}).`, "http");
-    const html = new TextDecoder(charsetOf(res.headers, res.body.subarray(0, 2048))).decode(res.body);
-    return { url: url.toString(), html };
+    const text = new TextDecoder(charsetOf(res.headers, res.body.subarray(0, 2048))).decode(res.body);
+    return { url: url.toString(), text };
   }
   throw new SafeFetchError("Redirecionamentos demais.", "http");
+}
+
+/** Lê uma página HTML pública. Devolve o endereço final (depois dos redirecionamentos) e o HTML. */
+export async function safeFetchHtml(raw: string, opts: FetchLimits = {}): Promise<{ url: string; html: string }> {
+  const { url, text } = await safeFetch(raw, HTML, opts);
+  return { url, html: text };
+}
+
+/** Lê um calendário .ics de um endereço informado pela pessoa. */
+export function safeFetchCalendar(raw: string, opts: FetchLimits = {}): Promise<{ url: string; text: string }> {
+  // "webcal://" é o https dos aplicativos de calendário.
+  return safeFetch(raw.trim().replace(/^webcals?:\/\//i, "https://"), CALENDAR, { maxBytes: 5 * 1024 * 1024, timeoutMs: 20_000, ...opts });
+}
+
+const ROBOTS: Expected = { accept: "text/plain, */*;q=0.1", allows: () => true, wrongType: "", gone: "" };
+
+/** Texto do robots.txt do site; null quando não existe ou não pôde ser lido. */
+export async function safeFetchRobots(origin: string): Promise<string | null> {
+  try {
+    return (await safeFetch(new URL("/robots.txt", origin).toString(), ROBOTS, { maxBytes: 256 * 1024, timeoutMs: 6_000 })).text;
+  } catch {
+    return null;
+  }
 }

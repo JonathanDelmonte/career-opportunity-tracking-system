@@ -158,7 +158,7 @@ export default async function ProfileOverviewPage({
       <Progress score={score} steps={nextSteps(items)} />
 
       <section aria-label="Seções do perfil">
-        <ul className="grid gap-3 @md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 @md:grid-cols-2">
           {sectionSummaries(p, items).map((s) => (
             <li key={s.slug} className="min-w-0">
               <SectionTile profileId={p.id} summary={s} />
@@ -167,7 +167,7 @@ export default async function ProfileOverviewPage({
         </ul>
       </section>
 
-      <div className="grid gap-6 @2xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2">
         <Card title="Onde dá para trabalhar" action={rights.rights.length ? <MoreLink href={`/perfis/${p.id}/nacionalidades`}>Ver detalhes</MoreLink> : null}>
           {rights.rights.length ? (
             <WorkRightsList summary={rights} />

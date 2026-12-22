@@ -79,7 +79,7 @@ export async function registerLink(userId: string, profileId: string, input: Lin
       page = extractJobPosting(res.html);
       if (!page) readError = "A página não traz os dados da vaga de forma legível.";
     } catch (err) {
-      readError = err instanceof SafeFetchError ? err.message : "Não foi possível ler a página.";
+      readError = !(err instanceof SafeFetchError) ? "Não foi possível ler a página." : err.kind === "gone" ? "A página não existe mais (a vaga pode ter sido encerrada)." : err.message;
       if (!(err instanceof SafeFetchError)) logger.warn({ err, host: url.hostname }, "falha ao ler link de vaga");
     }
   }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { decryptField, encryptField } from "@/lib/crypto";
 import { JOOBLE_DEFAULT_HOST, isValidJoobleHost } from "@/modules/sources/connectors/jooble";
+import { EVENT_SOURCE_INFO } from "@/modules/events/registry";
 import { SOURCE_INFO } from "@/modules/sources/registry";
 import type { KeyedSource } from "@/modules/sources/types";
 import { credentialContext } from "./credential-context";
@@ -18,6 +19,7 @@ const secretSchemas = {
   adzuna: z.object({ appId: z.string().trim().min(4).max(64), appKey: z.string().trim().min(8).max(128) }),
   jooble: z.object({ apiKey: z.string().trim().min(8).max(128) }),
   himalayas: z.object({ apiKey: z.string().trim().min(8).max(256) }),
+  tavily: z.object({ apiKey: z.string().trim().regex(/^tvly-[\w-]{10,200}$/) }),
 } as const;
 
 export type SecretFor<S extends KeyedSource> = z.infer<(typeof secretSchemas)[S]>;
@@ -33,12 +35,17 @@ export function parseSecret<S extends KeyedSource>(source: S, value: unknown): S
   return secretSchemas[source].parse(value) as SecretFor<S>;
 }
 
-export function defaultDailyLimit(source: KeyedSource): number {
-  return SOURCE_INFO[source].dailyLimit ?? 100;
+/** Nome e limite de cada serviço com chave. */
+export function keyedInfo(source: KeyedSource): { label: string; dailyLimit: number } {
+  return source === "tavily" ? { label: "Tavily", dailyLimit: EVENT_SOURCE_INFO.web.dailyLimit! } : { label: SOURCE_INFO[source].label, dailyLimit: SOURCE_INFO[source].dailyLimit ?? 100 };
 }
 
-/** Limites máximos aceitos (não deixam passar do plano gratuito de cada fonte). */
-export const MAX_DAILY_LIMIT: Record<KeyedSource, number> = { adzuna: 250, jooble: 100, himalayas: 10_000 };
+export function defaultDailyLimit(source: KeyedSource): number {
+  return keyedInfo(source).dailyLimit;
+}
+
+/** Limites máximos aceitos (os das vagas não deixam passar do plano gratuito de cada fonte). */
+export const MAX_DAILY_LIMIT: Record<KeyedSource, number> = { adzuna: 250, jooble: 100, himalayas: 10_000, tavily: 500 };
 
 export function cleanSettings(source: KeyedSource, input: CredentialSettings): CredentialSettings {
   const out: CredentialSettings = {};

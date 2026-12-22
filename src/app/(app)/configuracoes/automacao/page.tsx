@@ -97,7 +97,7 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
           </Notice>
         ) : null}
 
-        <section aria-label="Uso dos limites" className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
+        <section aria-label="Uso dos limites" className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
           <Used label="Candidaturas hoje" value={used.today} limit={settings.dailyLimit} />
           <Used label="Nos últimos 7 dias" value={used.week} limit={settings.weeklyLimit} />
         </section>

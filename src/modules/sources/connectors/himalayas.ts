@@ -74,5 +74,5 @@ export function himalayasUrl(q: HimalayasQuery): string {
 
 export async function searchHimalayas(q: HimalayasQuery, apiKey: string | null): Promise<RawPosting[]> {
   const headers: Record<string, string> = apiKey ? { authorization: `Bearer ${apiKey}` } : {};
-  return parseHimalayas(await fetchJson(himalayasUrl(q), "Himalayas", { headers }));
+  return parseHimalayas(await fetchJson(himalayasUrl(q), "Himalayas", { headers, keyed: Boolean(apiKey) }));
 }

@@ -11,8 +11,8 @@ export type SearchableSource = (typeof SEARCHABLE_SOURCES)[number];
 export const BOARD_SOURCES = ["greenhouse", "lever", "ashby"] as const;
 export type BoardSource = (typeof BOARD_SOURCES)[number];
 
-/** Fontes que exigem chave de API cadastrada pela pessoa. */
-export const KEYED_SOURCES = ["adzuna", "jooble", "himalayas"] as const;
+/** Serviços com chave de API cadastrada pela pessoa: fontes de vagas e a busca de eventos na web (Tavily). */
+export const KEYED_SOURCES = ["adzuna", "jooble", "himalayas", "tavily"] as const;
 export type KeyedSource = (typeof KEYED_SOURCES)[number];
 
 /** Vaga como o conector a entrega, antes da classificação. Só dados públicos do anúncio. */

@@ -13,6 +13,7 @@ flowchart LR
   AG["Agendador<br/>Vercel Schedules, a cada 30 min"] -->|"Bearer CRON_SECRET"| API
   GS["Apps Script na conta Google<br/>da própria pessoa"] -->|"token do perfil"| API
   EX["Extensão do Farol<br/>no navegador da pessoa"] -->|"código de conexão do perfil"| API
+  CA["Google Agenda, Outlook<br/>e outros calendários"] -->|"endereço privado .ics"| API
   PG --> DAL["Acesso a dados<br/>requireUser · assertProfileOwner"]
   SA --> DAL
   API --> DAL
@@ -20,7 +21,7 @@ flowchart LR
   SV --> DB[("PostgreSQL<br/>via Prisma")]
   SV --> ST[("Armazenamento<br/>arquivos AES-256-GCM")]
   SV --> AU["Auditoria e notificações"]
-  SV --> FT["Fontes de vagas<br/>APIs oficiais e quadros públicos"]
+  SV --> FT["Fontes de vagas e de eventos<br/>APIs, listas e agendas públicas"]
   SV --> IA["Provedores de IA<br/>com a chave de cada conta"]
   SV -->|"pedido assinado"| GM["Apps Script de envio<br/>no Gmail da pessoa"]
 ```
@@ -42,17 +43,17 @@ flowchart LR
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/app/(app)` | Páginas privadas: visão geral, perfis, currículos (com a comparação da versão personalizada), cartas, banco de respostas, documentos, operações, oportunidades, candidaturas, configurações (com provedores e consumo de IA, limites de envio, extensão e Gmail) e páginas das fases futuras |
+| `src/app/(app)` | Páginas privadas: visão geral, perfis, currículos (com a comparação da versão personalizada), cartas, banco de respostas, documentos, operações, oportunidades, candidaturas, eventos (busca, categorias, evento, cadastro, agendas e calendário), configurações (com provedores e consumo de IA, limites de envio, extensão e Gmail) e páginas das fases futuras |
 | `src/app/(auth)` | Entrada, cadastro, verificação em duas etapas e consentimento |
 | `src/app/(public)` | Política de privacidade |
-| `src/app/api` | Exportação de currículo, download de documento, exportação da conta, verificação de saúde, rodada do agendador (`/api/v1/tarefas/busca`), recebimento de alertas por e-mail (`/api/v1/alertas/email`), extensão do navegador (`/api/v1/extensao/<ação>` e o pacote em `/api/v1/extensao/pacote`) e arquivos das candidaturas |
-| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform`, `sources`, `search`, `operations`, `opportunities`, `alerts`, `ai` e `applications` |
+| `src/app/api` | Exportação de currículo, download de documento, exportação da conta, verificação de saúde, rodada do agendador (`/api/v1/tarefas/busca`), recebimento de alertas por e-mail (`/api/v1/alertas/email`), extensão do navegador (`/api/v1/extensao/<ação>` e o pacote em `/api/v1/extensao/pacote`), arquivos das candidaturas, calendário assinado (`/api/v1/calendario/<código>.ics`) e exportação de eventos (`/api/v1/eventos/exportar`) |
+| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform`, `sources`, `search`, `operations`, `opportunities`, `alerts`, `ai`, `applications` e `events` |
 | `src/components` | Componentes de interface reutilizáveis |
-| `src/lib` | Criptografia, banco, ambiente, logs, países, idiomas, datas e leitura segura de páginas externas (`safe-fetch.ts`) |
+| `src/lib` | Criptografia, banco, ambiente, logs, países, regiões, idiomas, datas, fusos, dados estruturados de páginas (`jsonld.ts`), regras do `robots.txt` (`robots.ts`) e leitura segura de páginas externas (`safe-fetch.ts`) |
 | `prisma` | Esquema e migrações |
 | `extension` | Extensão para Chrome e Edge (Manifest V3, JavaScript sem etapa de build). O Farol monta o pacote na hora, com o endereço dele |
 | `scripts` | Linha de comando: criar conta, redefinir acesso, gerar e rotacionar chaves e chamar o agendador (`search:tick`) |
-| `tests` | Testes unitários e de integração, com respostas reais das fontes gravadas em `tests/fixtures/sources` e um perfil fictício para a IA em `tests/unit/fixtures`. Em `tests/extension`, formulários de exemplo para testar a extensão num navegador de verdade |
+| `tests` | Testes unitários e de integração, com respostas das fontes gravadas em `tests/fixtures/sources` (vagas) e `tests/fixtures/events` (eventos) e um perfil fictício para a IA em `tests/unit/fixtures`. Em `tests/extension`, formulários de exemplo para testar a extensão num navegador de verdade |
 
 ## Os 14 módulos pedidos
 
@@ -62,15 +63,15 @@ flowchart LR
 | 2. Currículos e documentos | `modules/resumes`, `modules/documents` | Implementado |
 | 3. Operações | `modules/operations` | Implementado (Fase 2) |
 | 4. Conectores de oportunidades | `modules/sources` (conectores), `modules/alerts` e `modules/opportunities/link.ts` (canais privados) | Implementado (Fase 2) |
-| 5. Conectores de eventos | `modules/sources`, com conectores próprios | Fase 5 |
+| 5. Conectores de eventos | `modules/events/connectors`, com o catálogo em `modules/events/registry.ts` | Implementado (Fase 5) |
 | 6. Motor de pesquisa | `modules/search` | Implementado (Fase 2) |
 | 7. Análise de compatibilidade | Elegibilidade de cada vaga em `modules/eligibility/posting.ts`; nota explicável, lacunas e evidências em `modules/ai/analysis` | Implementado (fases 2 e 3) |
 | 8. Personalização de documentos | `modules/ai/tasks` (currículo por vaga, carta, respostas), `modules/ai/verifier.ts` e `modules/resumes/compare.ts` | Implementado (Fase 3) |
 | 9. Candidaturas | `modules/applications` e `extension` | Implementado (Fase 4) |
 | 10. Inteligência de mercado | `modules/market` | Fase 6 |
 | 11. Provedores de IA | `modules/ai` (adaptadores, rotas, fila, limite de gasto e consentimento) | Implementado (Fase 3) |
-| 12. Notificações | `modules/notifications` | Central interna implementada, com aviso de vagas novas, candidaturas prontas, enviadas ou com erro e lembretes; canais externos na Fase 7 |
-| 13. Calendário | `modules/calendar` | Fase 5 |
+| 12. Notificações | `modules/notifications` | Central interna implementada, com aviso de vagas e eventos novos, mudanças em eventos salvos, candidaturas prontas, enviadas ou com erro e lembretes; canais externos na Fase 7 |
+| 13. Calendário | `modules/events` (`calendar.ts`, `reminders.ts`, `subscription.ts` e `ical/`) | Implementado (Fase 5) |
 | 14. Administração e auditoria | `modules/audit`, `modules/platform`, `scripts/` | Implementado |
 
 O catálogo `src/modules/platform/modules.ts` descreve o estado de cada módulo. A interface usa esse catálogo para mostrar "indisponível" em vez de números inventados.
@@ -102,12 +103,13 @@ Cada fonte tem um conector em `src/modules/sources/connectors`. O conector só l
 
 ```mermaid
 flowchart TD
-  T["Rodada do agendador<br/>POST /api/v1/tarefas/busca"] --> F["1. Lê os feeds vencidos<br/>(reserva com SKIP LOCKED)"]
-  F --> O["2. Executa as operações automáticas vencidas<br/>(uma por vez, com reserva)"]
-  O --> C1["3. Candidaturas: prazos, lembretes,<br/>vagas encerradas e modo automático"]
-  C1 --> IA["4. Tarefas de IA: análises automáticas,<br/>documentos e novas tentativas"]
-  IA --> C2["5. Candidaturas prontas para aprovar<br/>e e-mails aprovados"]
-  C2 --> M["6. Manutenção, no máximo uma vez por hora"]
+  T["Rodada do agendador<br/>POST /api/v1/tarefas/busca"] --> F["1. Lê os feeds de vagas vencidos<br/>(reserva com SKIP LOCKED)"]
+  F --> EV["2. Eventos: listas e agendas vencidas,<br/>conferência dos salvos e lembretes"]
+  EV --> O["3. Executa as operações automáticas vencidas,<br/>de vagas e de eventos (uma por vez, com reserva)"]
+  O --> C1["4. Candidaturas: prazos, lembretes,<br/>vagas encerradas e modo automático"]
+  C1 --> IA["5. Tarefas de IA: análises automáticas,<br/>documentos e novas tentativas"]
+  IA --> C2["6. Candidaturas prontas para aprovar<br/>e e-mails aprovados"]
+  C2 --> M["7. Manutenção, no máximo uma vez por hora"]
   B["Botão Buscar agora"] --> R["Execução de uma operação"]
   O --> R
   R --> FE["Avalia as vagas novas ou alteradas<br/>dos feeds que a operação usa"]
@@ -117,14 +119,14 @@ flowchart TD
   MA --> G["Grava OpportunityMatch<br/>e avisa das vagas novas"]
 ```
 
-- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, executa as operações automáticas vencidas, prepara candidaturas, processa as tarefas de IA, envia os e-mails aprovados e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
+- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, cuida dos eventos (até um minuto e meio), executa as operações automáticas vencidas, prepara candidaturas, processa as tarefas de IA, envia os e-mails aprovados e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
 - **Reservas no banco:** feeds e operações são reservados com `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED)` e um prazo (`leaseUntil`). Duas rodadas ao mesmo tempo não repetem trabalho. Se uma execução cai no meio, o prazo vence e outra rodada retoma. Não há Redis nem fila externa ([ADR 0005](adr/0005-sem-redis-na-fase-1.md)).
-- **Execução de uma operação** (`src/modules/search/runner.ts`):
+- **Execução de uma operação de vagas** (`src/modules/search/runner.ts`; as de eventos estão em [Eventos e calendário](#eventos-e-calendário)):
   - avalia só o que mudou nos feeds desde a última avaliação, com 10 minutos de margem para cobrir gravações simultâneas;
   - se outra execução está lendo um feed pela primeira vez, espera até 25 segundos por ela;
   - consulta as fontes de busca em rodízio de palavras-chave e países, com no máximo 3 ou 4 consultas por fonte em cada execução;
   - aplica os filtros da operação (`matching.ts`) e a elegibilidade, grava os resultados e cria uma notificação com o número de vagas novas.
-- **Intervalos:** cada operação automática roda a cada 30 minutos. O botão **Buscar agora** roda na hora, com intervalo mínimo de 1 minuto. Ele só repete uma fonte de consulta depois de 15 minutos, para não gastar a cota.
+- **Intervalos:** cada operação automática de vagas roda a cada 30 minutos; as de eventos, a cada 6, 12 ou 24 horas ou uma vez por semana, à escolha da pessoa. O botão **Buscar agora** roda na hora, com intervalo mínimo de 1 minuto. Ele só repete uma fonte de consulta depois de 15 minutos, para não gastar a cota.
 - **Manutenção:** marca como falhas as execuções interrompidas, apaga vagas encerradas há 30 dias que ninguém salvou, apaga vagas que nenhum perfil viu e que sumiram das fontes há 14 dias, mantém as 30 execuções mais recentes de cada operação e apaga contadores de cota antigos e quadros de empresa que ninguém acompanha.
 - **Sinal de vida:** a linha `_agendador` em `SourceFeed` registra o início e o fim de cada rodada. A tela de Integrações mostra a última rodada e se há operações atrasadas.
 - **Fora da Vercel:** o mesmo endereço pode ser chamado por `npm run search:tick`, pelo GitHub Actions ou pelo cron-job.org (ver [10 — Implantação gratuita](10-implantacao-gratuita.md#outros-agendadores)).
@@ -191,7 +193,7 @@ flowchart TD
   - rascunho das perguntas novas do formulário de uma candidatura, numa chamada só (`form-answers.ts`, conferido por `form-check.ts`);
   - termos de busca alternativos para uma operação (`terms.ts`).
 - **Verificador de fidelidade** (`verifier.ts` e `lexicon.ts`): todo texto gerado passa por ele, frase por frase. Saem as frases que citam tecnologia, certificação, número, nível de cargo ou idioma que o perfil não tem, ou que afirmam domínio de algo ainda em desenvolvimento. O que saiu aparece na tela, com o motivo.
-- **Na rodada do agendador:** a etapa 4 cria as análises automáticas e processa as tarefas que esperavam um provedor. A manutenção de hora em hora:
+- **Na rodada do agendador:** a etapa 5 cria as análises automáticas e processa as tarefas que esperavam um provedor. A manutenção de hora em hora:
   - fecha chamadas e tarefas presas;
   - apaga tarefas encerradas há 90 dias;
   - apaga registros de chamadas com mais de 400 dias.
@@ -243,6 +245,40 @@ flowchart TD
 - **Modo automático** (`automation.ts`): na rodada do agendador, escolhe vagas já analisadas que passam pelos critérios da pessoa, cria a candidatura, pede o currículo e a carta e para em "Aguardando aprovação". Precisa de consentimento próprio e da IA autorizada. O e-mail que sai sem aprovação tem a regra e os critérios conferidos de novo na hora do envio.
 - **Acompanhamento:** 11 etapas (`stages.ts`), mais "encontradas" e "analisadas", que vêm das vagas. A tela tem quadro, lista e números. Os números (`stats.ts`) são contados dos registros, sem estimativa.
 - **Lembretes** (`reminders.ts`): entrevistas, tarefas e o acompanhamento criado 10 dias depois do envio. O aviso sai na primeira rodada do agendador depois da hora marcada, com até cerca de 30 minutos de atraso.
+
+## Eventos e calendário
+
+O módulo fica em `src/modules/events`. Ele busca eventos em fontes abertas, junta o que a própria pessoa traz (links, agendas e cadastros) e cuida do calendário e dos avisos ([ADR 0017](adr/0017-eventos-de-fontes-abertas-e-da-propria-pessoa.md), [ADR 0018](adr/0018-calendario-proprio-e-assinatura-por-endereco-privado.md) e [ADR 0019](adr/0019-eventos-publicos-privados-e-aviso-de-mudancas.md)).
+
+```mermaid
+flowchart TD
+  Q["Frase ou filtros da pessoa"] --> I["Regras transformam a frase em filtros<br/>(sem IA)"]
+  I --> B[("Event<br/>eventos já guardados")]
+  B --> L["Lista na tela"]
+  I -->|"em segundo plano, só o que venceu"| F["Listas, agendas e consultas<br/>às fontes abertas"]
+  F --> N["Normalização, categorias<br/>e união das cópias"]
+  P["Link colado, agenda .ics<br/>ou cadastro à mão"] --> N
+  W["Busca na web (opcional)<br/>chave da pessoa na Tavily"] --> R["Dados estruturados da página<br/>ou leitura por IA, conferida"]
+  R --> N
+  N --> B
+  L -->|"Salvar"| S["SavedEvent<br/>situação, observações e lembretes"]
+  N -->|"mudou data, horário, lugar ou situação"| A["Refaz os lembretes e avisa"]
+  S --> A
+  S --> C["Calendário do Farol<br/>e endereço .ics para outros aplicativos"]
+```
+
+- **Busca** (`search.ts`, `interpret.ts`, `criteria.ts`): a frase em português vira filtros por regras, que a pessoa vê e corrige: assunto, tipo, cidade, estado, país ou região, período, formato, preço e idioma. A lista vem do banco e aparece na hora. As fontes que já passaram do intervalo são lidas depois da resposta (`after()`), e a tela se atualiza. Quando a busca acha pouco ou nada, ela mostra buscas vizinhas com o número de eventos de cada uma.
+- **Conectores** (`connectors/`): cada um lê uma fonte e devolve eventos no mesmo formato (`RawEvent`). Uma linha de `SourceFeed` por lista, agenda ou consulta garante o intervalo mínimo entre leituras em toda a instalação. As lojas do Sebrae são lidas página a página, dentro de 45 segundos por loja; o que não couber continua na rodada seguinte.
+- **Normalização** (`normalize.ts`, `categories.ts`, `places.ts`, `facts.ts`): 20 categorias (15 assuntos e 5 tipos) por regras em vários idiomas; cidade, estado e país reconhecidos com a lista de municípios do IBGE; fuso do lugar do evento; preço, idade mínima e prazo de inscrição quando a fonte informa. O que falta (horário, lugar, link) fica anotado em `missing`, e o evento aparece como **informações incompletas**.
+- **Cópias e datas repetidas** (`groups.ts`): o mesmo evento em duas fontes vira um grupo, ligado pelo endereço oficial ou por nome, data e cidade. Turmas do mesmo curso aparecem como um item, com "mais N datas".
+- **Eventos privados** (`private.ts`): os registrados por link, cadastrados à mão, lidos de um `.ics` ou achados na web levam `ownerProfileId` e só existem para aquele perfil. Os registrados por link são conferidos uma vez por dia na página oficial, quando o site permite.
+- **Busca na web** (`web.ts`): opcional, com a chave da pessoa. Para cada página achada, o Farol lê os dados estruturados, se o `robots.txt` e os termos do site permitirem. Sem eles, a tarefa de IA `EVENT_EXTRACTION` lê o texto que a Tavily devolveu. O código só aceita eventos com nome e data que estejam na página (`extract-check.ts`), e a pessoa confere antes de o evento contar como confirmado.
+- **Operações de eventos** (`runner.ts`, `modules/operations/event-service.ts`): os mesmos filtros da busca, repetidos na frequência escolhida, com histórico por fonte e aviso só do que é novo. Usam a mesma tabela, o mesmo agendador e as mesmas telas das operações de vagas.
+- **Calendário** (`calendar.ts`, `calendar-view.ts`): mês, semana e dia, com os eventos salvos, os prazos de inscrição e as entrevistas e tarefas das candidaturas.
+- **Lembretes** (`reminders.ts`, `reminder-plan.ts`): sete, três e um dia antes e no dia do evento, e três e um dia antes do fim das inscrições. A pessoa muda os padrões do perfil ou de um evento, em dias, minutos ou data marcada. Quando a data muda, os lembretes são refeitos. O aviso sai na rodada mais próxima da hora marcada.
+- **Mudanças** (`diff.ts`, `changes.ts`): a cada leitura, o Farol compara situação, data, horário, lugar e formato com o que tinha. O que mudou entra no histórico do evento e vira aviso para quem o salvou. Um evento que sai da lista da fonte é marcado como tal, com o texto "isso não quer dizer que foi cancelado".
+- **Outros aplicativos** (`subscription.ts`, `ical/`): arquivo `.ics`, links para o Google Agenda e o Outlook e um endereço privado de assinatura. O texto do calendário é escrito pelo próprio Farol; a leitura de calendários de terceiros usa a biblioteca `ical.js`.
+- **Manutenção:** apaga os eventos que ninguém salvou 60 dias depois de acontecerem, os públicos que sumiram da fonte ou que ninguém procura há 30 dias e as páginas da web depois de 14 dias. O que alguém salvou nunca é apagado.
 
 ## Observabilidade
 

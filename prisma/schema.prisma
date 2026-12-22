@@ -1,11 +1,13 @@
-// Farol — modelo de dados (Fase 1: fundação; Fase 2: fontes, operações e oportunidades; Fase 3: IA)
+// Farol — modelo de dados (Fase 1: fundação; Fase 2: fontes, operações e oportunidades; Fase 3: IA;
+// Fase 4: candidaturas; Fase 5: eventos e calendário)
 // Convenções:
 //  * Todo dado pessoal pertence a um Profile, e todo Profile pertence a um User.
 //  * Campos com sufixo "Enc" são criptografados na aplicação (AES-256-GCM, ver src/lib/crypto.ts).
-//  * Vagas publicadas são dados públicos: Opportunity é global e deduplicada. O que é pessoal
-//    (operações, situação de cada vaga para o perfil, elegibilidade) fica em tabelas com profileId.
-//  * Entidades das fases seguintes (candidaturas, eventos...) estão descritas em
-//    docs/03-banco-de-dados.md e entram por migrações próprias em cada fase.
+//  * Vagas e eventos publicados são dados públicos: Opportunity e Event são globais e deduplicados.
+//    O que é pessoal (operações, situação de cada vaga, eventos salvos, lembretes) fica em tabelas
+//    com profileId.
+//  * Entidades das fases seguintes estão descritas em docs/03-banco-de-dados.md e entram por
+//    migrações próprias em cada fase.
 
 generator client {
   provider = "prisma-client"
@@ -116,7 +118,7 @@ model Notification {
   id        String    @id @default(cuid())
   userId    String
   profileId String?
-  // security | system | profile | resume | opportunity | operation | source | ai | application | (futuro) event
+  // security | system | profile | resume | opportunity | operation | source | ai | application | event
   type      String
   title     String
   body      String
@@ -179,6 +181,14 @@ model Profile {
   applicationSettings  ApplicationSettings?
   extensionConnections ExtensionConnection[]
   emailSender          EmailSender?
+
+  privateEvents    Event[]
+  eventMatches     EventMatch[]
+  savedEvents      SavedEvent[]
+  eventAgendas     EventAgenda[]
+  eventPages       EventWebPage[]
+  calendarSettings CalendarSettings?
+  calendarFeed     CalendarFeed?
 
   @@index([userId])
 }
@@ -661,12 +671,13 @@ model StoredFile {
 
 // ───────────────────────────── Fontes, operações e oportunidades (Fase 2) ─────────────────────────────
 
-/// Estado de cada feed público lido pelo agendador: um por fonte global ("remotive", "arbeitnow")
-/// e um por quadro de vagas de empresa ("greenhouse:stripe", "lever:palantir", "ashby:ramp").
+/// Estado de cada feed público lido pelo agendador: um por fonte global ("remotive", "confstech"),
+/// um por quadro de vagas de empresa ("greenhouse:stripe", "lever:palantir", "ashby:ramp") e um por
+/// agenda de eventos ("luma:lisbon", "meetup:grupo", "ics:<id da agenda privada>").
 model SourceFeed {
   key               String    @id
   source            String
-  // Token ou slug do quadro da empresa (nulo nas fontes globais)
+  // Token ou slug do quadro da empresa ou da agenda (nulo nas fontes globais)
   ref               String?
   label             String?
   lastAttemptAt     DateTime?
@@ -679,6 +690,8 @@ model SourceFeed {
   lastError         String?
   consecutiveErrors Int       @default(0)
   itemCount         Int       @default(0)
+  // Fontes lidas página a página: as que não têm evento a mostrar (encerrado, removido) e quando foram abertas
+  emptyPages        Json?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -799,19 +812,29 @@ enum OperationStatus {
   PAUSED
 }
 
+enum OperationKind {
+  JOBS
+  EVENTS
+}
+
 /// Busca recorrente (ou pontual) configurada para um perfil.
 model SearchOperation {
   id                String          @id @default(cuid())
   profileId         String
+  kind              OperationKind   @default(JOBS)
   name              String
   status            OperationStatus @default(ACTIVE)
   // Execução automática pelo agendador (exige o consentimento "automated_search" do perfil)
   autoRun           Boolean         @default(true)
+  // Minutos entre execuções automáticas; nulo = padrão do tipo (30 min para vagas, 12 h para eventos)
+  intervalMinutes   Int?
   notify            Boolean         @default(true)
   keywords          String[]        @default([])
   excludedKeywords  String[]        @default([])
   searchDescription Boolean         @default(false)
+  // Países (ISO); nas operações de eventos, também regiões (EU, EUROPE, LATAM...)
   countries         String[]        @default([])
+  excludedCountries String[]        @default([])
   cities            String[]        @default([])
   workModes         WorkMode[]      @default([])
   contractTypes     ContractType[]  @default([])
@@ -824,6 +847,11 @@ model SearchOperation {
   sources           String[]        @default([])
   // Quadros de empresas acompanhados: "greenhouse:stripe", "lever:palantir", "ashby:ramp"
   boards            String[]        @default([])
+  // Só nas operações de eventos: categorias, formatos, quantos dias à frente e só gratuitos
+  eventCategories   String[]        @default([])
+  eventFormats      EventFormat[]   @default([])
+  horizonDays       Int?
+  freeOnly          Boolean         @default(false)
   // Estado por fonte de consulta: última execução, próxima e rodízio das consultas
   sourceState       Json?
   lastRunAt         DateTime?
@@ -872,11 +900,11 @@ model SearchRun {
   @@index([profileId, startedAt])
 }
 
-/// Chaves de API de fontes que exigem cadastro (Adzuna, Jooble, Himalayas), por conta.
+/// Chaves de API de fontes que exigem cadastro (Adzuna, Jooble, Himalayas, Tavily), por conta.
 model SourceCredential {
   id            String    @id @default(cuid())
   userId        String
-  // adzuna | jooble | himalayas
+  // adzuna | jooble | himalayas | tavily
   source        String
   // JSON com as chaves, criptografado (contexto "SourceCredential:<userId>:<source>")
   secretEnc     String
@@ -970,6 +998,8 @@ enum AiTaskType {
   ANSWER_DRAFT
   // Respostas para as perguntas do formulário de uma candidatura (Fase 4)
   FORM_ANSWERS
+  // Eventos descritos nas páginas que a busca na web encontrou (Fase 5)
+  EVENT_EXTRACTION
 }
 
 enum AiTaskStatus {
@@ -1020,7 +1050,7 @@ model AiCall {
   userId           String
   profileId        String?
   taskId           String?
-  // analysis | documents | resumes | terms | answers
+  // analysis | documents | resumes | terms | answers | events
   task             String
   provider         String
   model            String
@@ -1441,4 +1471,281 @@ model EmailSender {
   updatedAt      DateTime  @updatedAt
 
   profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Eventos e calendário (Fase 5) ─────────────────────────────
+
+enum EventFormat {
+  ONSITE
+  ONLINE
+  HYBRID
+}
+
+enum EventStatus {
+  SCHEDULED
+  POSTPONED
+  CANCELLED
+}
+
+/// Evento publicado numa fonte: dado público, guardado uma vez por fonte (source + externalId).
+/// O que a pessoa registra (link, cadastro à mão, agenda .ics) ou acha na web fica só no perfil dela.
+model Event {
+  id                   String       @id @default(cuid())
+  // confstech | developers_events | agendatech | sebrae | openagenda | luma | meetup | ics | web | link | manual
+  source               String
+  externalId           String
+  // Feed que lista o evento: permite notar mudanças e quando ele some da fonte
+  feedKey              String?
+  // Encontros que se repetem (toda semana, várias sessões) têm a mesma série
+  seriesKey            String?
+  // Eventos privados pertencem a um único perfil
+  ownerProfileId       String?
+  title                String
+  description          String?
+  // Link oficial do evento (o do organizador, quando a fonte informa)
+  url                  String?
+  // Página do evento na fonte, para a atribuição
+  sourceUrl            String?
+  registrationUrl      String?
+  registrationDeadline DateTime?
+  // Chamada de palestras aberta até esta data
+  cfpUrl               String?
+  cfpEndsAt            DateTime?
+  startsAt             DateTime
+  endsAt               DateTime?
+  // Só a data é conhecida: startsAt e endsAt valem como datas (meia-noite UTC)
+  allDay               Boolean      @default(false)
+  // Fuso do local do evento (IANA), quando conhecido
+  timeZone             String?
+  // Instante em que o evento deixa de ser futuro (fim informado ou estimado)
+  lastsUntil           DateTime
+  format               EventFormat?
+  venue                String?
+  address              String?
+  city                 String?
+  // Cidade igual em todos os idiomas ("lisboa" para Lisbon, Lisbonne e Lisboa)
+  cityKey              String?
+  // UF no Brasil; estado ou região nos outros países
+  region               String?
+  countryCode          String?
+  latitude             Float?
+  longitude            Float?
+  // Nulo: a fonte não informa se é gratuito
+  isFree               Boolean?
+  priceMin             Float?
+  priceMax             Float?
+  priceCurrency        String?
+  priceText            String?
+  organizer            String?
+  audience             String?
+  requirements         String?
+  minAge               Int?
+  maxAge               Int?
+  language             String?
+  categories           String[]     @default([])
+  tags                 String[]     @default([])
+  status               EventStatus  @default(SCHEDULED)
+  // A fonte diz que não há mais vagas
+  soldOut              Boolean      @default(false)
+  // O que falta para o evento contar como confirmado: time | place | link | tentative | check
+  missing              String[]     @default([])
+  // Texto da busca: título, organizador, local, etiquetas e descrição, sem acentos
+  searchText           String       @default("")
+  // Última vez em que a fonte ou a página oficial confirmou os dados
+  checkedAt            DateTime     @default(now())
+  // Próxima conferência automática da página oficial (só eventos registrados por link)
+  nextCheckAt          DateTime?
+  checkError           String?
+  // O que a página oficial dizia na última leitura: a conferência só troca o que mudou lá, sem desfazer
+  // o que a pessoa corrigiu à mão
+  pageFacts            Json?
+  firstSeenAt          DateTime     @default(now())
+  lastSeenAt           DateTime     @default(now())
+  // Deixou de aparecer na fonte antes de acontecer
+  missingSince         DateTime?
+  dedupKey             String
+  // Endereço oficial normalizado: une o mesmo evento em fontes diferentes
+  urlKey               String?
+  contentHash          String
+  canonicalId          String?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  canonical    Event?        @relation("EventDuplicates", fields: [canonicalId], references: [id], onDelete: SetNull)
+  duplicates   Event[]       @relation("EventDuplicates")
+  ownerProfile Profile?      @relation(fields: [ownerProfileId], references: [id], onDelete: Cascade)
+  changes      EventChange[]
+  matches      EventMatch[]
+  saved        SavedEvent[]
+
+  @@unique([source, externalId])
+  @@index([lastsUntil])
+  @@index([feedKey])
+  @@index([seriesKey])
+  @@index([ownerProfileId])
+  @@index([dedupKey])
+  @@index([urlKey])
+  @@index([canonicalId])
+  @@index([nextCheckAt])
+}
+
+/// Mudança notada num evento já guardado: cancelamento, adiamento, data, horário, local ou formato.
+model EventChange {
+  id         String   @id @default(cuid())
+  eventId    String
+  // cancelled | postponed | restored | date | time | place | format | missing | back
+  kind       String
+  before     String?
+  after      String?
+  detectedAt DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, detectedAt])
+}
+
+/// Evento encontrado pelas operações de um perfil.
+model EventMatch {
+  id             String    @id @default(cuid())
+  profileId      String
+  // Sempre o evento de referência do grupo de duplicatas
+  eventId        String
+  operationIds   String[]  @default([])
+  firstMatchedAt DateTime  @default(now())
+  lastMatchedAt  DateTime  @default(now())
+  seenAt         DateTime?
+  dismissedAt    DateTime?
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, eventId])
+  @@index([profileId, dismissedAt, seenAt])
+  @@index([eventId])
+}
+
+enum SavedEventStatus {
+  SAVED
+  INTERESTED
+  REGISTERED
+  ATTENDED
+}
+
+/// Evento no calendário de um perfil: situação, observações e lembretes.
+model SavedEvent {
+  id               String           @id @default(cuid())
+  profileId        String
+  eventId          String
+  status           SavedEventStatus @default(SAVED)
+  statusChangedAt  DateTime         @default(now())
+  notes            String?
+  // Os lembretes seguem os padrões do perfil até a pessoa ajustar os deste evento
+  defaultReminders Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  profile   Profile            @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  event     Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  reminders CalendarReminder[]
+
+  @@unique([profileId, eventId])
+  @@index([eventId])
+}
+
+/// Lembrete de um evento salvo. Os relativos acompanham as mudanças de data; os de data marcada, não.
+model CalendarReminder {
+  id           String    @id @default(cuid())
+  savedEventId String
+  // DAYS (dias antes, na hora escolhida no perfil) | MINUTES (minutos antes do início)
+  // DEADLINE (dias antes do fim das inscrições) | DATE (data e hora marcadas)
+  kind         String
+  // Dias ou minutos de antecedência; nulo em DATE
+  lead         Int?
+  remindAt     DateTime
+  notifiedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  savedEvent SavedEvent @relation(fields: [savedEventId], references: [id], onDelete: Cascade)
+
+  @@index([savedEventId])
+  @@index([notifiedAt, remindAt])
+}
+
+/// Lembretes padrão e avisos do calendário de um perfil. Sem linha, valem os padrões do código.
+/// O fuso horário é o mesmo dos limites de automação (ApplicationSettings.timeZone).
+model CalendarSettings {
+  profileId        String   @id
+  // Dias antes do evento (0 = no dia) e do fim das inscrições
+  leadDays         Int[]    @default([7, 3, 1, 0])
+  deadlineLeadDays Int[]    @default([3, 1])
+  // Hora dos avisos, em minutos desde a meia-noite
+  remindAtMinutes  Int      @default(540)
+  // Avisar sobre cancelamento, adiamento e mudança de data, horário ou local
+  notifyChanges    Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+/// Endereço privado de assinatura do calendário de um perfil (.ics), para o Google Agenda e outros.
+model CalendarFeed {
+  id                  String    @id @default(cuid())
+  profileId           String    @unique
+  // SHA-256 do código do endereço; o endereço completo só é mostrado uma vez
+  tokenHash           String    @unique
+  tokenHint           String
+  // Inclui entrevistas, tarefas e lembretes de candidaturas
+  includeApplications Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  lastReadAt          DateTime?
+  readCount           Int       @default(0)
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+/// Agenda que um perfil acompanha: cidade do Luma ou grupo do Meetup (dados públicos, lidos uma vez
+/// para todos) ou um endereço .ics da própria pessoa, cujos eventos só aparecem no perfil dela.
+model EventAgenda {
+  id        String   @id @default(cuid())
+  profileId String
+  // luma | meetup | ics
+  kind      String
+  feedKey   String
+  label     String
+  // Endereço .ics (contexto "EventAgenda:<id>"): costuma ter um código de acesso
+  urlEnc    String?
+  urlHint   String?
+  createdAt DateTime @default(now())
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, feedKey])
+  @@index([feedKey])
+}
+
+/// Página achada pela busca na web para um perfil. É apagada depois de alguns dias.
+model EventWebPage {
+  id          String    @id @default(cuid())
+  profileId   String
+  // Operação que a encontrou; nulo nas buscas avulsas
+  operationId String?
+  // Critérios que a encontraram, em texto e como chave
+  query       String
+  queryKey    String
+  url         String
+  title       String
+  snippet     String?
+  // Texto devolvido pela busca, para a IA procurar eventos
+  content     String?
+  // READING (sendo lida) | FOUND (não lida) | EXTRACTED | NO_EVENT
+  status      String    @default("FOUND")
+  eventIds    String[]  @default([])
+  dismissedAt DateTime?
+  foundAt     DateTime  @default(now())
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, url])
+  @@index([profileId, queryKey])
+  @@index([foundAt])
 }

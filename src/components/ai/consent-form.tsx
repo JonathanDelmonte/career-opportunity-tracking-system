@@ -19,7 +19,7 @@ export interface AiConsentView {
 /** O que vai e o que nunca vai para a IA (mesmo texto do registro de consentimento). */
 export function AiDataLists({ sent, neverSent }: { sent: readonly string[]; neverSent: readonly string[] }) {
   return (
-    <div className="grid gap-4 text-[13px] leading-relaxed sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 text-[13px] leading-relaxed sm:grid-cols-2">
       <div>
         <p className="font-medium text-fg">O que é enviado</p>
         <ul className="mt-1 list-disc space-y-0.5 pl-5 text-fg-muted">

@@ -5,9 +5,10 @@ import { CirclePause } from "lucide-react";
 import { pauseSendingAction, saveLimitsAction } from "@/modules/applications/settings-actions";
 import { GuardianNotice } from "@/components/profiles/guardian-notice";
 import { MultiChoice, Switch } from "@/components/ui/choice";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
 import { FormMessage, SubmitButton, errorsFor, pickBool, pickList, pickValue } from "@/components/ui/form-controls";
 import { FormCard, SaveForm } from "@/components/ui/save-form";
+import { TimeZoneSelect } from "./time-zone-select";
 
 export interface LimitsView {
   dailyLimit: number;
@@ -26,60 +27,6 @@ export interface LimitsView {
 
 const WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((label, i) => ({ value: String(i + 1), label }));
 
-/** Fusos mais usados; o que já estava salvo entra na lista se não for um deles. */
-const TIME_ZONES: { label: string; zones: [string, string][] }[] = [
-  {
-    label: "Brasil",
-    zones: [
-      ["America/Sao_Paulo", "Brasília, São Paulo, Rio, Sul"],
-      ["America/Bahia", "Bahia"],
-      ["America/Fortaleza", "Fortaleza e Nordeste"],
-      ["America/Belem", "Belém"],
-      ["America/Manaus", "Manaus"],
-      ["America/Cuiaba", "Cuiabá"],
-      ["America/Campo_Grande", "Campo Grande"],
-      ["America/Rio_Branco", "Rio Branco"],
-      ["America/Noronha", "Fernando de Noronha"],
-    ],
-  },
-  {
-    label: "Europa",
-    zones: [
-      ["Europe/Lisbon", "Lisboa"],
-      ["Europe/London", "Londres"],
-      ["Europe/Dublin", "Dublin"],
-      ["Europe/Madrid", "Madri"],
-      ["Europe/Rome", "Roma"],
-      ["Europe/Paris", "Paris"],
-      ["Europe/Berlin", "Berlim"],
-      ["Europe/Amsterdam", "Amsterdã"],
-      ["Europe/Zurich", "Zurique"],
-    ],
-  },
-  {
-    label: "Américas",
-    zones: [
-      ["America/New_York", "Nova York, Miami"],
-      ["America/Chicago", "Chicago"],
-      ["America/Los_Angeles", "Los Angeles"],
-      ["America/Toronto", "Toronto"],
-      ["America/Argentina/Buenos_Aires", "Buenos Aires"],
-      ["America/Santiago", "Santiago"],
-      ["America/Mexico_City", "Cidade do México"],
-    ],
-  },
-  {
-    label: "Outros",
-    zones: [
-      ["Asia/Dubai", "Dubai"],
-      ["Asia/Tokyo", "Tóquio"],
-      ["Australia/Sydney", "Sydney"],
-      ["UTC", "UTC"],
-    ],
-  },
-];
-const KNOWN = new Set(TIME_ZONES.flatMap((g) => g.zones.map(([zone]) => zone)));
-
 const wide = "@md:col-span-2";
 
 export function LimitsForm({ profileId, values, minorBlocked }: { profileId: string; values: LimitsView; minorBlocked: boolean }) {
@@ -90,7 +37,6 @@ export function LimitsForm({ profileId, values, minorBlocked }: { profileId: str
       <Input id={name} name={name} inputMode="numeric" maxLength={4} defaultValue={pickValue(state, name, values[name])} aria-invalid={e(name) ? true : undefined} className="@md:max-w-40" />
     </Field>
   );
-  const zone = pickValue(state, "timeZone", values.timeZone);
 
   return (
     <SaveForm action={action} state={state}>
@@ -115,18 +61,7 @@ export function LimitsForm({ profileId, values, minorBlocked }: { profileId: str
           <Input id="windowEnd" name="windowEnd" type="time" defaultValue={pickValue(state, "windowEnd", values.windowEnd)} className="@md:max-w-40" />
         </Field>
         <Field label="Fuso horário" htmlFor="timeZone" error={e("timeZone")} className={wide}>
-          <Select id="timeZone" name="timeZone" defaultValue={zone} className="@md:max-w-sm">
-            {KNOWN.has(zone) ? null : <option value={zone}>{zone}</option>}
-            {TIME_ZONES.map((g) => (
-              <optgroup key={g.label} label={g.label}>
-                {g.zones.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </Select>
+          <TimeZoneSelect id="timeZone" name="timeZone" defaultValue={pickValue(state, "timeZone", values.timeZone)} />
         </Field>
       </FormCard>
 

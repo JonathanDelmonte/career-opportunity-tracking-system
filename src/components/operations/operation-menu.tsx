@@ -10,9 +10,10 @@ interface Props {
   operationId: string;
   name: string;
   status: "ACTIVE" | "PAUSED";
+  kind: "JOBS" | "EVENTS";
 }
 
-function Options({ operationId, name, status }: Props) {
+function Options({ operationId, name, status, kind }: Props) {
   const close = useCloseMenu();
   const [deleting, setDeleting] = useState(false);
   const [removeState, remove] = useActionState(deleteOperationAction, undefined);
@@ -27,7 +28,7 @@ function Options({ operationId, name, status }: Props) {
       <MenuConfirm
         action={remove}
         title={`Excluir “${name}”?`}
-        detail="O histórico de execuções some junto. As vagas já encontradas continuam em Oportunidades."
+        detail={`O histórico de execuções some junto. ${kind === "EVENTS" ? "Os eventos já encontrados continuam em Eventos." : "As vagas já encontradas continuam em Oportunidades."}`}
         error={removeState && !removeState.ok ? removeState.message : undefined}
         onCancel={close}
       >

@@ -27,17 +27,19 @@ function uniqueText(list: string[]): string[] {
   });
 }
 
-const terms = (max: number, label: string) =>
+export const terms = (max: number, label: string) =>
   z
     .array(z.string().trim().min(1).max(80, `Cada ${label} pode ter até 80 caracteres`))
     .transform(uniqueText)
     .pipe(z.array(z.string()).max(max, `No máximo ${max} ${label}s`));
 
-const enumList = <T extends readonly [string, ...string[]]>(values: T) => z.array(z.enum(values)).transform((v) => [...new Set(v)]);
+export const enumList = <T extends readonly [string, ...string[]]>(values: T) => z.array(z.enum(values)).transform((v) => [...new Set(v)]);
+
+export const operationName = z.string().trim().min(1, "Dê um nome à operação").max(OPERATION_NAME_MAX, `Máximo de ${OPERATION_NAME_MAX} caracteres`);
 
 export const operationSchema = z
   .object({
-    name: z.string().trim().min(1, "Dê um nome à operação").max(OPERATION_NAME_MAX, `Máximo de ${OPERATION_NAME_MAX} caracteres`),
+    name: operationName,
     keywords: terms(KEYWORDS_MAX, "palavra-chave"),
     excludedKeywords: terms(EXCLUDED_MAX, "palavra excluída"),
     searchDescription: z.boolean(),

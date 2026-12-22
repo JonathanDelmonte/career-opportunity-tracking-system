@@ -25,7 +25,7 @@ const ORDER: ImportKind[] = ["experience", "education", "project", "certificatio
 /** Título ao lado dos itens quando há largura, e acima deles no celular. */
 function Section({ icon: Icon, title, count, action, children }: { icon: LucideIcon; title: string; count: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} className="grid gap-x-8 gap-y-3 @4xl:grid-cols-[220px_minmax(0,1fr)]">
+    <section aria-label={title} className="grid grid-cols-1 gap-x-8 gap-y-3 @4xl:grid-cols-[220px_minmax(0,1fr)]">
       <div className="flex items-center gap-3 @4xl:sticky @4xl:top-6 @4xl:self-start">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-fg-muted" aria-hidden>
           <Icon className="size-[18px]" />
