@@ -29,7 +29,7 @@ export function systemPrompt(task: string, isMinor: boolean): string {
 }
 
 /** Texto de terceiros entre marcações, sem deixar o próprio texto fechar a marcação. */
-export function untrusted(tag: "anuncio" | "pergunta" | "operacao", text: string): string {
+export function untrusted(tag: "anuncio" | "pergunta" | "operacao" | "curriculo", text: string): string {
   const clean = text.replace(new RegExp(`</?\\s*${tag}\\s*>`, "gi"), " ");
   return `<${tag}>\n${clean.trim()}\n</${tag}>`;
 }

@@ -165,7 +165,7 @@ Cada pessoa também pode baixar os próprios dados em Configurações → Privac
 
 | Comando | O que faz |
 | --- | --- |
-| `npm test` | Testes unitários (criptografia, datas, elegibilidade, TOTP, importação de currículo, conectores com respostas reais gravadas, classificação das vagas, leitura dos alertas por e-mail, adaptadores de IA, nota da análise de compatibilidade, verificador de fidelidade, comparação de currículos...) |
+| `npm test` | Testes unitários (criptografia, datas, elegibilidade, TOTP, importação de currículo por regras e com IA, conectores com respostas reais gravadas, classificação das vagas, leitura dos alertas por e-mail, adaptadores de IA, nota da análise de compatibilidade, verificador de fidelidade, comparação de currículos...) |
 | `npm run test:integration` | Testes de integração com PostgreSQL de verdade (contas, cadastro com convite, perfis, documentos nos dois drivers de armazenamento, exportações, rotação de chaves, operações e agendador, consentimentos, alertas por e-mail, registro por link, tarefas de IA com fila, rotas e limite de gasto, e isolamento entre contas e perfis) |
 | `npm run test:all` | Os dois |
 | `npm run typecheck` | Verificação de tipos |

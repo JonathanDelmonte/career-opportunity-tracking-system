@@ -29,7 +29,7 @@ export default async function AiProvidersPage() {
       <PageHeader
         eyebrow="Configurações"
         title="Provedores de IA"
-        description="A IA analisa vagas, monta currículos personalizados e cartas e sugere termos de busca, sempre a partir dos dados reais do perfil. Você usa a sua própria chave: cada provedor cobra direto de você (ou nada, nos planos gratuitos)."
+        description="A IA lê currículos importados, analisa vagas, monta currículos personalizados e cartas e sugere termos de busca, sempre a partir dos dados reais do perfil. Você usa a sua própria chave: cada provedor cobra direto de você (ou nada, nos planos gratuitos)."
       />
       <div className="flex max-w-4xl flex-col gap-6">
         {!configured ? (

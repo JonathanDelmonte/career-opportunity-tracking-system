@@ -35,6 +35,8 @@ export interface ExperienceDraft {
   url: string;
   repositoryUrl: string;
   approximateDates: boolean;
+  /** O que conferir neste item, além do que os outros campos já dizem. */
+  doubts?: string[];
   source: string;
 }
 
@@ -56,6 +58,8 @@ export interface EducationDraft {
   guessedLevel: boolean;
   /** O arquivo não diz se terminou, nem quando. */
   guessedStatus: boolean;
+  /** O que conferir neste item, além do que os outros campos já dizem. */
+  doubts?: string[];
   source: string;
 }
 
@@ -73,6 +77,8 @@ export interface ProjectDraft {
   description: string;
   highlights: string[];
   approximateDates: boolean;
+  /** O que conferir neste item, além do que os outros campos já dizem. */
+  doubts?: string[];
   source: string;
 }
 
@@ -85,6 +91,8 @@ export interface CertificationDraft {
   credentialUrl: string;
   description: string;
   approximateDates: boolean;
+  /** O que conferir neste item, além do que os outros campos já dizem. */
+  doubts?: string[];
   source: string;
 }
 
@@ -156,7 +164,7 @@ export function linkKind(l: LinkRef): LinkKind {
   return "site";
 }
 
-function linksText(links: LinkRef[]): string[] {
+export function linksText(links: LinkRef[]): string[] {
   return links.map((l) => `${l.label || "Link"}: ${l.url}`);
 }
 
@@ -576,7 +584,7 @@ function parseMeta(text: string): Meta {
   return m;
 }
 
-function pickLinks(links: LinkRef[], urls: string[]): { site: string; repo: string; credential: string } {
+export function pickLinks(links: LinkRef[], urls: string[]): { site: string; repo: string; credential: string } {
   const of = (k: LinkKind) => links.find((l) => linkKind(l) === k)?.url ?? "";
   const repo = of("repository") || urls.find(isRepoUrl) || "";
   const site = of("site") || urls.find((u) => u !== repo && !isRepoUrl(u) && !/linkedin\.com|github\.com/i.test(u)) || "";
@@ -697,7 +705,7 @@ function experienceFrom(e: Entry, section: SectionKey, qualifier = ""): Experien
   };
 }
 
-function uniqueNames(list: string[]): string[] {
+export function uniqueNames(list: string[]): string[] {
   const seen = new Set<string>();
   return list.filter((x) => !seen.has(fold(x)) && seen.add(fold(x))).slice(0, 30);
 }
@@ -751,7 +759,7 @@ function splitParenthetical(text: string): [string, string] {
 const INSTITUTION_RE =
   /\b(universidade|faculdade|centro universitario|colegio|escola|instituto|etec|fatec|senai|senac|sesi|cefet|uf[a-z]{1,4}|usp|unicamp|university|college|school|academy|universidad|colegio|escuela|universita|politecnico|liceo|istituto|universite|ecole|lycee|hochschule|universitat|gymnasium|fachhochschule|schule)\b/;
 
-function educationLevel(text: string): EducationDraft["level"] {
+export function educationLevel(text: string): EducationDraft["level"] {
   const t = fold(text);
   if (/\b(medio tecnico|tecnico integrado|integrado ao (?:ensino )?(?:medio|tecnico))\b/.test(t)) return "TECNICO";
   if (/\b(ensino medio|(?:2[ºo°]?|segundo) grau|high school|secondary school|bachillerato|liceo|lycee|baccalaureat|abitur|gymnasium|scuola superiore)\b/.test(t)) return "MEDIO";

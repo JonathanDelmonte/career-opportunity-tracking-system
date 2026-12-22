@@ -17,6 +17,7 @@ import { COLLECTIONS, readFields } from "@/modules/profiles/fields";
 import { profileNames } from "@/modules/profiles/naming";
 import { skillOptions } from "@/modules/profiles/present";
 import { languageName } from "@/lib/languages";
+import { readResumeWithAi } from "./ai/read";
 import { applyImport, importPayloadSchema, type ApplyResult } from "./apply";
 import { ExtractError, extractResumeText } from "./extract";
 import { IMPORT_KINDS, itemErrors, reviewItems, reviewPersonal, type ImportItem, type ImportPersonal, type ItemData } from "./items";
@@ -40,6 +41,14 @@ export interface ImportReviewData {
   skills: ReturnType<typeof skillOptions>;
   unclassified: string[];
   warnings: string[];
+  /** Quem separou as informações: o modelo de IA ou, sem ele, a leitura simples do Farol. */
+  reader: {
+    model: string | null;
+    /** Por que a IA pedida não leu. */
+    problem: string | null;
+    /** O problema costuma passar sozinho: vale tentar de novo. */
+    canRetry: boolean;
+  };
 }
 
 const PARSES_PER_HOUR = 30;
@@ -78,7 +87,15 @@ export async function parseResumeImportAction(_prev: FormState<ImportReviewData>
     logger.error({ err }, "falha inesperada ao ler currículo");
     return fail("Não deu para ler o arquivo.");
   }
-  const parsed = parseResumeText(extracted.text);
+  let parsed = parseResumeText(extracted.text);
+  const reader: ImportReviewData["reader"] = { model: null, problem: null, canRetry: false };
+  if (fd.get("useAi") === "on") {
+    const read = await readResumeWithAi({ userId: user.id, profile, text: extracted.text, local: parsed });
+    if (read.ok) {
+      parsed = read.parsed;
+      reader.model = read.model;
+    } else Object.assign(reader, { problem: read.problem, canRetry: read.canRetry });
+  }
 
   let stored = false;
   if (keepOriginal) {
@@ -114,6 +131,7 @@ export async function parseResumeImportAction(_prev: FormState<ImportReviewData>
         languages: parsed.languages.length,
       },
       keptOriginal: stored,
+      ai: Boolean(reader.model),
     },
     ...meta,
   });
@@ -134,6 +152,7 @@ export async function parseResumeImportAction(_prev: FormState<ImportReviewData>
     skills: skillOptions(profile),
     unclassified: parsed.unclassified,
     warnings: parsed.warnings,
+    reader,
   });
 }
 

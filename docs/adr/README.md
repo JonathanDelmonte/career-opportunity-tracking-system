@@ -16,3 +16,4 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0010](0010-alertas-por-email-com-apps-script.md) | Alertas de vagas por e-mail com Apps Script na conta da pessoa | Aceita |
 | [0011](0011-vagas-globais-e-resultados-por-perfil.md) | Vagas públicas guardadas uma vez e resultados por perfil | Aceita |
 | [0012](0012-ia-le-e-o-codigo-decide.md) | A IA lê e aponta evidências; o código decide a nota e confere o texto | Aceita |
+| [0013](0013-leitura-de-curriculo-por-numero-de-linha.md) | Na importação, a IA aponta as linhas do currículo e o código copia | Aceita |

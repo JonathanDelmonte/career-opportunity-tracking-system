@@ -21,7 +21,7 @@ const HIGHLIGHT: Partial<Record<AiProvider, string>> = { groq: "Para começar gr
 
 const EXTRA: Partial<Record<AiProvider, string>> = {
   groq:
-    "No plano gratuito do GPT-OSS 120B cabem 8 mil tokens por minuto: análises, termos e respostas cabem; currículos e cartas costumam passar disso e seguem para a próxima opção da rota.",
+    "No plano gratuito do GPT-OSS 120B cabem 8 mil tokens por minuto: análises, termos, respostas e a leitura de um currículo curto cabem; currículos longos ou personalizados e cartas costumam passar disso e seguem para a próxima opção da rota.",
   anthropic:
     "Modelo padrão: Claude Opus 5.5, o de melhor qualidade. Sonnet 5.5 e Haiku 5.5 custam menos; a escolha é sua. Com Opus 5.5 e Sonnet 5.5 fica ligada a alternativa automática em recusas: se o filtro de segurança da Anthropic recusar um pedido, ela mesma tenta com outro modelo, e o custo segue o modelo que respondeu.",
   openrouter:

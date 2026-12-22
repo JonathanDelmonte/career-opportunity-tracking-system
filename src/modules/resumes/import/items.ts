@@ -94,11 +94,11 @@ export function reviewItems(parsed: ParsedResume, known: KnownItems): ImportItem
     });
 
   parsed.experiences.forEach((draft, i) => {
-    const { approximateDates, source, ...data } = draft;
-    add("experience", i, data, { source, duplicate: isKnownExperience(draft, known.experiences), notes: [approximateDates && MONTH_NOTE] });
+    const { approximateDates, doubts = [], source, ...data } = draft;
+    add("experience", i, data, { source, duplicate: isKnownExperience(draft, known.experiences), notes: [approximateDates && MONTH_NOTE, ...doubts] });
   });
   parsed.education.forEach((draft, i) => {
-    const { approximateDates, guessedLevel, guessedStatus, source, ...data } = draft;
+    const { approximateDates, guessedLevel, guessedStatus, doubts = [], source, ...data } = draft;
     add("education", i, data, {
       source,
       duplicate: isKnownEducation(draft, known.educations),
@@ -106,17 +106,18 @@ export function reviewItems(parsed: ParsedResume, known: KnownItems): ImportItem
         guessedLevel && "Confira o nível: ele não está escrito no arquivo.",
         guessedStatus && "Confira se já terminou: o arquivo não diz.",
         approximateDates && MONTH_NOTE,
+        ...doubts,
       ],
     });
   });
-  parsed.projects.forEach(({ approximateDates, source, ...data }, i) =>
-    add("project", i, data, { source, duplicate: isKnownProject(data, known.projects), notes: [approximateDates && MONTH_NOTE] }),
+  parsed.projects.forEach(({ approximateDates, doubts = [], source, ...data }, i) =>
+    add("project", i, data, { source, duplicate: isKnownProject(data, known.projects), notes: [approximateDates && MONTH_NOTE, ...doubts] }),
   );
-  parsed.certifications.forEach(({ approximateDates, source, ...data }, i) =>
+  parsed.certifications.forEach(({ approximateDates, doubts = [], source, ...data }, i) =>
     add("certification", i, data, {
       source,
       duplicate: isKnownCertification(data, known.certifications),
-      notes: [approximateDates && "Confira o mês: no arquivo só aparece o ano."],
+      notes: [approximateDates && "Confira o mês: no arquivo só aparece o ano.", ...doubts],
     }),
   );
   parsed.skills.forEach((data, i) => add("skill", i, { ...data }, { duplicate: isKnownSkill(data, known.skills) }));

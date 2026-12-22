@@ -135,6 +135,17 @@ export function findPeriod(line: string): ParsedPeriod | null {
   return null;
 }
 
+const EVERY_DATE = new RegExp(`(?<!\\d)${DATE_TOKEN}(?!\\d)`, "gi");
+const PRESENT_WORD = new RegExp(`(?<![\\p{L}])${PRESENT}(?![\\p{L}])`, "iu");
+
+/** Todas as datas escritas no trecho, com o mês nulo quando só há o ano. */
+export function datesIn(text: string): PartialDate[] {
+  return (foldKeepLength(text).match(EVERY_DATE) ?? []).flatMap((token) => parseDateToken(token) ?? []);
+}
+
+/** Diz que continua até hoje: "atual", "em andamento", "present". */
+export const saysPresent = (text: string): boolean => PRESENT_WORD.test(foldKeepLength(text)) || SINCE_RE.test(foldKeepLength(text));
+
 /** A quebra de linha cortou o período no traço: "(2022" e, embaixo, "- 2026)". */
 export function isBrokenPeriod(above: string, below: string): boolean {
   if (!/\d{4}$/.test(above) || !/^[–—-]/.test(below)) return false;

@@ -13,6 +13,7 @@ import { FileDrop, pickFile, type UploadLimit } from "@/components/ui/file-drop"
 import { PageHeader } from "@/components/ui/layout";
 import { useFileDrag } from "@/components/ui/use-file-drag";
 import { personChoice, type Person } from "@/components/profiles/profile-avatar";
+import { AiReadingOption, type AiReading } from "./import-ai";
 import { ImportDone, type Added } from "./import-done";
 import { ImportReview } from "./import-review";
 
@@ -58,15 +59,32 @@ function Tip({ icon, title, children }: { icon: ReactNode; title: string; childr
 }
 
 /** Importação em três passos: enviar o arquivo, conferir o que foi lido e ver o resultado. */
-export function ImportWizard({ people, personId, limit }: { people: Person[]; personId: string; limit: UploadLimit }) {
+export function ImportWizard({
+  people,
+  personId,
+  ai,
+  limit,
+}: {
+  people: Person[];
+  personId: string;
+  /** Se a IA pode ler, em cada perfil. */
+  ai: Record<string, AiReading>;
+  limit: UploadLimit;
+}) {
   const uid = useId();
   const [file, setFile] = useState<File | null>(null);
   const [person, setPerson] = useState(personId);
   const [keep, setKeep] = useState(true);
+  const [wantsAi, setWantsAi] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reading, startReading] = useTransition();
   const [review, setReview] = useState<ImportReviewData | null>(null);
+  /** Muda a cada leitura: uma releitura começa com a revisão zerada. */
+  const [readings, setReadings] = useState(0);
   const [done, setDone] = useState<{ added: Added; left: number } | null>(null);
+
+  const aiReading = ai[person] ?? { status: "no_provider" };
+  const useAi = wantsAi && aiReading.status === "ready";
 
   const choose = (next: File | null, problem: string | null = null) => {
     setFile(next);
@@ -83,10 +101,13 @@ export function ImportWizard({ people, personId, limit }: { people: Person[]; pe
       const fd = new FormData();
       fd.set("profileId", person);
       if (keep) fd.set("keepOriginal", "on");
+      if (useAi) fd.set("useAi", "on");
       fd.set("file", file!);
       const state = await callAction(() => parseResumeImportAction(undefined, fd));
-      if (state.ok && state.data) setReview(state.data);
-      else setError(state.message ?? null);
+      if (state.ok && state.data) {
+        setReview(state.data);
+        setReadings((n) => n + 1);
+      } else setError(state.message ?? null);
     });
   const restart = () => {
     setReview(null);
@@ -103,7 +124,16 @@ export function ImportWizard({ people, personId, limit }: { people: Person[]; pe
         <>
           {/* Continua montada no último passo: dá para voltar e rever o que ficou de fora. */}
           <div hidden={Boolean(done)}>
-            <ImportReview data={review} active={!done} onDone={(added, left) => setDone({ added, left })} onRestart={restart} />
+            <ImportReview
+              key={readings}
+              data={review}
+              active={!done}
+              rereading={reading}
+              rereadError={error}
+              onReread={read}
+              onDone={(added, left) => setDone({ added, left })}
+              onRestart={restart}
+            />
           </div>
           {done ? <ImportDone data={review} {...done} onBack={() => setDone(null)} onRestart={restart} /> : null}
         </>
@@ -126,11 +156,15 @@ export function ImportWizard({ people, personId, limit }: { people: Person[]; pe
                 <ChoiceGroup id={`${uid}-person`} label="De quem é este currículo?" options={people.map(personChoice)} value={person} onChange={setPerson} />
               </Field>
             ) : null}
+            <AiReadingOption ai={aiReading} profileId={person} checked={wantsAi} onChange={setWantsAi} />
             <Switch label="Guardar o arquivo em Documentos" help="Fica criptografado, e dá para excluir quando quiser." checked={keep} onChange={setKeep} />
             <button type="button" disabled={!file || reading} onClick={read} className={buttonClass("accent", "lg", "w-full")}>
               {reading ? <Loader2 className="animate-spin" aria-hidden /> : <ScanText aria-hidden />}
-              {reading ? "Lendo o currículo…" : "Ler currículo"}
+              {reading ? (useAi ? "A IA está lendo o currículo…" : "Lendo o currículo…") : "Ler currículo"}
             </button>
+            <p role="status" className="-mt-3 text-center text-[13px] text-fg-subtle empty:hidden">
+              {reading && useAi ? "Pode levar até um minuto. Fique nesta página." : null}
+            </p>
           </div>
           <aside aria-labelledby={`${uid}-tips`}>
             <h2 id={`${uid}-tips`} className="mb-4 text-sm font-medium text-fg-muted">
@@ -143,9 +177,15 @@ export function ImportWizard({ people, personId, limit }: { people: Person[]; pe
               <Tip icon={<RectangleVertical />} title="Uma coluna só">
                 Com colunas lado a lado ou tabelas, o texto pode sair fora de ordem.
               </Tip>
-              <Tip icon={<ShieldCheck />} title="Só entre você e o Farol">
-                O arquivo não passa por nenhum outro serviço.
-              </Tip>
+              {useAi ? (
+                <Tip icon={<ShieldCheck />} title="Sem os seus dados pessoais">
+                  A IA recebe só o texto, sem nome, contato, endereço, documentos nem links.
+                </Tip>
+              ) : (
+                <Tip icon={<ShieldCheck />} title="Só entre você e o Farol">
+                  O arquivo não passa por nenhum outro serviço.
+                </Tip>
+              )}
             </ul>
           </aside>
           {dragging && !reading ? <DropOverlay text="Solte o currículo" /> : null}

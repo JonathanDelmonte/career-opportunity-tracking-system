@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCheck, IdCard, Languages, Loader2, Plus, SearchX, TextSearch, TriangleAlert, UsersRound, type LucideIcon } from "lucide-react";
+import { CheckCheck, IdCard, Languages, Loader2, Plus, SearchX, Sparkles, TextSearch, TriangleAlert, UsersRound, type LucideIcon } from "lucide-react";
 import { callAction } from "@/lib/call-action";
 import { pluralize } from "@/lib/utils";
 import { COLLECTIONS } from "@/modules/profiles/fields";
@@ -54,12 +54,19 @@ const TextButton = ({ onClick, children }: { onClick: () => void; children: Reac
 export function ImportReview({
   data,
   active,
+  rereading,
+  rereadError,
+  onReread,
   onDone,
   onRestart,
 }: {
   data: ImportReviewData;
   /** Falso quando a tela final está no lugar dela. */
   active: boolean;
+  /** Lendo o mesmo arquivo outra vez, depois de uma falha da IA. */
+  rereading: boolean;
+  rereadError: string | null;
+  onReread: () => void;
   onDone: (added: Added, left: number) => void;
   onRestart: () => void;
 }) {
@@ -157,7 +164,7 @@ export function ImportReview({
           </h2>
           <p className="mt-0.5 text-sm leading-snug text-fg-muted">{detail}</p>
           <p className="num mt-1.5 break-words text-[13px] text-fg-subtle">
-            {[data.fileName, data.pages ? pluralize(data.pages, "página", "páginas") : null, data.stored ? "guardado em Documentos" : null].filter(Boolean).join(" · ")}
+            {[data.fileName, data.pages ? pluralize(data.pages, "página", "páginas") : null, data.stored ? "guardado em Documentos" : null, data.reader.model ? `lido com IA (${data.reader.model})` : null].filter(Boolean).join(" · ")}
           </p>
         </div>
         <div className="flex gap-2">
@@ -171,6 +178,18 @@ export function ImportReview({
           <Notice tone="warning" icon={<UsersRound />}>
             Este currículo parece ser de <strong className="font-medium text-fg">{owner.value}</strong>, mas vai para o perfil de{" "}
             <strong className="font-medium text-fg">{owner.current}</strong>.
+          </Notice>
+        ) : null}
+        {data.reader.problem ? (
+          <Notice tone="warning" icon={<Sparkles />} title="A IA não conseguiu ler este arquivo">
+            <p>O que está abaixo veio da leitura simples do Farol. {data.reader.problem}</p>
+            {rereadError ? <p className="mt-1 text-danger">{rereadError}</p> : null}
+            {data.reader.canRetry && !touched && !addedBefore ? (
+              <Button size="sm" className="mt-2" disabled={rereading} onClick={onReread}>
+                {rereading ? <Loader2 className="animate-spin" aria-hidden /> : null}
+                {rereading ? "A IA está lendo…" : "Tentar de novo com a IA"}
+              </Button>
+            ) : null}
           </Notice>
         ) : null}
         {data.warnings.map((w) => (

@@ -115,7 +115,8 @@ export default function PrivacyPolicyPage() {
             <strong>Provedores de inteligência artificial</strong> (Anthropic, OpenAI, Groq e OpenRouter), com a chave de API do próprio titular e só
             depois da autorização do perfil: recebem os dados profissionais necessários para cada tarefa (competências, experiências, projetos,
             formação, certificações, idiomas, preferências e instruções permanentes), o país de residência, a indicação de menor de idade e o texto da
-            vaga ou da pergunta. <strong>Nunca recebem</strong> nome, contato, endereço, documentos, data de nascimento, cidade, nacionalidades, dados do
+            vaga ou da pergunta. Na importação, se o titular pedir a leitura com IA, recebem também o texto do currículo, do qual o Farol retira antes os
+            dados de identificação. <strong>Nunca recebem</strong> nome, contato, endereço, documentos, data de nascimento, cidade, nacionalidades, dados do
             responsável, links pessoais nem arquivos. Cada provedor trata os dados segundo a própria política, indicada na tela de configuração; pelo
             OpenRouter, o Farol só aceita provedores que não guardam nem usam o conteúdo para treino.
           </li>

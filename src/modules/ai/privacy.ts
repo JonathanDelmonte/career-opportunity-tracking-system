@@ -17,10 +17,10 @@ export interface PersonIdentifiers {
   urls?: (string | null | undefined)[];
 }
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+export const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // Telefones com 10 a 13 dígitos e separadores comuns (não pega anos, porcentagens nem períodos).
-const PHONE = /(?<![\d/])(?:\+?\d{1,3}[\s.-]?)?\(?\d{2}\)?[\s.-]?\d{4,5}[\s.-]?\d{4}(?![\d/])/g;
-const CPF = /(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)/g;
+export const PHONE = /(?<![\d/])(?:\+?\d{1,3}[\s.-]?)?\(?\d{2}\)?[\s.-]?\d{4,5}[\s.-]?\d{4}(?![\d/])/g;
+export const CPF = /(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)/g;
 const PROFILE_URL = /\b(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in|github\.com|gitlab\.com|behance\.net|instagram\.com|facebook\.com|x\.com|twitter\.com)\/[^\s)]+/gi;
 
 function escapeRegExp(s: string): string {

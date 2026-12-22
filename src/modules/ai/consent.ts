@@ -11,7 +11,7 @@ import { minorWithoutGuardian } from "@/modules/operations/consent";
 
 export const AI_PROCESSING_KIND = "ai_processing";
 /** Muda quando o conjunto de dados enviados mudar; aí a pessoa autoriza de novo. */
-export const AI_PROCESSING_VERSION = "2026-12";
+export const AI_PROCESSING_VERSION = "2026-12.2";
 
 export const AI_DATA_SENT = [
   "título e resumo profissionais",
@@ -24,6 +24,7 @@ export const AI_DATA_SENT = [
   "instruções permanentes do perfil",
   "país de residência e se o perfil é de menor de idade",
   "o texto da vaga analisada ou a pergunta a responder",
+  "o texto do currículo que você mandar ler com IA, sem os dados que nunca são enviados",
 ] as const;
 
 export const AI_DATA_NEVER_SENT = [
@@ -39,7 +40,7 @@ export const AI_DATA_NEVER_SENT = [
 
 export const AI_PROCESSING_TERMS =
   "Autorizo o Farol a enviar aos provedores de IA que eu cadastrar, com as minhas próprias chaves, os dados profissionais deste perfil " +
-  "necessários para cada tarefa que eu pedir ou ativar (análise de compatibilidade, currículo personalizado, carta de apresentação, termos de busca e banco de respostas): " +
+  "necessários para cada tarefa que eu pedir ou ativar (análise de compatibilidade, currículo personalizado, carta de apresentação, leitura de currículo importado, termos de busca e banco de respostas): " +
   `${AI_DATA_SENT.join("; ")}. Nunca são enviados: ${AI_DATA_NEVER_SENT.join("; ")}. ` +
   "Cada provedor trata os dados segundo a própria política, mostrada na tela de provedores. Esses provedores ficam fora do Brasil (em geral, nos Estados Unidos), " +
   "e autorizo também essa transferência internacional (LGPD, art. 33, VIII). Posso revogar quando quiser em Configurações › Privacidade, " +

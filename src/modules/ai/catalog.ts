@@ -12,7 +12,7 @@ export function isAiProvider(v: unknown): v is AiProvider {
 }
 
 /** Tipos de tarefa, cada um com a sua rota de provedores. */
-export const AI_TASK_KINDS = ["analysis", "documents", "terms", "answers"] as const;
+export const AI_TASK_KINDS = ["analysis", "documents", "resumes", "terms", "answers"] as const;
 export type AiTaskKind = (typeof AI_TASK_KINDS)[number];
 
 /** Nome de cada tipo de tarefa, para a interface e o histórico de atividades. */
@@ -37,6 +37,12 @@ export const TASK_INFO: Record<AiTaskKind, { label: string; description: string;
     typicalInput: 7_000,
     typicalOutput: 5_000,
   },
+  resumes: {
+    label: "Leitura de currículo",
+    description: "Lê o currículo importado e separa experiências, formação, projetos, cursos e competências para você conferir.",
+    typicalInput: 3_500,
+    typicalOutput: 2_500,
+  },
   terms: {
     label: "Termos de busca",
     description: "Sugere nomes alternativos do cargo, em outros idiomas e países, para as operações de busca.",
@@ -54,7 +60,7 @@ export const TASK_INFO: Record<AiTaskKind, { label: string; description: string;
 export type Effort = "low" | "medium" | "high";
 
 /** Esforço de raciocínio por tarefa: análises e termos são extração; documentos pedem mais cuidado. */
-export const TASK_EFFORT: Record<AiTaskKind, Effort> = { analysis: "low", documents: "medium", terms: "low", answers: "low" };
+export const TASK_EFFORT: Record<AiTaskKind, Effort> = { analysis: "low", documents: "medium", resumes: "low", terms: "low", answers: "low" };
 
 export interface ModelInfo {
   id: string;

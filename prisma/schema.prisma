@@ -1009,7 +1009,7 @@ model AiCall {
   userId           String
   profileId        String?
   taskId           String?
-  // analysis | documents | terms | answers
+  // analysis | documents | resumes | terms | answers
   task             String
   provider         String
   model            String
