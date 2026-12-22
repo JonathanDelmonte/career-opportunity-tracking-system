@@ -23,6 +23,7 @@ export const TASK_KIND: Record<AiTaskType, AiTaskKind> = {
   COVER_LETTER: "documents",
   SEARCH_TERMS: "terms",
   ANSWER_DRAFT: "answers",
+  FORM_ANSWERS: "answers",
 };
 
 export { TASK_LABELS } from "./catalog";
@@ -208,7 +209,8 @@ export async function enqueueAutoAnalyses(now = new Date()): Promise<number> {
   const accounts = await prisma.aiSettings.findMany({ where: { autoAnalysis: true }, select: { userId: true, autoAnalysisDailyMax: true } });
   let created = 0;
   for (const account of accounts) {
-    const used = await prisma.aiTask.count({ where: { userId: account.userId, origin: "AUTO", createdAt: { gte: utcDayStart(now) } } });
+    // Só as análises contam aqui: o modo automático também cria tarefas "AUTO" (currículo e carta).
+    const used = await prisma.aiTask.count({ where: { userId: account.userId, origin: "AUTO", type: "MATCH_ANALYSIS", createdAt: { gte: utcDayStart(now) } } });
     let room = account.autoAnalysisDailyMax - used;
     if (room <= 0) continue;
     const profiles = await prisma.profile.findMany({ where: { userId: account.userId }, select: { id: true }, orderBy: { createdAt: "asc" } });

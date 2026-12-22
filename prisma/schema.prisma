@@ -78,7 +78,7 @@ model Consent {
   userId    String
   profileId String?
   // privacy_policy | guardian_authorization | automated_search (fase 2) | email_alerts (fase 2)
-  // | ai_processing (fase 3) | automation (fase 4) | mailbox_access (fase 7)
+  // | ai_processing (fase 3) | browser_extension, email_sending, automation (fase 4) | mailbox_access (fase 7)
   kind      String
   version   String
   grantedAt DateTime  @default(now())
@@ -116,7 +116,7 @@ model Notification {
   id        String    @id @default(cuid())
   userId    String
   profileId String?
-  // security | system | profile | resume | opportunity | operation | source | (futuro) application | event | ai
+  // security | system | profile | resume | opportunity | operation | source | ai | application | (futuro) event
   type      String
   title     String
   body      String
@@ -172,6 +172,13 @@ model Profile {
   analyses           MatchAnalysis[]
   coverLetters       CoverLetter[]
   answers            AnswerBankEntry[]
+
+  applications         Application[]
+  applicationFiles     ApplicationFile[]
+  submissions          ApplicationSubmission[]
+  applicationSettings  ApplicationSettings?
+  extensionConnections ExtensionConnection[]
+  emailSender          EmailSender?
 
   @@index([userId])
 }
@@ -582,9 +589,10 @@ model Resume {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
-  profile  Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  match    OpportunityMatch? @relation(fields: [matchId], references: [id], onDelete: SetNull)
-  versions ResumeVersion[]
+  profile      Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  match        OpportunityMatch? @relation(fields: [matchId], references: [id], onDelete: SetNull)
+  versions     ResumeVersion[]
+  applications Application[]
 
   @@index([profileId])
   @@index([matchId])
@@ -779,6 +787,7 @@ model OpportunityMatch {
   aiTasks      AiTask[]
   coverLetters CoverLetter[]
   resumes      Resume[]
+  application  Application?
 
   @@unique([profileId, opportunityId])
   @@index([profileId, status, firstMatchedAt])
@@ -959,6 +968,8 @@ enum AiTaskType {
   COVER_LETTER
   SEARCH_TERMS
   ANSWER_DRAFT
+  // Respostas para as perguntas do formulário de uma candidatura (Fase 4)
+  FORM_ANSWERS
 }
 
 enum AiTaskStatus {
@@ -1084,8 +1095,9 @@ model CoverLetter {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  profile Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  match   OpportunityMatch? @relation(fields: [matchId], references: [id], onDelete: SetNull)
+  profile      Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  match        OpportunityMatch? @relation(fields: [matchId], references: [id], onDelete: SetNull)
+  applications Application[]
 
   @@index([profileId, createdAt])
   @@index([matchId])
@@ -1093,18 +1105,340 @@ model CoverLetter {
 
 /// Banco de respostas do perfil para perguntas frequentes de candidatura.
 model AnswerBankEntry {
-  id        String   @id @default(cuid())
-  profileId String
-  question  String
-  answer    String
-  language  String   @default("pt-BR")
-  // MANUAL | AI (rascunho da IA, revisado pela pessoa)
-  origin    String   @default("MANUAL")
-  report    Json?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String    @id @default(cuid())
+  profileId  String
+  question   String
+  answer     String
+  language   String    @default("pt-BR")
+  // MANUAL | AI (rascunho da IA)
+  origin     String    @default("MANUAL")
+  report     Json?
+  // Quando a pessoa conferiu a resposta. Nulo: rascunho da IA ainda não revisado, que nunca entra
+  // num formulário sem conferência.
+  reviewedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
   @@index([profileId])
+}
+
+// ───────────────────────────── Candidaturas (Fase 4) ─────────────────────────────
+
+/// Etapa de uma candidatura. As duas primeiras do pedido, "Encontrada" e "Analisada", não ficam aqui:
+/// vêm das vagas do perfil e da análise de compatibilidade.
+enum ApplicationStage {
+  SELECTED
+  RESUME_READY
+  AWAITING_APPROVAL
+  SENT
+  CONFIRMED
+  UNDER_REVIEW
+  INTERVIEW
+  APPROVED
+  REJECTED
+  CLOSED
+  EXPIRED
+}
+
+/// Por onde a candidatura é feita.
+enum ApplicationChannel {
+  // Formulário da empresa, sem login (Greenhouse, Lever, Ashby, sites de carreira)
+  FORM
+  // Site em que a pessoa entra com a própria conta (Gupy, LinkedIn...)
+  PORTAL
+  // O anúncio pede o currículo por e-mail
+  EMAIL
+}
+
+/// Candidatura de um perfil a uma vaga. Guarda uma cópia dos dados da vaga: se ela sair da fonte,
+/// o acompanhamento continua completo.
+model Application {
+  id             String             @id @default(cuid())
+  profileId      String
+  matchId        String?            @unique
+  stage          ApplicationStage   @default(SELECTED)
+  stageChangedAt DateTime           @default(now())
+  // MANUAL (a pessoa escolheu) | AUTO (preparada pelo modo automático)
+  origin         String             @default("MANUAL")
+  title          String
+  company        String?
+  source         String
+  locationText   String?
+  // Página oficial da vaga e, quando é outro endereço, a do formulário
+  jobUrl         String
+  applyUrl       String?
+  description    String?
+  language       String?
+  // Operações de busca que acharam a vaga (limite por operação)
+  operationIds   String[]           @default([])
+  channel        ApplicationChannel @default(FORM)
+  // greenhouse | lever | ashby | gupy | linkedin | indeed... (nulo: site da própria empresa)
+  platform       String?
+  // Documentos escolhidos. O que foi de fato enviado fica em ApplicationSubmission.
+  resumeId       String?
+  coverLetterId  String?
+  // Rascunho do e-mail de candidatura { to, subject, body }, criptografado
+  emailDraftEnc  String?
+  notes          String?
+  // Marcos usados nos limites e nos gráficos
+  sentAt         DateTime?
+  respondedAt    DateTime?
+  interviewedAt  DateTime?
+  // Última leitura das perguntas do formulário
+  questionsAt    DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  profile     Profile                 @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  match       OpportunityMatch?       @relation(fields: [matchId], references: [id], onDelete: SetNull)
+  resume      Resume?                 @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  coverLetter CoverLetter?            @relation(fields: [coverLetterId], references: [id], onDelete: SetNull)
+  submissions ApplicationSubmission[]
+  events      ApplicationEvent[]
+  answers     ApplicationAnswer[]
+  reminders   ApplicationReminder[]
+
+  @@index([profileId, stage])
+  @@index([profileId, sentAt])
+  @@index([resumeId])
+  @@index([coverLetterId])
+}
+
+/// Pergunta do formulário de uma vaga (lida da API oficial ou da página, pela extensão) e a resposta
+/// preparada. A resposta fica criptografada: pode trazer telefone, pretensão salarial etc.
+model ApplicationAnswer {
+  id            String   @id @default(cuid())
+  applicationId String
+  // Texto da pergunta normalizado: reconhece a mesma pergunta na página do formulário
+  key           String
+  question      String
+  // TEXT | LONG_TEXT | NUMBER | DATE | SELECT | MULTI_SELECT | YES_NO | CHECKBOX
+  fieldType     String
+  options       String[] @default([])
+  required      Boolean  @default(false)
+  position      Int      @default(0)
+  answerEnc     String?
+  // PROFILE (dados do perfil) | BANK (banco de respostas) | AI (rascunho da IA) | PERSON
+  origin        String?
+  // READY (pronta) | REVIEW (conferir antes de enviar) | PERSON (falta a resposta da pessoa) |
+  // PAGE (só na página: aceites, documentos, anexos) | SENSITIVE (nunca preenchida nem guardada)
+  status        String
+  note          String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, key])
+}
+
+/// Arquivos das candidaturas como foram enviados: PDF do currículo, carta e print da tela.
+/// O conteúdo fica no armazenamento criptografado, como os documentos.
+model ApplicationFile {
+  id         String   @id @default(cuid())
+  profileId  String
+  // RESUME | LETTER | ATTACHMENT | SCREENSHOT
+  kind       String
+  name       String
+  mimeType   String
+  sizeBytes  Int
+  sha256     String
+  storageKey String   @unique
+  // Identifica o conteúdo de origem: o mesmo currículo enviado a várias vagas é guardado uma vez só
+  sourceKey  String?
+  createdAt  DateTime @default(now())
+
+  profile       Profile                 @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  resumeFor     ApplicationSubmission[] @relation("SubmissionResume")
+  letterFor     ApplicationSubmission[] @relation("SubmissionLetter")
+  screenshotFor ApplicationSubmission[] @relation("SubmissionScreenshot")
+
+  @@unique([profileId, sourceKey])
+  @@index([profileId, createdAt])
+}
+
+enum SubmissionMethod {
+  // Formulário preenchido pela extensão do navegador
+  EXTENSION
+  // E-mail enviado pelo Gmail da pessoa
+  EMAIL
+  // Enviada pela pessoa por conta própria e registrada no Farol
+  MANUAL
+}
+
+enum SubmissionStatus {
+  // Aprovada e esperando a vez
+  QUEUED
+  SENDING
+  SENT
+  // A resposta do serviço se perdeu: pode ter saído ou não, a pessoa confere
+  UNCERTAIN
+  FAILED
+  CANCELED
+}
+
+/// Envio de uma candidatura: o que foi aprovado e o que de fato saiu. Os documentos são congelados na
+/// aprovação; depois de enviado, o registro não muda.
+model ApplicationSubmission {
+  id               String           @id @default(cuid())
+  applicationId    String
+  profileId        String
+  method           SubmissionMethod
+  status           SubmissionStatus
+  // PERSON (a pessoa aprovou este envio) | RULE (regra do modo automático autorizada por ela)
+  approvedBy       String           @default("PERSON")
+  approvedAt       DateTime         @default(now())
+  notBefore        DateTime?
+  leaseUntil       DateTime?
+  attempts         Int              @default(0)
+  error            String?
+  sentAt           DateTime?
+  // Página em que o formulário foi enviado
+  url              String?
+  // Como o Farol soube que saiu: confirmation_page | person | mail_service
+  evidence         String?
+  resumeTitle      String?
+  resumeLanguage   String?
+  resumeVersion    Int?
+  resumeFileId     String?
+  letterText       String?
+  letterFileId     String?
+  screenshotFileId String?
+  // { to, subject, body }, criptografado
+  emailEnc         String?
+  // [{ question, value, origin }], criptografado
+  answersEnc       String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  application    Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  profile        Profile          @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  resumeFile     ApplicationFile? @relation("SubmissionResume", fields: [resumeFileId], references: [id], onDelete: SetNull)
+  letterFile     ApplicationFile? @relation("SubmissionLetter", fields: [letterFileId], references: [id], onDelete: SetNull)
+  screenshotFile ApplicationFile? @relation("SubmissionScreenshot", fields: [screenshotFileId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@index([profileId, status, notBefore])
+  @@index([profileId, sentAt])
+  @@index([method, status, notBefore])
+}
+
+/// Histórico da candidatura, na ordem em que as coisas aconteceram.
+model ApplicationEvent {
+  id            String            @id @default(cuid())
+  applicationId String
+  // created | stage | documents | answers | note | reminder | queue | sent | error | form
+  kind          String
+  // PERSON | EXTENSION | AUTOMATION | FAROL
+  actor         String            @default("PERSON")
+  fromStage     ApplicationStage?
+  toStage       ApplicationStage?
+  // Frase curta em português, sem dados pessoais
+  summary       String
+  createdAt     DateTime          @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+}
+
+/// Lembrete, tarefa ou entrevista de uma candidatura. O agendador avisa na hora marcada.
+model ApplicationReminder {
+  id            String    @id @default(cuid())
+  applicationId String
+  // FOLLOW_UP | INTERVIEW | TASK
+  kind          String
+  title         String
+  // Quando acontece e quando avisar (entrevistas avisam antes)
+  dueAt         DateTime
+  remindAt      DateTime
+  // Local ou endereço da chamada, só para entrevistas
+  place         String?
+  notes         String?
+  notifiedAt    DateTime?
+  doneAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, dueAt])
+  @@index([notifiedAt, doneAt, remindAt])
+}
+
+/// Limites de envio e modo automático de um perfil. Sem linha, valem os padrões do código.
+model ApplicationSettings {
+  profileId           String    @id
+  // Limites: valem para tudo o que o Farol envia (fila de formulários, e-mail e modo automático)
+  dailyLimit          Int       @default(10)
+  weeklyLimit         Int       @default(40)
+  sourceDailyLimit    Int       @default(5)
+  operationDailyLimit Int       @default(5)
+  minIntervalMinutes  Int       @default(2)
+  // Dias (1 = segunda ... 7 = domingo) e horário permitidos, no fuso escolhido
+  weekdays            Int[]     @default([1, 2, 3, 4, 5, 6, 7])
+  windowStart         Int       @default(480)
+  windowEnd           Int       @default(1200)
+  timeZone            String    @default("America/Sao_Paulo")
+  // Pausa automática depois de erros seguidos
+  maxErrors           Int       @default(3)
+  consecutiveErrors   Int       @default(0)
+  pausedAt            DateTime?
+  pausedReason        String?
+  // Fila de formulários: clicar em Enviar sozinha quando não houver CAPTCHA, login, teste nem aceite
+  formAutoSubmit      Boolean   @default(false)
+  // Modo automático
+  autoEnabled         Boolean   @default(false)
+  // Critérios (validados por Zod): nota mínima, empresas, locais, modalidades, contratos, salário, idiomas, níveis
+  autoCriteria        Json?
+  // Quantas candidaturas o modo automático prepara por dia e por operação de busca
+  autoDailyMax        Int       @default(5)
+  autoOperationMax    Int       @default(3)
+  autoCoverLetter     Boolean   @default(true)
+  // Enviar sem nova confirmação as vagas que pedem currículo por e-mail
+  autoSendEmail       Boolean   @default(false)
+  autoLastRunAt       DateTime?
+  updatedAt           DateTime  @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+/// Navegador com a extensão do Farol conectada a um perfil.
+model ExtensionConnection {
+  id         String    @id @default(cuid())
+  profileId  String
+  label      String
+  // SHA-256 do código de conexão; o código só existe na extensão
+  tokenHash  String    @unique
+  tokenHint  String
+  version    String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime?
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+/// Envio de e-mails pelo Gmail da pessoa: um app da web do Google Apps Script na conta dela.
+/// O Farol assina cada pedido com a chave secreta; nunca recebe acesso à conta nem à caixa de entrada.
+model EmailSender {
+  profileId      String    @id
+  // Endereço do app da web (script.google.com/macros/s/.../exec); nulo até a pessoa concluir a instalação
+  url            String?
+  // Chave que assina os pedidos (contexto "EmailSender:<profileId>")
+  secretEnc      String
+  // pending | ok | error
+  status         String    @default("pending")
+  lastError      String?
+  verifiedAt     DateTime?
+  remainingQuota Int?
+  sentCount      Int       @default(0)
+  lastSentAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 }

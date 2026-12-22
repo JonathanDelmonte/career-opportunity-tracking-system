@@ -2,6 +2,7 @@ import "server-only";
 import type { AiTask, Prisma } from "@/generated/prisma/client";
 import { runMatchAnalysis } from "../analysis/service";
 import { runAnswerDraft } from "./answers";
+import { runFormAnswers } from "./form-answers";
 import { runCoverLetter } from "./letter";
 import { runSearchTerms } from "./terms";
 import { runTailoredResume } from "./tailored";
@@ -17,6 +18,8 @@ export async function runTaskHandler(task: AiTask, ctx: { deadline: number }): P
       return runCoverLetter(task, ctx);
     case "ANSWER_DRAFT":
       return runAnswerDraft(task, ctx);
+    case "FORM_ANSWERS":
+      return runFormAnswers(task, ctx);
     case "SEARCH_TERMS":
       return (await runSearchTerms(task, ctx)) as unknown as Prisma.InputJsonValue;
   }

@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Logo } from "@/components/shell/app-shell";
 
-export default function PublicLayout({ children }: { children: ReactNode }) {
+export default async function PublicLayout({ children }: { children: ReactNode }) {
+  // O nonce da CSP muda a cada requisição: numa página estática, o navegador bloquearia todos os scripts.
+  await connection();
   return (
     <div className="min-h-dvh">
       <header className="border-b border-line">

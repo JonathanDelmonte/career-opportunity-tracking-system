@@ -21,16 +21,18 @@ import {
   sourceName,
   workModeLabel,
 } from "@/modules/opportunities/present";
+import { STAGE_LABELS, STAGE_TONES } from "@/modules/applications/stages";
 import { NotFoundError } from "@/modules/profiles/access";
 import { SOURCE_INFO } from "@/modules/sources/registry";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { DefinitionList, Notice, Panel } from "@/components/ui/layout";
+import { OpenApplication, StartApplication } from "@/components/applications/start-button";
 import { MatchActions } from "@/components/opportunities/match-actions";
 import { MatchAi } from "@/components/ai/match-ai";
 
 export const metadata: Metadata = { title: "Vaga" };
-// As tarefas de IA pedidas nesta página rodam logo depois da resposta, dentro deste limite.
+// As tarefas de IA e a leitura das perguntas pedidas nesta página rodam logo depois da resposta, dentro deste limite.
 export const maxDuration = 300;
 
 const CHECK_TONES = { ELIGIBLE: "text-success", CONDITIONAL: "text-warning", UNKNOWN: "text-fg-subtle", INELIGIBLE: "text-danger" } as const;
@@ -85,9 +87,16 @@ export default async function OpportunityPage({ params, searchParams }: { params
               {o.company ?? "Empresa não informada"} · {placeLabel(o)}
             </p>
           </div>
-          <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass("accent", "md", "shrink-0")}>
-            Abrir a vaga <ExternalLink aria-hidden />
-          </a>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass("secondary")}>
+              Abrir a vaga <ExternalLink aria-hidden />
+            </a>
+            {match.application ? (
+              <OpenApplication application={match.application} size="md" variant="accent" />
+            ) : (
+              <StartApplication profileId={match.profileId} matchId={match.id} variant={o.closedAt || status === "INELIGIBLE" ? "secondary" : "accent"} />
+            )}
+          </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-fg-subtle">
@@ -107,7 +116,11 @@ export default async function OpportunityPage({ params, searchParams }: { params
               </>
             ) : null}
           </p>
-          <MatchActions profileId={match.profileId} matchId={match.id} status={match.status} />
+          {match.application ? (
+            <Badge tone={STAGE_TONES[match.application.stage]}>{STAGE_LABELS[match.application.stage]}</Badge>
+          ) : (
+            <MatchActions profileId={match.profileId} matchId={match.id} status={match.status} />
+          )}
         </div>
       </div>
 

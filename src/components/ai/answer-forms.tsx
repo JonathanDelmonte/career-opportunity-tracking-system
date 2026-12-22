@@ -4,9 +4,9 @@ import { useActionState, useRef } from "react";
 import { Trash2 } from "lucide-react";
 import { RESUME_LOCALES } from "@/lib/languages";
 import { deleteAnswerAction, saveAnswerAction } from "@/modules/ai/actions";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Field, Select, Textarea } from "@/components/ui/field";
 import { ConfirmSubmit, FormMessage, SubmitButton, errorsFor, pickValue } from "@/components/ui/form-controls";
-import { CopyButton } from "./letter-editor";
 
 export interface AnswerEntryView {
   id: string;
@@ -44,7 +44,7 @@ export function AnswerForm({ profileId, entry }: { profileId: string; entry?: An
           <SubmitButton size="sm" pendingLabel="Salvando…">
             {entry ? "Salvar" : "Adicionar ao banco"}
           </SubmitButton>
-          {entry ? <CopyButton getText={() => answer.current?.value ?? entry.answer} label="Copiar resposta" /> : null}
+          {entry ? <CopyButton text={() => answer.current?.value ?? entry.answer} label="Copiar resposta" /> : null}
         </div>
       </div>
       <FormMessage state={state} />

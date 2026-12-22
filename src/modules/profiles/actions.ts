@@ -144,7 +144,7 @@ export async function updatePreferencesAction(_prev: FormState, fd: FormData): P
     salaryCurrency: optStr(fd, "salaryCurrency"),
     salaryPeriod: optStr(fd, "salaryPeriod"),
   };
-  const values = echoValues({ ...raw, desiredRoles: raw.desiredRoles.join("\n"), desiredAreas: raw.desiredAreas.join("\n") });
+  const values = echoValues({ ...raw, desiredRoles: raw.desiredRoles.join("\n"), desiredAreas: raw.desiredAreas.join("\n") }, [], fd);
   const parsed = preferencesSchema.safeParse(raw);
   if (!parsed.success) return invalid(parsed.error, undefined, values);
   const r = await guard(async () => updatePreferences(user.id, profileId, parsed.data, await requestMeta()), values);

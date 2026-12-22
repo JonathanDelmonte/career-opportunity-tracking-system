@@ -68,9 +68,32 @@ export type AuditAction =
   | "ai.task.cancel"
   | "ai.letter.update"
   | "ai.letter.delete"
+  | "ai.letter.export"
   | "ai.answer.create"
   | "ai.answer.update"
-  | "ai.answer.delete";
+  | "ai.answer.delete"
+  | "consent.browser_extension.grant"
+  | "consent.browser_extension.revoke"
+  | "consent.email_sending.grant"
+  | "consent.email_sending.revoke"
+  | "consent.automation.grant"
+  | "consent.automation.revoke"
+  | "application.create"
+  | "application.update"
+  | "application.stage"
+  | "application.approve"
+  | "application.unapprove"
+  | "application.sent"
+  | "application.delete"
+  | "application.file.download"
+  | "application.settings.update"
+  | "application.pause"
+  | "application.resume"
+  | "extension.connect"
+  | "extension.disconnect"
+  | "email_sender.save"
+  | "email_sender.test"
+  | "email_sender.delete";
 
 export interface RequestMeta {
   ipAddress?: string | null;
@@ -174,9 +197,32 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "ai.task.cancel": "Tarefa de IA cancelada",
   "ai.letter.update": "Carta de apresentação editada",
   "ai.letter.delete": "Carta de apresentação excluída",
+  "ai.letter.export": "Carta de apresentação baixada",
   "ai.answer.create": "Resposta adicionada ao banco",
   "ai.answer.update": "Resposta do banco editada",
   "ai.answer.delete": "Resposta removida do banco",
+  "consent.browser_extension.grant": "Uso da extensão do navegador autorizado",
+  "consent.browser_extension.revoke": "Autorização da extensão do navegador revogada",
+  "consent.email_sending.grant": "Envio de candidaturas pelo Gmail autorizado",
+  "consent.email_sending.revoke": "Autorização de envio pelo Gmail revogada",
+  "consent.automation.grant": "Modo automático de candidaturas autorizado",
+  "consent.automation.revoke": "Autorização do modo automático revogada",
+  "application.create": "Candidatura criada",
+  "application.update": "Candidatura editada",
+  "application.stage": "Etapa da candidatura alterada",
+  "application.approve": "Candidatura aprovada para envio",
+  "application.unapprove": "Candidatura retirada da fila",
+  "application.sent": "Candidatura enviada",
+  "application.delete": "Candidatura excluída",
+  "application.file.download": "Arquivo de candidatura baixado",
+  "application.settings.update": "Limites e modo automático alterados",
+  "application.pause": "Envios colocados em pausa",
+  "application.resume": "Envios retomados",
+  "extension.connect": "Extensão do navegador conectada",
+  "extension.disconnect": "Extensão do navegador desconectada",
+  "email_sender.save": "Envio pelo Gmail configurado",
+  "email_sender.test": "Envio pelo Gmail testado",
+  "email_sender.delete": "Envio pelo Gmail removido",
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -197,4 +243,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   aiTask: "tarefa de IA",
   coverLetter: "carta de apresentação",
   answer: "resposta",
+  application: "candidatura",
+  extension: "extensão do navegador",
+  emailSender: "envio pelo Gmail",
 };

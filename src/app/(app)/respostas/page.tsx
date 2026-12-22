@@ -53,7 +53,7 @@ export default async function AnswersPage() {
       <TaskRefresher active={active} />
       <PageHeader
         title="Banco de respostas"
-        description={`Respostas prontas para perguntas frequentes de candidatura do perfil ${profile.label}. A IA rascunha a partir do perfil; você revisa antes de usar.`}
+        description={`Respostas prontas para perguntas frequentes de candidatura do perfil ${profile.label}. A IA rascunha a partir do perfil; as que você revisar preenchem os formulários sozinhas.`}
       />
       <div className="flex max-w-4xl flex-col gap-6">
         <Panel title="Rascunhar com IA" description="Cole a pergunta do formulário. A resposta usa só o que está no perfil e aponta quando falta uma informação sua.">
@@ -99,7 +99,8 @@ export default async function AnswersPage() {
                   summary={
                     <>
                       {e.origin === "AI" ? "Rascunho da IA" : "Escrita por você"} · {LOCALE_LABEL.get(e.language) ?? e.language} · {formatRelative(e.updatedAt)}
-                      {report?.needsUserInput ? " · precisa de informação sua" : ""}
+                      {e.origin === "AI" ? (e.reviewedAt ? " · revisada por você" : " · falta revisar e salvar") : ""}
+                      {report?.needsUserInput && !e.reviewedAt ? " · precisa de informação sua" : ""}
                     </>
                   }
                 >

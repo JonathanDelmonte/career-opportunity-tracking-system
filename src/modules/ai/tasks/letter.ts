@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { RESUME_LOCALES, RESUME_LOCALE_VALUES, type ResumeLocale } from "@/lib/languages";
 import type { AiTask, Prisma } from "@/generated/prisma/client";
+import { attachGenerated } from "@/modules/applications/attach";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { loadMatchForAi } from "../analysis/service";
 import { buildDigest } from "../digest";
@@ -122,5 +123,6 @@ export async function runCoverLetter(task: AiTask, ctx: { deadline: number }) {
     },
     select: { id: true },
   });
+  await attachGenerated(match.id, { coverLetterId: letter.id });
   return { letterId: letter.id, removed: removed.length };
 }

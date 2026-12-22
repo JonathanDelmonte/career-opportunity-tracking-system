@@ -22,6 +22,10 @@
   --color-warning: #f0b44c;
   --color-danger: #f0647d;
 
+  /* Séries dos gráficos: azul e ciano no passo que se distingue também com daltonismo, sobre o fundo escuro. */
+  --color-series-1: #4f7ff0;
+  --color-series-2: #19a8bb;
+
   --color-line: rgb(255 255 255 / 0.07);
   --color-line-strong: rgb(255 255 255 / 0.12);
 

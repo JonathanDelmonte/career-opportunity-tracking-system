@@ -20,9 +20,17 @@ export function Textarea({ className, rows = 4, ...props }: ComponentProps<"text
   return <textarea rows={rows} className={cn(controlClass, "px-3 py-2.5 leading-relaxed resize-y", className)} {...props} />;
 }
 
+/**
+ * O React limpa o formulário depois de cada envio e ignora mudanças no `defaultValue` de um <select>: sem a
+ * chave, o campo voltaria a mostrar o valor de quando a página abriu, e o próximo salvar gravaria esse valor.
+ */
 export function Select({ className, children, ...props }: ComponentProps<"select">) {
   return (
-    <select className={cn(controlClass, "h-10 pl-3 pr-8 appearance-none bg-no-repeat select-chevron", className)} {...props}>
+    <select
+      key={props.value === undefined ? String(props.defaultValue ?? "") : undefined}
+      className={cn(controlClass, "h-10 pl-3 pr-8 appearance-none bg-no-repeat select-chevron", className)}
+      {...props}
+    >
       {children}
     </select>
   );

@@ -6,6 +6,13 @@ const time = (d: Date) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minut
 
 export const isActive = (t: TaskView | null | undefined) => t?.status === "QUEUED" || t?.status === "RUNNING";
 
+/** A tarefa só interessa se for mais nova que o resultado já exibido (ou se ainda estiver rodando). */
+export function pendingTask(task: TaskView | undefined, resultAt: Date | null): TaskView | null {
+  if (!task || task.status === "DONE") return null;
+  if (isActive(task)) return task;
+  return !resultAt || task.createdAt > resultAt ? task : null;
+}
+
 /** Situação de uma tarefa de IA (na fila, rodando, falhou), com cancelar e tentar de novo. */
 export function TaskStatusLine({ task, path, now = new Date() }: { task: TaskView; path: string; now?: Date }) {
   const label = TASK_LABELS[task.type];

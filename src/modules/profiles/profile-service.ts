@@ -171,12 +171,15 @@ export async function followProfile(userId: string, profileId: string) {
 /** Exclusão definitiva: arquivos criptografados primeiro, depois o perfil (cascata no banco). */
 export async function deleteProfile(userId: string, profileId: string, meta: RequestMeta) {
   const profile = await assertProfileOwner(userId, profileId);
-  const docs = await prisma.document.findMany({ where: { profileId }, select: { storageKey: true } });
-  for (const d of docs) {
+  const [docs, sent] = await Promise.all([
+    prisma.document.findMany({ where: { profileId }, select: { storageKey: true } }),
+    prisma.applicationFile.findMany({ where: { profileId }, select: { storageKey: true } }),
+  ]);
+  for (const f of [...docs, ...sent]) {
     try {
-      await storage().delete(d.storageKey);
+      await storage().delete(f.storageKey);
     } catch (err) {
-      logger.error({ err, storageKey: d.storageKey }, "falha ao remover arquivo do perfil");
+      logger.error({ err, storageKey: f.storageKey }, "falha ao remover arquivo do perfil");
     }
   }
   await prisma.profile.delete({ where: { id: profileId } });
@@ -193,6 +196,6 @@ export async function deleteProfile(userId: string, profileId: string, meta: Req
     userId,
     type: "profile",
     title: "Perfil excluído",
-    body: `O perfil "${profile.label}" e todos os seus dados, currículos e documentos foram excluídos definitivamente.`,
+    body: `O perfil "${profile.label}" e todos os seus dados, currículos, documentos e candidaturas foram excluídos definitivamente.`,
   });
 }

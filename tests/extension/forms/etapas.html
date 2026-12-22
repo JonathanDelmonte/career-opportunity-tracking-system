@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Estágio em Front-end | Empresa Exemplo Digital</title>
+    <link rel="stylesheet" href="/base.css" /><link rel="icon" href="data:," />
+  </head>
+  <body>
+    <!-- Formulário em etapas, na mesma página: cada uma substitui a anterior. Valida por conta própria. -->
+    <h1>Estágio em Front-end</h1>
+    <form id="etapas" novalidate></form>
+    <script>
+      const form = document.getElementById("etapas");
+      const etapas = [
+        `<h2>Etapa 1 de 2: seus dados</h2>
+         <label for="nome">Nome completo *</label><input id="nome" type="text" />
+         <label for="mail">E-mail *</label><input id="mail" type="email" />
+         <label for="fone">Telefone com DDD *</label><input id="fone" type="tel" />
+         <label for="arquivo">Currículo (PDF) *</label><input id="arquivo" type="file" accept="application/pdf" />
+         <button type="button" id="avancar">Próxima etapa</button>`,
+        `<h2>Etapa 2 de 2: perguntas</h2>
+         <label for="git">Link do GitHub</label><input id="git" type="url" />
+         <label for="turno">Em que turno você estuda? *</label>
+         <select id="turno"><option value="">Selecione...</option><option>Manhã</option><option>Tarde</option><option>Noite</option></select>
+         <button type="submit">Enviar candidatura</button>`,
+      ];
+      const obrigatorios = [["nome", "mail", "fone", "arquivo"], ["turno"]];
+      let atual = 0;
+      const abre = (n) => ((atual = n), (form.innerHTML = etapas[n]));
+      const valida = () => {
+        const faltam = obrigatorios[atual].map((id) => document.getElementById(id)).filter((e) => !(e.files?.length ?? e.value));
+        for (const id of obrigatorios[atual]) document.getElementById(id).setAttribute("aria-invalid", String(faltam.some((f) => f.id === id)));
+        return !faltam.length;
+      };
+      abre(0);
+      form.addEventListener("click", (e) => e.target.id === "avancar" && valida() && abre(1));
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (valida()) setTimeout(() => (document.body.innerHTML = "<h1>Tudo certo!</h1><p>Sua candidatura foi enviada com sucesso.</p>"), 600);
+      });
+    </script>
+  </body>
+</html>

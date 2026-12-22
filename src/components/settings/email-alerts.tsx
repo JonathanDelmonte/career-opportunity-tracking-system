@@ -1,15 +1,17 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { Check, Copy, KeyRound, MailCheck, PowerOff, RefreshCw, ShieldAlert } from "lucide-react";
+import { useActionState } from "react";
+import { KeyRound, MailCheck, PowerOff, RefreshCw, ShieldAlert } from "lucide-react";
 import { formatDateTime } from "@/lib/dates";
 import { createAlertTokenAction, revokeEmailAlertsAction } from "@/modules/alerts/actions";
 import { alertScript } from "@/modules/alerts/script";
+import { GuardianNotice } from "@/components/profiles/guardian-notice";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Checkbox } from "@/components/ui/field";
 import { ConfirmSubmit, FormMessage, SubmitButton } from "@/components/ui/form-controls";
 import { Notice } from "@/components/ui/layout";
+import { ScriptBox } from "./script-box";
 
 export interface InboxView {
   hint: string;
@@ -18,42 +20,6 @@ export interface InboxView {
   emailsReceived: number;
   jobsFound: number;
   emailsWithoutJobs: number;
-}
-
-function CopyButton({ text, label, copiedLabel = "Copiado" }: { text: string; label: string; copiedLabel?: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      type="button"
-      size="sm"
-      onClick={async () => {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
-      }}
-    >
-      {copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? copiedLabel : label}
-    </Button>
-  );
-}
-
-function ScriptBox({ script }: { script: string }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <textarea
-        readOnly
-        value={script}
-        aria-label="Script do Google Apps Script"
-        spellCheck={false}
-        rows={14}
-        className="w-full resize-y rounded-lg border border-line bg-ink-950/60 p-3 font-mono text-[12px] leading-relaxed text-fg"
-        onFocus={(e) => e.currentTarget.select()}
-      />
-      <div className="flex flex-wrap gap-2">
-        <CopyButton text={script} label="Copiar script" />
-      </div>
-    </div>
-  );
 }
 
 const STEPS = [
@@ -106,7 +72,7 @@ export function EmailAlertsSetup({
           <InstallSteps />
         </div>
         <div className="flex flex-wrap gap-2">
-          <CopyButton text={token} label="Copiar só o token" />
+          <CopyButton text={token} label="Copiar só o token" variant="secondary" />
         </div>
       </div>
     );
@@ -170,10 +136,7 @@ export function EmailAlertsSetup({
 
   if (minorBlocked)
     return (
-      <Notice tone="warning" icon={<ShieldAlert />} title="Precisa da autorização do responsável">
-        Este perfil é de um menor de idade. Os alertas por e-mail só podem ser ativados depois que a autorização do responsável for registrada nos dados pessoais
-        do perfil (LGPD, art. 14).
-      </Notice>
+      <GuardianNotice profileId={profileId}>Em perfis de menor de idade, os alertas por e-mail só ligam depois dela (LGPD, art. 14).</GuardianNotice>
     );
 
   return (

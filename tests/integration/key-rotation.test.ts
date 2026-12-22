@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Secret, TOTP } from "otpauth";
 import { prisma } from "@/lib/db";
 import { encryptedBufferKeyId, resetKeyCache } from "@/lib/crypto";
@@ -8,9 +8,17 @@ import { beginTotpEnrollment, confirmTotpEnrollment, loginUser, verifySecondFact
 import { sessionIdFromToken } from "@/modules/auth/session-store";
 import { readDocument, storeDocument } from "@/modules/documents/service";
 import { loadAiCredentials, saveAiCredential } from "@/modules/ai/credentials";
+import { answerQuestion, syncForm } from "@/modules/applications/answers";
+import { loadEmailDraft, saveEmailDraft } from "@/modules/applications/email/draft";
+import { connectEmailSender, createEmailSender, sendDueEmails } from "@/modules/applications/email/service";
+import { readApplicationFile } from "@/modules/applications/files";
+import { changeStage, createApplication, getApplication, ownedApplication, setDocuments } from "@/modules/applications/service";
+import { approveApplications } from "@/modules/applications/submissions";
 import { reencryptWithCurrentKey } from "@/modules/platform/key-rotation";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { updatePersonal } from "@/modules/profiles/profile-service";
+import { fakeGoogle, googleFetch, SCRIPT_URL } from "../apps-script";
+import { makeJob, openLimits, setupPerson } from "./applications-fixture";
 import { META, PASSWORD, makeProfile, makeUser, personalInput, resetDatabase, storedFilePath } from "./helpers";
 
 const ORIGINAL_KEY = process.env.MASTER_KEY!;
@@ -29,7 +37,10 @@ beforeEach(async () => {
   useKeys(ORIGINAL_KEY);
   await resetDatabase();
 });
-afterEach(() => useKeys(ORIGINAL_KEY));
+afterEach(() => {
+  useKeys(ORIGINAL_KEY);
+  vi.unstubAllGlobals();
+});
 
 describe("rotação da MASTER_KEY", () => {
   it("recriptografa dados pessoais, segredo do autenticador e arquivos; depois a chave antiga pode sair", async () => {
@@ -81,5 +92,48 @@ describe("rotação da MASTER_KEY", () => {
 
     useKeys(NEW_KEY);
     expect((await loadAiCredentials(userId))[0]!.apiKey).toBe(key);
+  });
+
+  it("recriptografa candidaturas: rascunho, respostas, registro do envio, arquivos e segredo do script", async () => {
+    const p = await setupPerson();
+    await openLimits(p.profileId);
+    const google = fakeGoogle(await createEmailSender(p.userId, p.profileId, { consent: true }, META));
+    vi.stubGlobal("fetch", googleFetch(google));
+    await connectEmailSender(p.userId, p.profileId, SCRIPT_URL, META);
+
+    const start = async (over: Parameters<typeof makeJob>[1]) => {
+      const { match } = await makeJob(p.profileId, over);
+      const { id } = await createApplication(p.userId, p.profileId, match.id, META);
+      await setDocuments(p.userId, id, { resumeId: p.resumeId, coverLetterId: null }, META);
+      return id;
+    };
+    // Um e-mail aprovado, ainda na fila, e um formulário respondido e registrado como enviado.
+    const byEmail = await start({ url: "https://empresabeta.example/vagas/1", source: "link", description: "Envie seu currículo para vagas@empresabeta.example." });
+    await saveEmailDraft(p.userId, byEmail, { to: "vagas@empresabeta.example", subject: "Vaga Python", body: "Texto revisado pela pessoa." }, META);
+    expect((await approveApplications(p.userId, [byEmail], META)).refused).toEqual([]);
+    const byForm = await start({});
+    const question = "Por que você quer trabalhar aqui?";
+    await syncForm(p.userId, await ownedApplication(p.userId, byForm), [{ id: "q1", label: question, type: "LONG_TEXT", options: [], required: true }]);
+    const { key } = await prisma.applicationAnswer.findFirstOrThrow({ where: { applicationId: byForm }, select: { key: true } });
+    await answerQuestion(p.userId, byForm, { key, values: ["Gosto do produto."], remember: false }, META);
+    await changeStage(p.userId, byForm, "SENT", META);
+
+    useKeys(NEW_KEY, ORIGINAL_KEY);
+    const dry = await reencryptWithCurrentKey({ dryRun: true });
+    expect(dry.fields.pending).toBe(dry.fields.total);
+    expect(dry.files.pending).toBe(dry.files.total);
+    const run = await reencryptWithCurrentKey({ dryRun: false });
+    expect(run.fields.reencrypted).toBe(dry.fields.total);
+    expect(run.files).toMatchObject({ reencrypted: dry.files.total, failed: [] });
+
+    useKeys(NEW_KEY);
+    expect(await loadEmailDraft(p.userId, await ownedApplication(p.userId, byEmail))).toMatchObject({ body: "Texto revisado pela pessoa." });
+    const sent = await getApplication(p.userId, byForm);
+    expect(sent.submissions[0]!.answers).toMatchObject([{ question, value: "Gosto do produto." }]);
+    expect((await readApplicationFile(p.userId, sent.submissions[0]!.resumeFile!.id)).data.subarray(0, 5).toString()).toBe("%PDF-");
+    // A assinatura do script continua valendo: o e-mail da fila sai normalmente.
+    expect(await sendDueEmails({ deadline: Date.now() + 120_000, meta: META })).toMatchObject({ sent: 1 });
+    expect(google.sent).toMatchObject([{ to: "vagas@empresabeta.example", body: expect.stringContaining("Texto revisado") }]);
+    expect((await getApplication(p.userId, byEmail)).submissions[0]).toMatchObject({ status: "SENT", email: { to: "vagas@empresabeta.example" } });
   });
 });

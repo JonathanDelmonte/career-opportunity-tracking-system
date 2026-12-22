@@ -36,7 +36,7 @@ function handled(err: unknown, values?: Record<string, unknown>): FormState | nu
 export async function createOperationAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
   const raw = readOperationForm(fd);
-  const values = echoValues({ ...raw, consent: bool(fd, "consent") });
+  const values = echoValues({ ...raw, consent: bool(fd, "consent") }, [], fd);
   const parsed = operationSchema.safeParse(raw);
   if (!parsed.success) return invalid(parsed.error, undefined, values);
   let id: string;
@@ -56,7 +56,7 @@ export async function createOperationAction(_prev: FormState, fd: FormData): Pro
 export async function updateOperationAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
   const raw = readOperationForm(fd);
-  const values = echoValues({ ...raw, consent: bool(fd, "consent") });
+  const values = echoValues({ ...raw, consent: bool(fd, "consent") }, [], fd);
   const parsed = operationSchema.safeParse(raw);
   if (!parsed.success) return invalid(parsed.error, undefined, values);
   try {

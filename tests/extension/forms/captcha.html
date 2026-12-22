@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Analista de Dados Júnior | Outra Empresa</title>
+    <link rel="stylesheet" href="/base.css" /><link rel="icon" href="data:," />
+  </head>
+  <body>
+    <!-- CAPTCHA, aceite de termos e perguntas de diversidade: tudo isso é da pessoa. -->
+    <h1>Analista de Dados Júnior</h1>
+    <form id="vaga" method="post" action="/obrigado">
+      <label for="nome">Nome *</label><input id="nome" name="nome" required />
+      <label for="sobrenome">Sobrenome *</label><input id="sobrenome" name="sobrenome" required />
+      <label for="email">E-mail *</label><input id="email" name="email" type="email" required />
+      <label for="cv">Currículo *</label><input id="cv" name="cv" type="file" required />
+      <h2>Diversidade</h2>
+      <label for="raca">Raça/cor</label>
+      <select id="raca" name="raca"><option value="">Selecione</option><option>Amarela</option><option>Branca</option><option>Indígena</option><option>Parda</option><option>Preta</option><option>Prefiro não informar</option></select>
+      <label for="pcd">Você é uma pessoa com deficiência? *</label>
+      <select id="pcd" name="pcd" required><option value="">Selecione</option><option>Sim</option><option>Não</option></select>
+      <div class="opcao"><label><input type="checkbox" name="termos" required /> Li e aceito a política de privacidade</label></div>
+      <div class="g-recaptcha" data-sitekey="exemplo"></div>
+      <button type="submit">Enviar candidatura</button>
+    </form>
+  </body>
+</html>

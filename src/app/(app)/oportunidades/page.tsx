@@ -22,10 +22,13 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { EmptyState, Notice, PageHeader } from "@/components/ui/layout";
+import { OpenApplication, StartApplication } from "@/components/applications/start-button";
 import { MatchActions } from "@/components/opportunities/match-actions";
 import { RegisterLink } from "@/components/opportunities/register-link";
 
 export const metadata: Metadata = { title: "Oportunidades" };
+// "Candidatar-se" lê as perguntas do formulário logo depois da resposta, dentro deste limite.
+export const maxDuration = 300;
 
 const SCORE_TONES: Record<string, BadgeTone> = { STRONG: "success", GOOD: "accent", PARTIAL: "warning", WEAK: "danger", NOT_RECOMMENDED: "danger" };
 
@@ -261,7 +264,14 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
                         )}
                         {m.foundVia.length > 1 ? <span>· também em {m.foundVia.filter((v) => v !== o.source).map(sourceName).join(", ")}</span> : null}
                       </p>
-                      <MatchActions profileId={profile.id} matchId={m.id} status={m.status} />
+                      {m.application ? (
+                        <OpenApplication application={m.application} />
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {m.status !== "DISCARDED" ? <StartApplication profileId={profile.id} matchId={m.id} variant="secondary" size="sm" /> : null}
+                          <MatchActions profileId={profile.id} matchId={m.id} status={m.status} />
+                        </div>
+                      )}
                     </div>
                   </li>
                 );

@@ -12,6 +12,7 @@ import { normalizePosting } from "@/modules/sources/normalize";
 import { stripTracking } from "@/modules/sources/text";
 import type { Prisma } from "@/generated/prisma/client";
 import { extractJobPosting, type PagePosting } from "./jsonld";
+import { noFetchSite } from "./no-fetch";
 
 /**
  * "Registrar por link": a pessoa cola o endereço de uma vaga que achou em qualquer lugar.
@@ -30,20 +31,6 @@ export class LinkError extends Error {
 }
 
 const REGISTRATIONS_PER_HOUR = 30;
-
-/** Sites cujos termos proíbem leitura automatizada (ou que exigem login): o Farol não abre a página. */
-const NO_FETCH: { pattern: RegExp; name: string }[] = [
-  { pattern: /(^|\.)linkedin\.com$/, name: "LinkedIn" },
-  { pattern: /(^|\.)indeed\.[a-z.]+$/, name: "Indeed" },
-  { pattern: /(^|\.)glassdoor\.[a-z.]+$/, name: "Glassdoor" },
-  { pattern: /(^|\.)(facebook|instagram)\.com$/, name: "Meta" },
-  { pattern: /(^|\.)(x|twitter)\.com$/, name: "X" },
-];
-
-export function noFetchSite(host: string): string | null {
-  const h = host.toLowerCase();
-  return NO_FETCH.find((s) => s.pattern.test(h))?.name ?? null;
-}
 
 export interface LinkInput {
   url: string;

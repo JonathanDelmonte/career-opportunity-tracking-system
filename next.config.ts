@@ -11,15 +11,25 @@ const securityHeaders = [
   ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }] : []),
 ];
 
+// Fontes lidas do disco para gerar PDFs. O rastreamento já as encontra; isto garante que continuem no
+// pacote de cada função (Vercel e saída standalone) se o código mudar.
+const FONTS = ["./assets/fonts/**/*"];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   // Bibliotecas Node-only usadas em geração/leitura de documentos.
   serverExternalPackages: ["@react-pdf/renderer", "@node-rs/argon2", "mammoth", "unpdf", "pino"],
-  // Fontes lidas do disco na geração do PDF. O rastreamento já as encontra; isto garante que
-  // continuem no pacote da função (Vercel e saída standalone) se o código mudar.
   outputFileTracingIncludes: {
-    "/api/v1/resumes/*/export": ["./assets/fonts/**/*"],
+    "/api/v1/resumes/*/export": FONTS,
+    "/api/v1/letters/*/export": FONTS,
+    "/api/v1/extensao/*": FONTS,
+    "/api/v1/extensao/pacote": ["./extension/**/*"],
+    // Quem aprova ou registra uma candidatura guarda o PDF do que foi enviado.
+    "/api/v1/tarefas/busca": FONTS,
+    "/candidaturas": FONTS,
+    "/candidaturas/*": FONTS,
+    "/oportunidades/*": FONTS,
   },
   experimental: {
     serverActions: {

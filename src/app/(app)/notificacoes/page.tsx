@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Bell, BellOff, Check, CheckCheck, FileText, Info, ShieldAlert, UserRound } from "lucide-react";
+import { Bell, BellOff, Briefcase, Check, CheckCheck, FileText, Info, Send, ShieldAlert, UserRound } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,8 @@ const TYPE: Record<string, NotificationStyle> = {
   system: { icon: <Info />, label: "Sistema" },
   profile: { icon: <UserRound />, label: "Perfil" },
   resume: { icon: <FileText />, label: "Currículo" },
+  opportunity: { icon: <Briefcase />, label: "Vagas" },
+  application: { icon: <Send />, label: "Candidatura" },
 };
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ filtro?: string }> }) {
@@ -43,7 +45,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       <PageHeader
         eyebrow="Visão geral"
         title="Notificações"
-        description="Avisos de segurança, da conta e dos perfis. Nesta fase eles aparecem somente aqui; envio por e-mail ainda não está disponível."
+        description="Avisos da conta, das buscas e das candidaturas: envios, erros, entrevistas e lembretes. Eles aparecem somente aqui; o aviso por e-mail ainda não está disponível."
         actions={
           unread > 0 ? (
             <form action={markAllNotificationsReadAction}>
@@ -125,7 +127,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           <EmptyState
             icon={<BellOff />}
             title={unreadOnly ? "Nenhuma notificação não lida" : "Nenhuma notificação"}
-            description="Avisos de segurança (como um acesso novo) e da conta aparecem aqui."
+            description="Avisos de segurança, vagas novas, envios e lembretes de candidaturas aparecem aqui."
           />
         </div>
       )}

@@ -56,7 +56,7 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     href: "/configuracoes/provedores-ia",
     phase: 3,
     status: "available",
-    statusLine: "Com a sua chave (Groq gratuito, OpenRouter, Anthropic ou OpenAI)",
+    statusLine: "Com a sua chave, inclusive gratuita",
     summary:
       "Compatibilidade explicável com cada vaga, currículos personalizados, cartas, termos de busca alternativos e banco de respostas, sempre a partir dos dados reais do perfil e conferidos por um verificador de fidelidade.",
   },
@@ -65,15 +65,10 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     title: "Candidaturas",
     href: "/candidaturas",
     phase: 4,
-    status: "planned",
-    statusLine: "Ainda não liberado",
+    status: "available",
+    statusLine: "Extensão, Gmail e acompanhamento",
     summary:
-      "Acompanhamento de cada candidatura (status, prazos, documentos enviados e respostas). Envios só com a sua confirmação, sem contornar CAPTCHA nem disparos em massa.",
-    pending: "O módulo de candidaturas ainda não foi liberado.",
-    prepare: [
-      { label: "Manter o currículo principal revisado", href: "/curriculos" },
-      { label: "Guardar certificados e históricos em Documentos", href: "/documentos" },
-    ],
+      "O Farol prepara currículo, carta e respostas, preenche o formulário oficial pela extensão do navegador ou envia pelo seu Gmail e acompanha cada etapa. Nada sai sem a sua aprovação ou fora das regras que você definir, e CAPTCHA, login e testes continuam com você.",
   },
   {
     key: "events",

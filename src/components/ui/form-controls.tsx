@@ -16,7 +16,9 @@ export function SubmitButton({
   disabled,
   ...props
 }: ComponentProps<"button"> & { pendingLabel?: string; variant?: ButtonVariant; size?: ButtonSize }) {
-  const { pending } = useFormStatus();
+  const { pending, data } = useFormStatus();
+  // Com mais de um botão no formulário, só o que foi clicado mostra o andamento.
+  const busy = pending && (!props.name || data?.get(props.name) === String(props.value));
   return (
     <button
       type="submit"
@@ -25,8 +27,8 @@ export function SubmitButton({
       aria-disabled={pending || disabled}
       className={buttonClass(variant, size, className)}
     >
-      {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-      {pending && pendingLabel ? pendingLabel : children}
+      {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
+      {busy && pendingLabel ? pendingLabel : children}
     </button>
   );
 }

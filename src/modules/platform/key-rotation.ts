@@ -5,6 +5,7 @@ import { storage } from "@/modules/documents/storage";
 import { piiContext } from "@/modules/profiles/aggregate";
 import { credentialContext } from "@/modules/search/credential-context";
 import { aiCredentialContext } from "@/modules/ai/credential-context";
+import { answerContext, emailDraftContext, senderSecretContext, submissionAnswersContext, submissionEmailContext } from "@/modules/applications/crypto-context";
 
 /**
  * Rotação da MASTER_KEY — recriptografa com a chave atual tudo o que ainda está com a anterior.
@@ -14,7 +15,10 @@ import { aiCredentialContext } from "@/modules/ai/credential-context";
  *  - User: totpSecretEnc
  *  - SourceCredential: secretEnc (chaves de API das fontes de vagas)
  *  - AiCredential: secretEnc (chaves de API dos provedores de IA)
- *  - Arquivos de Document no armazenamento
+ *  - Application: emailDraftEnc; ApplicationAnswer: answerEnc
+ *  - ApplicationSubmission: emailEnc, answersEnc
+ *  - EmailSender: secretEnc (assinatura do script de envio)
+ *  - Arquivos de Document e de ApplicationFile no armazenamento
  *
  * Idempotente: pode rodar quantas vezes for preciso. Só remova MASTER_KEY_PREVIOUS depois de
  * um relatório sem pendências.
@@ -77,34 +81,46 @@ export async function reencryptWithCurrentKey({ dryRun }: { dryRun: boolean }): 
     }
   }
 
-  const credentials = await prisma.sourceCredential.findMany({ select: { id: true, userId: true, source: true, secretEnc: true } });
-  for (const cred of credentials) {
+  const rotate = async (value: string | null, context: string, save: (next: string) => Promise<unknown>) => {
+    if (!value) return;
     report.fields.total++;
-    if (!isEncryptedWithPreviousKey(cred.secretEnc)) continue;
+    if (!isEncryptedWithPreviousKey(value)) return;
     report.fields.pending++;
-    const context = credentialContext(cred.userId, cred.source);
-    const value = encryptField(decryptField(cred.secretEnc, context), context);
-    if (!dryRun) {
-      await prisma.sourceCredential.update({ where: { id: cred.id }, data: { secretEnc: value } });
-      report.fields.reencrypted++;
-    }
+    const next = encryptField(decryptField(value, context), context);
+    if (dryRun) return;
+    await save(next);
+    report.fields.reencrypted++;
+  };
+
+  for (const c of await prisma.sourceCredential.findMany({ select: { id: true, userId: true, source: true, secretEnc: true } }))
+    await rotate(c.secretEnc, credentialContext(c.userId, c.source), (secretEnc) => prisma.sourceCredential.update({ where: { id: c.id }, data: { secretEnc } }));
+
+  for (const c of await prisma.aiCredential.findMany({ select: { id: true, userId: true, provider: true, secretEnc: true } }))
+    await rotate(c.secretEnc, aiCredentialContext(c.userId, c.provider), (secretEnc) => prisma.aiCredential.update({ where: { id: c.id }, data: { secretEnc } }));
+
+  for (const a of await prisma.application.findMany({ where: { emailDraftEnc: { not: null } }, select: { id: true, emailDraftEnc: true } }))
+    await rotate(a.emailDraftEnc, emailDraftContext(a.id), (emailDraftEnc) => prisma.application.update({ where: { id: a.id }, data: { emailDraftEnc } }));
+
+  for (const a of await prisma.applicationAnswer.findMany({ where: { answerEnc: { not: null } }, select: { id: true, applicationId: true, key: true, answerEnc: true } }))
+    await rotate(a.answerEnc, answerContext(a.applicationId, a.key), (answerEnc) => prisma.applicationAnswer.update({ where: { id: a.id }, data: { answerEnc } }));
+
+  const submissions = await prisma.applicationSubmission.findMany({
+    where: { OR: [{ emailEnc: { not: null } }, { answersEnc: { not: null } }] },
+    select: { id: true, applicationId: true, emailEnc: true, answersEnc: true },
+  });
+  for (const s of submissions) {
+    await rotate(s.emailEnc, submissionEmailContext(s.applicationId), (emailEnc) => prisma.applicationSubmission.update({ where: { id: s.id }, data: { emailEnc } }));
+    await rotate(s.answersEnc, submissionAnswersContext(s.applicationId), (answersEnc) => prisma.applicationSubmission.update({ where: { id: s.id }, data: { answersEnc } }));
   }
 
-  const aiCredentials = await prisma.aiCredential.findMany({ select: { id: true, userId: true, provider: true, secretEnc: true } });
-  for (const cred of aiCredentials) {
-    report.fields.total++;
-    if (!isEncryptedWithPreviousKey(cred.secretEnc)) continue;
-    report.fields.pending++;
-    const context = aiCredentialContext(cred.userId, cred.provider);
-    const value = encryptField(decryptField(cred.secretEnc, context), context);
-    if (!dryRun) {
-      await prisma.aiCredential.update({ where: { id: cred.id }, data: { secretEnc: value } });
-      report.fields.reencrypted++;
-    }
-  }
+  for (const e of await prisma.emailSender.findMany({ select: { profileId: true, secretEnc: true } }))
+    await rotate(e.secretEnc, senderSecretContext(e.profileId), (secretEnc) => prisma.emailSender.update({ where: { profileId: e.profileId }, data: { secretEnc } }));
 
-  const documents = await prisma.document.findMany({ select: { id: true, storageKey: true } });
-  for (const doc of documents) {
+  const files = [
+    ...(await prisma.document.findMany({ select: { id: true, storageKey: true } })),
+    ...(await prisma.applicationFile.findMany({ select: { id: true, storageKey: true } })),
+  ];
+  for (const doc of files) {
     report.files.total++;
     try {
       if (!(await storage().needsRewrap(doc.storageKey))) continue;

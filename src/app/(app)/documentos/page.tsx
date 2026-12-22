@@ -4,6 +4,7 @@ import { requireUser } from "@/modules/auth/dal";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
 import { profileNames } from "@/modules/profiles/naming";
 import { listDocuments } from "@/modules/documents/service";
+import { accountStorageUsed } from "@/modules/documents/usage";
 import { maxUploadBytes, megabytesLabel, storageQuotaBytes } from "@/modules/documents/limits";
 import { formatDay } from "@/lib/dates";
 import { formatBytes } from "@/lib/utils";
@@ -36,7 +37,8 @@ export default async function DocumentsPage() {
       </>
     );
 
-  const used = docs.reduce((sum, d) => sum + d.sizeBytes, 0);
+  // Conta também os arquivos guardados das candidaturas (currículos enviados e prints).
+  const used = await accountStorageUsed(user.id);
   const quota = storageQuotaBytes();
   return (
     <DocumentsView

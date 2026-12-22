@@ -12,6 +12,7 @@ flowchart LR
   N --> API["/api/v1/* · /api/health"]
   AG["Agendador<br/>Vercel Schedules, a cada 30 min"] -->|"Bearer CRON_SECRET"| API
   GS["Apps Script na conta Google<br/>da própria pessoa"] -->|"token do perfil"| API
+  EX["Extensão do Farol<br/>no navegador da pessoa"] -->|"código de conexão do perfil"| API
   PG --> DAL["Acesso a dados<br/>requireUser · assertProfileOwner"]
   SA --> DAL
   API --> DAL
@@ -21,6 +22,7 @@ flowchart LR
   SV --> AU["Auditoria e notificações"]
   SV --> FT["Fontes de vagas<br/>APIs oficiais e quadros públicos"]
   SV --> IA["Provedores de IA<br/>com a chave de cada conta"]
+  SV -->|"pedido assinado"| GM["Apps Script de envio<br/>no Gmail da pessoa"]
 ```
 
 ## Camadas
@@ -40,16 +42,17 @@ flowchart LR
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/app/(app)` | Páginas privadas: visão geral, perfis, currículos (com a comparação da versão personalizada), cartas, banco de respostas, documentos, operações, oportunidades, configurações (com provedores e consumo de IA) e páginas das fases futuras |
+| `src/app/(app)` | Páginas privadas: visão geral, perfis, currículos (com a comparação da versão personalizada), cartas, banco de respostas, documentos, operações, oportunidades, candidaturas, configurações (com provedores e consumo de IA, limites de envio, extensão e Gmail) e páginas das fases futuras |
 | `src/app/(auth)` | Entrada, cadastro, verificação em duas etapas e consentimento |
 | `src/app/(public)` | Política de privacidade |
-| `src/app/api` | Exportação de currículo, download de documento, exportação da conta, verificação de saúde, rodada do agendador (`/api/v1/tarefas/busca`) e recebimento de alertas por e-mail (`/api/v1/alertas/email`) |
-| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform`, `sources`, `search`, `operations`, `opportunities`, `alerts` e `ai` |
+| `src/app/api` | Exportação de currículo, download de documento, exportação da conta, verificação de saúde, rodada do agendador (`/api/v1/tarefas/busca`), recebimento de alertas por e-mail (`/api/v1/alertas/email`), extensão do navegador (`/api/v1/extensao/<ação>` e o pacote em `/api/v1/extensao/pacote`) e arquivos das candidaturas |
+| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform`, `sources`, `search`, `operations`, `opportunities`, `alerts`, `ai` e `applications` |
 | `src/components` | Componentes de interface reutilizáveis |
 | `src/lib` | Criptografia, banco, ambiente, logs, países, idiomas, datas e leitura segura de páginas externas (`safe-fetch.ts`) |
 | `prisma` | Esquema e migrações |
+| `extension` | Extensão para Chrome e Edge (Manifest V3, JavaScript sem etapa de build). O Farol monta o pacote na hora, com o endereço dele |
 | `scripts` | Linha de comando: criar conta, redefinir acesso, gerar e rotacionar chaves e chamar o agendador (`search:tick`) |
-| `tests` | Testes unitários e de integração, com respostas reais das fontes gravadas em `tests/fixtures/sources` e um perfil fictício para a IA em `tests/unit/fixtures` |
+| `tests` | Testes unitários e de integração, com respostas reais das fontes gravadas em `tests/fixtures/sources` e um perfil fictício para a IA em `tests/unit/fixtures`. Em `tests/extension`, formulários de exemplo para testar a extensão num navegador de verdade |
 
 ## Os 14 módulos pedidos
 
@@ -63,10 +66,10 @@ flowchart LR
 | 6. Motor de pesquisa | `modules/search` | Implementado (Fase 2) |
 | 7. Análise de compatibilidade | Elegibilidade de cada vaga em `modules/eligibility/posting.ts`; nota explicável, lacunas e evidências em `modules/ai/analysis` | Implementado (fases 2 e 3) |
 | 8. Personalização de documentos | `modules/ai/tasks` (currículo por vaga, carta, respostas), `modules/ai/verifier.ts` e `modules/resumes/compare.ts` | Implementado (Fase 3) |
-| 9. Candidaturas | `modules/applications` | Fase 4 |
+| 9. Candidaturas | `modules/applications` e `extension` | Implementado (Fase 4) |
 | 10. Inteligência de mercado | `modules/market` | Fase 6 |
 | 11. Provedores de IA | `modules/ai` (adaptadores, rotas, fila, limite de gasto e consentimento) | Implementado (Fase 3) |
-| 12. Notificações | `modules/notifications` | Central interna implementada, com aviso de vagas novas das buscas automáticas; canais externos na Fase 7 |
+| 12. Notificações | `modules/notifications` | Central interna implementada, com aviso de vagas novas, candidaturas prontas, enviadas ou com erro e lembretes; canais externos na Fase 7 |
 | 13. Calendário | `modules/calendar` | Fase 5 |
 | 14. Administração e auditoria | `modules/audit`, `modules/platform`, `scripts/` | Implementado |
 
@@ -101,8 +104,10 @@ Cada fonte tem um conector em `src/modules/sources/connectors`. O conector só l
 flowchart TD
   T["Rodada do agendador<br/>POST /api/v1/tarefas/busca"] --> F["1. Lê os feeds vencidos<br/>(reserva com SKIP LOCKED)"]
   F --> O["2. Executa as operações automáticas vencidas<br/>(uma por vez, com reserva)"]
-  O --> IA["3. Tarefas de IA: análises automáticas<br/>e novas tentativas"]
-  IA --> M["4. Manutenção, no máximo uma vez por hora"]
+  O --> C1["3. Candidaturas: prazos, lembretes,<br/>vagas encerradas e modo automático"]
+  C1 --> IA["4. Tarefas de IA: análises automáticas,<br/>documentos e novas tentativas"]
+  IA --> C2["5. Candidaturas prontas para aprovar<br/>e e-mails aprovados"]
+  C2 --> M["6. Manutenção, no máximo uma vez por hora"]
   B["Botão Buscar agora"] --> R["Execução de uma operação"]
   O --> R
   R --> FE["Avalia as vagas novas ou alteradas<br/>dos feeds que a operação usa"]
@@ -112,7 +117,7 @@ flowchart TD
   MA --> G["Grava OpportunityMatch<br/>e avisa das vagas novas"]
 ```
 
-- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, executa as operações automáticas vencidas, processa as tarefas de IA e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
+- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, executa as operações automáticas vencidas, prepara candidaturas, processa as tarefas de IA, envia os e-mails aprovados e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
 - **Reservas no banco:** feeds e operações são reservados com `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED)` e um prazo (`leaseUntil`). Duas rodadas ao mesmo tempo não repetem trabalho. Se uma execução cai no meio, o prazo vence e outra rodada retoma. Não há Redis nem fila externa ([ADR 0005](adr/0005-sem-redis-na-fase-1.md)).
 - **Execução de uma operação** (`src/modules/search/runner.ts`):
   - avalia só o que mudou nos feeds desde a última avaliação, com 10 minutos de margem para cobrir gravações simultâneas;
@@ -183,12 +188,61 @@ flowchart TD
   - currículo personalizado (`tailored.ts`): vira um currículo novo ligado à vaga, e o principal nunca muda;
   - carta de apresentação (`letter.ts`): segue as instruções permanentes do perfil;
   - rascunho de resposta para o banco de respostas (`answers.ts`);
+  - rascunho das perguntas novas do formulário de uma candidatura, numa chamada só (`form-answers.ts`, conferido por `form-check.ts`);
   - termos de busca alternativos para uma operação (`terms.ts`).
 - **Verificador de fidelidade** (`verifier.ts` e `lexicon.ts`): todo texto gerado passa por ele, frase por frase. Saem as frases que citam tecnologia, certificação, número, nível de cargo ou idioma que o perfil não tem, ou que afirmam domínio de algo ainda em desenvolvimento. O que saiu aparece na tela, com o motivo.
-- **Na rodada do agendador:** a etapa 3 cria as análises automáticas e processa as tarefas que esperavam um provedor. A manutenção de hora em hora:
+- **Na rodada do agendador:** a etapa 4 cria as análises automáticas e processa as tarefas que esperavam um provedor. A manutenção de hora em hora:
   - fecha chamadas e tarefas presas;
   - apaga tarefas encerradas há 90 dias;
   - apaga registros de chamadas com mais de 400 dias.
+
+## Candidaturas
+
+O módulo fica em `src/modules/applications` e a extensão em `extension/`. Ele prepara tudo e para antes do envio, que depende da pessoa ([ADR 0014](adr/0014-extensao-no-navegador-da-pessoa.md), [ADR 0015](adr/0015-candidatura-por-email-pelo-gmail-da-pessoa.md) e [ADR 0016](adr/0016-aprovacao-limites-e-envio-incerto.md)).
+
+```mermaid
+flowchart TD
+  V["Vaga do perfil"] -->|"Candidatar-se"| C["Application<br/>canal: formulário, portal ou e-mail"]
+  AUTO["Modo automático<br/>critérios da pessoa"] --> C
+  C --> D["Currículo, carta e respostas<br/>perfil · banco de respostas · IA"]
+  D --> A{"A pessoa aprova"}
+  D -->|"abre e preenche na hora"| P["Página da vaga"]
+  A -->|"formulário"| F["Fila da extensão"]
+  A -->|"e-mail"| E["Fila de e-mail"]
+  F --> L{"Cabe nos limites?"}
+  E --> L
+  L -->|"formulário"| P
+  L -->|"e-mail"| G["Script no Gmail da pessoa"]
+  P --> S[("ApplicationSubmission<br/>o que saiu, congelado")]
+  G --> S
+  S --> T["Etapas, lembretes e números"]
+```
+
+- **Canal** (`channel.ts`): sai do endereço e do texto da vaga.
+  - **Formulário:** página sem login. Greenhouse, Lever e Ashby são reconhecidos pelo endereço; o resto é tratado como site da empresa.
+  - **Portal:** a pessoa entra com a própria conta (Gupy, Workday, LinkedIn). Nos sites que proíbem automação, o modo é "só copiar": a extensão não toca na página.
+  - **E-mail:** o anúncio pede o currículo num endereço, reconhecido por regras conservadoras.
+- **Perguntas do formulário** (`form/` e `answers.ts`): vêm da API pública do Greenhouse, antes de abrir a página, ou são lidas pela extensão. Cada campo é reconhecido por rótulo, tipo e opções, em seis idiomas, e termina em uma destas situações:
+  - **pronta:** saiu do perfil ou de uma resposta já conferida do banco;
+  - **a conferir:** foi calculada (tempo de experiência, autorização de trabalho) ou rascunhada pela IA;
+  - **com a pessoa:** falta a informação;
+  - **só na página:** aceites, documentos e anexos;
+  - **sensível:** fica em branco. A resposta nunca vai para a IA nem é guardada.
+- **Banco de respostas:** o que a pessoa responde uma vez, no Farol ou no painel da extensão, serve para as próximas candidaturas. Uma resposta escrita pela IA só é reaproveitada depois de conferida.
+- **Extensão** (`extension/`): Manifest V3 para Chrome e Edge.
+  - `page.js` lê e escreve os campos; `flow.js` coordena o preenchimento; `panel.js` é o painel lateral; `background.js` guarda o estado de cada aba e registra o envio, mesmo com o painel fechado.
+  - Ela conversa com `/api/v1/extensao/<ação>`, com o código de conexão no cabeçalho. O contrato fica em `extension/protocol.ts`, validado com Zod.
+  - Só consulta o Farol em páginas dos sistemas que conhece ou que a pessoa liberou. Os outros endereços visitados não saem do navegador.
+  - Reconhece a página de confirmação e registra as respostas que ficaram no formulário, o arquivo anexado e a imagem da confirmação.
+- **E-mail** (`email/`): o Farol monta o texto a partir da carta, a pessoa revisa e aprova, e o pedido vai assinado ao script na conta dela. Quem não instala o script abre o e-mail pronto no Gmail.
+- **Envios** (`submissions.ts`): situações na fila, saindo, enviada, incerta, falhou e cancelada.
+  - A aprovação congela os documentos (`freeze.ts`), e trocar um deles tira a candidatura da fila.
+  - A reserva de um envio confere os limites (`limits.ts`) dentro de uma transação com trava por perfil.
+  - Uma reserva que vence sem resposta vira "incerta": o Farol nunca repete sozinho.
+  - Cada candidatura tem no máximo um envio sem desfecho (`queue.ts`). Aprovar, reservar, registrar, mudar de etapa e excluir usam a mesma trava.
+- **Modo automático** (`automation.ts`): na rodada do agendador, escolhe vagas já analisadas que passam pelos critérios da pessoa, cria a candidatura, pede o currículo e a carta e para em "Aguardando aprovação". Precisa de consentimento próprio e da IA autorizada. O e-mail que sai sem aprovação tem a regra e os critérios conferidos de novo na hora do envio.
+- **Acompanhamento:** 11 etapas (`stages.ts`), mais "encontradas" e "analisadas", que vêm das vagas. A tela tem quadro, lista e números. Os números (`stats.ts`) são contados dos registros, sem estimativa.
+- **Lembretes** (`reminders.ts`): entrevistas, tarefas e o acompanhamento criado 10 dias depois do envio. O aviso sai na primeira rodada do agendador depois da hora marcada, com até cerca de 30 minutos de atraso.
 
 ## Observabilidade
 

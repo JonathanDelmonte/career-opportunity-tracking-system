@@ -22,6 +22,7 @@ export const TASK_LABELS: Record<AiTaskType, string> = {
   COVER_LETTER: "Carta de apresentação",
   SEARCH_TERMS: "Termos de busca",
   ANSWER_DRAFT: "Resposta do banco",
+  FORM_ANSWERS: "Respostas do formulário",
 };
 
 export const TASK_INFO: Record<AiTaskKind, { label: string; description: string; typicalInput: number; typicalOutput: number }> = {
@@ -50,8 +51,8 @@ export const TASK_INFO: Record<AiTaskKind, { label: string; description: string;
     typicalOutput: 1_500,
   },
   answers: {
-    label: "Banco de respostas",
-    description: "Rascunhos de respostas para perguntas frequentes de candidatura, a partir do perfil.",
+    label: "Respostas de candidatura",
+    description: "Rascunhos para o banco de respostas e para as perguntas dos formulários de candidatura, a partir do perfil.",
     typicalInput: 3_500,
     typicalOutput: 1_500,
   },

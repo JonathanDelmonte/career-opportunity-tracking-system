@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, CircleCheck, ExternalLink, Mail, TriangleAlert } from "lucide-react";
+import { CalendarClock, ChevronRight, CircleCheck, ExternalLink, Mail, MailCheck, Puzzle, TriangleAlert } from "lucide-react";
 import { env } from "@/lib/env";
 import { formatDateTime, formatRelative } from "@/lib/dates";
+import { getEmailSender } from "@/modules/applications/email/service";
+import { listConnections } from "@/modules/applications/extension/connections";
 import { requireUser } from "@/modules/auth/dal";
+import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
 import { credentialStatus, MAX_DAILY_LIMIT } from "@/modules/search/credentials";
 import { schedulerStatus } from "@/modules/search/scheduler";
 import { usageToday } from "@/modules/search/usage";
@@ -30,7 +33,6 @@ const SIGNUP: Record<(typeof KEYED_SOURCES)[number], { url: string; hint: string
 };
 
 const FUTURE = [
-  { name: "Provedores de IA", detail: "Chave de API de um provedor para análises, currículos personalizados e cartas.", phase: 3, href: "/configuracoes/provedores-ia" },
   { name: "Calendário", detail: "Prazos de candidaturas e eventos na sua agenda, conectada por OAuth.", phase: 5, href: "/eventos/calendario" },
   { name: "Caixa de e-mail", detail: "Leitura de respostas de candidaturas somente com autorização explícita, por OAuth — nunca com a sua senha.", phase: 7, href: null },
 ];
@@ -42,12 +44,16 @@ function interval(minutes: number | null) {
 
 export default async function IntegrationsPage() {
   const user = await requireUser();
-  const [scheduler, credentials, usage, himalayasGlobal] = await Promise.all([
+  const [scheduler, credentials, usage, himalayasGlobal, profiles, activeId] = await Promise.all([
     schedulerStatus(),
     credentialStatus(user.id),
     Promise.all(KEYED_SOURCES.map((s) => usageToday(`${s}:${user.id}`))),
     usageToday("himalayas:global"),
+    listProfiles(user.id),
+    resolveActiveProfileId(user.id, user.activeProfileId),
   ]);
+  const profile = profiles.find((p) => p.id === activeId);
+  const [browsers, sender] = profile ? await Promise.all([listConnections(profile.id), getEmailSender(profile.id)]) : [[], null];
   const cronReady = Boolean(env().CRON_SECRET);
   const now = new Date();
   const feeds = new Map(scheduler.feeds.map((f) => [f.key, f]));
@@ -78,15 +84,64 @@ export default async function IntegrationsPage() {
   });
 
   const publicSources = Object.values(SOURCE_INFO).filter((s) => s.kind !== "private");
+  // Conexões do perfil ativo: cada perfil tem as suas.
+  const ways = [
+    {
+      href: "/configuracoes/integracoes/extensao",
+      icon: <Puzzle />,
+      title: "Extensão do navegador",
+      detail: "Preenche o formulário da vaga no seu Chrome ou Edge e para antes do Enviar.",
+      status: browsers.length ? <Badge tone="success">{browsers.length === 1 ? "Conectada" : `${browsers.length} navegadores`}</Badge> : <Badge>Não conectada</Badge>,
+    },
+    {
+      href: "/configuracoes/integracoes/gmail",
+      icon: <MailCheck />,
+      title: "Envio pelo Gmail",
+      detail: "Manda o currículo pela sua conta quando a vaga pede candidatura por e-mail.",
+      status: sender?.status === "ok" ? <Badge tone="success">Conectado</Badge> : sender?.status === "error" ? <Badge tone="danger">Com erro</Badge> : sender ? <Badge tone="warning">Falta terminar</Badge> : <Badge>Não conectado</Badge>,
+    },
+    {
+      href: "/configuracoes/integracoes/alertas",
+      icon: <Mail />,
+      title: "Alertas de vagas por e-mail",
+      detail: "Traz para o Farol as vagas dos alertas que o LinkedIn, a Gupy, o Indeed, a Catho e outros mandam para você.",
+      status: null,
+    },
+  ];
 
   return (
     <>
       <PageHeader
         eyebrow="Configurações"
         title="Integrações"
-        description="De onde vêm as vagas, com que frequência cada fonte é consultada e o que os termos de cada uma exigem. Chaves de API ficam criptografadas e nunca são exibidas de volta."
+        description="Como as candidaturas saem, de onde vêm as vagas e o que os termos de cada fonte exigem. Chaves de API ficam criptografadas e nunca são exibidas de volta."
       />
       <div className="flex max-w-4xl flex-col gap-6">
+        <Panel
+          title="No seu navegador e no seu Gmail"
+          description={`O que age com a sua conta, com a sua autorização e sem as suas senhas${profile ? `. Perfil ativo: ${profile.label}` : ""}.`}
+          bodyClassName="p-0"
+        >
+          <ul className="divide-y divide-line">
+            {ways.map((w) => (
+              <li key={w.href}>
+                <Link href={w.href} className="group flex items-start gap-3 px-5 py-4 hover:bg-white/[0.02]">
+                  <span className="mt-0.5 text-fg-subtle [&_svg]:size-4" aria-hidden>
+                    {w.icon}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
+                      {w.title} {w.status}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] leading-snug text-fg-muted">{w.detail}</span>
+                  </span>
+                  <ChevronRight className="mt-0.5 size-4 shrink-0 text-fg-subtle transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+
         <Panel title="Busca automática" description="O agendador roda a cada 30 minutos: lê as fontes que venceram o intervalo e executa as operações automáticas.">
           {cronReady ? (
             <div className="flex flex-col gap-3 text-[13px] text-fg-muted">
@@ -196,12 +251,6 @@ export default async function IntegrationsPage() {
             <SourceCredentialCard key={v.source} view={v} />
           ))}
         </div>
-
-        <Panel title="Alertas de vagas por e-mail" description="LinkedIn, Gupy, Indeed, Catho e outros mandam alertas por e-mail. Um script na sua própria conta do Google pode repassar ao Farol só esses alertas.">
-          <Link href="/configuracoes/integracoes/alertas" className="inline-flex items-center gap-2 text-[13px] text-accent hover:underline">
-            <Mail className="size-4" aria-hidden /> Configurar alertas por e-mail
-          </Link>
-        </Panel>
 
         <Panel title="Próximas fases" bodyClassName="p-0">
           <ul className="divide-y divide-line">

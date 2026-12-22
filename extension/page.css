@@ -1,0 +1,16 @@
+/*
+ * Marcas nos campos: verde = preenchido, amarelo = confira, vermelho tracejado = falta você.
+ * O seletor repetido vence as regras "outline: 0 !important" que as listas personalizadas trazem.
+ */
+[data-farol-mark="ok"][data-farol-mark] {
+  outline: 2px solid rgb(46 178 121 / 0.85) !important;
+  outline-offset: 2px !important;
+}
+[data-farol-mark="review"][data-farol-mark] {
+  outline: 2px solid rgb(222 154 38 / 0.95) !important;
+  outline-offset: 2px !important;
+}
+[data-farol-mark="person"][data-farol-mark] {
+  outline: 2px dashed rgb(222 74 104 / 0.95) !important;
+  outline-offset: 2px !important;
+}

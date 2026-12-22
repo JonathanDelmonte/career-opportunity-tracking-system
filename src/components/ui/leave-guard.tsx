@@ -16,7 +16,8 @@ export function useLeaveGuard(active: boolean, onLeave: (href: string) => void) 
       const link = e.target instanceof Element ? e.target.closest("a[href]") : null;
       if (!(link instanceof HTMLAnchorElement) || link.target === "_blank" || link.hasAttribute("download")) return;
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      if (link.origin !== location.origin || link.pathname === location.pathname) return;
+      // Âncora da própria página não perde nada; outra aba da mesma tela, sim.
+      if (link.origin !== location.origin || (link.pathname === location.pathname && link.search === location.search)) return;
       e.preventDefault();
       e.stopPropagation();
       leave(link.pathname + link.search + link.hash);

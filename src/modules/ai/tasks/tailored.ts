@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { RESUME_LOCALES, RESUME_LOCALE_VALUES, type ResumeLocale } from "@/lib/languages";
 import type { AiTask, Prisma } from "@/generated/prisma/client";
+import { attachGenerated } from "@/modules/applications/attach";
 import { audit } from "@/modules/audit/audit";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { normalizeResumeConfig, type ItemTexts, type ResumeConfig } from "@/modules/resumes/config";
@@ -242,5 +243,6 @@ export async function runTailoredResume(task: AiTask, ctx: { deadline: number })
     ...TASK_META,
   });
   const snap = await snapshotResume(task.userId, resume.id, { label: "Gerado pela IA para a vaga", origin: "AI_TAILORED" }, TASK_META);
+  await attachGenerated(match.id, { resumeId: resume.id });
   return { resumeId: resume.id, versionId: snap.version.id, removed: removed.length };
 }

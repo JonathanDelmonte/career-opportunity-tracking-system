@@ -124,6 +124,17 @@ export function detectLanguage(text: string | null | undefined): string | null {
   return first[0];
 }
 
+/**
+ * Idioma mais provável de textos curtos, como as perguntas de um formulário. Menos rigoroso do que
+ * `detectLanguage`: serve para escolher em que idioma responder, não para classificar a vaga.
+ */
+export function guessLanguage(text: string): string | null {
+  const scores: Record<string, number> = {};
+  for (const w of normalizeText(text.slice(0, 6000)).split(" ")) for (const [lang, set] of Object.entries(STOP_SETS)) if (set.has(w)) scores[lang] = (scores[lang] ?? 0) + 1;
+  const [first, second] = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  return first && first[1] >= 2 && (!second || first[1] > second[1]) ? first[0] : null;
+}
+
 // ───────────────────────────── Idiomas exigidos ─────────────────────────────
 
 const LANGUAGE_WORDS: Record<string, string[]> = {
@@ -138,6 +149,16 @@ const LANGUAGE_WORDS: Record<string, string[]> = {
 
 const WORD_TO_LANG = new Map<string, string>();
 for (const [lang, words] of Object.entries(LANGUAGE_WORDS)) for (const w of words) WORD_TO_LANG.set(w, lang);
+/** Idiomas citados num texto ("What is your English level?" → en). */
+export function mentionedLanguages(text: string): string[] {
+  const found = new Set<string>();
+  for (const w of normalizeText(text).split(" ")) {
+    const lang = WORD_TO_LANG.get(w) ?? WORD_TO_LANG.get(w.replace(/(kenntnisse|sprachkenntnisse)$/, ""));
+    if (lang) found.add(lang);
+  }
+  return [...found];
+}
+
 const LANG_ALT = [...WORD_TO_LANG.keys()].sort((a, b) => b.length - a.length).join("|");
 
 /** Níveis de exigência, do mais forte ao mais fraco. */

@@ -61,15 +61,38 @@ Ver o [relatório da Fase 3](fase-3-relatorio.md).
 - uma conferência de fidelidade que entenda o sentido das frases, além das regras atuais;
 - a suíte de ponta a ponta versionada no repositório.
 
-## Fase 4 — Candidaturas
+## Fase 4 — Candidaturas ✅
 
-**Entregas:** modo manual assistido (o Farol prepara currículo, carta e respostas e abre o formulário oficial; a pessoa confere e envia); acompanhamento por etapas (interesse, preparando, enviada, entrevista, oferta, encerrada); documentos e histórico de cada candidatura; lembretes; limites de frequência por operação; autorização do responsável para perfis de adolescentes.
+**Entregas:**
+
+- modo manual assistido: em cada vaga, analisar, gerar currículo e carta, ver, enviar, ignorar ou salvar para depois;
+- extensão para Chrome e Edge, que preenche o formulário oficial, mostra o que conferir e para antes do Enviar;
+- envio pelo Gmail da própria pessoa, para vagas que pedem currículo por e-mail;
+- textos prontos para copiar onde os termos do site proíbem automação;
+- banco de respostas ligado aos formulários: cada pergunta nova é respondida uma vez;
+- aprovação uma a uma ou em lista, com os documentos congelados no momento da aprovação;
+- modo automático com critérios, que prepara as candidaturas e espera a aprovação;
+- limites por dia, semana, fonte e operação, intervalo, dias e horários, pausa manual e pausa automática depois de erros;
+- acompanhamento em quadro, lista e números, com 11 etapas, histórico, observações, lembretes e entrevistas;
+- registro do que saiu em cada candidatura;
+- autorização do responsável para perfis de adolescentes.
+
+Ver o [relatório da Fase 4](fase-4-relatorio.md).
 
 **Critérios de aceite:**
 
-- Sem contorno de CAPTCHA e sem envio em massa.
-- Cada candidatura guarda exatamente o que foi enviado.
-- O envio automático só existe onde houver API oficial que o permita em nome do candidato.
+- ✅ Sem contorno de CAPTCHA e sem envio em massa. Onde há CAPTCHA, login, teste ou aceite, o Farol para e a pessoa conclui.
+- ✅ Cada candidatura guarda exatamente o que foi enviado: os PDFs, a versão do currículo, a carta, as respostas, o e-mail, a data e a imagem da confirmação.
+- ✅ O envio automático só existe onde é permitido. Nenhum sistema de vagas tem API para o candidato, então nada é enviado por API. Sem um clique da pessoa em cada uma, saem só as candidaturas que ela já aprovou, em formulários sem barreiras, e os e-mails, se ela ligar cada opção.
+
+**Ficou para depois:**
+
+- testar a Gupy e o Workday numa candidatura de verdade, com o login da pessoa;
+- testar o envio pelo Gmail e as respostas de IA com contas reais;
+- publicar a extensão na Chrome Web Store;
+- preencher formulários no celular;
+- enviar por outros provedores de e-mail, como o Outlook;
+- reconhecer respostas das empresas por e-mail (Fase 7, com autorização).
 
 ## Fase 5 — Eventos
 

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Product Engineer @ Example Company</title>
+    <link rel="stylesheet" href="/base.css" /><link rel="icon" href="data:," />
+  </head>
+  <body>
+    <!-- Estrutura do formulário do Ashby: sem <form>, "Yes/No" em botões, anexo que troca o campo pelo nome do arquivo. -->
+    <div id="root">
+      <h1>Product Engineer</h1>
+      <div class="ashby-application-form-autofill-uploader"><h2>Autofill from resume</h2><p>Upload your resume here to autofill key application fields.</p><input type="file" class="escondido" tabindex="-1" /><button>Upload file</button></div>
+      <div class="ashby-application-form-field-entry"><label class="_heading _required_f7cvd" for="_systemfield_name">Name</label><input id="_systemfield_name" name="_systemfield_name" type="text" required /></div>
+      <div class="ashby-application-form-field-entry"><label class="_heading _required_f7cvd" for="_systemfield_email">Email</label><input id="_systemfield_email" name="_systemfield_email" type="email" required /></div>
+      <div class="ashby-application-form-field-entry" id="cv"><label class="_heading _required_f7cvd" for="_systemfield_resume">Resume</label><div role="presentation"><input type="file" class="escondido" tabindex="-1" id="_systemfield_resume" /><button>Upload File</button></div></div>
+      <div class="ashby-application-form-field-entry"><label class="_heading" for="_systemfield_location">Location</label><div><input role="combobox" aria-autocomplete="list" aria-expanded="false" type="text" placeholder="Start typing..." data-sugestoes /></div></div>
+      <div class="ashby-application-form-field-entry">
+        <label class="_heading _required_f7cvd" for="q-visa">Will you now or in the future require visa sponsorship?</label>
+        <div role="group" data-sim-nao><button type="button" aria-pressed="false">Yes</button><button type="button" aria-pressed="false">No</button><input type="checkbox" class="escondido" tabindex="-1" name="q-visa" /></div>
+      </div>
+      <button class="ashby-application-form-submit-button"><span>Submit Application</span></button>
+      <textarea name="g-recaptcha-response" class="escondido" hidden></textarea>
+    </div>
+    <script src="/componentes.js"></script>
+    <script>
+      document.getElementById("_systemfield_resume").addEventListener("change", (e) => {
+        const { name } = e.target.files[0];
+        setTimeout(() => (e.target.parentElement.innerHTML = `<span>${name}</span><button type="button">Replace</button>`), 300);
+      });
+      document.querySelector(".ashby-application-form-submit-button").addEventListener("click", () => {
+        setTimeout(() => (document.getElementById("root").innerHTML = "<h1>Success</h1><p>Your application was successfully submitted.</p>"), 500);
+      });
+    </script>
+  </body>
+</html>

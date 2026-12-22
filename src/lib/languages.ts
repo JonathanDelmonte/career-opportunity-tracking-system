@@ -22,6 +22,11 @@ export type ResumeLocale = (typeof RESUME_LOCALES)[number]["value"];
 
 export const RESUME_LOCALE_VALUES = RESUME_LOCALES.map((l) => l.value) as [ResumeLocale, ...ResumeLocale[]];
 
+/** Idioma dos documentos de uma vaga: o do anúncio, quando o Farol gera documentos nele. */
+export function documentLocale(adLanguage: string | null | undefined): ResumeLocale {
+  return RESUME_LOCALE_VALUES.find((l) => l === adLanguage) ?? "pt-BR";
+}
+
 /** Idiomas para os quais um item do perfil pode ter tradução (o idioma-base é o do perfil). */
 export const TRANSLATION_LANGS = ["en", "es", "it", "fr", "de", "pt-BR"] as const;
 export type TranslationLang = (typeof TRANSLATION_LANGS)[number];

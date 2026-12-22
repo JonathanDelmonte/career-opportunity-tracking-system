@@ -1,35 +1,22 @@
 import Link from "next/link";
-import { FileText, KeyRound, Mail, MessageSquareText, ShieldAlert } from "lucide-react";
+import { FileText, KeyRound, Mail, MessageSquareText } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/dates";
-import { RESUME_LOCALES } from "@/lib/languages";
+import { documentLocale, RESUME_LOCALES } from "@/lib/languages";
 import { latestAnalysis } from "@/modules/ai/analysis/service";
 import { aiAccess } from "@/modules/ai/consent";
-import { latestTasksForMatch, type TaskView } from "@/modules/ai/queue";
+import { latestTasksForMatch } from "@/modules/ai/queue";
 import { aiConsentViews } from "@/modules/ai/views";
+import { GuardianNotice } from "@/components/profiles/guardian-notice";
 import { buttonClass } from "@/components/ui/button";
 import { Notice, Panel } from "@/components/ui/layout";
 import { AnalysisResult } from "./analysis-view";
 import { AiConsentForm } from "./consent-form";
 import { AnalyzeForm, AnswerDraftForm, CoverLetterForm, TailoredResumeForm } from "./request-forms";
 import { TaskRefresher } from "./task-refresher";
-import { TaskStatusLine, isActive } from "./task-status";
-
-/** Idioma padrão dos documentos: o do anúncio, quando o Farol gera documentos nele. */
-export function documentLanguage(adLanguage: string | null): string {
-  if (!adLanguage) return "pt-BR";
-  if (adLanguage === "pt") return "pt-BR";
-  return RESUME_LOCALES.some((l) => l.value === adLanguage) ? adLanguage : "pt-BR";
-}
+import { TaskStatusLine, isActive, pendingTask } from "./task-status";
 
 const LOCALE_LABEL = new Map<string, string>(RESUME_LOCALES.map((l) => [l.value, l.label]));
-
-/** Mostra a tarefa só se ela for mais nova que o resultado já exibido (ou se ainda estiver rodando). */
-function pending(task: TaskView | undefined, resultAt: Date | null): TaskView | null {
-  if (!task || task.status === "DONE") return null;
-  if (isActive(task)) return task;
-  return !resultAt || task.createdAt > resultAt ? task : null;
-}
 
 export async function MatchAi({ userId, matchId, profileId, adLanguage }: { userId: string; matchId: string; profileId: string; adLanguage: string | null }) {
   const path = `/oportunidades/${matchId}`;
@@ -46,12 +33,12 @@ export async function MatchAi({ userId, matchId, profileId, adLanguage }: { user
   const answerId = answerTask?.status === "DONE" ? (answerTask.result as { entryId?: string } | null)?.entryId : undefined;
   const answer = answerId ? await prisma.answerBankEntry.findFirst({ where: { id: answerId, profileId }, select: { id: true, question: true, answer: true } }) : null;
 
-  const analysisTask = pending(tasks.MATCH_ANALYSIS, analysis?.createdAt ?? null);
-  const resumeTask = pending(tasks.TAILORED_RESUME, tailored[0]?.createdAt ?? null);
-  const letterTask = pending(tasks.COVER_LETTER, letters[0]?.createdAt ?? null);
-  const answerPending = pending(answerTask, null);
+  const analysisTask = pendingTask(tasks.MATCH_ANALYSIS, analysis?.createdAt ?? null);
+  const resumeTask = pendingTask(tasks.TAILORED_RESUME, tailored[0]?.createdAt ?? null);
+  const letterTask = pendingTask(tasks.COVER_LETTER, letters[0]?.createdAt ?? null);
+  const answerPending = pendingTask(answerTask, null);
   const active = [tasks.MATCH_ANALYSIS, tasks.TAILORED_RESUME, tasks.COVER_LETTER, tasks.ANSWER_DRAFT].some(isActive);
-  const language = documentLanguage(adLanguage);
+  const language = documentLocale(adLanguage);
   const blocked = !access.ok;
 
   return (
@@ -73,9 +60,7 @@ export async function MatchAi({ userId, matchId, profileId, adLanguage }: { user
             </Notice>
           ) : null}
           {!access.ok && access.reason === "minor_without_guardian" ? (
-            <Notice tone="warning" icon={<ShieldAlert />} title="Falta a autorização do responsável">
-              {access.message}
-            </Notice>
+            <GuardianNotice profileId={profileId}>Em perfis de menor de idade, a IA só pode ser usada depois dela.</GuardianNotice>
           ) : null}
           {consent ? (
             <div className="flex flex-col gap-3">

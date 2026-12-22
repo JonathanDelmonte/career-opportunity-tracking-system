@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Circle, FileDown, Plus, Upload, UsersRound } from "lucide-react";
+import { ArrowRight, Circle, CircleAlert, FileDown, Plus, Upload, UsersRound } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatRelative } from "@/lib/dates";
-import { formatBytes } from "@/lib/utils";
 import { placeText } from "@/lib/place";
 import { RESUME_LOCALES } from "@/lib/languages";
+import { formatDayTime } from "@/lib/timezone";
+import { cn, formatBytes } from "@/lib/utils";
+import { sendingAttention } from "@/modules/applications/attention";
+import { upcomingReminders } from "@/modules/applications/reminders";
+import { applicationSettings } from "@/modules/applications/settings";
+import { applicationOverview } from "@/modules/applications/stats";
 import { requireUser } from "@/modules/auth/dal";
 import { resolveActiveProfileId } from "@/modules/profiles/access";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
@@ -26,7 +31,7 @@ import { ActivityList } from "@/components/activity/activity-list";
 
 export const metadata: Metadata = { title: "Painel" };
 
-type Step = { key: string; label: string; detail: string; href: string };
+type Step = { key: string; label: string; detail: string; href: string; urgent?: boolean };
 
 function Figure({ label, value, detail, href, children }: { label: string; value: ReactNode; detail?: ReactNode; href: string; children?: ReactNode }) {
   return (
@@ -37,7 +42,7 @@ function Figure({ label, value, detail, href, children }: { label: string; value
       </span>
       <span className="text-2xl font-semibold leading-none tracking-tight text-fg">{value}</span>
       {children}
-      {detail ? <span className="truncate text-xs text-fg-subtle">{detail}</span> : null}
+      {detail ? <span className="text-xs text-fg-subtle max-sm:line-clamp-2 sm:truncate">{detail}</span> : null}
     </Link>
   );
 }
@@ -47,7 +52,7 @@ export default async function DashboardPage() {
   const activeId = await resolveActiveProfileId(user.id, user.activeProfileId);
   const now = new Date();
 
-  const [profile, profiles, resumes, docs, recent, opportunities, operations, aiAnalyzed, aiKeys, aiUsage] = await Promise.all([
+  const [profile, profiles, resumes, docs, recent, opportunities, operations, aiAnalyzed, aiKeys, aiUsage, applications, sending, reminders, sendSettings] = await Promise.all([
     activeId ? loadProfileAggregate(user.id, activeId) : null,
     prisma.profile.findMany({ where: { userId: user.id }, select: { id: true, label: true } }),
     activeId
@@ -77,6 +82,10 @@ export default async function DashboardPage() {
     activeId ? prisma.opportunityMatch.count({ where: { profileId: activeId, aiScore: { not: null } } }) : 0,
     prisma.aiCredential.count({ where: { userId: user.id } }),
     monthUsage(user.id),
+    activeId ? applicationOverview(user.id, activeId) : null,
+    activeId ? sendingAttention(user.id, activeId) : null,
+    activeId ? upcomingReminders(user.id, activeId, 6) : [],
+    activeId ? applicationSettings(activeId) : null,
   ]);
   const profileLabels = new Map(profiles.map((p) => [p.id, p.label]));
   const firstName = user.name.split(/\s+/)[0] ?? user.name;
@@ -89,7 +98,7 @@ export default async function DashboardPage() {
           <EmptyState
             icon={<UsersRound />}
             title="Nenhum perfil ainda"
-            description="O perfil é a fonte de tudo: os currículos são montados a partir dele e, nas próximas fases, as buscas e análises também."
+            description="O perfil é a fonte de tudo: currículos, buscas, análises e candidaturas partem dele."
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <ButtonLink href="/perfis/novo" variant="primary" size="sm">
@@ -105,10 +114,34 @@ export default async function DashboardPage() {
 
   const completeness = profileCompleteness(profile);
   const main = resumes.find((r) => r.kind === "MASTER");
+  const timeZone = sendSettings!.timeZone;
+  const { uncertain } = sending!;
+  const queued = sending!.forms + sending!.emails + sending!.sending;
+  const { awaiting, preparing } = applications!;
+  const nextInterview = reminders.find((r) => r.kind === "INTERVIEW" && r.dueAt >= now);
 
-  const steps: Step[] = nextSteps(completeness.items)
-    .slice(0, 3)
-    .map((i) => ({ key: i.key, label: i.label, detail: i.why, href: i.href }));
+  const steps: Step[] = [];
+  if (uncertain.length)
+    steps.push({
+      key: "uncertain",
+      label: uncertain.length === 1 ? `Confirmar se a candidatura saiu: ${uncertain[0]!.title}` : `Confirmar se ${uncertain.length} candidaturas saíram`,
+      detail: "O site não mostrou a confirmação do envio, e o Farol não tenta de novo sozinho.",
+      href: uncertain.length === 1 ? `/candidaturas/${uncertain[0]!.id}` : "/candidaturas",
+      urgent: true,
+    });
+  if (awaiting)
+    steps.push({
+      key: "awaiting",
+      label: awaiting === 1 ? "Conferir e aprovar 1 candidatura" : `Conferir e aprovar ${awaiting} candidaturas`,
+      detail: "Os documentos e as respostas estão prontos; falta a sua aprovação.",
+      href: "/candidaturas",
+      urgent: true,
+    });
+  steps.push(
+    ...nextSteps(completeness.items)
+      .slice(0, 3)
+      .map((i) => ({ key: i.key, label: i.label, detail: i.why, href: i.href })),
+  );
   if (!user.totpEnabled)
     steps.push({
       key: "2fa",
@@ -150,21 +183,36 @@ export default async function DashboardPage() {
         }
       />
 
-      <section aria-label="Resumo" className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-3">
-        <Figure label="Perfil preenchido" value={`${completeness.score}%`} href={`/perfis/${profile.id}`}>
-          <Meter value={completeness.score} label="Perfil preenchido" tone={completeness.score >= 80 ? "success" : "accent"} className="mt-1" />
-        </Figure>
+      <section aria-label="Resumo" className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-4">
         <Figure
           label="Vagas não vistas"
           value={opportunities?.unseen ?? 0}
           href="/oportunidades"
           detail={
             opportunities?.eligibleNew
-              ? `${opportunities.eligibleNew} novas sem impedimento ou com condições`
+              ? `${opportunities.eligibleNew} sem impedimento`
               : opportunities?.saved
                 ? `${opportunities.saved} salvas`
                 : "Nenhuma vaga nova"
           }
+        />
+        <Figure
+          label="Em preparação"
+          value={preparing}
+          href={preparing ? "/candidaturas?situacao=preparar" : "/candidaturas"}
+          detail={awaiting ? `${awaiting} para aprovar` : queued ? `${queued} na fila de envio` : preparing ? "Faltam documentos ou respostas" : "Nenhuma candidatura"}
+        />
+        <Figure
+          label="Candidaturas enviadas"
+          value={applications!.sentTotal}
+          href={applications!.inProgress ? "/candidaturas?situacao=andamento" : "/candidaturas"}
+          detail={applications!.inProgress ? `${applications!.inProgress} em andamento` : "Nenhuma em andamento"}
+        />
+        <Figure
+          label="Entrevistas"
+          value={applications!.interviewTotal}
+          href={nextInterview ? `/candidaturas/${nextInterview.application.id}` : "/candidaturas?ver=numeros"}
+          detail={nextInterview ? `próxima ${formatDayTime(nextInterview.dueAt, now, timeZone)}` : "Nenhuma marcada"}
         />
         <Figure
           label="Operações automáticas"
@@ -176,21 +224,9 @@ export default async function DashboardPage() {
                 ? `próxima ${formatRelative(operations.nextRunAt, now)}`
                 : "na próxima rodada do agendador"
               : operations?.paused
-                ? `${operations.paused} pausadas ou manuais`
+                ? `${operations.paused} ${operations.paused === 1 ? "pausada ou manual" : "pausadas ou manuais"}`
                 : "Nenhuma operação"
           }
-        />
-        <Figure
-          label="Currículos"
-          value={resumes.length}
-          href="/curriculos"
-          detail={resumes.length ? "Baixe em PDF ou Word" : "Nenhum ainda"}
-        />
-        <Figure
-          label="Documentos"
-          value={docCount}
-          href="/documentos"
-          detail={docCount ? `${formatBytes(docs?._sum.sizeBytes ?? 0)} criptografados` : "Nenhum arquivo"}
         />
         <Figure
           label="Vagas analisadas pela IA"
@@ -202,17 +238,30 @@ export default async function DashboardPage() {
               : "Configure um provedor (há opção gratuita)"
           }
         />
+        <Figure
+          label="Documentos"
+          value={docCount}
+          href="/documentos"
+          detail={docCount ? `${formatBytes(docs?._sum.sizeBytes ?? 0)} criptografados` : "Nenhum arquivo"}
+        />
+        <Figure label="Perfil preenchido" value={`${completeness.score}%`} href={`/perfis/${profile.id}`}>
+          <Meter value={completeness.score} label="Perfil preenchido" tone={completeness.score >= 80 ? "success" : "accent"} className="mt-1" />
+        </Figure>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <Panel title="Próximos passos" description="O que mais falta no perfil e na conta.">
+          <Panel title="Próximos passos" description="O que espera por você nas candidaturas, no perfil e na conta.">
             {steps.length ? (
               <ol className="flex flex-col divide-y divide-line">
                 {steps.slice(0, 5).map((s) => (
                   <li key={s.key} className="py-3.5 first:pt-0 last:pb-0">
                     <Link href={s.href} className="group flex items-start gap-3">
-                      <Circle className="mt-0.5 size-4 shrink-0 text-fg-subtle group-hover:text-accent" aria-hidden />
+                      {s.urgent ? (
+                        <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                      ) : (
+                        <Circle className="mt-0.5 size-4 shrink-0 text-fg-subtle group-hover:text-accent" aria-hidden />
+                      )}
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13px] font-medium text-fg">{s.label}</span>
                         <span className="block text-xs leading-5 text-fg-subtle">{s.detail}</span>
@@ -280,6 +329,27 @@ export default async function DashboardPage() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
+          {reminders.length ? (
+            <Panel title="Agenda" bodyClassName="p-0">
+              <ul className="divide-y divide-line">
+                {reminders.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/candidaturas/${r.application.id}`} className="block px-5 py-3 hover:bg-white/[0.02]">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 truncate text-[13px] text-fg">{r.title}</span>
+                        <span className={cn("shrink-0 text-xs", r.dueAt < now ? "text-warning" : "text-fg-subtle")}>{formatDayTime(r.dueAt, now, timeZone)}</span>
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-fg-subtle">
+                        {r.application.title}
+                        {r.application.company ? ` · ${r.application.company}` : ""}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
+
           <Panel
             title="Atividade recente"
             actions={

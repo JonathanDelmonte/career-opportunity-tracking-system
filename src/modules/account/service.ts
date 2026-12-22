@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { exportApplications } from "@/modules/applications/export";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { verifyPassword } from "@/modules/auth/password";
 import { storage } from "@/modules/documents/storage";
@@ -32,7 +33,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       orderBy: { createdAt: "asc" },
       select: { id: true, kind: true, name: true, mimeType: true, sizeBytes: true, sha256: true, notes: true, createdAt: true },
     });
-    const [operations, opportunities, alertInbox, analyses, coverLetters, answers] = await Promise.all([
+    const [operations, opportunities, alertInbox, analyses, coverLetters, answers, applicationData] = await Promise.all([
       prisma.searchOperation.findMany({
         where: { profileId: id },
         orderBy: { createdAt: "asc" },
@@ -54,12 +55,13 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       prisma.matchAnalysis.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true, inputKey: true } }),
       prisma.coverLetter.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
       prisma.answerBankEntry.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
+      exportApplications(userId, id),
     ]);
     const { personal, ...rest } = aggregate;
     const cleanPersonal = personal
       ? Object.fromEntries(Object.entries(personal).filter(([k]) => !k.endsWith("Enc")))
       : null;
-    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers });
+    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers, ...applicationData });
   }
   const [sourceCredentials, aiCredentials, aiSettings, aiTasks, aiCalls, consents, notifications, auditLog] = await Promise.all([
     // Só o estado das chaves de API: o segredo criptografado nunca sai do banco.
@@ -82,7 +84,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
     format: "farol-export/1",
     exportedAt: new Date().toISOString(),
     notice:
-      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e dos provedores de IA e tokens de alertas por e-mail não são exportados. Arquivos de documentos devem ser baixados individualmente em Documentos.",
+      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e dos provedores de IA, tokens dos alertas por e-mail e da extensão e o segredo do envio pelo Gmail não são exportados. Os arquivos devem ser baixados um a um em Documentos e em cada candidatura.",
     account: {
       id: user.id,
       email: user.email,
@@ -107,9 +109,10 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
 export type DeleteAccountResult = { ok: true } | { ok: false; error: string; field?: "password" | "confirmation" };
 
 /**
- * Exclusão definitiva da conta (LGPD art. 18, VI): remove perfis, currículos, documentos (inclusive
- * os arquivos criptografados), operações de busca, vagas encontradas e vagas de canais privados, chaves
- * de API, alertas por e-mail, sessões, notificações, consentimentos e o histórico de auditoria do titular.
+ * Exclusão definitiva da conta (LGPD art. 18, VI): remove perfis, currículos, documentos e candidaturas
+ * (inclusive os arquivos criptografados), operações de busca, vagas encontradas e vagas de canais
+ * privados, chaves de API, conexões da extensão e do Gmail, alertas por e-mail, sessões, notificações,
+ * consentimentos e o histórico de auditoria do titular.
  * Fica apenas um registro anônimo de que uma conta foi excluída.
  */
 export async function deleteAccount(userId: string, password: string, confirmation: string, _meta: RequestMeta): Promise<DeleteAccountResult> {
@@ -118,13 +121,16 @@ export async function deleteAccount(userId: string, password: string, confirmati
   if (confirmation.trim().toUpperCase() !== ACCOUNT_DELETE_CONFIRMATION)
     return { ok: false, error: `Digite ${ACCOUNT_DELETE_CONFIRMATION} para confirmar.`, field: "confirmation" };
 
-  const docs = await prisma.document.findMany({ where: { profile: { userId } }, select: { id: true, storageKey: true } });
+  const [docs, sent] = await Promise.all([
+    prisma.document.findMany({ where: { profile: { userId } }, select: { id: true, storageKey: true } }),
+    prisma.applicationFile.findMany({ where: { profile: { userId } }, select: { id: true, storageKey: true } }),
+  ]);
   const profiles = await prisma.profile.count({ where: { userId } });
   await prisma.$transaction([prisma.auditLog.deleteMany({ where: { userId } }), prisma.user.delete({ where: { id: userId } })]);
-  for (const d of docs) {
+  for (const f of [...docs, ...sent]) {
     await storage()
-      .delete(d.storageKey)
-      .catch((err) => logger.error({ err, documentId: d.id }, "falha ao remover arquivo na exclusão da conta"));
+      .delete(f.storageKey)
+      .catch((err) => logger.error({ err, fileId: f.id }, "falha ao remover arquivo na exclusão da conta"));
   }
   // Registro anônimo: sem usuário, IP ou navegador.
   await audit({ action: "account.delete", metadata: { profiles, documents: docs.length } });

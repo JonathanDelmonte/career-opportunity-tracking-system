@@ -7,6 +7,7 @@ import {
   FolderLock,
   KeyRound,
   LogIn,
+  Send,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
@@ -46,6 +47,7 @@ function iconFor(action: string): ReactNode {
   if (action.startsWith("resume.")) return <FileText />;
   if (action.startsWith("document.")) return <FolderLock />;
   if (action.startsWith("account.")) return <DatabaseZap />;
+  if (/^(application|extension|email_sender)\./.test(action)) return <Send />;
   return <ShieldCheck />;
 }
 

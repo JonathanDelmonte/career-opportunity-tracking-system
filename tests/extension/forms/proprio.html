@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pessoa Desenvolvedora Júnior | Empresa Exemplo Digital</title>
+    <link rel="stylesheet" href="/base.css" /><link rel="icon" href="data:," />
+    <script type="application/ld+json">
+      { "@context": "https://schema.org", "@type": "JobPosting", "title": "Pessoa Desenvolvedora Júnior", "hiringOrganization": { "@type": "Organization", "name": "Empresa Exemplo Digital" } }
+    </script>
+  </head>
+  <body>
+    <!-- Site próprio de uma empresa: formulário comum, rótulos soltos, máscara de telefone e campo-isca. Sem CAPTCHA. -->
+    <nav><form role="search"><input type="text" name="busca" aria-label="Buscar no site" /></form></nav>
+    <h1>Pessoa Desenvolvedora Júnior</h1>
+    <h2>Candidate-se</h2>
+    <form id="inscricao" method="post" action="/obrigado" enctype="multipart/form-data">
+      <div><strong>Nome completo *</strong><input type="text" name="nome" required /></div>
+      <div><strong>E-mail *</strong><input type="email" name="email" required /></div>
+      <div><strong>Celular *</strong><input type="tel" name="celular" data-mascara required /></div>
+      <div><label for="cidade">Cidade</label><input id="cidade" name="cidade" /></div>
+      <div><label for="linkedin">LinkedIn</label><input id="linkedin" name="linkedin" type="text" /></div>
+      <div><strong>Currículo *</strong><label for="cv">Escolher arquivo</label><input id="cv" name="cv" type="file" accept=".pdf,.doc,.docx" required /></div>
+      <div>
+        <label for="ingles">Qual é o seu nível de inglês?</label>
+        <select id="ingles" name="ingles"><option value="">Selecione</option><option value="1">Básico</option><option value="2">Intermediário</option><option value="3">Avançado</option><option value="4">Fluente</option></select>
+      </div>
+      <fieldset>
+        <legend>Você tem disponibilidade para começar em janeiro? *</legend>
+        <div class="opcao"><label><input type="radio" name="inicio" value="s" required /> Sim</label></div>
+        <div class="opcao"><label><input type="radio" name="inicio" value="n" /> Não</label></div>
+      </fieldset>
+      <div><label for="projeto">Conte sobre um projeto de que você se orgulha</label><textarea id="projeto" name="projeto" maxlength="1500"></textarea></div>
+      <div class="isca"><label for="website2">Deixe este campo em branco</label><input id="website2" name="website2" type="text" tabindex="-1" autocomplete="off" /></div>
+      <button type="submit">Enviar candidatura</button>
+    </form>
+    <script src="/componentes.js"></script>
+  </body>
+</html>

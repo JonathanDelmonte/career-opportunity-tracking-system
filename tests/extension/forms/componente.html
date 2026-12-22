@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head><meta charset="utf-8" /><title>Trabalhe conosco</title><link rel="stylesheet" href="/base.css" /><link rel="icon" href="data:," /></head>
+  <body>
+    <!-- Formulário dentro de um componente (shadow DOM), numa janela que fecha com Esc. -->
+    <h1>Trabalhe conosco</h1>
+    <vaga-formulario></vaga-formulario>
+    <script>
+      customElements.define(
+        "vaga-formulario",
+        class extends HTMLElement {
+          connectedCallback() {
+            const root = this.attachShadow({ mode: "open" });
+            root.innerHTML = `<div role="dialog" id="janela"><form>
+              <label>Seu nome completo * <input name="nome" type="text"></label>
+              <label>Seu e-mail * <input name="email" type="email"></label>
+              <label for="c">Currículo *</label><input id="c" name="curriculo" type="file">
+              <button type="submit">Quero me candidatar</button></form></div>`;
+            document.addEventListener("keydown", (e) => e.key === "Escape" && root.getElementById("janela").remove());
+            root.querySelector("form").addEventListener("submit", (e) => {
+              e.preventDefault();
+              root.innerHTML = "<p>Obrigado por se candidatar!</p>";
+            });
+          }
+        },
+      );
+    </script>
+  </body>
+</html>

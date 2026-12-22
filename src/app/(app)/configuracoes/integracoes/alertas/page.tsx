@@ -6,7 +6,7 @@ import { ALERT_SITES } from "@/modules/alerts/parse";
 import { EMAIL_ALERTS_TERMS, EMAILS_PER_DAY, getAlertInbox, hasEmailAlertsConsent } from "@/modules/alerts/service";
 import { minorWithoutGuardian } from "@/modules/operations/consent";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
-import { noFetchSite } from "@/modules/opportunities/link";
+import { noFetchSite } from "@/modules/opportunities/no-fetch";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui/layout";

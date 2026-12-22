@@ -39,12 +39,15 @@ export function fail(message: string, fieldErrors?: FieldErrors, values?: Record
   return { ok: false, message, fieldErrors, values, nonce: Date.now() };
 }
 
-/** Converte valores lidos de um FormData em algo seguro para devolver ao cliente (sem senhas). */
-export function echoValues(raw: Record<string, unknown>, omit: string[] = []): Record<string, unknown> {
+/**
+ * Converte valores lidos de um FormData em algo seguro para devolver ao cliente (sem senhas). Com `typed`, um
+ * número que não deu para ler volta como foi digitado, e não como "NaN".
+ */
+export function echoValues(raw: Record<string, unknown>, omit: string[] = [], typed?: FormData): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw)) {
     if (omit.includes(k) || /password|senha|secret|token/i.test(k)) continue;
-    out[k] = v instanceof Date ? v.toISOString() : v;
+    out[k] = v instanceof Date ? v.toISOString() : Number.isNaN(v) ? (typed ? str(typed, k) : "") : v;
   }
   return out;
 }

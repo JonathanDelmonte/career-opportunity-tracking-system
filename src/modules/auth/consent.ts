@@ -1,16 +1,48 @@
 import { prisma } from "@/lib/db";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 
-/** Versão vigente da política de privacidade (src/app/(public)/privacidade). Mudou? Todos aceitam de novo. */
-export const PRIVACY_POLICY_VERSION = "2026-12-22";
+interface PolicyVersion {
+  version: string;
+  changes: readonly string[];
+}
 
-/** O que mudou em relação à versão anterior, mostrado a quem já tinha aceitado uma versão antiga. */
-export const PRIVACY_POLICY_CHANGES = [
-  "Inclui as buscas de vagas, os alertas por e-mail e o registro de vagas por link, com o que cada um envia e recebe.",
-  "Inclui o uso de inteligência artificial: só com a sua chave de API e a autorização de cada perfil, enviando apenas dados profissionais, nunca nome, contato, endereço, documentos ou data de nascimento.",
-  "Informa que os provedores de IA ficam fora do Brasil (transferência internacional) e por quanto tempo o Farol guarda tarefas e registros de uso da IA.",
-  "Inclui a leitura de currículo com IA na importação: quando você pede, o texto do arquivo vai ao provedor sem nome, contato, endereço, cidade, documentos, nascimento e links.",
-] as const;
+/**
+ * Versões da política de privacidade (src/app/(public)/privacidade), da mais nova para a mais antiga, com o
+ * que cada uma acrescentou. Mudou a política? Acrescente uma versão no começo: todos aceitam de novo.
+ */
+const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
+  {
+    version: "2026-12-22.2",
+    changes: [
+      "Inclui as candidaturas: etapas, documentos enviados, perguntas e respostas dos formulários, lembretes, observações e histórico.",
+      "Inclui a extensão do navegador, que preenche os formulários no seu navegador, com a sua autorização. Alguns sites de vagas já recebem o currículo e as respostas durante o preenchimento, antes do Enviar.",
+      "Inclui o envio de candidaturas por e-mail pela sua conta do Gmail. O Farol não recebe acesso à conta nem lê os seus e-mails.",
+      "Inclui o modo automático, que prepara candidaturas pelos seus critérios. Elas esperam a sua aprovação, a não ser que você também ligue o envio de e-mails sem confirmação.",
+      "Informa que respostas sobre raça, gênero, deficiência, religião e outros dados sensíveis nunca são preenchidas nem guardadas, e por quanto tempo ficam os registros das candidaturas.",
+    ],
+  },
+  {
+    version: "2026-12-22",
+    changes: ["Inclui a leitura de currículo com IA na importação: quando você pede, o texto do arquivo vai ao provedor sem nome, contato, endereço, cidade, documentos, nascimento e links."],
+  },
+  {
+    version: "2026-12-21",
+    changes: [
+      "Inclui as buscas de vagas, os alertas por e-mail e o registro de vagas por link, com o que cada um envia e recebe.",
+      "Inclui o uso de inteligência artificial: só com a sua chave de API e a autorização de cada perfil, enviando apenas dados profissionais, nunca nome, contato, endereço, documentos ou data de nascimento.",
+      "Informa que os provedores de IA ficam fora do Brasil (transferência internacional) e por quanto tempo o Farol guarda tarefas e registros de uso da IA.",
+    ],
+  },
+];
+
+/** Versão vigente. */
+export const PRIVACY_POLICY_VERSION = PRIVACY_POLICY_HISTORY[0].version;
+
+/** O que mudou desde a versão mais nova que a pessoa já aceitou; tudo, se ela aceitou uma anterior a este histórico. */
+export function privacyPolicyChanges(accepted: readonly string[]): string[] {
+  const last = PRIVACY_POLICY_HISTORY.findIndex((v) => accepted.includes(v.version));
+  return PRIVACY_POLICY_HISTORY.slice(0, last === -1 ? undefined : last).flatMap((v) => v.changes);
+}
 
 /** A pessoa aceitou a versão vigente da política e não revogou o aceite? */
 export async function hasCurrentPrivacyConsent(userId: string): Promise<boolean> {

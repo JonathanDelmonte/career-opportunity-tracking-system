@@ -1,6 +1,6 @@
 # 06 — Fontes e integrações
 
-**Situação atual (Fase 3):** oito fontes de vagas estão conectadas, além de dois canais privados: os alertas de vagas que a pessoa já recebe por e-mail e o registro de vagas por link. As fontes recebem só os critérios das operações, nunca dados do perfil. Quatro provedores de IA estão disponíveis (Groq, OpenRouter, Anthropic e OpenAI), com a chave de cada conta. Eventos, calendário e notificações externas ainda não estão conectados.
+**Situação atual (Fase 4):** oito fontes de vagas estão conectadas, além de dois canais privados: os alertas de vagas que a pessoa já recebe por e-mail e o registro de vagas por link. As fontes recebem só os critérios das operações, nunca dados do perfil. Quatro provedores de IA estão disponíveis (Groq, OpenRouter, Anthropic e OpenAI), com a chave de cada conta. As candidaturas saem pela [extensão do navegador](#candidaturas-fase-4) ou pelo [Gmail da própria pessoa](#envio-pelo-gmail). Eventos, calendário e notificações externas ainda não estão conectados.
 
 As informações abaixo foram levantadas em dezembro de 2026, a partir da documentação dos serviços e de fontes secundárias quando a oficial não estava acessível. Limites e termos mudam: confira os termos vigentes antes de ampliar o uso de uma fonte.
 
@@ -71,6 +71,45 @@ Em Oportunidades › **Registrar por link**, a pessoa cola o link de uma vaga de
 - reconhece o endereço canônico de sites conhecidos, para não duplicar uma vaga que já chegou por alerta;
 - lê a página pública uma única vez, com proteção contra SSRF (ver [04 — Segurança e LGPD](04-seguranca-e-lgpd.md#buscas-e-páginas-externas)), e aproveita os dados estruturados `JobPosting` quando a página os publica;
 - não abre páginas do LinkedIn, Indeed, Glassdoor, Facebook, Instagram e X, que proíbem leitura automatizada ou exigem login. Nesses casos, a pessoa informa o título.
+
+## Candidaturas (Fase 4)
+
+Nenhum sistema de vagas oferece ao candidato uma API para se candidatar: no Greenhouse, no Lever, no Ashby e na Gupy, ela exige a chave da empresa contratante. Por isso o Farol usa dois caminhos, os dois na conta da própria pessoa: uma extensão no navegador dela e o Gmail dela ([ADR 0014](adr/0014-extensao-no-navegador-da-pessoa.md) e [ADR 0015](adr/0015-candidatura-por-email-pelo-gmail-da-pessoa.md)).
+
+### O que acontece em cada site
+
+| Site | O Farol faz | Fica com a pessoa | O site recebe antes do Enviar |
+| --- | --- | --- | --- |
+| Greenhouse | Lê as perguntas na API pública antes de abrir a página, preenche tudo e anexa o currículo e a carta | Conferir, passar pelo CAPTCHA e clicar em Enviar | O arquivo do currículo, assim que é anexado |
+| Lever | Preenche tudo e anexa o currículo | Conferir, passar pelo CAPTCHA e clicar em Enviar | O arquivo do currículo, que o Lever lê para completar campos |
+| Ashby | Preenche tudo e anexa o currículo | Conferir, passar pelo CAPTCHA e clicar em Enviar | O arquivo e cada resposta, salvos conforme são preenchidos |
+| Gupy, Workday | Preenche os dados e as perguntas objetivas | Entrar com a conta, fazer testes, aceitar termos e clicar em Enviar | O que o site salvar a cada etapa |
+| Site da própria empresa | Preenche o formulário da página, quando a pessoa libera o endereço | Conferir e enviar. Com a opção ligada, a extensão pode enviar as candidaturas aprovadas, se não houver login, CAPTCHA, teste nem aceite | Depende do site |
+| LinkedIn, Indeed, Glassdoor, Facebook, Instagram, X | Deixa contato, carta e respostas prontos para copiar | Preencher e enviar. Os termos desses sites não permitem automação, e o Farol não toca na página | Nada pelo Farol |
+| Vaga que pede currículo por e-mail | Escreve o e-mail a partir da carta e envia pelo Gmail da pessoa, com o currículo em PDF | Revisar e aprovar | Não se aplica |
+
+**Como cada um foi testado:** os formulários do Greenhouse, do Lever e do Ashby foram preenchidos em páginas reais, com dados fictícios e com todo envio bloqueado: nenhuma candidatura de teste chegou a uma empresa. Também há formulários de exemplo no repositório (`tests/extension`), que rodam com `npm run test:extension`. **A Gupy e o Workday não foram testados numa candidatura de verdade,** porque o formulário só aparece depois do login.
+
+### Extensão do navegador
+
+Funciona no Chrome e no Edge para computador, a partir da versão 116. Não está na loja: a pessoa baixa o pacote do próprio Farol, já com o endereço dele, e carrega a pasta.
+
+1. Em Configurações › Integrações › Extensão do navegador, clique em **Baixar a extensão** e extraia o arquivo numa pasta que não vai ser apagada.
+2. Abra `chrome://extensions` (ou `edge://extensions`), ligue o **Modo do desenvolvedor**, clique em **Carregar sem compactação** e escolha a pasta `farol-extensao`.
+3. De volta à página da extensão no Farol, autorize e clique em **Conectar este navegador**.
+4. Numa vaga, clique em **Candidatar-se** e depois em **Abrir e preencher**. Na página da vaga, clique no ícone do Farol para abrir o painel.
+
+O painel mostra o que foi preenchido, o que conferir e o que falta. Uma resposta dada ali vai para o banco de respostas, se a pessoa quiser. Com várias candidaturas aprovadas, a aba **Fila** abre e preenche uma de cada vez. Se a pessoa já estiver na página de uma vaga que o Farol não conhece, dá para registrar a vaga pelo próprio painel.
+
+### Envio pelo Gmail
+
+Em Configurações › Integrações › Envio pelo Gmail, a pessoa gera o script, instala em [script.google.com](https://script.google.com) como **App da Web** (executar como "Eu", acesso para "Qualquer pessoa") e cola o endereço que termina em `/exec`. O Farol confere a conexão, e há um botão para mandar um teste para o próprio e-mail.
+
+- A única permissão pedida é enviar e-mails. O script não lê a caixa.
+- Contas pessoais do Google enviam até 100 e-mails por dia por scripts. O Farol para antes, nos limites do perfil, e tenta de novo 12 horas depois se a cota acabar.
+- Sem o script, o botão **Abrir no meu Gmail** abre o e-mail pronto. A pessoa anexa o currículo, envia e marca **Já enviei**.
+
+É um script diferente do que envia os alertas de vagas ao Farol. Dá para usar um, outro ou os dois.
 
 ## Eventos
 

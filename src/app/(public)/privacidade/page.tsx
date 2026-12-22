@@ -60,26 +60,43 @@ export default function PrivacyPolicyPage() {
             respostas, tarefas, registros de uso (provedor, modelo, tokens e custo) e as chaves de API dos provedores cadastradas pelo titular.
           </li>
           <li>
+            <strong>Candidaturas:</strong> dados da vaga, etapas e datas, cópia do currículo e da carta enviados, perguntas e respostas dos formulários,
+            e-mails de candidatura, imagem da página de confirmação, lembretes, observações, histórico, limites de envio e critérios do modo
+            automático.
+          </li>
+          <li>
+            <strong>Extensão e envio pelo Gmail:</strong> navegadores conectados (navegador, sistema, versão e último uso), endereço do script instalado na
+            conta Google do titular e o segredo que assina os pedidos.
+          </li>
+          <li>
             <strong>Consentimentos:</strong> aceite desta política, autorizações de responsáveis legais e autorizações por perfil (buscas automáticas,
-            alertas por e-mail e uso de inteligência artificial), com data e versão.
+            alertas por e-mail, uso de inteligência artificial, extensão do navegador, envio pelo Gmail e modo automático), com data e versão.
           </li>
         </ul>
         <p>
           E-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API (das fontes de vagas e dos provedores de
-          inteligência artificial) e todos os arquivos são criptografados com AES-256-GCM.
+          inteligência artificial), respostas de formulários, e-mails de candidatura, segredo do script e todos os arquivos são criptografados com
+          AES-256-GCM.
+        </p>
+        <p>
+          <strong>Dados sensíveis</strong> (raça ou cor, gênero e orientação sexual, deficiência, saúde, religião, opinião política, filiação sindical,
+          entre outros): quando um formulário pergunta, o Farol não preenche, não envia à inteligência artificial e não guarda a resposta. Se o titular
+          quiser responder, responde direto na página da vaga.
         </p>
       </Section>
 
       <Section title="3. Finalidades e bases legais">
         <ul>
           <li>
-            Organizar perfis, currículos e documentos e encontrar, analisar e acompanhar oportunidades a pedido do titular (por exemplo, o botão Buscar
-            agora e o registro de vagas por link) — execução de contrato ou de procedimentos preliminares a pedido do titular (LGPD, art. 7º, V).
+            Organizar perfis, currículos e documentos, encontrar, analisar e acompanhar oportunidades e preparar e registrar candidaturas a pedido do
+            titular (por exemplo, o botão Buscar agora e o registro de vagas por link) — execução de contrato ou de procedimentos preliminares a pedido
+            do titular (LGPD, art. 7º, V).
           </li>
           <li>
-            Buscas automáticas, recebimento de alertas de vagas por e-mail e envio de dados profissionais a provedores de inteligência artificial —
-            somente com consentimento específico e destacado, dado por perfil (art. 7º, I), que pode ser revogado a qualquer momento. A leitura direta da
-            caixa de e-mail ainda não existe; quando existir, terá consentimento próprio.
+            Buscas automáticas, recebimento de alertas de vagas por e-mail, envio de dados profissionais a provedores de inteligência artificial,
+            preenchimento de formulários pela extensão do navegador, envio de candidaturas pelo Gmail e modo automático — somente com consentimento
+            específico e destacado, dado por perfil (art. 7º, I), que pode ser revogado a qualquer momento. A leitura direta da caixa de e-mail ainda não
+            existe; quando existir, terá consentimento próprio.
           </li>
           <li>
             Segurança da conta, prevenção a fraudes e registros de auditoria — legítimo interesse e dever de segurança (art. 7º, IX, e art. 46).
@@ -90,9 +107,10 @@ export default function PrivacyPolicyPage() {
       <Section title="4. Crianças e adolescentes">
         <p>
           Perfis de pessoas com menos de 18 anos são tratados no seu melhor interesse (LGPD, art. 14; Enunciado CD/ANPD nº 1/2023). O Farol não exibe
-          publicidade, não cria perfis comportamentais para fins comerciais e não compartilha dados com terceiros. Para perfis de menores, a autorização
-          do responsável legal é registrada antes de qualquer operação automatizada ou uso de inteligência artificial, e currículos, cartas e
-          candidaturas não recebem informações pessoais sensíveis ou desnecessárias.
+          publicidade, não cria perfis comportamentais para fins comerciais e não vende nem cede dados: só saem os envios descritos na seção 5. Para
+          perfis de menores, a autorização do responsável legal é registrada antes de qualquer operação automatizada, do uso de inteligência
+          artificial e dos envios feitos pelo Farol. Currículos, cartas e candidaturas não recebem informações pessoais sensíveis ou desnecessárias, e
+          nenhum envio sai sem que cada candidatura seja aprovada.
         </p>
         <p>As regras de elegibilidade trabalhista consideram a legislação aplicável (Constituição, art. 7º, XXXIII; CLT; Lei do Estágio — Lei nº 11.788/2008).</p>
       </Section>
@@ -120,11 +138,27 @@ export default function PrivacyPolicyPage() {
             responsável, links pessoais nem arquivos. Cada provedor trata os dados segundo a própria política, indicada na tela de configuração; pelo
             OpenRouter, o Farol só aceita provedores que não guardam nem usam o conteúdo para treino.
           </li>
+          <li>
+            <strong>Empresas e sites de vagas:</strong> recebem o que o titular decide enviar numa candidatura: os dados de contato, o currículo, a carta e
+            as respostas do formulário. Com a extensão, esses dados vão do navegador do titular direto para o site da vaga. Alguns sites, como os que
+            usam Greenhouse, Lever ou Ashby, <strong>já recebem o currículo ou as respostas durante o preenchimento, antes do botão Enviar</strong>. A
+            partir daí, vale a política de privacidade da empresa ou do site.
+          </li>
+          <li>
+            <strong>Extensão do navegador:</strong> conversa só com esta instalação do Farol. Nas páginas dos sistemas de vagas que ela conhece e nas que o
+            titular liberar, ela envia ao Farol o endereço da página e, ao preencher, o texto das perguntas; depois do envio, as respostas, o currículo
+            anexado e a imagem da página de confirmação. Ela não lê senhas, e os outros endereços visitados não saem do navegador.
+          </li>
+          <li>
+            <strong>Google (Gmail do titular):</strong> para cada e-mail de candidatura, o Farol envia ao script instalado na conta do titular o
+            destinatário, o assunto, o texto e os anexos. O script só tem permissão para enviar: não lê a caixa de e-mail.
+          </li>
         </ul>
         <p>
           Os provedores de inteligência artificial ficam fora do Brasil (em geral, nos Estados Unidos). Essa <strong>transferência internacional</strong>{" "}
           se baseia no consentimento específico do titular, dado por perfil e com essa informação em destaque (art. 33, VIII). Revogar a autorização
-          interrompe na hora novos envios do perfil.
+          interrompe na hora novos envios do perfil. O Google e as empresas que recebem candidaturas também podem tratar os dados fora do Brasil; nesses
+          casos, a transferência acontece a pedido do titular, para enviar a candidatura que ele escolheu (art. 33, IX).
         </p>
       </Section>
 
@@ -132,13 +166,18 @@ export default function PrivacyPolicyPage() {
         <p>
           Os dados são mantidos enquanto a conta existir. Sessões expiram automaticamente. Perfis podem ser excluídos individualmente e a conta pode ser
           excluída a qualquer momento em Configurações → Privacidade e dados: a exclusão remove perfis, currículos, documentos (inclusive os arquivos),
-          operações de busca, vagas encontradas, dados de inteligência artificial, sessões, consentimentos, notificações e o histórico de auditoria. Fica
-          apenas um registro anônimo de que uma exclusão ocorreu, sem dados pessoais.
+          operações de busca, vagas encontradas, dados de inteligência artificial, candidaturas (inclusive as cópias do que foi enviado), conexões da
+          extensão e do Gmail, sessões, consentimentos, notificações e o histórico de auditoria. Fica apenas um registro anônimo de que uma exclusão
+          ocorreu, sem dados pessoais. O que já foi enviado a uma empresa fica com ela, segundo a política dela.
         </p>
         <p>
           As tarefas de inteligência artificial encerradas ficam guardadas por 90 dias. Os registros de uso (provedor, modelo, tokens e custo, sem o
           conteúdo enviado) ficam por até 400 dias, para o controle de gasto. As análises acompanham a vaga encontrada e são apagadas com ela; currículos
           personalizados, cartas e respostas ficam até o titular excluí-los.
+        </p>
+        <p>
+          As candidaturas e as cópias do que foi enviado ficam até o titular excluir a candidatura, o perfil ou a conta. Revogar a autorização da extensão
+          desconecta os navegadores na hora; revogar a do Gmail apaga o endereço e o segredo do script e cancela os e-mails que ainda não saíram.
         </p>
       </Section>
 
@@ -148,6 +187,8 @@ export default function PrivacyPolicyPage() {
           <li>Sessões guardadas no servidor, com cookie HttpOnly, limite de tentativas e encerramento remoto.</li>
           <li>Criptografia AES-256-GCM de campos sensíveis e arquivos; chaves fora do banco de dados.</li>
           <li>Chaves de API de terceiros guardadas criptografadas e nunca devolvidas ao navegador.</li>
+          <li>Código de conexão da extensão guardado só como resumo SHA-256; pedidos ao script de e-mail assinados e com validade de 10 minutos.</li>
+          <li>Senhas de sites de vagas nunca são pedidas, lidas nem guardadas.</li>
           <li>Separação estrita entre usuários e entre perfis; registro de auditoria das operações.</li>
         </ul>
       </Section>

@@ -17,3 +17,6 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0011](0011-vagas-globais-e-resultados-por-perfil.md) | Vagas públicas guardadas uma vez e resultados por perfil | Aceita |
 | [0012](0012-ia-le-e-o-codigo-decide.md) | A IA lê e aponta evidências; o código decide a nota e confere o texto | Aceita |
 | [0013](0013-leitura-de-curriculo-por-numero-de-linha.md) | Na importação, a IA aponta as linhas do currículo e o código copia | Aceita |
+| [0014](0014-extensao-no-navegador-da-pessoa.md) | Os formulários são preenchidos por uma extensão no navegador da pessoa | Aceita |
+| [0015](0015-candidatura-por-email-pelo-gmail-da-pessoa.md) | Candidaturas por e-mail saem do Gmail da pessoa, por um script dela | Aceita |
+| [0016](0016-aprovacao-limites-e-envio-incerto.md) | Nada sai sem aprovação, todo envio cabe nos limites e um envio incerto nunca se repete sozinho | Aceita |

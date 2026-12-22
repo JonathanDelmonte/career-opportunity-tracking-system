@@ -2,7 +2,7 @@
 
 Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisar e acompanhar oportunidades profissionais e educacionais e eventos de desenvolvimento, com apoio de IA. Cobre vagas, estágios, trainee, jovem aprendiz, bolsas, projetos e voluntariado.
 
-> **Estado atual: Fase 3 (Inteligência artificial) concluída.**
+> **Estado atual: Fase 4 (Candidaturas) concluída.**
 >
 > Funcionam:
 > - contas com senha Argon2id, verificação em duas etapas e sessões no servidor;
@@ -17,9 +17,14 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 > - exportação e exclusão de dados (LGPD), com consentimento próprio para buscas automáticas, alertas e IA;
 > - IA com as chaves de cada conta (Groq, OpenRouter, Anthropic e OpenAI), com rota por tipo de tarefa, alternativa automática, fila e limite mensal de gasto;
 > - análise de compatibilidade explicável, com critérios ponderados e as evidências do perfil;
-> - currículo personalizado por vaga como versão nova, com comparação lado a lado, carta de apresentação, banco de respostas e termos de busca alternativos, sempre conferidos contra o perfil.
+> - currículo personalizado por vaga como versão nova, com comparação lado a lado, carta de apresentação, banco de respostas e termos de busca alternativos, sempre conferidos contra o perfil;
+> - candidaturas: uma extensão para Chrome e Edge preenche o formulário oficial e para antes do Enviar, e vagas que pedem currículo por e-mail saem pelo seu próprio Gmail;
+> - aprovação antes de cada envio, modo automático com os seus critérios, limites por dia, semana, fonte e operação, e registro exato do que foi enviado;
+> - acompanhamento em quadro, lista e números, com etapas, lembretes, entrevistas e histórico.
 >
-> Candidaturas, eventos e inteligência de mercado chegam nas fases 4 a 7. Nada disso é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md) e da [Fase 3](docs/fase-3-relatorio.md).
+> **O Farol não passa por CAPTCHA, login nem testes,** e não automatiza sites que proíbem isso, como o LinkedIn. Nesses pontos, ele prepara tudo e você conclui.
+>
+> Eventos e inteligência de mercado chegam nas próximas fases. Nada disso é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md) e da [Fase 4](docs/fase-4-relatorio.md).
 >
 > **Começar a IA sem gastar:** crie uma chave gratuita no Groq, sem cartão, e cadastre em Configurações › Provedores de IA. Depois dá para trocar só a chave.
 >
@@ -32,6 +37,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 - Tailwind CSS 4
 - @react-pdf/renderer (PDF), docx (DOCX), unpdf e mammoth (importação)
 - SDK oficial da Anthropic e a API de Chat Completions (OpenAI, Groq, OpenRouter) para a IA
+- Extensão de navegador em Manifest V3, sem etapa de build (pasta `extension/`)
 - Vitest
 
 ## Rodando localmente
@@ -64,7 +70,8 @@ Abra http://localhost:3000. O primeiro cadastro vira a conta administradora. As 
 | `npm run lint` | ESLint |
 | `npm test` | Testes unitários |
 | `npm run test:integration` | Testes de integração (exigem um banco com "test" no nome; ver `TEST_DATABASE_URL`) |
-| `npm run test:all` | Todos os testes |
+| `npm run test:all` | Os testes unitários e os de integração |
+| `npm run test:extension` | O leitor de formulários da extensão, num Chromium de verdade, sobre formulários de exemplo (exige o Playwright; ver [docs/09-operacao.md](docs/09-operacao.md#testes-e-verificações)) |
 | `npm run db:migrate` | Cria e aplica migrações em desenvolvimento |
 | `npm run db:deploy` | Aplica migrações em produção |
 | `npm run keys:generate` | Gera uma chave mestra (`MASTER_KEY`) e um segredo para o agendador (`CRON_SECRET`) |
@@ -84,6 +91,7 @@ A verificação de saúde fica em `GET /api/health`. As buscas automáticas roda
 - Aceite da política de privacidade no primeiro acesso, autorização do responsável para perfis de menores, exportação e exclusão completa de dados. A política fica em `/privacidade`.
 - Buscas automáticas e alertas por e-mail só com consentimento próprio, por perfil, revogável a qualquer momento. As fontes recebem só os critérios da busca, nunca dados do perfil.
 - Chaves de API das fontes criptografadas, token dos alertas guardado só como resumo SHA-256 e leitura de links com proteção contra SSRF.
+- Extensão do navegador, envio pelo Gmail e modo automático só com consentimento próprio de cada um, por perfil. O Farol nunca vê senhas de sites de vagas nem recebe acesso à conta do Google. Respostas sobre dados sensíveis não são preenchidas nem guardadas.
 - IA só com consentimento próprio por perfil. Ela recebe só dados profissionais: nunca nome, contato, endereço, documentos, data de nascimento ou nacionalidades. Chaves de IA criptografadas e nunca devolvidas ao navegador. Perguntas sensíveis de formulários nunca vão para a IA.
 
 Detalhes em [docs/04-seguranca-e-lgpd.md](docs/04-seguranca-e-lgpd.md).
@@ -108,7 +116,7 @@ A pasta [docs/](docs/README.md) reúne:
 1. Fundação: contas, perfis, currículos, documentos *(concluída)*
 2. Operações e pesquisa: conectores oficiais de vagas, normalização, deduplicação, agendador, alertas por e-mail *(concluída)*
 3. IA: compatibilidade, currículos personalizados, cartas, vários provedores *(concluída)*
-4. Candidaturas: modo assistido, acompanhamento e limites
+4. Candidaturas: modo assistido com extensão do navegador, envio pelo Gmail, modo automático com aprovação, limites e acompanhamento *(concluída)*
 5. Eventos e calendário
 6. Inteligência de mercado
 7. Expansão: e-mail, calendários, notificações externas

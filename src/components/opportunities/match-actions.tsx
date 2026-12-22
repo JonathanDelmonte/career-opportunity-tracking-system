@@ -9,11 +9,11 @@ import { cn } from "@/lib/utils";
 
 type Status = "NEW" | "SAVED" | "DISCARDED";
 
-function Action({ status, label, icon, variant }: { status: Status; label: string; icon: React.ReactNode; variant: "secondary" | "ghost" | "accent" }) {
+function Action({ status, label, icon }: { status: Status; label: string; icon: React.ReactNode }) {
   const { pending, data } = useFormStatus();
   const mine = pending && data?.get("status") === status;
   return (
-    <button type="submit" name="status" value={status} disabled={pending} className={buttonClass(variant, "sm")}>
+    <button type="submit" name="status" value={status} disabled={pending} className={buttonClass("ghost", "sm")}>
       {mine ? <Loader2 className="animate-spin" aria-hidden /> : icon}
       {label}
     </button>
@@ -32,12 +32,12 @@ export function MatchActions({ profileId, matchId, status, className }: { profil
           <BookmarkCheck className="size-4" aria-hidden /> Salva
         </span>
       ) : (
-        <Action status="SAVED" label="Salvar" icon={<Bookmark aria-hidden />} variant="secondary" />
+        <Action status="SAVED" label="Salvar" icon={<Bookmark aria-hidden />} />
       )}
       {status === "DISCARDED" || status === "SAVED" ? (
-        <Action status="NEW" label={status === "SAVED" ? "Tirar das salvas" : "Restaurar"} icon={<RotateCcw aria-hidden />} variant="ghost" />
+        <Action status="NEW" label={status === "SAVED" ? "Tirar das salvas" : "Restaurar"} icon={<RotateCcw aria-hidden />} />
       ) : null}
-      {status !== "DISCARDED" ? <Action status="DISCARDED" label="Descartar" icon={<X aria-hidden />} variant="ghost" /> : null}
+      {status !== "DISCARDED" ? <Action status="DISCARDED" label="Descartar" icon={<X aria-hidden />} /> : null}
       {state && !state.ok ? (
         <span role="alert" className="text-xs text-danger">
           {state.message}

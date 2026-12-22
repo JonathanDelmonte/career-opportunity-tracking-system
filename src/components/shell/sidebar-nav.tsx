@@ -16,10 +16,13 @@ import {
   LayoutDashboard,
   Mail,
   MessageSquareText,
+  MailCheck,
   Plug,
+  Puzzle,
   Radar,
   Send,
   ShieldCheck,
+  SlidersHorizontal,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -41,7 +44,7 @@ export const NAV: NavGroup[] = [
     label: "Oportunidades",
     items: [
       { href: "/oportunidades", label: "Oportunidades", icon: Briefcase },
-      { href: "/candidaturas", label: "Candidaturas", icon: Send, phase: 4 },
+      { href: "/candidaturas", label: "Candidaturas", icon: Send },
     ],
   },
   {
@@ -75,18 +78,22 @@ export const NAV: NavGroup[] = [
       { href: "/configuracoes/seguranca", label: "Segurança", icon: ShieldCheck },
       { href: "/configuracoes/privacidade", label: "Privacidade e dados", icon: DatabaseZap },
       { href: "/configuracoes/provedores-ia", label: "Provedores de IA", icon: Cpu },
+      { href: "/configuracoes/automacao", label: "Limites de automação", icon: SlidersHorizontal },
       { href: "/configuracoes/integracoes", label: "Integrações", icon: Plug },
+      { href: "/configuracoes/integracoes/extensao", label: "Extensão do navegador", icon: Puzzle },
+      { href: "/configuracoes/integracoes/gmail", label: "Envio pelo Gmail", icon: MailCheck },
     ],
   },
 ];
 
-function isActive(pathname: string, href: string) {
-  if (href === "/eventos") return pathname === "/eventos";
-  return pathname === href || pathname.startsWith(`${href}/`);
+/** Item do menu da página aberta: o endereço mais específico (Integrações não acende em Integrações › Extensão). */
+function activeHref(pathname: string): string | null {
+  const matches = NAV.flatMap((g) => g.items.map((i) => i.href)).filter((href) => pathname === href || pathname.startsWith(`${href}/`));
+  return matches.sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
 export function SidebarNav({ unread, onNavigate }: { unread: number; onNavigate?: () => void }) {
-  const pathname = usePathname();
+  const current = activeHref(usePathname());
   return (
     <nav aria-label="Navegação principal" className="flex flex-col gap-5">
       {NAV.map((group) => (
@@ -94,7 +101,7 @@ export function SidebarNav({ unread, onNavigate }: { unread: number; onNavigate?
           <p className="px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-fg-subtle/80">{group.label}</p>
           <ul className="flex flex-col gap-px">
             {group.items.map((item) => {
-              const active = isActive(pathname, item.href);
+              const active = item.href === current;
               const Icon = item.icon;
               const count = item.href === "/notificacoes" ? unread : 0;
               return (

@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { KeyRound, ShieldAlert } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { createOperationAction, updateOperationAction } from "@/modules/operations/actions";
 import {
   AD_LANGUAGES,
@@ -14,11 +14,11 @@ import {
 } from "@/modules/operations/options";
 import { CONTRACT_TYPE_LABELS, SALARY_PERIOD_LABELS, WORK_MODE_LABELS, options } from "@/modules/profiles/labels";
 import { cn } from "@/lib/utils";
+import { GuardianNotice } from "@/components/profiles/guardian-notice";
 import { ChoiceGroup, MultiChoice, Switch, chipClass } from "@/components/ui/choice";
 import { Checkbox, Field, Input } from "@/components/ui/field";
 import { errorsFor, pickBool, pickList, pickValue } from "@/components/ui/form-controls";
 import { TagInput } from "@/components/ui/list-input";
-import { Notice } from "@/components/ui/layout";
 import { FormCard, SaveForm } from "@/components/ui/save-form";
 import { CountriesPicker } from "@/components/profiles/country-fields";
 
@@ -218,10 +218,9 @@ export function OperationForm({ mode, profileId, operationId, values, hasConsent
 
       <FormCard title="Execução">
         {minorBlocked ? (
-          <Notice tone="warning" icon={<ShieldAlert />} className={wide}>
-            Este perfil é de menor de idade e ainda não tem a autorização do responsável legal registrada. A busca automática fica desligada; você ainda pode
-            executar a operação manualmente.
-          </Notice>
+          <GuardianNotice profileId={profileId} className={wide}>
+            Em perfis de menor de idade, a busca automática só liga depois dela. Dá para executar a operação à mão.
+          </GuardianNotice>
         ) : null}
         <Switch
           name={minorBlocked ? undefined : "autoRun"}

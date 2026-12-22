@@ -5,9 +5,9 @@ PostgreSQL com Prisma. O esquema fica em `prisma/schema.prisma` e as migrações
 ## Princípios
 
 - **Todo dado pessoal pertence a um perfil, e todo perfil pertence a uma conta.** Os serviços sempre filtram pela conta autenticada e conferem a posse do perfil antes de ler ou gravar.
-- **Exclusão em cascata:** excluir um perfil remove tudo o que é dele, inclusive operações, resultados, vagas de canais privados, o endereço de alertas por e-mail, análises, cartas, respostas e tarefas de IA. Os registros de chamadas de IA ficam com a conta, sem o perfil, para o controle de gasto do mês. Excluir a conta remove perfis, sessões, consentimentos, notificações, chaves de fontes e de IA, registros de chamadas e trilha de auditoria, e depois apaga os arquivos do armazenamento.
+- **Exclusão em cascata:** excluir um perfil remove tudo o que é dele, inclusive operações, resultados, vagas de canais privados, o endereço de alertas por e-mail, análises, cartas, respostas, tarefas de IA e candidaturas, com os arquivos enviados, as conexões da extensão e o script do Gmail. Os registros de chamadas de IA ficam com a conta, sem o perfil, para o controle de gasto do mês. Excluir a conta remove perfis, sessões, consentimentos, notificações, chaves de fontes e de IA, registros de chamadas e trilha de auditoria, e depois apaga os arquivos do armazenamento.
 - **Vagas públicas não pertencem a ninguém:** uma vaga lida de uma fonte pública é guardada uma vez e serve a todos os perfis. O que é pessoal (situação, elegibilidade, operações que a encontraram) fica em `OpportunityMatch`, que pertence ao perfil.
-- **Criptografia na aplicação:** contato, telefone, endereço, contato do responsável, segredo do autenticador e chaves de API das fontes e dos provedores de IA são gravados criptografados (AES-256-GCM). O banco nunca vê esses valores em claro (ver [04](04-seguranca-e-lgpd.md)).
+- **Criptografia na aplicação:** contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API das fontes e dos provedores de IA, respostas de formulários, e-mails de candidatura e o segredo do script de envio são gravados criptografados (AES-256-GCM). O banco nunca vê esses valores em claro (ver [04](04-seguranca-e-lgpd.md)).
 - **Datas sem fuso** (`@db.Date`) para nascimento, períodos e validades. A idade é sempre calculada, nunca armazenada.
 
 ## Modelos implementados
@@ -18,7 +18,7 @@ PostgreSQL com Prisma. O esquema fica em `prisma/schema.prisma` e as migrações
 | --- | --- | --- |
 | `User` | E-mail, nome, hash Argon2id da senha, papel, 2FA (segredo criptografado, códigos de recuperação em hash), bloqueio, perfil ativo | `email` único; perfil ativo com `SetNull` |
 | `Session` | Hash SHA-256 do token, expiração, último acesso, IP, navegador, 2FA pendente | O token em si nunca é gravado |
-| `Consent` | Tipo, versão, data de concessão e de revogação, perfil (quando aplicável) | Política de privacidade, autorização do responsável e consentimentos por perfil (buscas automáticas, alertas por e-mail e uso de IA) |
+| `Consent` | Tipo, versão, data de concessão e de revogação, perfil (quando aplicável) | Política de privacidade, autorização do responsável e consentimentos por perfil (buscas automáticas, alertas por e-mail, uso de IA, extensão do navegador, envio pelo Gmail e modo automático) |
 | `AuditLog` | Ação, entidade, sujeito, metadados, IP, navegador, data | `userId` com `SetNull`; índices para histórico e limite de tentativas |
 | `Notification` | Tipo, título, texto, link, leitura | Índice por conta, leitura e data |
 
@@ -71,17 +71,31 @@ O agendador reserva feeds e operações com `FOR UPDATE SKIP LOCKED` e um prazo 
 | --- | --- | --- |
 | `AiCredential` | Conta, provedor, chave criptografada, ajustes não secretos (plano gratuito ou pago, modelo escolhido), última verificação e situação (válida, chave inválida, sem créditos, limite, erro) | Único por `[userId, provider]`. A chave usa a chave de campos com o contexto `AiCredential:<conta>:<provedor>` e nunca volta para o navegador |
 | `AiSettings` | Limite de gasto mensal em micro-dólares (padrão US$ 5; zero = só planos gratuitos), rotas por tipo de tarefa, análise automática e limite diário | Um por conta |
-| `AiTask` | Perfil, tipo (análise, currículo personalizado, carta, termos de busca, rascunho de resposta), situação (na fila, em andamento, concluída, falhou, cancelada), origem (manual ou automática), vaga, parâmetros, resultado, tentativas, próxima tentativa, reserva e erro | Índice `[status, nextAttemptAt]` para o agendador. A manutenção apaga as tarefas encerradas há 90 dias |
+| `AiTask` | Perfil, tipo (análise, currículo personalizado, carta, termos de busca, rascunho de resposta, respostas de um formulário), situação (na fila, em andamento, concluída, falhou, cancelada), origem (manual ou automática), vaga, parâmetros, resultado, tentativas, próxima tentativa, reserva e erro | Índice `[status, nextAttemptAt]` para o agendador. A manutenção apaga as tarefas encerradas há 90 dias |
 | `AiCall` | Tarefa, tipo, provedor, modelo pedido e modelos que responderam, situação, tipo de erro, tokens de entrada e saída, custo e reserva em micro-dólares, plano gratuito, tempo de resposta | Uma linha por chamada, inclusive as que falharam. Sustenta o limite do mês e a tela de consumo. Fica com a conta se o perfil for excluído (`SetNull`) e é apagada depois de 400 dias |
 | `MatchAnalysis` | Vaga do perfil, nota de 0 a 100, recomendação, critérios ponderados com pontos e detalhes, requisitos com as evidências do perfil, motivos a favor e contra, o que a IA extraiu do anúncio, provedor e modelo | O `inputKey` resume os dados usados: se o perfil ou a vaga mudarem, a análise aparece como desatualizada. A última nota também fica em `OpportunityMatch` (`aiScore`, `aiRecommendation`, `aiAnalyzedAt`) para listar e ordenar |
 | `CoverLetter` | Perfil, vaga (opcional), título, idioma, texto atual, texto gerado e relatório (provedor, modelo e frases retiradas pelo verificador) | O texto gerado pela IA fica guardado à parte do texto editado pela pessoa |
-| `AnswerBankEntry` | Perfil, pergunta, resposta, idioma, origem (manual ou rascunho da IA revisado) e relatório | Respostas reaproveitáveis em formulários de candidatura |
+| `AnswerBankEntry` | Perfil, pergunta, resposta, idioma, origem (manual ou rascunho da IA), relatório e data da conferência (`reviewedAt`) | Respostas reaproveitáveis em formulários de candidatura. Sem `reviewedAt`, o rascunho nunca entra num formulário |
 
 O currículo personalizado é um `Resume` do tipo personalizado, com `matchId` (a vaga) e `aiReport` (provedor, modelo e ajustes do verificador). O currículo principal nunca é alterado: a versão da vaga vira um currículo novo, com versão própria em `ResumeVersion`.
 
+### Candidaturas (Fase 4)
+
+| Modelo | Conteúdo | Observações |
+| --- | --- | --- |
+| `Application` | Perfil, vaga (`matchId`), etapa, origem (manual ou automática), cópia dos dados da vaga, endereço do formulário, canal (formulário, portal, e-mail), sistema, currículo e carta escolhidos, rascunho do e-mail (criptografado), observações, marcos (envio, resposta, entrevista) | Uma por vaga do perfil. Guarda uma cópia da vaga: se ela sair da fonte, o acompanhamento continua completo |
+| `ApplicationAnswer` | Pergunta do formulário, tipo, opções, se é obrigatória, resposta (criptografada), origem (perfil, banco, IA, pessoa), situação e observação | Única por `[applicationId, key]`. Em pergunta sensível, só a pergunta é guardada |
+| `ApplicationSubmission` | Meio (extensão, e-mail, por conta própria), situação (na fila, saindo, enviada, incerta, falhou, cancelada), quem aprovou, horário previsto, reserva, tentativas, erro, data, endereço, como o envio foi confirmado, currículo (título, idioma, versão e arquivo), carta (texto e arquivo), imagem, e-mail e respostas (criptografados) | O que foi aprovado e o que de fato saiu. Depois de enviado, o registro não muda |
+| `ApplicationFile` | Tipo (currículo, carta, anexo, imagem), nome, MIME, tamanho, SHA-256, chave de armazenamento, origem (`sourceKey`) | O arquivo fica criptografado no mesmo armazenamento dos documentos e entra na cota da conta. O mesmo currículo enviado a várias vagas é guardado uma vez (`[profileId, sourceKey]`). A manutenção apaga os que nenhum envio usa |
+| `ApplicationEvent` | Tipo, quem fez (pessoa, extensão, modo automático, Farol), etapa anterior e nova, frase curta | Histórico da candidatura, sem dados pessoais |
+| `ApplicationReminder` | Tipo (acompanhamento, entrevista, tarefa), título, quando acontece, quando avisar, local, observações, aviso e conclusão | Índice `[notifiedAt, doneAt, remindAt]` para o agendador |
+| `ApplicationSettings` | Limites (dia, semana, fonte, operação, intervalo, dias, horário, fuso, erros seguidos), pausa, envio pela extensão e modo automático com os critérios | Um por perfil. Sem linha, valem os padrões do código |
+| `ExtensionConnection` | Nome do navegador, resumo SHA-256 do código, 4 últimos caracteres, versão da extensão, último uso | Até 5 por perfil. O código em si nunca é gravado |
+| `EmailSender` | Endereço do script, segredo que assina os pedidos (criptografado), situação, último erro, cota restante, total enviado | Um por perfil |
+
 ### Unicidade e índices
 
-- Únicos: `User.email`, `Nationality[profileId, countryCode]`, `Skill[profileId, name]`, `LanguageSkill[profileId, language]`, `ResumeVersion[resumeId, number]`, `Document.storageKey`, `Opportunity[source, externalId]`, `OpportunityMatch[profileId, opportunityId]`, `SourceCredential[userId, source]`, `AiCredential[userId, provider]`, `EmailAlertInbox.profileId` e `EmailAlertInbox.tokenHash`.
+- Únicos: `User.email`, `Nationality[profileId, countryCode]`, `Skill[profileId, name]`, `LanguageSkill[profileId, language]`, `ResumeVersion[resumeId, number]`, `Document.storageKey`, `Opportunity[source, externalId]`, `OpportunityMatch[profileId, opportunityId]`, `SourceCredential[userId, source]`, `AiCredential[userId, provider]`, `EmailAlertInbox.profileId`, `EmailAlertInbox.tokenHash`, `Application.matchId`, `ApplicationAnswer[applicationId, key]`, `ApplicationFile[profileId, sourceKey]`, `ApplicationFile.storageKey` e `ExtensionConnection.tokenHash`.
 - Índices por `profileId` em todas as coleções do perfil, por `userId` nas sessões e nos perfis, e índices compostos na auditoria (`[userId, createdAt]`, `[action, createdAt]`, `[subject, action, createdAt]` e `[ipAddress, action, createdAt]`). Eles sustentam o limite de tentativas de login e de códigos de convite errados, sem Redis.
 
 ## Entidades sugeridas e como foram tratadas
@@ -96,13 +110,13 @@ O currículo personalizado é um `Resume` do tipo personalizado, com `matchId` (
 | Operations, OperationFilters, OperationExecutions | Implementadas como `SearchOperation` (os filtros são colunas da própria operação) e `SearchRun` |
 | OpportunitySources, Opportunities, OpportunityLocations, OpportunityRequirements | Implementadas como `SourceFeed`, `SourceCredential`, `SourceUsage` e `Opportunity`. Locais e requisitos são colunas de lista (`countryCodes`, `remoteScope`, `requiredLanguages`, `restrictions`) |
 | OpportunityMatches | Implementada como `OpportunityMatch`, com a elegibilidade, e `MatchAnalysis`, com a nota explicável, as lacunas e as evidências (Fase 3) |
-| Applications, ApplicationDocuments, ApplicationHistory | Fase 4 |
+| Applications, ApplicationDocuments, ApplicationHistory | Implementadas como `Application`, `ApplicationSubmission` com `ApplicationFile` (o que foi enviado) e `ApplicationEvent` (Fase 4). Extras: `ApplicationAnswer`, `ApplicationReminder`, `ApplicationSettings`, `ExtensionConnection` e `EmailSender` |
 | Events, EventCategories, EventLocations, SavedEvents, CalendarReminders | Fase 5 |
 | AIProviders, AIUsage | Implementadas como `AiCredential`, `AiSettings`, `AiTask` e `AiCall` (Fase 3). Extras: `CoverLetter` e `AnswerBankEntry` |
-| Integrations | Fontes de vagas: `SourceCredential` e `EmailAlertInbox` (Fase 2). Calendário e e-mail via OAuth: Fase 7 |
+| Integrations | Fontes de vagas: `SourceCredential` e `EmailAlertInbox` (Fase 2). Extensão do navegador e envio pelo Gmail: `ExtensionConnection` e `EmailSender` (Fase 4). Calendário e e-mail via OAuth: Fase 7 |
 
 ## Proposta para as próximas fases
 
 - **Eventos seguem o modelo das vagas.** `Event` será público e deduplicado globalmente, com origem, URL canônica, datas de coleta e de expiração. `SavedEvent` e `CalendarReminder` terão `profileId` e serão excluídos com o perfil.
-- **Candidaturas pertencem ao perfil.** `Application` ligará um `OpportunityMatch` às etapas, aos documentos enviados e ao histórico, guardando exatamente o que foi enviado.
-- **Candidaturas reaproveitam a IA.** O currículo personalizado e a carta já ficam ligados à vaga (`matchId`). Com as respostas do banco, eles serão o ponto de partida de cada candidatura.
+- **Calendário reaproveita os lembretes.** Entrevistas e tarefas de `ApplicationReminder` entrarão no calendário da Fase 5 e na exportação `.ics`.
+- **Mercado parte das vagas coletadas.** Os números da Fase 6 virão de `Opportunity`, com a fonte, a data e o tamanho da amostra.

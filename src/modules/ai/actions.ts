@@ -1,6 +1,5 @@
 "use server";
 
-import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -19,7 +18,8 @@ import { grantAiConsent, revokeAiConsent } from "./consent";
 import { cleanProviderSettings, deleteAiCredential, loadAiCredentials, markAiCredential, saveAiCredential, updateAiCredentialSettings, validKey } from "./credentials";
 import { AiAccessError, AiTaskError } from "./errors";
 import { normalizeText } from "./lexicon";
-import { cancelTask, enqueueTask, processTask, retryTask } from "./queue";
+import { cancelTask, enqueueTask, retryTask } from "./queue";
+import { runSoon } from "./run-soon";
 import { sensitiveTopic } from "./sensitive";
 import { MAX_ROUTE_ENTRIES, saveAiSettings, type RouteEntry } from "./settings";
 import { ANSWER_MAX, ANSWERS_PER_PROFILE_MAX, QUESTION_MAX } from "./tasks/answers";
@@ -27,19 +27,6 @@ import { LETTER_BODY_MAX } from "./tasks/letter";
 import type { TermsResult } from "./tasks/terms";
 import { AiProviderError, ERROR_MESSAGES, type ProviderSettings } from "./types";
 import type { AiTaskType } from "@/generated/prisma/client";
-
-/** Tempo para a tarefa rodar depois da resposta (as páginas que pedem IA têm maxDuration = 300). */
-const RUN_WINDOW_MS = 280_000;
-
-function runSoon(taskId: string) {
-  after(async () => {
-    try {
-      await processTask(taskId, { deadline: Date.now() + RUN_WINDOW_MS, wait: true });
-    } catch (err) {
-      logger.error({ err, taskId }, "falha ao executar tarefa de IA");
-    }
-  });
-}
 
 function providerOf(fd: FormData): AiProvider | null {
   const p = str(fd, "provider");
@@ -403,11 +390,11 @@ export async function saveAnswerAction(_prev: FormState, fd: FormData): Promise<
   if (id) {
     const entry = await prisma.answerBankEntry.findFirst({ where: { id, profileId }, select: { id: true } });
     if (!entry) return fail("Resposta não encontrada.");
-    await prisma.answerBankEntry.update({ where: { id }, data: { question, answer, language } });
+    await prisma.answerBankEntry.update({ where: { id }, data: { question, answer, language, reviewedAt: new Date() } });
     await audit({ action: "ai.answer.update", userId: user.id, profileId, entityType: "answer", entityId: id, ...(await requestMeta()) });
   } else {
     if ((await prisma.answerBankEntry.count({ where: { profileId } })) >= ANSWERS_PER_PROFILE_MAX) return fail(`O limite é de ${ANSWERS_PER_PROFILE_MAX} respostas por perfil.`);
-    const created = await prisma.answerBankEntry.create({ data: { profileId, question, answer, language, origin: "MANUAL" }, select: { id: true } });
+    const created = await prisma.answerBankEntry.create({ data: { profileId, question, answer, language, origin: "MANUAL", reviewedAt: new Date() }, select: { id: true } });
     await audit({ action: "ai.answer.create", userId: user.id, profileId, entityType: "answer", entityId: created.id, ...(await requestMeta()) });
   }
   revalidatePath("/respostas");

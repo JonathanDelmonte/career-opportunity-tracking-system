@@ -4,6 +4,7 @@ import { Download, FileLock2, ShieldAlert } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/dal";
+import { APPLICATION_CONSENT_KINDS, APPLICATION_CONSENTS } from "@/modules/applications/consent";
 import { ACCOUNT_DELETE_CONFIRMATION } from "@/modules/account/service";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -20,13 +21,15 @@ const CONSENT_LABELS: Record<string, string> = {
   guardian_authorization: "Autorização do responsável legal",
   automated_search: "Buscas automáticas de vagas",
   email_alerts: "Alertas de vagas por e-mail",
-  automation: "Operações automatizadas",
+  browser_extension: APPLICATION_CONSENTS.browser_extension.label,
+  email_sending: APPLICATION_CONSENTS.email_sending.label,
+  automation: APPLICATION_CONSENTS.automation.label,
   mailbox_access: "Acesso à caixa de e-mail",
   ai_processing: "Uso de IA com os dados do perfil",
 };
 
 /** Consentimentos que a pessoa revoga daqui mesmo (os demais têm fluxo próprio). */
-const REVOCABLE = new Set<string>(["automated_search", "email_alerts"] satisfies RevocableConsent[]);
+const REVOCABLE = new Set<string>(["automated_search", "email_alerts", ...APPLICATION_CONSENT_KINDS] satisfies RevocableConsent[]);
 
 export default async function PrivacyPage() {
   const user = await requireUser();
@@ -39,11 +42,12 @@ export default async function PrivacyPage() {
       prisma.auditLog.count({ where: { userId: user.id } }),
       prisma.searchOperation.count({ where: { profile: { userId: user.id } } }),
       prisma.opportunityMatch.count({ where: { profile: { userId: user.id } } }),
+      prisma.application.count({ where: { profile: { userId: user.id } } }),
     ]),
     aiConsentViews(user.id),
   ]);
   const profileLabel = new Map(profiles.map((p) => [p.id, p.label]));
-  const [docCount, resumeCount, auditCount, operationCount, matchCount] = counts;
+  const [docCount, resumeCount, auditCount, operationCount, matchCount, applicationCount] = counts;
 
   return (
     <>
@@ -58,9 +62,9 @@ export default async function PrivacyPage() {
             <p>
               Conta, {profiles.length} {profiles.length === 1 ? "perfil" : "perfis"}, {resumeCount} {resumeCount === 1 ? "currículo" : "currículos"},{" "}
               {docCount} {docCount === 1 ? "documento" : "documentos"}, {operationCount} {operationCount === 1 ? "operação de busca" : "operações de busca"},{" "}
-              {matchCount} {matchCount === 1 ? "vaga encontrada" : "vagas encontradas"} e {auditCount} registros de auditoria. Tudo fica no banco de dados desta
-              instalação do Farol; e-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API das fontes e dos provedores de IA e
-              arquivos são criptografados (AES-256-GCM).
+              {matchCount} {matchCount === 1 ? "vaga encontrada" : "vagas encontradas"}, {applicationCount} {applicationCount === 1 ? "candidatura" : "candidaturas"} e{" "}
+              {auditCount} registros de auditoria. Tudo fica no banco de dados desta instalação do Farol; e-mail de contato, telefone, endereço, contato do responsável,
+              segredo do autenticador, chaves de API, respostas e e-mails das candidaturas e arquivos são criptografados (AES-256-GCM).
             </p>
             <p>
               As buscas de vagas consultam APIs públicas de vagas (Remotive, Arbeitnow, Himalayas, Adzuna, Jooble e quadros oficiais de empresas) só com as
@@ -68,6 +72,12 @@ export default async function PrivacyPage() {
               e-mail só chegam se você instalar o script na sua conta do Google, e o Farol guarda só as vagas extraídas deles. A IA só recebe dados profissionais do
               perfil, e só depois da autorização dele (abaixo), pelos provedores e chaves que você cadastrar. A leitura da caixa de e-mail ainda não existe; quando
               chegar, exigirá configuração e consentimento explícitos.
+            </p>
+            <p>
+              Cada candidatura guarda uma cópia do que foi enviado: currículo, carta, respostas e, quando a extensão consegue, uma imagem da página depois do envio.
+              Perguntas sobre raça, gênero, deficiência, religião e outros dados sensíveis nunca são respondidas nem guardadas pelo Farol. A extensão só lê a página de
+              uma vaga quando você abre o painel dela ali ou começa a fila, e não lê senhas. O envio por e-mail sai da sua conta do Google, por um script seu que só tem
+              permissão para enviar.
             </p>
             <p>
               <Link href="/privacidade" className="text-accent hover:underline">
@@ -95,7 +105,7 @@ export default async function PrivacyPage() {
           </div>
         </Panel>
 
-        <Panel title="Exportar meus dados" description="Arquivo JSON com conta, perfis (dados descriptografados), currículos e versões, metadados de documentos, operações de busca e rodadas, vagas encontradas, estado das chaves de API (sem os segredos), alertas por e-mail (sem o token), análises, cartas e respostas da IA, chamadas de IA e consumo (sem as chaves), consentimentos, notificações e auditoria.">
+        <Panel title="Exportar meus dados" description="Arquivo JSON com conta, perfis (dados descriptografados), currículos e versões, metadados de documentos, operações de busca e rodadas, vagas encontradas, estado das chaves de API (sem os segredos), alertas por e-mail (sem o token), análises, cartas e respostas da IA, candidaturas com respostas, envios, histórico e lembretes, chamadas de IA e consumo (sem as chaves), consentimentos, notificações e auditoria.">
           <a href="/api/v1/account/export" className={buttonClass("secondary", "md")} download>
             <Download aria-hidden /> Baixar exportação (JSON)
           </a>
@@ -128,7 +138,7 @@ export default async function PrivacyPage() {
 
         <Panel title="Excluir um perfil">
           <p className="text-[13px] text-fg-muted">
-            Cada perfil pode ser excluído separadamente (com currículos, documentos, operações, vagas encontradas e alertas por e-mail) em <span className="text-fg">Perfis → perfil → Configurações</span>.
+            Cada perfil pode ser excluído separadamente (com currículos, documentos, operações, vagas encontradas, candidaturas e conexões) em <span className="text-fg">Perfis → perfil → Configurações</span>.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {profiles.map((p) => (
@@ -141,8 +151,8 @@ export default async function PrivacyPage() {
 
         <Panel title="Excluir conta" className="border-danger/25">
           <Notice tone="danger" icon={<ShieldAlert />} className="mb-5">
-            Apaga definitivamente todos os perfis, currículos, versões, documentos (inclusive os arquivos), operações de busca, vagas encontradas, chaves de API,
-            alertas por e-mail, sessões, notificações, consentimentos e o histórico de auditoria. Não há como desfazer. Considere exportar os dados antes.
+            Apaga definitivamente todos os perfis, currículos, versões, documentos (inclusive os arquivos), operações de busca, vagas encontradas, candidaturas com tudo o
+            que foi enviado, chaves de API, conexões da extensão e do Gmail, alertas por e-mail, sessões, notificações, consentimentos e o histórico de auditoria. Não há como desfazer. Considere exportar os dados antes.
           </Notice>
           <DeleteAccountForm confirmation={ACCOUNT_DELETE_CONFIRMATION} />
         </Panel>

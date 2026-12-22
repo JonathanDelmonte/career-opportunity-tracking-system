@@ -30,12 +30,15 @@ export function Drawer({
   title,
   description,
   icon,
+  guard = true,
   onClose,
   children,
 }: {
   title: string;
   description?: ReactNode;
   icon?: ReactNode;
+  /** Perguntar antes de fechar com mudanças. Desligue onde fechar não perde nada digitado. */
+  guard?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -55,7 +58,7 @@ export function Drawer({
   }, []);
 
   const requestClose = () => {
-    if (snapshot(ref.current) === initial.current) onClose();
+    if (!guard || snapshot(ref.current) === initial.current) onClose();
     else setConfirming(true);
   };
 

@@ -1,32 +1,11 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
-import { Check, Copy, Trash2 } from "lucide-react";
+import { useActionState, useRef } from "react";
+import { Trash2 } from "lucide-react";
 import { deleteLetterAction, updateLetterAction } from "@/modules/ai/actions";
-import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { ConfirmSubmit, FormMessage, SubmitButton, errorsFor, pickValue } from "@/components/ui/form-controls";
-
-export function CopyButton({ getText, label = "Copiar texto" }: { getText: () => string; label?: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(getText());
-          setCopied(true);
-          setTimeout(() => setCopied(false), 2000);
-        } catch {
-          setCopied(false);
-        }
-      }}
-    >
-      {copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? "Copiado" : label}
-    </Button>
-  );
-}
 
 export function LetterEditor({ letter }: { letter: { id: string; title: string; body: string } }) {
   const [state, save] = useActionState(updateLetterAction, undefined);
@@ -44,7 +23,7 @@ export function LetterEditor({ letter }: { letter: { id: string; title: string; 
         </Field>
         <div className="flex flex-wrap items-center gap-2">
           <SubmitButton pendingLabel="Salvando…">Salvar</SubmitButton>
-          <CopyButton getText={() => body.current?.value ?? letter.body} />
+          <CopyButton text={() => body.current?.value ?? letter.body} label="Copiar texto" />
           <FormMessage state={state} className="flex-1" />
         </div>
       </form>

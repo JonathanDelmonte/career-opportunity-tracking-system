@@ -3,7 +3,8 @@ import { checkPublicUrl, isBlockedAddress, SafeFetchError } from "@/lib/safe-fet
 import { LEGAL } from "@/modules/eligibility/legal";
 import { contextKey, evaluatePostingEligibility, evaluationKey, evaluationPrefix, type PostingEligibilityInput, type ProfileEligibilityContext } from "@/modules/eligibility/posting";
 import { deriveWorkRights } from "@/modules/eligibility/work-rights";
-import { cleanJobUrl, noFetchSite } from "@/modules/opportunities/link";
+import { cleanJobUrl } from "@/modules/opportunities/link";
+import { noFetchSite } from "@/modules/opportunities/no-fetch";
 import { extractJobPosting } from "@/modules/opportunities/jsonld";
 import { matchPosting, prepareCriteria, type PostingForMatch, type SearchCriteria } from "@/modules/search/matching";
 

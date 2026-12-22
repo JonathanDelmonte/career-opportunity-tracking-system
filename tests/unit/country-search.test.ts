@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { COUNTRY_CODES, EU_MEMBERS } from "@/lib/countries";
+import { COUNTRY_CODES, EU_MEMBERS, countryCode3 } from "@/lib/countries";
 import { hasNationalityName, nationalityName, searchCountries } from "@/lib/country-search";
 
 describe("busca de países", () => {
@@ -63,6 +63,12 @@ describe("nacionalidades", () => {
   it("cobre toda a União Europeia e os países mais comuns", () => {
     for (const code of [...EU_MEMBERS, "BR", "US", "GB", "JP", "AR", "UY", "PY", "CH", "AO", "MZ", "CV"])
       expect(hasNationalityName(code), code).toBe(true);
+  });
+
+  it("traduz para o código de três letras que alguns sites usam", () => {
+    expect(["BR", "PT", "IT", "DE", "US", "CH", "ZW"].map(countryCode3)).toEqual(["BRA", "PRT", "ITA", "DEU", "USA", "CHE", "ZWE"]);
+    expect(new Set(COUNTRY_CODES.map(countryCode3)).size).toBe(COUNTRY_CODES.length);
+    expect(countryCode3("XX")).toBeNull();
   });
 
   it("todo país da lista tem bandeira local", () => {

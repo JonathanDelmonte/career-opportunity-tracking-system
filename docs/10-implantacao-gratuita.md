@@ -89,6 +89,16 @@ Em **Configurações → Integrações → Alertas por e-mail**, no Farol public
 
 A IA não precisa de nenhuma variável de ambiente: as chaves ficam criptografadas no banco, por conta. No plano gratuito do Groq, as chamadas custam zero. Com outros provedores, o limite de gasto do mês (US$ 5 por padrão) vale desde a primeira chamada (ver [07 — Custos](07-custos.md#inteligência-artificial)).
 
+### 10. Candidaturas (opcional)
+
+Tudo é ligado por perfil, no Farol publicado, sem variável de ambiente:
+
+1. **Extensão:** em **Configurações → Integrações → Extensão do navegador**, baixe o pacote, carregue a pasta no Chrome ou no Edge do computador e conecte. O pacote já vem com o endereço deste Farol: não aproveite um pacote baixado de outra instalação, como a do seu computador.
+2. **Gmail:** em **Configurações → Integrações → Envio pelo Gmail**, gere o script e siga os passos da tela. Só faz falta para vagas que pedem currículo por e-mail.
+3. **Limites:** confira em **Configurações → Limites de automação** antes da primeira aprovação.
+
+Se você passar a usar um domínio próprio, baixe a extensão e conecte de novo. O passo a passo com mais detalhes está em [06 — Fontes e integrações](06-fontes-e-integracoes.md#candidaturas-fase-4).
+
 ## Como gerar a MASTER_KEY
 
 Use uma das opções. O resultado é um texto de 44 caracteres terminado em `=`.
@@ -190,6 +200,8 @@ Mantenha a aplicação e o banco na mesma região: cada página faz várias cons
 | Integrações: "Agendador desativado: falta a variável CRON_SECRET" | Cadastre `CRON_SECRET` em Production (passo 7) e faça **Redeploy** |
 | Nenhuma rodada aparece depois de uma hora | Confira se o deploy de produção é posterior ao cadastro do `CRON_SECRET` e veja **Logs** filtrando por `/api/v1/tarefas/busca`. Um 401 indica segredo diferente do cadastrado |
 | Build: `INVALID_CRON_SECRET` | O valor do `CRON_SECRET` tem quebra de linha ou menos de 16 caracteres. Cole de novo, sem espaço nem Enter no fim |
+| A extensão mostra "Sem resposta do Farol" | Confira se o Farol abre no mesmo navegador. Se o endereço mudou, baixe o pacote de novo |
+| "O endereço não respondeu como o script do Farol" ao conectar o Gmail | Na implantação do script, "Quem pode acessar" precisa ser "Qualquer pessoa", e o endereço precisa terminar em `/exec`. Depois de mudar o script, crie uma nova implantação |
 | O script de alertas registra "O Farol recusou o envio" | O token foi trocado ou os alertas foram desativados. Gere o script de novo em Integrações → Alertas por e-mail |
 
 ## Fontes

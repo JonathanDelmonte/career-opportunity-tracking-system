@@ -9,6 +9,7 @@ import { FILE_KIND_INFO, sanitizeFileName, sniffFile } from "./sniff";
 import { ALLOWED_BY_KIND, DOCUMENT_NAME_MAX, DOCUMENT_NOTES_MAX, withoutExtension } from "./kinds";
 import { maxUploadBytes, megabytesLabel, storageQuotaBytes } from "./limits";
 import { newStorageKey, storage } from "./storage";
+import { accountStorageUsed } from "./usage";
 
 export const MAX_DOCUMENTS_PER_PROFILE = 200;
 
@@ -41,11 +42,11 @@ export async function storeDocument(params: {
   }
   const [count, used] = await Promise.all([
     prisma.document.count({ where: { profileId } }),
-    prisma.document.aggregate({ where: { profile: { userId } }, _sum: { sizeBytes: true } }),
+    accountStorageUsed(userId),
   ]);
   if (count >= MAX_DOCUMENTS_PER_PROFILE) throw new DocumentRuleError(`Limite de ${MAX_DOCUMENTS_PER_PROFILE} documentos por perfil atingido.`);
   const quota = storageQuotaBytes();
-  if ((used._sum.sizeBytes ?? 0) + data.length > quota)
+  if (used + data.length > quota)
     throw new DocumentRuleError(`Espaço de armazenamento da conta esgotado (${megabytesLabel(quota)}).`);
 
   const info = FILE_KIND_INFO[type];

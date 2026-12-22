@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head><meta charset="utf-8" /><title>Falta uma pergunta</title><link rel="stylesheet" href="/base.css" /><link rel="icon" href="data:," /></head>
+  <body>
+    <!-- O site agradece pelo currículo, mas a candidatura só termina depois da última pergunta. -->
+    <h1>Recebemos o seu currículo!</h1>
+    <p>Para terminar, responda à pergunta da empresa.</p>
+    <form id="final">
+      <label for="motivo">Por que você quer trabalhar aqui? *</label><textarea id="motivo" name="motivo" required></textarea>
+      <button type="submit">Enviar candidatura</button>
+    </form>
+    <script>
+      document.getElementById("final").addEventListener("submit", (e) => {
+        e.preventDefault();
+        setTimeout(() => (document.body.innerHTML = "<h1>Pronto!</h1><p>A sua candidatura foi enviada.</p>"), 500);
+      });
+    </script>
+  </body>
+</html>

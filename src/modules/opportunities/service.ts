@@ -70,6 +70,9 @@ const CARD_SELECT = {
 
 type CardPosting = Prisma.OpportunityGetPayload<{ select: typeof CARD_SELECT }>;
 
+/** Candidatura da vaga: o bastante para mostrar a etapa e o link. */
+const APPLICATION_SELECT = { id: true, stage: true } as const;
+
 /** Campos da vaga que a avaliação de elegibilidade usa. */
 const ELIGIBILITY_SELECT = {
   category: true,
@@ -167,7 +170,7 @@ export async function listMatches(userId: string, profileId: string, filters: Op
           : [{ firstMatchedAt: "desc" }, { id: "asc" }],
       skip: (filters.page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      include: { opportunity: { select: CARD_SELECT } },
+      include: { opportunity: { select: CARD_SELECT }, application: { select: APPLICATION_SELECT } },
     }),
     prisma.opportunityMatch.count({ where }),
     prisma.opportunityMatch.groupBy({ by: ["status"], where: base, _count: { _all: true } }),
@@ -193,6 +196,7 @@ export async function getMatch(userId: string, matchId: string) {
     include: {
       opportunity: { select: { ...CARD_SELECT, description: true, lastSeenAt: true, closedAt: true, expiresAt: true } },
       profile: { select: { id: true, label: true } },
+      application: { select: APPLICATION_SELECT },
     },
   });
   if (!match || (match.opportunity.ownerProfileId && match.opportunity.ownerProfileId !== match.profileId)) throw new NotFoundError("Vaga não encontrada");
@@ -236,7 +240,7 @@ export async function opportunitySummary(userId: string, profileId: string) {
   const [unseen, saved, eligibleNew] = await Promise.all([
     prisma.opportunityMatch.count({ where: { ...base, status: "NEW", seenAt: null } }),
     prisma.opportunityMatch.count({ where: { ...base, status: "SAVED" } }),
-    prisma.opportunityMatch.count({ where: { ...base, status: "NEW", eligibilityStatus: { in: ["ELIGIBLE", "CONDITIONAL"] } } }),
+    prisma.opportunityMatch.count({ where: { ...base, status: "NEW", seenAt: null, eligibilityStatus: { in: ["ELIGIBLE", "CONDITIONAL"] } } }),
   ]);
   return { unseen, saved, eligibleNew };
 }

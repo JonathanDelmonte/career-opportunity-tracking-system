@@ -6,7 +6,7 @@ Preços verificados em dezembro de 2026, em dólar ou euro, sem impostos. Confir
 
 - Poucas contas e poucos perfis.
 - O banco deve ficar abaixo de 500 MB por anos: perfis, currículos, versões e auditoria são texto.
-- Os arquivos (certificados, históricos, currículos importados) somam dezenas a algumas centenas de MB. O limite é de 500 MB por conta em servidor próprio e de 100 MB por conta quando os arquivos ficam no banco (cenário A).
+- Os arquivos (certificados, históricos, currículos importados e o que foi enviado em cada candidatura) somam dezenas a algumas centenas de MB. O limite é de 500 MB por conta em servidor próprio e de 100 MB por conta quando os arquivos ficam no banco (cenário A).
 - A IA faz algumas centenas de análises por mês e algumas dezenas de currículos e cartas.
 
 ## Hospedagem: três cenários
@@ -21,7 +21,7 @@ Preços verificados em dezembro de 2026, em dólar ou euro, sem impostos. Confir
 | Arquivos | No próprio banco (Neon) | Entram no 1 GB do banco: até 4 MB por arquivo e 100 MB por conta |
 | Arquivos (opção futura) | Cloudflare R2 | 10 GB-mês grátis e saída de dados sempre gratuita, para quando os arquivos não couberem no banco |
 
-**Pronto no código:** o build, as migrações e o armazenamento de arquivos no banco para a Vercel. O passo a passo está em [10 — Implantação gratuita](10-implantacao-gratuita.md). **Pendente:** as tarefas agendadas das operações (Fase 2) vão depender do agendador da hospedagem; o driver para R2 só será necessário se os arquivos crescerem.
+**Pronto no código:** o build, as migrações e o armazenamento de arquivos no banco para a Vercel. O passo a passo está em [10 — Implantação gratuita](10-implantacao-gratuita.md). As buscas automáticas e os e-mails aprovados saem pelo agendador da própria Vercel, a cada 30 minutos, sem custo. **Pendente:** o driver para R2, que só será necessário se os arquivos crescerem.
 
 ### B. Produto comercial: cerca de US$ 27 a 45 por mês, mais IA
 
@@ -53,6 +53,13 @@ Tudo numa máquina só: aplicação, PostgreSQL e arquivos em disco. O driver de
 
 **Transferência de dados:** o plano gratuito da Neon inclui 5 GB de transferência por mês. Com os arquivos no banco, cada download de documento conta nesse total, o que não pesa no uso pessoal.
 
+## Candidaturas
+
+- **Extensão do navegador:** gratuita. Instalada sem a loja, não tem taxa nenhuma. Publicar na Chrome Web Store exige uma conta de desenvolvedor, com taxa única.
+- **Envio pelo Gmail:** gratuito. O Google Apps Script permite 100 destinatários por dia em contas pessoais.
+- **Espaço:** cada candidatura guarda o currículo e a carta em PDF (dezenas de KB cada um) e, com a extensão, uma imagem da confirmação (até 0,9 MB). O mesmo currículo enviado a várias vagas é guardado uma vez. Tudo entra na cota da conta (100 MB no cenário A), e excluir uma candidatura libera o espaço dela.
+- **IA:** uma candidatura completa usa até quatro pedidos: a análise da vaga, o currículo, a carta e as perguntas abertas do formulário, até 20 numa chamada só. Os custos estão na tabela abaixo. O modo automático começa com um teto de 5 candidaturas por dia, para o gasto não surpreender.
+
 ## Inteligência artificial
 
 Cada conta paga a IA com a própria chave, direto ao provedor. O Farol não cobra nada por isso. Dá para começar sem gastar com o plano gratuito do Groq e trocar só a chave depois.
@@ -82,7 +89,7 @@ A estimativa usa o consumo típico de cada tarefa, o mesmo que a tela de provedo
 | Análise de compatibilidade | 4.000 / 3.000 | US$ 0,076 | US$ 0,038 | US$ 0,0019 | US$ 0,0035 | US$ 0 |
 | Currículo personalizado ou carta | 7.000 / 5.000 | US$ 0,128 | US$ 0,064 | US$ 0,0032 | US$ 0,0059 | US$ 0 |
 | Termos de busca | 1.500 / 1.500 | US$ 0,036 | US$ 0,018 | US$ 0,0009 | US$ 0,0016 | US$ 0 |
-| Resposta do banco de respostas | 3.500 / 1.500 | US$ 0,044 | US$ 0,022 | US$ 0,0011 | US$ 0,0022 | US$ 0 |
+| Resposta do banco ou perguntas de um formulário | 3.500 / 1.500 | US$ 0,044 | US$ 0,022 | US$ 0,0011 | US$ 0,0022 | US$ 0 |
 
 O custo real de cada chamada fica registrado e aparece na página Consumo de IA (Configurações › Provedores de IA › Ver chamadas).
 
@@ -100,6 +107,8 @@ Com 300 análises, 60 currículos ou cartas, 10 sugestões de termos e 30 respos
 | Groq, plano gratuito | US$ 0, dentro dos limites do plano |
 
 Uma rota econômica usa um modelo barato (ou o Groq gratuito) nas análises e um modelo mais capaz só nos documentos. A rota de cada tipo de tarefa é escolhida em Configurações › Provedores de IA.
+
+Uma candidatura completa (análise, currículo, carta e perguntas do formulário) custa, por essa estimativa, cerca de US$ 0,38 no Opus 5.5, US$ 0,19 no Sonnet 5.5 ou no GPT-6.2 Sol, US$ 0,009 no Haiku 5.5 ou no GPT-6 Luna e nada no Groq gratuito.
 
 ### Limite de gasto
 
@@ -129,3 +138,4 @@ Os níveis gratuitos do Gemini (API direta) e do Mistral podem usar o conteúdo 
 - Groq: [modelos e preços](https://console.groq.com/docs/models) e [limites](https://console.groq.com/docs/rate-limits)
 - OpenRouter: [modelos e preços](https://openrouter.ai/models) e [limites](https://openrouter.ai/docs/api_reference/limits)
 - Gemini API: [termos adicionais](https://ai.google.dev/gemini-api/terms)
+- Google Apps Script: [cotas](https://developers.google.com/apps-script/guides/services/quotas)

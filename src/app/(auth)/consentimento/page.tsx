@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { safeNext } from "@/lib/safe-next";
 import { requireUser } from "@/modules/auth/dal";
 import { logoutAction } from "@/modules/auth/actions";
-import { hasCurrentPrivacyConsent, PRIVACY_POLICY_CHANGES, PRIVACY_POLICY_VERSION } from "@/modules/auth/consent";
+import { hasCurrentPrivacyConsent, PRIVACY_POLICY_VERSION, privacyPolicyChanges } from "@/modules/auth/consent";
 import { PrivacyConsentForm } from "@/components/auth/forms";
 
 export const metadata: Metadata = { title: "Política de privacidade" };
@@ -14,7 +14,8 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   const { next } = await searchParams;
   const target = safeNext(next);
   if (await hasCurrentPrivacyConsent(user.id)) redirect(target);
-  const previous = await prisma.consent.findFirst({ where: { userId: user.id, kind: "privacy_policy" }, select: { id: true } });
+  const accepted = await prisma.consent.findMany({ where: { userId: user.id, kind: "privacy_policy" }, select: { version: true } });
+  const previous = accepted.length > 0;
   return (
     <>
       <h1 className="text-xl font-semibold tracking-tight">Antes de continuar</h1>
@@ -25,7 +26,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
       </p>
       {previous ? (
         <ul className="mb-6 flex list-disc flex-col gap-1.5 pl-5 text-[13px] leading-relaxed text-fg-muted">
-          {PRIVACY_POLICY_CHANGES.map((c) => (
+          {privacyPolicyChanges(accepted.map((c) => c.version)).map((c) => (
             <li key={c}>{c}</li>
           ))}
         </ul>

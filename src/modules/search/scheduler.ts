@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { utcTimestamp } from "@/lib/sql";
 import { aiMaintenance, enqueueAutoAnalyses, processDueTasks } from "@/modules/ai/queue";
+import { applicationsAfterAi, applicationsBeforeAi, applicationsMaintenance, type ApplicationsTick } from "@/modules/applications/tick";
 import { claimDueFeeds, ensureFeeds, GLOBAL_FEEDS, refreshFeed, type FeedResult } from "./feeds";
 import { runOperation } from "./runner";
 import { closeExpired } from "./store";
@@ -11,8 +12,10 @@ import { closeExpired } from "./store";
  * Uma rodada do agendador (chamada a cada 30 minutos pela Vercel, ou manualmente):
  *  1. lê os feeds públicos vencidos (cada fonte no seu intervalo);
  *  2. executa as operações automáticas vencidas;
- *  3. tarefas de IA: novas tentativas das que esperavam um provedor e análises automáticas (Fase 3);
- *  4. de hora em hora, faz a limpeza (vagas encerradas há 30 dias, histórico antigo, cotas).
+ *  3. candidaturas: lembretes, prazos e escolha das vagas do modo automático (Fase 4);
+ *  4. tarefas de IA: novas tentativas das que esperavam um provedor e análises automáticas (Fase 3);
+ *  5. candidaturas prontas para aprovar e e-mails aprovados cuja hora chegou;
+ *  6. de hora em hora, faz a limpeza (vagas encerradas há 30 dias, histórico antigo, cotas).
  * Tudo com reservas no banco: rodadas simultâneas não repetem trabalho.
  */
 
@@ -28,6 +31,7 @@ export interface TickSummary {
   operations: { status: string; created: number }[];
   pendingOperations: number;
   ai: { autoQueued: number; processed: number; pending: number };
+  applications: ApplicationsTick;
   maintenance: boolean;
 }
 
@@ -77,9 +81,9 @@ export async function maintenance(now = new Date()) {
     where: { status: "RUNNING", startedAt: { lt: new Date(now.getTime() - 15 * 60_000) } },
     data: { status: "FAILED", finishedAt: now },
   });
-  // Vagas encerradas há mais de 30 dias que ninguém salvou
+  // Vagas encerradas há mais de 30 dias que ninguém salvou e que não têm candidatura
   const closed = await prisma.opportunity.deleteMany({
-    where: { closedAt: { lt: new Date(now.getTime() - 30 * day) }, matches: { none: { status: "SAVED" } } },
+    where: { closedAt: { lt: new Date(now.getTime() - 30 * day) }, matches: { none: { OR: [{ status: "SAVED" }, { application: { isNot: null } }] } } },
   });
   // Vagas que nunca interessaram a nenhum perfil e não aparecem nas fontes há 14 dias
   const stale = await prisma.opportunity.deleteMany({
@@ -114,6 +118,7 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     operations: [],
     pendingOperations: 0,
     ai: { autoQueued: 0, processed: 0, pending: 0 },
+    applications: { prepared: 0, ready: 0, emails: 0, reminders: 0, expired: 0 },
     maintenance: false,
   };
   await prisma.sourceFeed.upsert({
@@ -147,7 +152,14 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     where: { status: "ACTIVE", autoRun: true, OR: [{ nextRunAt: null }, { nextRunAt: { lte: new Date() } }] },
   });
 
-  // 3. Tarefas de IA (o que esperava um provedor e as análises automáticas das vagas novas)
+  // 3. Candidaturas: lembretes, prazos e modo automático
+  try {
+    Object.assign(summary.applications, await applicationsBeforeAi({ deadline }));
+  } catch (err) {
+    logger.error({ err }, "falha nas candidaturas do agendador");
+  }
+
+  // 4. Tarefas de IA (o que esperava um provedor e as análises automáticas das vagas novas)
   try {
     summary.ai.autoQueued = await enqueueAutoAnalyses(new Date());
     const ai = await processDueTasks({ deadline: deadline - 10_000 });
@@ -157,11 +169,19 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     logger.error({ err }, "falha nas tarefas de IA do agendador");
   }
 
-  // 4. Manutenção (no máximo uma vez por hora)
+  // 5. Candidaturas prontas e e-mails aprovados
+  try {
+    Object.assign(summary.applications, await applicationsAfterAi({ deadline }));
+  } catch (err) {
+    logger.error({ err }, "falha no envio de candidaturas do agendador");
+  }
+
+  // 6. Manutenção (no máximo uma vez por hora)
   if (Date.now() < deadline - 10_000 && (await claimMaintenance(new Date()))) {
     try {
       await maintenance(new Date());
       await aiMaintenance(new Date());
+      await applicationsMaintenance(new Date());
       summary.maintenance = true;
     } catch (err) {
       logger.error({ err }, "falha na manutenção");
