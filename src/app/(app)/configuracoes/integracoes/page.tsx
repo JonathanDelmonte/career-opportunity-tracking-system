@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, CalendarDays, ChevronRight, CircleCheck, ExternalLink, Mail, MailCheck, Puzzle, TriangleAlert } from "lucide-react";
+import { BellRing, CalendarClock, CalendarDays, ChevronRight, CircleCheck, ExternalLink, Mail, MailCheck, Puzzle, TriangleAlert } from "lucide-react";
 import { env } from "@/lib/env";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { pluralize } from "@/lib/utils";
@@ -13,6 +13,8 @@ import { EVENT_SOURCE_INFO, type EventSourceInfo } from "@/modules/events/regist
 import { getCalendarFeed } from "@/modules/events/subscription";
 import { MARKET_DATASETS } from "@/modules/market/datasets";
 import { marketReading } from "@/modules/market/source-status";
+import { CHANNEL_LABELS, CHANNELS } from "@/modules/notifications/catalog";
+import { noticeState } from "@/modules/notifications/settings";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
 import { credentialStatus, keyedInfo, MAX_DAILY_LIMIT } from "@/modules/search/credentials";
 import { schedulerStatus } from "@/modules/search/scheduler";
@@ -74,7 +76,7 @@ function interval(minutes: number | null) {
 
 export default async function IntegrationsPage() {
   const user = await requireUser();
-  const [scheduler, credentials, usage, shared, profiles, activeId, market] = await Promise.all([
+  const [scheduler, credentials, usage, shared, profiles, activeId, market, notices] = await Promise.all([
     schedulerStatus(),
     credentialStatus(user.id),
     Promise.all(KEYED_SOURCES.map((s) => usageToday(`${s}:${user.id}`))),
@@ -82,6 +84,7 @@ export default async function IntegrationsPage() {
     listProfiles(user.id),
     resolveActiveProfileId(user.id, user.activeProfileId),
     marketReading(),
+    noticeState(user.id),
   ]);
   const profile = profiles.find((p) => p.id === activeId);
   const [browsers, sender, calendarFeed, agendas] = profile
@@ -149,6 +152,13 @@ export default async function IntegrationsPage() {
       detail: "Um endereço privado que esses aplicativos assinam: os eventos salvos aparecem lá e acompanham as mudanças.",
       status: calendarFeed ? <Badge tone="success">Endereço criado</Badge> : <Badge>Não criado</Badge>,
     },
+    {
+      href: "/configuracoes/notificacoes",
+      icon: <BellRing />,
+      title: "Avisos no celular, no e-mail e no Telegram",
+      detail: "Vagas novas, entrevistas, lembretes e problemas fora do Farol, nos horários e assuntos que você escolher.",
+      status: notices.available.size ? <Badge tone="success">{CHANNELS.filter((c) => notices.available.has(c)).map((c) => CHANNEL_LABELS[c]).join(", ")}</Badge> : <Badge>Desligados</Badge>,
+    },
   ];
 
   /** O que cada fonte de eventos leu por último, nesta instalação ou nas agendas deste perfil. */
@@ -176,7 +186,7 @@ export default async function IntegrationsPage() {
       />
       <div className="flex max-w-4xl flex-col gap-6">
         <Panel
-          title="No seu navegador, no seu Gmail e na sua agenda"
+          title="Nas suas contas e nos seus aparelhos"
           description={`O que age com a sua conta, com a sua autorização e sem as suas senhas${profile ? `. Perfil ativo: ${profile.label}` : ""}.`}
           bodyClassName="p-0"
         >

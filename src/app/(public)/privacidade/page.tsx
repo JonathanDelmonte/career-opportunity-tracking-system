@@ -79,14 +79,19 @@ export default function PrivacyPolicyPage() {
             conta Google do titular e o segredo que assina os pedidos.
           </li>
           <li>
-            <strong>Consentimentos:</strong> aceite desta política, autorizações de responsáveis legais e autorizações por perfil (buscas automáticas de
-            vagas e de eventos, alertas por e-mail, uso de inteligência artificial, extensão do navegador, envio pelo Gmail e modo automático), com data e versão.
+            <strong>Avisos fora do Farol:</strong> aparelhos ligados (navegador, sistema, endereço de entrega e chaves), token e conversa do bot do Telegram,
+            assuntos, canais e horários escolhidos e o resultado de cada envio.
+          </li>
+          <li>
+            <strong>Consentimentos:</strong> aceite desta política, autorizações de responsáveis legais, autorizações por perfil (buscas automáticas de
+            vagas e de eventos, alertas por e-mail, uso de inteligência artificial, extensão do navegador, envio pelo Gmail e modo automático) e por canal de
+            aviso, com data e versão.
           </li>
         </ul>
         <p>
           E-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API (das fontes de vagas, da busca na web e dos
-          provedores de inteligência artificial), endereços de agendas .ics, respostas de formulários, e-mails de candidatura, segredo do script e todos os arquivos são criptografados com
-          AES-256-GCM.
+          provedores de inteligência artificial), endereços de agendas .ics, respostas de formulários, e-mails de candidatura, segredo do script, endereços e chaves dos aparelhos que
+          recebem avisos, token e conversa do Telegram e todos os arquivos são criptografados com AES-256-GCM.
         </p>
         <p>
           <strong>Dados sensíveis</strong> (raça ou cor, gênero e orientação sexual, deficiência, saúde, religião, opinião política, filiação sindical,
@@ -105,7 +110,8 @@ export default function PrivacyPolicyPage() {
           <li>
             Buscas automáticas, recebimento de alertas de vagas por e-mail, envio de dados profissionais a provedores de inteligência artificial,
             preenchimento de formulários pela extensão do navegador, envio de candidaturas pelo Gmail e modo automático — somente com consentimento
-            específico e destacado, dado por perfil (art. 7º, I), que pode ser revogado a qualquer momento. A leitura direta da caixa de e-mail ainda não
+            específico e destacado, dado por perfil (art. 7º, I), que pode ser revogado a qualquer momento. Avisos no celular, por e-mail e no Telegram — com
+            o mesmo consentimento, dado por canal. A leitura direta da caixa de e-mail ainda não
             existe; quando existir, terá consentimento próprio.
           </li>
           <li>
@@ -185,14 +191,25 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong>Google (Gmail do titular):</strong> para cada e-mail de candidatura, o Farol envia ao script instalado na conta do titular o
-            destinatário, o assunto, o texto e os anexos. O script só tem permissão para enviar: não lê a caixa de e-mail.
+            destinatário, o assunto, o texto e os anexos. O script só tem permissão para enviar: não lê a caixa de e-mail. Se o titular ligar os avisos por
+            e-mail, eles saem pelo mesmo caminho, para o e-mail da própria conta.
+          </li>
+          <li>
+            <strong>Avisos nos aparelhos do titular:</strong> o serviço de entrega do navegador (Google, Apple, Mozilla ou Microsoft) recebe o endereço do
+            aparelho e o aviso criptografado: sabe quando ele saiu e o tamanho, mas não o que diz. O texto só é aberto no aparelho.
+          </li>
+          <li>
+            <strong>Telegram:</strong> se o titular ligar um bot próprio, o Telegram recebe o texto dos avisos escolhidos. Conversas com bots ficam nos servidores
+            dele, sem criptografia de ponta a ponta. Do que o bot recebe, o Farol procura só o código que liga a conta. Com a opção “Avisar sem dizer o assunto”,
+            o texto não sai do Farol por nenhum canal.
           </li>
         </ul>
         <p>
           Os provedores de inteligência artificial ficam fora do Brasil (em geral, nos Estados Unidos). Essa <strong>transferência internacional</strong>{" "}
           se baseia no consentimento específico do titular, dado por perfil e com essa informação em destaque (art. 33, VIII). Revogar a autorização
           interrompe na hora novos envios do perfil. O Google e as empresas que recebem candidaturas também podem tratar os dados fora do Brasil; nesses
-          casos, a transferência acontece a pedido do titular, para enviar a candidatura que ele escolheu (art. 33, IX).
+          casos, a transferência acontece a pedido do titular, para enviar a candidatura que ele escolheu (art. 33, IX). O mesmo vale para os serviços que
+          entregam os avisos, com o consentimento de cada canal (art. 33, VIII).
         </p>
       </Section>
 
@@ -201,7 +218,7 @@ export default function PrivacyPolicyPage() {
           Os dados são mantidos enquanto a conta existir. Sessões expiram automaticamente. Perfis podem ser excluídos individualmente e a conta pode ser
           excluída a qualquer momento em Configurações → Privacidade e dados: a exclusão remove perfis, currículos, documentos (inclusive os arquivos),
           operações de busca, vagas encontradas, dados de inteligência artificial, candidaturas (inclusive as cópias do que foi enviado), conexões da
-          extensão e do Gmail, eventos salvos e cadastrados, agendas, a assinatura do calendário, relatórios de mercado, sessões, consentimentos,
+          extensão e do Gmail, aparelhos e bot dos avisos, eventos salvos e cadastrados, agendas, a assinatura do calendário, relatórios de mercado, sessões, consentimentos,
           notificações e o histórico de auditoria. Fica apenas um registro anônimo de que uma exclusão ocorreu, sem dados pessoais. O que já foi enviado a uma empresa fica com ela, segundo a política dela.
         </p>
         <p>
@@ -216,6 +233,10 @@ export default function PrivacyPolicyPage() {
         <p>
           As candidaturas e as cópias do que foi enviado ficam até o titular excluir a candidatura, o perfil ou a conta. Revogar a autorização da extensão
           desconecta os navegadores na hora; revogar a do Gmail apaga o endereço e o segredo do script e cancela os e-mails que ainda não saíram.
+        </p>
+        <p>
+          Desligar um canal de avisos apaga na hora os aparelhos, ou o token e a conversa do Telegram, e cancela o que ainda não saiu. Um aparelho que não recebe
+          mais é tirado da lista sozinho.
         </p>
       </Section>
 

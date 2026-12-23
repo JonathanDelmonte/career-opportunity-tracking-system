@@ -73,7 +73,7 @@ export function ExecutionCard({
 }: {
   state: FormState;
   profileId: string;
-  values: { autoRun: boolean; notify: boolean };
+  values: { autoRun: boolean; notify: boolean; notifyOutside: boolean };
   hasConsent: boolean;
   consentTerms: string;
   minorBlocked: boolean;
@@ -84,6 +84,7 @@ export function ExecutionCard({
   children?: ReactNode;
 }) {
   const [autoRun, setAutoRun] = useState(pickBool(state, "autoRun", values.autoRun && !minorBlocked));
+  const [notify, setNotify] = useState(pickBool(state, "notify", values.notify));
   const e = (name: string) => errorsFor(state, name);
   return (
     <FormCard title="Execução">
@@ -97,10 +98,21 @@ export function ExecutionCard({
       <Switch
         name="notify"
         label={notifyLabel}
-        help="Aviso dentro do Farol (sino de notificações), só nas execuções automáticas."
-        defaultChecked={pickBool(state, "notify", values.notify)}
+        help="No sino do Farol, só nas execuções automáticas."
+        checked={notify}
+        onChange={setNotify}
         className={wide}
       />
+      {/* Escondido, e não removido: a escolha continua a mesma se os avisos forem desligados e ligados de novo. */}
+      <div className={notify ? "contents" : "hidden"}>
+        <Switch
+          name="notifyOutside"
+          label="Avisar também fora do Farol"
+          help="No celular, no e-mail ou no Telegram, conforme o que você escolheu em Avisos fora do Farol."
+          defaultChecked={pickBool(state, "notifyOutside", values.notifyOutside)}
+          className={wide}
+        />
+      </div>
       {autoRun && !hasConsent ? (
         <div className={cn(wide, "rounded-xl border border-accent/20 bg-accent/[0.04] p-4")}>
           <Checkbox name="consent" label="Autorizo as buscas automáticas deste perfil" help={consentTerms} defaultChecked={pickBool(state, "consent", false)} />

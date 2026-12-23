@@ -29,7 +29,7 @@ export interface MatchRow {
 }
 
 export interface EventNotice {
-  type: "event";
+  kind: "new_events";
   title: string;
   body: string;
   link: string;
@@ -102,7 +102,7 @@ export async function newEventsNotice(op: EventOperation, news: string[], timeZo
   };
   const list = first.map((e) => `${e.title} (${when(e)})`).join("; ");
   return {
-    type: "event",
+    kind: "new_events",
     title: `${news.length} ${news.length === 1 ? "novo evento" : "novos eventos"} em “${op.name}”`,
     body: `${list}${news.length > first.length ? ` e mais ${news.length - first.length}` : ""}. Perfil ${op.profile.label}.`,
     link: `/eventos?operacao=${op.id}`,
@@ -117,6 +117,6 @@ export async function matchLateEvents(operationId: string, eventIds: string[], n
   const timeZone = await profileTimeZone(op.profileId);
   const { news } = await matchOperation(op, { sources: ["web"], timeZone, now, onlyIds: eventIds });
   const notice = op.notify ? await newEventsNotice(op, news, timeZone, now) : null;
-  if (notice) await notify({ userId: op.profile.userId, profileId: op.profileId, ...notice });
+  if (notice) await notify({ userId: op.profile.userId, profileId: op.profileId, outside: op.notifyOutside, ...notice });
   return news.length;
 }

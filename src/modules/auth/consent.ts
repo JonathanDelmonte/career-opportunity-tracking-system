@@ -12,6 +12,12 @@ interface PolicyVersion {
  */
 const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
   {
+    version: "2026-12-23.3",
+    changes: [
+      "Inclui os avisos fora do Farol, desligados até você ligar cada canal: nos seus aparelhos, pelo serviço de entrega do navegador (Google, Apple, Mozilla ou Microsoft), que não vê o texto; no e-mail da sua conta, pelo seu Gmail; e no Telegram, por um bot seu, sem criptografia de ponta a ponta.",
+    ],
+  },
+  {
     version: "2026-12-23.2",
     changes: [
       "Acrescenta fontes de vagas: Remote OK, Jobicy, comunidades de tecnologia no GitHub, o serviço público de empregos da Suécia e os quadros de empresas no SmartRecruiters, Workable, Recruitee e Personio. O Jobicy e o serviço da Suécia recebem as palavras-chave da busca; as outras não recebem nada.",

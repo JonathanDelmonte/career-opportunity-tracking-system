@@ -55,7 +55,7 @@ export async function expireApplications(now = new Date()): Promise<number> {
     await notify({
       userId,
       profileId,
-      type: "application",
+      kind: "application_closed",
       title: items.length === 1 ? "Uma vaga encerrou antes do envio" : `${items.length} vagas encerraram antes do envio`,
       body: `${items.slice(0, 3).map((i) => i.title).join("; ")}${items.length > 3 ? `; e mais ${items.length - 3}` : ""}. Se a vaga ainda estiver aberta no site, mude a etapa da candidatura.`.slice(0, 600),
       link: items.length === 1 ? `/candidaturas/${items[0]!.id}` : "/candidaturas?situacao=encerradas",

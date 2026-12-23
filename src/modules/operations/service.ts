@@ -100,6 +100,7 @@ export async function operationDraft(profileId: string, opts: { country?: string
     boards: [],
     autoRun: true,
     notify: true,
+    notifyOutside: true,
   };
 }
 
@@ -124,6 +125,7 @@ export function operationValues(op: SearchOperation, boardLabels: Record<string,
     boardLabels,
     autoRun: op.autoRun,
     notify: op.notify,
+    notifyOutside: op.notifyOutside,
   };
 }
 
@@ -208,6 +210,7 @@ function dataFrom(input: OperationInput, boards: string[]) {
     boards,
     autoRun: input.autoRun,
     notify: input.notify,
+    notifyOutside: input.notifyOutside,
   } satisfies Prisma.SearchOperationUncheckedUpdateInput;
 }
 
@@ -270,6 +273,7 @@ export async function duplicateOperation(userId: string, operationId: string, me
       status: "PAUSED",
       autoRun: op.autoRun,
       notify: op.notify,
+      notifyOutside: op.notifyOutside,
       keywords: op.keywords,
       excludedKeywords: op.excludedKeywords,
       searchDescription: op.searchDescription,

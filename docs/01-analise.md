@@ -28,7 +28,7 @@ O Farol encontra, analisa e organiza oportunidades profissionais e educacionais 
 | Inteligência de mercado | Comparação de países, ranking por perfil, profissões, salários, tendências, condições para estrangeiros e relatórios, com fonte, data e confiança | 6 | Implementado |
 | Expansão | E-mail, calendários, notificações externas e novos conectores | 7 | Planejado |
 
-O que ainda não existe não aparece na navegação. As telas dizem quando um recurso depende da Fase 7, como as notificações fora do Farol.
+O que ainda não existe não aparece na navegação. As telas dizem quando um recurso depende de uma etapa que ainda não chegou.
 
 ## Requisitos não funcionais
 

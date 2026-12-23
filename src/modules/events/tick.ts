@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import type { Prisma } from "@/generated/prisma/client";
+import type { Prisma, SearchOperation } from "@/generated/prisma/client";
 import { claimDueFeeds } from "@/modules/search/feed-state";
 import { criteriaOfOperation } from "./criteria";
 import { ensureEventFeeds, OPENAGENDA_PREFIX, recheckOpenAgenda, refreshEventFeed } from "./feeds";
@@ -26,6 +26,16 @@ export interface EventsTick {
 const FEEDS_PER_TICK = 12;
 const DAY_MS = 86_400_000;
 
+/** Listas e agendas que uma operação de eventos lê. */
+export function eventFeedKeysOf(op: SearchOperation): string[] {
+  const criteria = criteriaOfOperation(op);
+  return [
+    ...op.sources.filter(isEventGlobalFeed),
+    ...(op.sources.includes("luma") ? lumaCitiesFor(criteria).map(lumaKey) : []),
+    ...(op.sources.includes("sebrae") ? sebraeStatesFor(criteria).map(sebraeKey) : []),
+  ];
+}
+
 /**
  * Listas e agendas que alguém usa: as das operações automáticas, as acompanhadas e as que trouxeram um
  * evento salvo que ainda vai acontecer (é por elas que se sabe de cancelamentos e mudanças).
@@ -40,13 +50,7 @@ export async function neededEventFeedKeys(now = new Date()): Promise<string[]> {
       select: { feedKey: true },
     }),
   ]);
-  const keys = new Set<string>([...agendas.map((a) => a.feedKey), ...saved.map((e) => e.feedKey!)]);
-  for (const op of ops) {
-    for (const s of op.sources) if (isEventGlobalFeed(s)) keys.add(s);
-    if (op.sources.includes("luma")) for (const city of lumaCitiesFor(criteriaOfOperation(op))) keys.add(lumaKey(city));
-    if (op.sources.includes("sebrae")) for (const state of sebraeStatesFor(criteriaOfOperation(op))) keys.add(sebraeKey(state));
-  }
-  return [...keys];
+  return [...new Set([...agendas.map((a) => a.feedKey), ...saved.map((e) => e.feedKey!), ...ops.flatMap(eventFeedKeysOf)])];
 }
 
 async function step<T>(name: string, work: () => Promise<T>): Promise<T | null> {

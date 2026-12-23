@@ -8,7 +8,8 @@
 - **IA:** quatro provedores (Groq, OpenRouter, Anthropic e OpenAI), com a chave de cada conta.
 - **Candidaturas:** pela [extensão do navegador](#candidaturas-fase-4) ou pelo [Gmail da própria pessoa](#envio-pelo-gmail).
 - **Mercado:** 23 conjuntos de dados, sem chave: estatísticas oficiais, pesquisas e plataformas abertas, mais as contas do Farol sobre as vagas que ele lê ([ver a lista](#inteligência-de-mercado-fase-6)).
-- **Ainda não conectados:** Google Calendar e Outlook por autorização direta (OAuth), leitura de respostas por e-mail e notificações fora do Farol.
+- **Avisos fora do Farol, conectados:** celular e computador (Web Push), e-mail pelo Gmail da pessoa e Telegram por um bot dela.
+- **Ainda não conectados:** Google Calendar e Outlook por autorização direta (OAuth) e leitura de respostas por e-mail.
 
 As fontes de vagas e de eventos recebem só os critérios das buscas. As de mercado não recebem nada. Nenhuma recebe dados do perfil.
 
@@ -343,8 +344,24 @@ O que saber sobre cada aplicativo:
 
 O endereço funciona como uma chave: quem o tiver vê os eventos. Ele aparece uma vez, na criação, e pode ser trocado ou desligado quando a pessoa quiser (ver [04 — Segurança e LGPD](04-seguranca-e-lgpd.md#eventos-e-calendário)).
 
-## E-mail, calendários por OAuth e notificações (Fase 7)
+## Avisos fora do Farol (Fase 7)
 
-- **Calendários:** Google Calendar e Microsoft Graph, via OAuth, para gravar direto na agenda da pessoa e atualizar na hora.
-- **E-mail:** leitura de respostas de candidaturas pela Gmail API ou pelo Microsoft Graph, via OAuth, com escopos mínimos e consentimento explícito. Escopos de leitura do Gmail exigem verificação do aplicativo pelo Google para uso público. Em modo de teste, os tokens de atualização expiram em 7 dias. Por isso, os alertas de vagas da Fase 2 usam um Apps Script na conta da própria pessoa, sem OAuth.
-- **Notificações externas:** e-mail transacional e notificações push do navegador, que não têm custo. Até lá, os lembretes aparecem só dentro do Farol.
+Em **Configurações › Avisos fora do Farol**, a pessoa liga os canais e escolhe os assuntos e os horários. Tudo começa desligado, e nenhum canal precisa de variável de ambiente.
+
+| Canal | Como se liga | Custo e limites |
+| --- | --- | --- |
+| Celular e computador | Em cada aparelho, no botão **Ligar neste aparelho**. No iPhone e no iPad (iOS 16.4 ou mais novo), antes é preciso adicionar o Farol à Tela de Início | Gratuito, sem cadastro. Até 20 aparelhos por conta |
+| E-mail | Com o Gmail já conectado em algum perfil para as candidaturas ([passos](#envio-pelo-gmail)) | Gratuito. Divide com as candidaturas os 100 destinatários por dia de uma conta Google pessoal |
+| Telegram | A pessoa cria um bot no [BotFather](https://core.telegram.org/bots/features#botfather), cola o token e toca em Iniciar | Gratuito. O Farol manda uma mensagem de cada vez, bem abaixo do [limite do Telegram](https://core.telegram.org/bots/faq) |
+
+- **Assuntos:** vagas novas, buscas em pausa, fonte fora do ar, relatório diário das buscas, candidatura esperando aprovação, entrevista, problema no envio, lembretes, candidatura enviada, vaga encerrada, evento chegando, mudança num evento salvo, eventos novos, segurança da conta, conexão com problema e limite de IA.
+- **Perfis e operações:** um perfil pode ter escolhas próprias, e cada operação pode avisar só dentro do Farol.
+- **Horários:** o e-mail junta tudo num resumo por dia, menos o que é urgente. O celular e o Telegram respeitam o horário de silêncio, menos em entrevistas, eventos do dia e segurança.
+- **Web Push:** segue as normas [RFC 8030](https://datatracker.ietf.org/doc/html/rfc8030), [RFC 8291](https://datatracker.ietf.org/doc/html/rfc8291) e [RFC 8292](https://datatracker.ietf.org/doc/html/rfc8292) e as [regras da Apple](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers). O servidor aceita os serviços do Google (`fcm.googleapis.com`), da Apple (`*.push.apple.com`), da Mozilla (`*.push.services.mozilla.com`) e da Microsoft (`*.notify.windows.com`). Só o da Apple está escrito numa página que lemos; os outros três são os endereços que os navegadores usam hoje. Um navegador com outro serviço recebe um aviso na tela.
+- **WhatsApp:** não está conectado. Para um programa mandar mensagens, a Meta exige [conta comercial](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started), um [número que não esteja no WhatsApp](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/phone-numbers) e [modelos aprovados](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/overview) fora da janela de 24 horas, e [cobra por modelo entregue](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
+- **O que foi testado:** a criptografia é conferida com o exemplo publicado na RFC 8291. A entrega usa serviços de mentira nos testes, e o aviso foi mostrado num Chromium de verdade. Aparelhos reais e o Telegram real dependem de alguém ligar os canais.
+
+## Calendários por OAuth e respostas por e-mail (próximas etapas da Fase 7)
+
+- **Calendários:** Google Calendar e Microsoft Graph, por OAuth, para gravar direto na agenda da pessoa.
+- **E-mail:** leitura de respostas de candidaturas, com autorização e só do que tem relação com elas.

@@ -68,6 +68,12 @@ Tudo numa máquina só: aplicação, PostgreSQL e arquivos em disco. O driver de
 - **IA nas páginas da web (opcional):** até 5 páginas por busca. Com o Groq gratuito, nada. O custo de cada página com outros modelos está na tabela abaixo.
 - **Produto pago:** o [developers.events](https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br) não permite uso comercial, e o Sebrae e a Agenda Tech Brasil exigem autorização. Para vender o Farol, é preciso pedir essas autorizações ou desligar as três fontes (ver [06](06-fontes-e-integracoes.md#eventos-fase-5)).
 
+## Avisos fora do Farol
+
+- **Celular, computador e Telegram:** gratuitos, sem cadastro em serviço pago.
+- **E-mail:** gratuito, pelo Gmail da pessoa, dentro dos mesmos 100 destinatários por dia das candidaturas. O modo padrão gasta um e-mail por dia, mais os urgentes.
+- **WhatsApp:** fora, porque a Meta cobra por mensagem entregue (ver [06](06-fontes-e-integracoes.md#avisos-fora-do-farol-fase-7)).
+
 ## Inteligência de mercado
 
 - **Fontes:** todas gratuitas e sem chave.

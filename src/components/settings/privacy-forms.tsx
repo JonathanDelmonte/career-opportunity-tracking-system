@@ -5,6 +5,7 @@ import { Ban, Trash2 } from "lucide-react";
 import { deleteAccountAction } from "@/modules/account/actions";
 import { revokeEmailAlertsAction } from "@/modules/alerts/actions";
 import { revokeApplicationConsentAction } from "@/modules/applications/settings-actions";
+import { disconnectChannelAction } from "@/modules/notifications/settings-actions";
 import { revokeAutomatedSearchAction } from "@/modules/operations/actions";
 import { Field, Input } from "@/components/ui/field";
 import { ConfirmSubmit, FormMessage, SubmitButton, errorsFor } from "@/components/ui/form-controls";
@@ -16,18 +17,22 @@ const REVOKE = {
   browser_extension: { action: revokeApplicationConsentAction, confirm: "Confirmar: desconecta os navegadores" },
   email_sending: { action: revokeApplicationConsentAction, confirm: "Confirmar: cancela os e-mails na fila" },
   automation: { action: revokeApplicationConsentAction, confirm: "Confirmar: desliga o modo automático" },
+  notice_push: { action: disconnectChannelAction, confirm: "Confirmar: tira todos os aparelhos", channel: "push" },
+  notice_email: { action: disconnectChannelAction, confirm: "Confirmar: só os avisos param", channel: "email" },
+  notice_telegram: { action: disconnectChannelAction, confirm: "Confirmar: apaga o token e a conversa", channel: "telegram" },
 } as const;
 
 export type RevocableConsent = keyof typeof REVOKE;
 
-/** Revoga um consentimento de perfil e desfaz na hora o que dependia dele. */
-export function RevokeConsentForm({ kind, profileId }: { kind: RevocableConsent; profileId: string }) {
-  const [state, action] = useActionState(REVOKE[kind].action, undefined);
+/** Revoga um consentimento, de um perfil ou da conta, e desfaz na hora o que dependia dele. */
+export function RevokeConsentForm({ kind, profileId }: { kind: RevocableConsent; profileId: string | null }) {
+  const consent = REVOKE[kind];
+  const [state, action] = useActionState(consent.action, undefined);
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
-      <input type="hidden" name="_profileId" value={profileId} />
-      <input type="hidden" name="kind" value={kind} />
-      <ConfirmSubmit confirmLabel={REVOKE[kind].confirm} icon={<Ban aria-hidden />}>
+      {profileId ? <input type="hidden" name="_profileId" value={profileId} /> : null}
+      {"channel" in consent ? <input type="hidden" name="channel" value={consent.channel} /> : <input type="hidden" name="kind" value={kind} />}
+      <ConfirmSubmit confirmLabel={consent.confirm} icon={<Ban aria-hidden />}>
         Revogar
       </ConfirmSubmit>
       <FormMessage state={state} />

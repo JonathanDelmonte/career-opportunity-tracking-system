@@ -230,8 +230,8 @@ describe("limpeza", () => {
 });
 
 it("um aviso só abre para a conta dele", async () => {
-  const n = await notify({ userId: ana.userId, profileId: ana.profileId, type: "event", title: "x", body: "y", link: "/eventos/1" });
+  const id = (await notify({ userId: ana.userId, profileId: ana.profileId, kind: "event_reminder", title: "x", body: "y", link: "/eventos/1" }))!;
   const bruno = await makeUser("bruno@example.com");
-  expect(await getNotification(bruno, n.id)).toBeNull();
-  expect(await getNotification(ana.userId, n.id)).toMatchObject({ link: "/eventos/1", profileId: ana.profileId });
+  expect(await getNotification(bruno, id)).toBeNull();
+  expect(await getNotification(ana.userId, id)).toMatchObject({ link: "/eventos/1", profileId: ana.profileId });
 });

@@ -6,6 +6,8 @@ import { aiMaintenance, enqueueAutoAnalyses, processDueTasks } from "@/modules/a
 import { applicationsAfterAi, applicationsBeforeAi, applicationsMaintenance, type ApplicationsTick } from "@/modules/applications/tick";
 import { eventsMaintenance, eventsTick, type EventsTick } from "@/modules/events/tick";
 import { marketMaintenance, marketTick, type MarketTick } from "@/modules/market/tick";
+import { deliverDue, type DeliveryTick } from "@/modules/notifications/deliver";
+import { noticeRefusedKeys, noticeSearchReports, noticeSourcesDown } from "@/modules/notifications/watch";
 import { BOARD_SOURCES, isFeedSource } from "@/modules/sources/types";
 import { claimDueFeeds, dueAfter } from "./feed-state";
 import { ensureFeeds, refreshFeed, type FeedResult } from "./feeds";
@@ -20,8 +22,9 @@ import { closeExpired } from "./store";
  *  4. candidaturas: lembretes, prazos e escolha das vagas do modo automático (Fase 4);
  *  5. tarefas de IA: novas tentativas das que esperavam um provedor e análises automáticas (Fase 3);
  *  6. candidaturas prontas para aprovar e e-mails aprovados cuja hora chegou;
- *  7. estatísticas de mercado vencidas, com o tempo que sobrar (Fase 6);
- *  8. de hora em hora, faz a limpeza (vagas encerradas, eventos passados, histórico antigo, cotas).
+ *  7. avisos fora do Farol: fontes fora do ar, resumo do dia e a fila de entregas (Fase 7);
+ *  8. estatísticas de mercado vencidas, com o tempo que sobrar (Fase 6);
+ *  9. de hora em hora, faz a limpeza (vagas encerradas, eventos passados, histórico antigo, cotas).
  * Tudo com reservas no banco: rodadas simultâneas não repetem trabalho.
  */
 
@@ -39,6 +42,7 @@ export interface TickSummary {
   pendingOperations: number;
   ai: { autoQueued: number; processed: number; pending: number };
   applications: ApplicationsTick;
+  notices: DeliveryTick;
   market: MarketTick;
   maintenance: boolean;
 }
@@ -127,6 +131,7 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     pendingOperations: 0,
     ai: { autoQueued: 0, processed: 0, pending: 0 },
     applications: { prepared: 0, ready: 0, emails: 0, reminders: 0, expired: 0 },
+    notices: { sent: 0, failed: 0, skipped: 0 },
     market: { read: 0, failed: 0 },
     maintenance: false,
   };
@@ -188,14 +193,28 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     logger.error({ err }, "falha no envio de candidaturas do agendador");
   }
 
-  // 7. Estatísticas de mercado: mudam pouco e podem esperar a próxima rodada
+  // 7. Avisos fora do Farol, já com tudo o que esta rodada descobriu
+  try {
+    await noticeSourcesDown();
+    await noticeRefusedKeys();
+    await noticeSearchReports();
+  } catch (err) {
+    logger.error({ err }, "falha nos avisos automáticos do agendador");
+  }
+  try {
+    summary.notices = await deliverDue({ deadline: Math.min(deadline - 10_000, Date.now() + 60_000) });
+  } catch (err) {
+    logger.error({ err }, "falha na entrega de avisos do agendador");
+  }
+
+  // 8. Estatísticas de mercado: mudam pouco e podem esperar a próxima rodada
   try {
     summary.market = await marketTick({ deadline: Math.min(deadline - 15_000, Date.now() + 75_000) });
   } catch (err) {
     logger.error({ err }, "falha nas fontes de mercado do agendador");
   }
 
-  // 8. Manutenção (no máximo uma vez por hora)
+  // 9. Manutenção (no máximo uma vez por hora)
   if (Date.now() < deadline - 10_000 && (await claimMaintenance(new Date()))) {
     try {
       await maintenance(new Date());

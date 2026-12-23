@@ -42,6 +42,7 @@ export interface OperationFormValues {
   boards: string[];
   autoRun: boolean;
   notify: boolean;
+  notifyOutside: boolean;
 }
 
 interface Props {

@@ -35,7 +35,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       orderBy: { createdAt: "asc" },
       select: { id: true, kind: true, name: true, mimeType: true, sizeBytes: true, sha256: true, notes: true, createdAt: true },
     });
-    const [operations, opportunities, alertInbox, analyses, coverLetters, answers, applicationData, eventData, marketPreference, marketReports] = await Promise.all([
+    const [operations, opportunities, alertInbox, analyses, coverLetters, answers, applicationData, eventData, marketPreference, marketReports, noticeChoices] = await Promise.all([
       prisma.searchOperation.findMany({
         where: { profileId: id },
         orderBy: { createdAt: "asc" },
@@ -61,14 +61,15 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       exportEvents(id),
       prisma.marketPreference.findUnique({ where: { profileId: id }, omit: { profileId: true } }),
       prisma.marketReport.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
+      prisma.profileNotices.findUnique({ where: { profileId: id }, select: { choices: true, updatedAt: true } }),
     ]);
     const { personal, ...rest } = aggregate;
     const cleanPersonal = personal
       ? Object.fromEntries(Object.entries(personal).filter(([k]) => !k.endsWith("Enc")))
       : null;
-    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers, ...applicationData, ...eventData, marketPreference, marketReports });
+    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers, ...applicationData, ...eventData, marketPreference, marketReports, noticeChoices });
   }
-  const [sourceCredentials, aiCredentials, aiSettings, aiTasks, aiCalls, consents, notifications, auditLog] = await Promise.all([
+  const [sourceCredentials, aiCredentials, aiSettings, aiTasks, aiCalls, consents, notifications, noticeSettings, noticeDevices, telegram, auditLog] = await Promise.all([
     // Só o estado das chaves de API: o segredo criptografado nunca sai do banco.
     prisma.sourceCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, omit: { id: true, userId: true, secretEnc: true } }),
     prisma.aiCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, omit: { id: true, userId: true, secretEnc: true } }),
@@ -76,7 +77,16 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
     prisma.aiTask.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, take: 5_000, omit: { userId: true, leaseUntil: true } }),
     prisma.aiCall.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, take: 20_000, omit: { userId: true, reservedMicroUsd: true } }),
     prisma.consent.findMany({ where: { userId }, orderBy: { grantedAt: "asc" } }),
-    prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
+    prisma.notification.findMany({
+      where: { userId },
+      orderBy: { createdAt: "asc" },
+      omit: { userId: true, dedupeKey: true },
+      include: { deliveries: { select: { channel: true, digest: true, status: true, error: true, sentAt: true } } },
+    }),
+    prisma.noticeSettings.findUnique({ where: { userId }, omit: { userId: true } }),
+    // Sem o endereço e as chaves de entrega: com eles, outra pessoa mandaria avisos para o aparelho.
+    prisma.pushDevice.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, select: { label: true, service: true, createdAt: true, lastSentAt: true, lastError: true } }),
+    prisma.telegramLink.findUnique({ where: { userId }, select: { botUsername: true, status: true, createdAt: true, lastSentAt: true, lastError: true } }),
     prisma.auditLog.findMany({
       where: { userId },
       orderBy: { createdAt: "desc" },
@@ -89,7 +99,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
     format: "farol-export/1",
     exportedAt: new Date().toISOString(),
     notice:
-      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e dos provedores de IA, tokens dos alertas por e-mail e da extensão, o segredo do envio pelo Gmail e os endereços da assinatura do calendário e das agendas .ics não são exportados. Os arquivos devem ser baixados um a um em Documentos e em cada candidatura.",
+      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e dos provedores de IA, tokens dos alertas por e-mail e da extensão, o segredo do envio pelo Gmail, os endereços da assinatura do calendário e das agendas .ics, os endereços dos aparelhos que recebem avisos e o token e a conversa do Telegram não são exportados. Os arquivos devem ser baixados um a um em Documentos e em cada candidatura.",
     account: {
       id: user.id,
       email: user.email,
@@ -107,6 +117,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
     consents,
     profiles,
     notifications,
+    notices: { settings: noticeSettings, devices: noticeDevices, telegram },
     auditLog,
   };
 }
@@ -117,8 +128,8 @@ export type DeleteAccountResult = { ok: true } | { ok: false; error: string; fie
  * Exclusão definitiva da conta (LGPD art. 18, VI): remove perfis, currículos, documentos e candidaturas
  * (inclusive os arquivos criptografados), operações de busca, vagas encontradas e vagas de canais
  * privados, eventos salvos e privados, agendas, a assinatura do calendário, relatórios de mercado, chaves
- * de API, conexões da extensão e do Gmail, alertas por e-mail, sessões, notificações, consentimentos e o
- * histórico de auditoria do titular.
+ * de API, conexões da extensão e do Gmail, alertas por e-mail, aparelhos e bot dos avisos, sessões,
+ * notificações, consentimentos e o histórico de auditoria do titular.
  * Fica apenas um registro anônimo de que uma conta foi excluída.
  */
 export async function deleteAccount(userId: string, password: string, confirmation: string, _meta: RequestMeta): Promise<DeleteAccountResult> {

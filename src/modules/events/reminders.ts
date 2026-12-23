@@ -113,7 +113,7 @@ export async function notifyDueEventReminders(now = new Date()): Promise<number>
     const key = `${r.savedEventId}|${message.title}`;
     if (told.has(key)) continue;
     told.add(key);
-    await notify({ userId: profile.userId, profileId, type: "event", title: message.title.slice(0, 200), body: message.body.slice(0, 600), link: `/eventos/${event.id}` });
+    await notify({ userId: profile.userId, profileId, kind: "event_reminder", title: message.title.slice(0, 200), body: message.body.slice(0, 600), link: `/eventos/${event.id}` });
     sent++;
   }
   return sent;

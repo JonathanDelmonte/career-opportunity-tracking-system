@@ -113,7 +113,15 @@ export type AuditAction =
   | "market.occupation.update"
   | "market.report.create"
   | "market.report.delete"
-  | "market.report.export";
+  | "market.report.export"
+  | `consent.notice_${"push" | "email" | "telegram"}.${"grant" | "revoke"}`
+  | "notice.device.add"
+  | "notice.device.remove"
+  | "notice.telegram.connect"
+  | "notice.telegram.link"
+  | "notice.email.connect"
+  | "notice.settings.update"
+  | "notice.test";
 
 export interface RequestMeta {
   ipAddress?: string | null;
@@ -263,6 +271,19 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "market.report.create": "Relatório de mercado criado",
   "market.report.delete": "Relatório de mercado excluído",
   "market.report.export": "Relatório de mercado baixado",
+  "consent.notice_push.grant": "Avisos no celular e no computador autorizados",
+  "consent.notice_push.revoke": "Avisos no celular e no computador desligados",
+  "consent.notice_email.grant": "Avisos por e-mail autorizados",
+  "consent.notice_email.revoke": "Avisos por e-mail desligados",
+  "consent.notice_telegram.grant": "Avisos no Telegram autorizados",
+  "consent.notice_telegram.revoke": "Avisos no Telegram desligados",
+  "notice.device.add": "Aparelho ligado para receber avisos",
+  "notice.device.remove": "Aparelho desligado dos avisos",
+  "notice.telegram.connect": "Bot do Telegram cadastrado",
+  "notice.telegram.link": "Conversa do Telegram ligada",
+  "notice.email.connect": "Avisos por e-mail ligados",
+  "notice.settings.update": "Avisos fora do Farol alterados",
+  "notice.test": "Canal de avisos conferido",
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -290,4 +311,6 @@ export const ENTITY_LABELS: Record<string, string> = {
   eventAgenda: "agenda de eventos",
   calendarFeed: "calendário",
   marketReport: "relatório de mercado",
+  pushDevice: "aparelho",
+  telegramLink: "Telegram",
 };

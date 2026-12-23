@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Bell, BellOff, Briefcase, CalendarDays, Check, CheckCheck, FileText, Info, Send, ShieldAlert, UserRound } from "lucide-react";
+import { Bell, BellOff, BellRing, Briefcase, CalendarDays, Check, CheckCheck, Cpu, FileText, Info, Radar, Send, ShieldAlert, Unplug, UserRound } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,7 @@ import { listNotifications } from "@/modules/notifications/service";
 import { markAllNotificationsReadAction, markNotificationReadAction, openNotificationAction } from "@/modules/notifications/actions";
 import { listProfiles } from "@/modules/profiles/access";
 import { EmptyState, PageHeader } from "@/components/ui/layout";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Notificações" };
 
@@ -24,6 +24,9 @@ const TYPE: Record<string, NotificationStyle> = {
   profile: { icon: <UserRound />, label: "Perfil" },
   resume: { icon: <FileText />, label: "Currículo" },
   opportunity: { icon: <Briefcase />, label: "Vagas" },
+  operation: { icon: <Radar />, label: "Operações" },
+  source: { icon: <Unplug />, label: "Fontes" },
+  ai: { icon: <Cpu />, label: "IA" },
   application: { icon: <Send />, label: "Candidatura" },
   event: { icon: <CalendarDays />, label: "Eventos" },
 };
@@ -50,15 +53,20 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       <PageHeader
         eyebrow="Visão geral"
         title="Notificações"
-        description="Avisos da conta, das buscas, das candidaturas e dos eventos: envios, erros, entrevistas, lembretes e mudanças. Eles aparecem somente aqui; o aviso por e-mail ainda não está disponível."
+        description="Avisos da conta, das buscas, das candidaturas e dos eventos: envios, erros, entrevistas, lembretes e mudanças. Você pode receber os que escolher no celular, no e-mail ou no Telegram."
         actions={
-          unread > 0 ? (
-            <form action={markAllNotificationsReadAction}>
-              <Button type="submit" size="sm">
-                <CheckCheck /> Marcar todas como lidas
-              </Button>
-            </form>
-          ) : null
+          <>
+            <ButtonLink href="/configuracoes/notificacoes" size="sm" variant="ghost">
+              <BellRing aria-hidden /> Avisos fora do Farol
+            </ButtonLink>
+            {unread > 0 ? (
+              <form action={markAllNotificationsReadAction}>
+                <Button type="submit" size="sm">
+                  <CheckCheck /> Marcar todas como lidas
+                </Button>
+              </form>
+            ) : null}
+          </>
         }
       />
 

@@ -108,7 +108,7 @@ export async function registerUser(input: unknown, meta: RequestMeta): Promise<A
   await audit({ action: "auth.register", userId: user.id, ...meta, metadata: { firstUser, invite: inviteRequired } });
   await notify({
     userId: user.id,
-    type: "system",
+    kind: "system",
     title: "Bem-vindo ao Farol",
     body: "Comece criando um perfil e cadastrando suas informações. O currículo principal é montado a partir delas.",
     link: "/perfis",
@@ -155,7 +155,7 @@ export async function createAccount(input: unknown, meta: RequestMeta): Promise<
   await audit({ action: "auth.register", userId: user.id, ...meta, metadata: { firstUser, via: "cli", role } });
   await notify({
     userId: user.id,
-    type: "system",
+    kind: "system",
     title: "Bem-vindo ao Farol",
     body: "Sua conta foi criada pelo administrador desta instalação. Revise seu perfil e suas informações; o currículo principal é montado a partir delas.",
     link: "/perfis",
@@ -206,7 +206,7 @@ export async function loginUser(input: unknown, meta: RequestMeta): Promise<Auth
     if (fails === LOCK_AFTER_CONSECUTIVE)
       await notify({
         userId: user.id,
-        type: "security",
+        kind: "security",
         title: "Login bloqueado temporariamente",
         body: "Detectamos várias tentativas de login com senha incorreta. O acesso foi bloqueado por 15 minutos.",
       });
@@ -232,7 +232,7 @@ async function completeLogin(userId: string, meta: RequestMeta) {
   if (seenBefore === 0 && total > 1)
     await notify({
       userId,
-      type: "security",
+      kind: "security",
       title: "Novo acesso detectado",
       body: `Login a partir de um dispositivo ou navegador novo${meta.ipAddress ? ` (IP ${meta.ipAddress})` : ""}. Se não foi você, altere sua senha e encerre as sessões.`,
       link: "/configuracoes/seguranca",
@@ -275,7 +275,7 @@ export async function verifySecondFactor(
     await audit({ action: "auth.2fa.recovery_used", userId: user.id, ...meta });
     await notify({
       userId: user.id,
-      type: "security",
+      kind: "security",
       title: "Código de recuperação utilizado",
       body: `Um código de recuperação foi usado para entrar. Restam ${user.totpRecoveryCodes.length - 1}.`,
       link: "/configuracoes/seguranca",
@@ -301,7 +301,7 @@ export async function changePassword(
   await prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(input.next) } });
   const revoked = await invalidateUserSessions(userId, currentSessionId);
   await audit({ action: "auth.password.change", userId, ...meta, metadata: { revokedSessions: revoked } });
-  await notify({ userId, type: "security", title: "Senha alterada", body: "Sua senha foi alterada e as outras sessões foram encerradas." });
+  await notify({ userId, kind: "security", title: "Senha alterada", body: "Sua senha foi alterada e as outras sessões foram encerradas." });
   return { ok: true, revoked };
 }
 
@@ -355,7 +355,7 @@ export async function adminResetAccess(
           : "O bloqueio por tentativas de login foi removido.";
   await notify({
     userId: user.id,
-    type: "security",
+    kind: "security",
     title: "Acesso redefinido pelo administrador",
     body: `${summary} Todas as sessões foram encerradas. Se não foi você quem pediu, fale com o administrador.`,
     link: "/configuracoes/seguranca",
@@ -391,7 +391,7 @@ export async function confirmTotpEnrollment(
     data: { totpEnabledAt: new Date(), totpLastUsedStep: r.step, totpRecoveryCodes: hashes },
   });
   await audit({ action: "auth.2fa.enable", userId, ...meta });
-  await notify({ userId, type: "security", title: "Verificação em duas etapas ativada", body: "Sua conta agora exige um código do aplicativo autenticador ao entrar." });
+  await notify({ userId, kind: "security", title: "Verificação em duas etapas ativada", body: "Sua conta agora exige um código do aplicativo autenticador ao entrar." });
   return { ok: true, recoveryCodes: codes };
 }
 
@@ -407,6 +407,6 @@ export async function disableTotp(
     data: { totpEnabledAt: null, totpSecretEnc: null, totpLastUsedStep: null, totpRecoveryCodes: [] },
   });
   await audit({ action: "auth.2fa.disable", userId, ...meta });
-  await notify({ userId, type: "security", title: "Verificação em duas etapas desativada", body: "Se não foi você, altere sua senha imediatamente." });
+  await notify({ userId, kind: "security", title: "Verificação em duas etapas desativada", body: "Se não foi você, altere sua senha imediatamente." });
   return { ok: true };
 }

@@ -36,12 +36,15 @@ export function Select({ className, children, ...props }: ComponentProps<"select
   );
 }
 
+export const checkboxClass =
+  "size-4 shrink-0 cursor-pointer appearance-none rounded border border-line-strong bg-ink-850 transition-colors checked:border-accent checked:bg-accent checkbox-tick group-hover:border-white/25";
+
 export function Checkbox({ label, help, className, ...props }: ComponentProps<"input"> & { label: ReactNode; help?: ReactNode }) {
   return (
     <label className={cn("flex items-start gap-2.5 cursor-pointer select-none group", className)}>
       <input
         type="checkbox"
-        className="mt-0.5 size-4 shrink-0 cursor-pointer appearance-none rounded border border-line-strong bg-ink-850 transition-colors checked:border-accent checked:bg-accent checkbox-tick group-hover:border-white/25"
+        className={cn("mt-0.5", checkboxClass)}
         {...props}
       />
       <span className="min-w-0">

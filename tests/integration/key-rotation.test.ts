@@ -15,10 +15,16 @@ import { readApplicationFile } from "@/modules/applications/files";
 import { changeStage, createApplication, getApplication, ownedApplication, setDocuments } from "@/modules/applications/service";
 import { approveApplications } from "@/modules/applications/submissions";
 import { followAgenda, refreshAgenda } from "@/modules/events/agendas";
+import { grantNoticeConsent } from "@/modules/notifications/consent";
+import { deliverDue } from "@/modules/notifications/deliver";
+import { addDevice, subscriptionSchema } from "@/modules/notifications/push/service";
+import { notify } from "@/modules/notifications/service";
+import { confirmChat, connectBot } from "@/modules/notifications/telegram/service";
 import { reencryptWithCurrentKey } from "@/modules/platform/key-rotation";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { updatePersonal } from "@/modules/profiles/profile-service";
 import { fakeGoogle, googleFetch, SCRIPT_URL } from "../apps-script";
+import { BOT_TOKEN, channelsFetch, fakeBot, fakeDevice } from "../fake-channels";
 import { makeJob, openLimits, setupPerson } from "./applications-fixture";
 import { icsFixture } from "./events-fixture";
 import { pages, resetPages, visits } from "./fake-web";
@@ -97,6 +103,29 @@ describe("rotação da MASTER_KEY", () => {
 
     useKeys(NEW_KEY);
     expect((await loadAiCredentials(userId))[0]!.apiKey).toBe(key);
+  });
+
+  it("recriptografa aparelhos, bot do Telegram e a chave dos avisos, que continuam chegando", async () => {
+    const userId = await makeUser("ana@example.com");
+    const [bot, device] = [fakeBot(), fakeDevice()];
+    vi.stubGlobal("fetch", channelsFetch({ bot, devices: [device] }));
+    await grantNoticeConsent(userId, "push", true, META);
+    await addDevice(userId, subscriptionSchema.parse(device.subscription), META);
+    const link = await connectBot(userId, BOT_TOKEN, { consent: true }, META);
+    bot.write(777, `/start ${new URL(link).searchParams.get("start")}`);
+    await confirmChat(userId, META);
+    await notify({ userId, kind: "security", title: "Antes", body: "x" });
+    await deliverDue({ deadline: Date.now() + 30_000 });
+
+    useKeys(NEW_KEY, ORIGINAL_KEY);
+    // Endereço do aparelho, token e conversa do bot, chave da instalação e a identificação do serviço.
+    expect((await reencryptWithCurrentKey({ dryRun: false })).fields).toEqual({ total: 5, pending: 5, reencrypted: 5 });
+    useKeys(NEW_KEY);
+    await notify({ userId, kind: "security", title: "Depois", body: "x" });
+    await deliverDue({ deadline: Date.now() + 30_000 });
+    expect(device.received.map((r) => r.title)).toEqual(["Antes", "Depois"]);
+    expect(device.headers[0]!.get("authorization")).toBe(device.headers[1]!.get("authorization"));
+    expect(bot.sent.at(-1)!.text).toContain("Depois");
   });
 
   it("recriptografa o endereço das agendas .ics, que continuam sendo lidas", async () => {

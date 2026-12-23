@@ -47,7 +47,7 @@ export async function announceChanges(items: ChangedEvent[], now = new Date()): 
       await notify({
         userId: s.profile.userId,
         profileId: s.profileId,
-        type: "event",
+        kind: "event_change",
         title: `${changeLabel(news[0]!, event.source)}: ${event.title}`.slice(0, 200),
         body: news.map((c) => changeSentence(c, event.source)).join(" ").slice(0, 600),
         link: `/eventos/${s.eventId}`,

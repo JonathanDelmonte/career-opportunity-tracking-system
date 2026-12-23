@@ -51,6 +51,7 @@ export async function eventOperationDraft(profileId: string, view: EventView, no
     intervalMinutes: EVENT_INTERVAL_DEFAULT as number,
     autoRun: true,
     notify: true,
+    notifyOutside: true,
   };
 }
 
@@ -79,6 +80,7 @@ export function eventOperationValues(op: SearchOperation): EventOperationValues 
     intervalMinutes: op.intervalMinutes ?? EVENT_INTERVAL_DEFAULT,
     autoRun: op.autoRun,
     notify: op.notify,
+    notifyOutside: op.notifyOutside,
   };
 }
 
@@ -99,6 +101,7 @@ function dataFrom(input: EventOperationInput) {
     intervalMinutes: input.intervalMinutes,
     autoRun: input.autoRun,
     notify: input.notify,
+    notifyOutside: input.notifyOutside,
   } satisfies Prisma.SearchOperationUncheckedUpdateInput;
 }
 

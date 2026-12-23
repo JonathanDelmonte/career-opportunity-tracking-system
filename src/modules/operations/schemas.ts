@@ -61,6 +61,7 @@ export const operationSchema = z
     boards: z.array(z.string().trim().min(1).max(300)).transform(uniqueText).pipe(z.array(z.string()).max(BOARDS_MAX, `No máximo ${BOARDS_MAX} quadros de empresas`)),
     autoRun: z.boolean(),
     notify: z.boolean(),
+    notifyOutside: z.boolean().default(true),
   })
   .superRefine((v, ctx) => {
     if (!v.sources.length && !v.boards.length)
@@ -96,5 +97,6 @@ export function readOperationForm(fd: FormData) {
     boards: lines(fd, "boards"),
     autoRun: bool(fd, "autoRun"),
     notify: bool(fd, "notify"),
+    notifyOutside: bool(fd, "notifyOutside"),
   };
 }

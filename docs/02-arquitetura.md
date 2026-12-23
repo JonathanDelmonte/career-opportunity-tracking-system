@@ -25,6 +25,7 @@ flowchart LR
   SV --> ME["Estatísticas públicas<br/>de mercado"]
   SV --> IA["Provedores de IA<br/>com a chave de cada conta"]
   SV -->|"pedido assinado"| GM["Apps Script de envio<br/>no Gmail da pessoa"]
+  AU -->|"só o que a pessoa ligou"| AV["Celular e computador (Web Push),<br/>e-mail e Telegram"]
 ```
 
 ## Camadas
@@ -71,7 +72,7 @@ flowchart LR
 | 9. Candidaturas | `modules/applications` e `extension` | Implementado (Fase 4) |
 | 10. Inteligência de mercado | `modules/market`, com o catálogo de fontes em `modules/market/datasets.ts` | Implementado (Fase 6) |
 | 11. Provedores de IA | `modules/ai` (adaptadores, rotas, fila, limite de gasto e consentimento) | Implementado (Fase 3) |
-| 12. Notificações | `modules/notifications` | Central interna implementada, com aviso de vagas e eventos novos, mudanças em eventos salvos, candidaturas prontas, enviadas ou com erro e lembretes; canais externos na Fase 7 |
+| 12. Notificações | `modules/notifications` | Implementado: central interna (Fase 1) e avisos no celular, no e-mail e no Telegram (Fase 7) |
 | 13. Calendário | `modules/events` (`calendar.ts`, `reminders.ts`, `subscription.ts` e `ical/`) | Implementado (Fase 5) |
 | 14. Administração e auditoria | `modules/audit`, `modules/platform`, `scripts/` | Implementado |
 
@@ -315,6 +316,20 @@ flowchart TD
 - **Vagas do Farol** (`vacancies.ts`): conta, por regras, as tecnologias, os idiomas, o diploma, o nível, a modalidade e as empresas das vagas de tecnologia abertas. Guarda 104 semanas.
 - **Relatórios** (`reports/`): `build.ts` monta os quadros e as frases do resumo; `model.ts` define a estrutura guardada; `render-pdf.tsx` e `src/lib/csv.ts` geram os arquivos; `reading.ts` confere cada frase da IA.
 - **Outra área profissional** entra com as profissões dela e os códigos de cada país em `occupations.ts`. O modelo de dados e as telas não mudam.
+
+## Avisos
+
+O módulo fica em `src/modules/notifications`. Todo aviso nasce dentro do Farol e, se a pessoa ligou algum canal, também sai por ele ([ADR 0024](adr/0024-avisos-por-canais-da-propria-pessoa.md)).
+
+- **Assuntos** (`catalog.ts`): 16, em quatro grupos. Cada um diz os canais de partida, se é urgente e por quanto tempo ainda interessa. A tela e a entrega usam a mesma lista.
+- **Criação** (`service.ts`): `notify()` grava o aviso e planeja a saída (`plan.ts`): a escolha do perfil vale mais que a da conta, que vale mais que o padrão. Um fato repetido, como a mesma fonte ainda fora do ar, avisa uma vez só (`dedupeKey`).
+- **Entrega** (`deliver.ts`): roda depois da resposta (`after()`) e em cada rodada do agendador. Cada conta e canal é reservado no banco, para duas execuções não mandarem o mesmo aviso. Quatro tentativas, com esperas de 5, 30 e 120 minutos. Com mais de três avisos esperando, sai um só, com a lista.
+- **Limites por canal em 24 horas:** 60 no celular, 60 no Telegram e 20 no e-mail. O que passa disso fica no Farol ou vai para o resumo do dia seguinte.
+- **Web Push** (`push/`): criptografia até o navegador (RFC 8291) e identificação da instalação (RFC 8292). O par de chaves é criado na primeira vez e guardado criptografado em `PlatformSecret`. `public/sw.js` mostra o aviso e abre o endereço dele. Um aparelho que some sai da lista, e a pessoa é avisada.
+- **Telegram** (`telegram/`): a pessoa cria o bot, cola o token e abre a conversa por um link com um código de meia hora. O Farol procura só esse código nas mensagens do bot.
+- **E-mail** (`email.ts`): vai para o e-mail da conta, pelo script de envio de candidaturas de um dos perfis.
+- **Vigias** (`watch.ts`): na rodada do agendador, avisam de fonte sem resposta há mais de um dia e de chave de API recusada, e montam o relatório diário das buscas, para quem ligou.
+- **Aplicativo instalável:** `src/app/manifest.ts` e os ícones deixam instalar o Farol na tela inicial. Não há cache: sem internet, ele não abre.
 
 ## Observabilidade
 

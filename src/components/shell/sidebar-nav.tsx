@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   Bell,
+  BellRing,
   Briefcase,
   CalendarDays,
   ChartLine,
@@ -95,6 +96,7 @@ export const NAV: NavGroup[] = [
       { href: "/configuracoes/privacidade", label: "Privacidade e dados", icon: DatabaseZap },
       { href: "/configuracoes/provedores-ia", label: "Provedores de IA", icon: Cpu },
       { href: "/configuracoes/automacao", label: "Limites de automação", icon: SlidersHorizontal },
+      { href: "/configuracoes/notificacoes", label: "Avisos fora do Farol", icon: BellRing },
       { href: "/configuracoes/integracoes", label: "Integrações", icon: Plug },
       { href: "/configuracoes/integracoes/extensao", label: "Extensão do navegador", icon: Puzzle },
       { href: "/configuracoes/integracoes/gmail", label: "Envio pelo Gmail", icon: MailCheck },

@@ -7,7 +7,7 @@ PostgreSQL com Prisma. O esquema fica em `prisma/schema.prisma` e as migrações
 - **Todo dado pessoal pertence a um perfil, e todo perfil pertence a uma conta.** Os serviços sempre filtram pela conta autenticada e conferem a posse do perfil antes de ler ou gravar.
 - **Exclusão em cascata:** excluir um perfil remove tudo o que é dele, inclusive operações, resultados, vagas de canais privados, o endereço de alertas por e-mail, análises, cartas, respostas, tarefas de IA e candidaturas, com os arquivos enviados, as conexões da extensão e o script do Gmail. Saem também os eventos salvos e os privados, os lembretes, as agendas acompanhadas e o endereço de assinatura do calendário. Os registros de chamadas de IA ficam com a conta, sem o perfil, para o controle de gasto do mês. Excluir a conta remove perfis, sessões, consentimentos, notificações, chaves de fontes e de IA, registros de chamadas e trilha de auditoria, e depois apaga os arquivos do armazenamento.
 - **Vagas e eventos públicos não pertencem a ninguém:** o que vem de uma fonte pública é guardado uma vez e serve a todos os perfis. O que é pessoal fica em tabelas do perfil: `OpportunityMatch`, para as vagas, e `EventMatch` e `SavedEvent`, para os eventos. O que a pessoa traz (link, cadastro à mão, agenda `.ics`, busca na web) leva `ownerProfileId` e só aparece naquele perfil.
-- **Criptografia na aplicação:** contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API das fontes e dos provedores de IA, respostas de formulários, e-mails de candidatura, o segredo do script de envio e os endereços de calendários `.ics` são gravados criptografados (AES-256-GCM). O banco nunca vê esses valores em claro (ver [04](04-seguranca-e-lgpd.md)).
+- **Criptografia na aplicação:** contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API das fontes e dos provedores de IA, respostas de formulários, e-mails de candidatura, o segredo do script de envio, os endereços de calendários `.ics`, o endereço de entrega de cada aparelho e o bot do Telegram são gravados criptografados (AES-256-GCM). O banco nunca vê esses valores em claro (ver [04](04-seguranca-e-lgpd.md)).
 - **Datas sem fuso** (`@db.Date`) para nascimento, períodos e validades. A idade é sempre calculada, nunca armazenada.
 
 ## Modelos implementados
@@ -20,7 +20,7 @@ PostgreSQL com Prisma. O esquema fica em `prisma/schema.prisma` e as migrações
 | `Session` | Hash SHA-256 do token, expiração, último acesso, IP, navegador, 2FA pendente | O token em si nunca é gravado |
 | `Consent` | Tipo, versão, data de concessão e de revogação, perfil (quando aplicável) | Política de privacidade, autorização do responsável e consentimentos por perfil (buscas automáticas de vagas e de eventos, alertas por e-mail, uso de IA, extensão do navegador, envio pelo Gmail e modo automático) |
 | `AuditLog` | Ação, entidade, sujeito, metadados, IP, navegador, data | `userId` com `SetNull`; índices para histórico e limite de tentativas |
-| `Notification` | Tipo, título, texto, link, leitura | Índice por conta, leitura e data |
+| `Notification` | Tipo, assunto, título, texto, link, leitura e a chave que evita repetir o mesmo fato | Índice por conta, leitura e data; `[userId, dedupeKey]` único |
 
 ### Perfil
 
@@ -120,9 +120,22 @@ Categorias e lugares ficam em colunas do próprio `Event`, como nas vagas. A lis
 
 O período é um texto que ordena corretamente: `2025`, `2026-Q3`, `2026-11` ou `2026-W51`. A nota dos países não é gravada: é calculada na hora, com o perfil como ele está. Num relatório, ela fica guardada como estava no dia.
 
+### Avisos fora do Farol (Fase 7)
+
+| Modelo | Conteúdo | Observações |
+| --- | --- | --- |
+| `NoticeSettings` | Canais de cada assunto, modo do e-mail (resumo ou na hora), horário do resumo, relatório diário, horário de silêncio, fuso, modo discreto e o perfil cujo Gmail envia | Um por conta. Sem linha, valem os padrões do código. O que a pessoa não mudou segue o padrão do assunto |
+| `ProfileNotices` | Canais de cada assunto para um perfil | Só existe se a pessoa quis escolhas próprias para ele |
+| `PushDevice` | Nome do aparelho, serviço de entrega, endereço e chaves criptografados, último aviso e último erro | Único pelo resumo SHA-256 do endereço. Até 20 por conta |
+| `TelegramLink` | Bot, token e conversa criptografados, código do link (só o resumo) e situação | Um por conta |
+| `NoticeDelivery` | Aviso, canal, se vai no resumo, quando pode sair, situação, tentativas e erro | Único por `[notificationId, channel]`. É a fila de entrega. Sai junto com o aviso |
+| `PlatformSecret` | Segredos que a própria instalação cria, criptografados, com validade | Hoje, a chave que identifica os avisos no navegador e a identificação já assinada para cada serviço. Não pertence a nenhuma conta |
+
+`SearchOperation.notifyOutside` diz se os avisos de uma operação também saem do Farol.
+
 ### Unicidade e índices
 
-- Únicos: `User.email`, `Nationality[profileId, countryCode]`, `Skill[profileId, name]`, `LanguageSkill[profileId, language]`, `ResumeVersion[resumeId, number]`, `Document.storageKey`, `Opportunity[source, externalId]`, `OpportunityMatch[profileId, opportunityId]`, `SourceCredential[userId, source]`, `AiCredential[userId, provider]`, `EmailAlertInbox.profileId`, `EmailAlertInbox.tokenHash`, `Application.matchId`, `ApplicationAnswer[applicationId, key]`, `ApplicationFile[profileId, sourceKey]`, `ApplicationFile.storageKey`, `ExtensionConnection.tokenHash`, `Event[source, externalId]`, `EventMatch[profileId, eventId]`, `SavedEvent[profileId, eventId]`, `EventAgenda[profileId, feedKey]`, `EventWebPage[profileId, url]`, `CalendarFeed.profileId` e `CalendarFeed.tokenHash`.
+- Únicos: `User.email`, `Nationality[profileId, countryCode]`, `Skill[profileId, name]`, `LanguageSkill[profileId, language]`, `ResumeVersion[resumeId, number]`, `Document.storageKey`, `Opportunity[source, externalId]`, `OpportunityMatch[profileId, opportunityId]`, `SourceCredential[userId, source]`, `AiCredential[userId, provider]`, `EmailAlertInbox.profileId`, `EmailAlertInbox.tokenHash`, `Application.matchId`, `ApplicationAnswer[applicationId, key]`, `ApplicationFile[profileId, sourceKey]`, `ApplicationFile.storageKey`, `ExtensionConnection.tokenHash`, `Event[source, externalId]`, `EventMatch[profileId, eventId]`, `SavedEvent[profileId, eventId]`, `EventAgenda[profileId, feedKey]`, `EventWebPage[profileId, url]`, `CalendarFeed.profileId`, `CalendarFeed.tokenHash`, `Notification[userId, dedupeKey]`, `PushDevice.endpointHash` e `NoticeDelivery[notificationId, channel]`.
 - Índices por `profileId` em todas as coleções do perfil, por `userId` nas sessões e nos perfis, e índices compostos na auditoria (`[userId, createdAt]`, `[action, createdAt]`, `[subject, action, createdAt]` e `[ipAddress, action, createdAt]`). Eles sustentam o limite de tentativas de login e de códigos de convite errados, sem Redis.
 
 ## Entidades sugeridas e como foram tratadas
@@ -145,4 +158,4 @@ O período é um texto que ordena corretamente: `2025`, `2026-Q3`, `2026-11` ou 
 
 ## Proposta para as próximas fases
 
-- **Notificações externas partem de `Notification`.** Na Fase 7, e-mail e push do navegador enviarão o mesmo aviso que já aparece dentro do Farol, com a escolha de canais por perfil.
+- **Calendários por OAuth e respostas por e-mail** entram nas próximas etapas da Fase 7.

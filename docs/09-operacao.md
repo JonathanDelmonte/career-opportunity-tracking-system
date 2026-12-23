@@ -92,7 +92,7 @@ Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, ag
   npm run search:tick -- --url https://seu-endereco.exemplo
   ```
 
-  A resposta mostra os feeds lidos, o que foi feito nos eventos, as operações executadas, as que ficaram para a próxima rodada, as tarefas de IA processadas, o que foi feito nas candidaturas e as fontes de mercado lidas, sem dados pessoais.
+  A resposta mostra os feeds lidos, o que foi feito nos eventos, as operações executadas, as que ficaram para a próxima rodada, as tarefas de IA processadas, o que foi feito nas candidaturas e as fontes de mercado lidas e os avisos entregues, sem dados pessoais.
 - **Em servidor próprio:** agende o mesmo comando no `cron` do sistema, a cada 30 minutos.
 - **Outros agendadores:** GitHub Actions e cron-job.org podem chamar o endereço com o mesmo segredo (ver [10 — Implantação gratuita](10-implantacao-gratuita.md#outros-agendadores)).
 
@@ -147,6 +147,14 @@ Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, ag
   Confira a diferença antes de versionar. Quando uma fonte publica a edição do ano em outro endereço, ele precisa ser trocado em `scripts/market/sources.ts`. Origem e licença de cada arquivo estão em `src/modules/market/snapshots/README.md`.
 - **Regras para estrangeiros e imposto do Brasil:** são mantidos à mão em `src/modules/market/foreigners.ts` e `src/modules/market/tax.ts`. Os salários mínimos dos vistos mudam em geral em janeiro, e as tabelas do INSS e do Imposto de Renda também. Ao atualizar, mude a data de conferência (`FOREIGNERS_CHECKED`).
 
+## Avisos fora do Farol
+
+- **Sem configuração no servidor:** a chave que identifica os avisos no navegador é criada na primeira vez e fica criptografada no banco. Cada pessoa liga os próprios canais em Configurações › Avisos fora do Farol.
+- **`APP_URL`:** vai dentro dos avisos do Telegram e do e-mail, e os avisos no celular pedem `https://` (o `localhost` funciona para testar). Se o endereço do Farol mudar, cada aparelho precisa ser ligado de novo.
+- **Quando sai:** logo depois do que gerou o aviso. O que falha tenta de novo três vezes, nas rodadas do agendador. Sem `CRON_SECRET`, não há nova tentativa, nem resumo diário, nem fim do horário de silêncio.
+- **Um canal que parou:** a pessoa recebe um aviso dentro do Farol, e a tela mostra o motivo. Um aparelho que o navegador esqueceu sai da lista sozinho.
+- **Perda da `MASTER_KEY`:** os aparelhos e o bot param. Apague as linhas de `PlatformSecret`, e cada pessoa liga os canais de novo.
+
 ## Rotação da chave mestra
 
 1. Gere uma chave nova com `npm run keys:generate`.
@@ -157,7 +165,7 @@ Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, ag
    npm run keys:rotate -- --dry-run
    ```
 
-4. Recriptografe os dados pessoais, os segredos do autenticador, as chaves de API (das fontes, da busca na web e dos provedores de IA), os endereços das agendas `.ics`, as respostas e os e-mails das candidaturas, os segredos do envio pelo Gmail e os arquivos:
+4. Recriptografe os dados pessoais, os segredos do autenticador, as chaves de API (das fontes, da busca na web e dos provedores de IA), os endereços das agendas `.ics`, as respostas e os e-mails das candidaturas, os segredos do envio pelo Gmail, os canais dos avisos e os arquivos:
 
    ```bash
    npm run keys:rotate

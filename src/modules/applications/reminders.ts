@@ -103,7 +103,7 @@ export async function notifyDueReminders(now = new Date()): Promise<number> {
     await notify({
       userId: app.profile.userId,
       profileId: app.profileId,
-      type: "application",
+      kind: r.kind === "INTERVIEW" ? "interview" : "application_reminder",
       title: r.kind === "INTERVIEW" ? `Entrevista em ${formatDateTime(r.dueAt, "pt-BR", timeZone)}` : r.kind === "FOLLOW_UP" ? "Sem resposta até agora" : r.title,
       body: (r.kind === "INTERVIEW"
         ? `${job}.${r.place ? ` Local: ${r.place}.` : ""}`

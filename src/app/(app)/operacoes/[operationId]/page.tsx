@@ -106,7 +106,7 @@ export default async function OperationPage({ params, searchParams }: { params: 
   const criteria = [
     ...(events ? eventCriteria(op) : jobCriteria(op)),
     { label: "Execução", value: op.status === "PAUSED" ? "Pausada" : op.autoRun ? `Automática, ${intervalLabel(intervalOf(op))}` : "Só quando você pedir" },
-    { label: "Avisos", value: op.notify ? "Sim, nas execuções automáticas" : "Não" },
+    { label: "Avisos", value: op.notify ? `Nas execuções automáticas${op.notifyOutside ? "" : ", só dentro do Farol"}` : "Não" },
   ];
   const pages = events && op.sources.includes("web") ? await webPages(op.profileId, { operationId: op.id }, now) : [];
   const query = events && op.sources.includes("web") ? webQuery(criteriaOfOperation(op), { timeZone: await profileTimeZone(op.profileId), now }) : null;

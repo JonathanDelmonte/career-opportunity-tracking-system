@@ -1,5 +1,6 @@
 // Farol — modelo de dados (Fase 1: fundação; Fase 2: fontes, operações e oportunidades; Fase 3: IA;
-// Fase 4: candidaturas; Fase 5: eventos e calendário; Fase 6: inteligência de mercado)
+// Fase 4: candidaturas; Fase 5: eventos e calendário; Fase 6: inteligência de mercado;
+// Fase 7: avisos fora do Farol, agendas conectadas e respostas das empresas)
 // Convenções:
 //  * Todo dado pessoal pertence a um Profile, e todo Profile pertence a um User.
 //  * Campos com sufixo "Enc" são criptografados na aplicação (AES-256-GCM, ver src/lib/crypto.ts).
@@ -55,6 +56,11 @@ model User {
   aiSettings    AiSettings?
   aiTasks       AiTask[]
   aiCalls       AiCall[]
+
+  noticeSettings   NoticeSettings?
+  pushDevices      PushDevice[]
+  telegram         TelegramLink?
+  noticeDeliveries NoticeDelivery[]
 }
 
 model Session {
@@ -80,7 +86,8 @@ model Consent {
   userId    String
   profileId String?
   // privacy_policy | guardian_authorization | automated_search (fase 2) | email_alerts (fase 2)
-  // | ai_processing (fase 3) | browser_extension, email_sending, automation (fase 4) | mailbox_access (fase 7)
+  // | ai_processing (fase 3) | browser_extension, email_sending, automation (fase 4)
+  // | notice_push, notice_email, notice_telegram (da conta), calendar_google, calendar_microsoft, mailbox_access (fase 7)
   kind      String
   version   String
   grantedAt DateTime  @default(now())
@@ -120,15 +127,141 @@ model Notification {
   profileId String?
   // security | system | profile | resume | opportunity | operation | source | ai | application | event
   type      String
+  // Assunto do aviso no catálogo (src/modules/notifications/catalog.ts); nulo nos avisos anteriores à Fase 7
+  kind      String?
+  // Um mesmo fato (a mesma queda de uma fonte, o mesmo limite de IA) gera um aviso só
+  dedupeKey String?
   title     String
   body      String
   link      String?
   readAt    DateTime?
   createdAt DateTime  @default(now())
 
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries NoticeDelivery[]
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt, createdAt])
+}
+
+// ───────────────────────────── Avisos fora do Farol (Fase 7) ─────────────────────────────
+
+/// Como a conta recebe avisos fora do Farol. Sem linha: só dentro do Farol.
+model NoticeSettings {
+  userId         String    @id
+  // Assuntos que vão por cada canal: { "new_jobs": ["push", "email"] }; o que falta segue o padrão do catálogo
+  choices        Json?
+  // Perfil cujo script do Gmail manda os avisos para o e-mail da conta; nulo = e-mail desligado
+  emailProfileId String?
+  // digest (um resumo por dia) | now
+  emailMode      String    @default("digest")
+  // Minutos desde a meia-noite
+  digestMinutes  Int       @default(480)
+  // Horário de silêncio; nulos = sem silêncio
+  quietFrom      Int?
+  quietTo        Int?
+  timeZone       String    @default("America/Sao_Paulo")
+  // Manda só "há um aviso novo", sem detalhes
+  discreet       Boolean   @default(false)
+  // Um aviso por dia com o que as buscas fizeram, mesmo sem novidade
+  searchReport   Boolean   @default(false)
+  lastReportAt   DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailProfile Profile? @relation(fields: [emailProfileId], references: [id], onDelete: SetNull)
+}
+
+/// Escolha própria de um perfil; sem linha, vale a da conta.
+model ProfileNotices {
+  profileId String   @id
+  choices   Json
+  updatedAt DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+/// Navegador ou aplicativo instalado que recebe avisos (Web Push).
+model PushDevice {
+  id              String    @id @default(cuid())
+  userId          String
+  label           String
+  // Serviço do navegador que entrega o aviso (fcm.googleapis.com, web.push.apple.com...)
+  service         String
+  // SHA-256 do endereço de entrega: reconhece o mesmo aparelho
+  endpointHash    String    @unique
+  // Endereço e chaves do aparelho, em JSON (contexto "PushDevice:<userId>")
+  subscriptionEnc String
+  lastSentAt      DateTime?
+  lastError       String?
+  createdAt       DateTime  @default(now())
+
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, readAt, createdAt])
+  @@index([userId])
+}
+
+/// Bot do Telegram criado pela própria pessoa e a conversa que recebe os avisos.
+model TelegramLink {
+  userId        String    @id
+  botId         String
+  botUsername   String
+  // Contextos "TelegramLink:<userId>:token" e "TelegramLink:<userId>:chat"
+  tokenEnc      String
+  chatEnc       String?
+  // SHA-256 do código do link t.me/<bot>?start=<código>
+  codeHash      String?
+  codeExpiresAt DateTime?
+  // pending | ok | error
+  status        String    @default("pending")
+  lastError     String?
+  lastSentAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum NoticeStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// Entrega de um aviso por um canal. Cada canal tenta de novo sozinho, sem repetir o que já saiu.
+model NoticeDelivery {
+  id             String       @id @default(cuid())
+  notificationId String
+  userId         String
+  // push | email | telegram
+  channel        String
+  // Junta com os outros no resumo do dia
+  digest         Boolean      @default(false)
+  status         NoticeStatus @default(PENDING)
+  notBefore      DateTime     @default(now())
+  leaseUntil     DateTime?
+  attempts       Int          @default(0)
+  error          String?
+  sentAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, channel])
+  @@index([status, notBefore])
+  @@index([userId, createdAt])
+}
+
+/// Segredos da instalação criados pelo próprio Farol (ex.: o par de chaves que assina os avisos).
+model PlatformSecret {
+  key       String    @id
+  // Contexto "PlatformSecret:<key>"
+  valueEnc  String
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
 }
 
 // ───────────────────────────── Perfis ─────────────────────────────
@@ -191,6 +324,9 @@ model Profile {
   marketReports    MarketReport[]
   calendarSettings CalendarSettings?
   calendarFeed     CalendarFeed?
+
+  notices       ProfileNotices?
+  noticeEmailOf NoticeSettings[]
 
   @@index([userId])
 }
@@ -833,6 +969,8 @@ model SearchOperation {
   // Minutos entre execuções automáticas; nulo = padrão do tipo (30 min para vagas, 12 h para eventos)
   intervalMinutes   Int?
   notify            Boolean         @default(true)
+  // Avisar também fora do Farol, pelos canais que a pessoa ligou
+  notifyOutside     Boolean         @default(true)
   keywords          String[]        @default([])
   excludedKeywords  String[]        @default([])
   searchDescription Boolean         @default(false)

@@ -117,6 +117,14 @@ Não há nada para ligar. Na primeira vez que alguém abre **Inteligência → M
 
 Para a nota dos países fazer sentido, confira os idiomas e as nacionalidades de cada perfil.
 
+### 13. Avisos no celular (opcional)
+
+1. Abra o Farol publicado no celular. No iPhone, toque em **Compartilhar → Adicionar à Tela de Início** e abra o Farol pelo ícone novo. No Android, instalar é opcional.
+2. Em **Configurações → Avisos fora do Farol**, autorize e toque em **Ligar neste aparelho**. Use **Testar** para ver o primeiro aviso.
+3. Se quiser, ligue também o e-mail e o Telegram na mesma tela e escolha os assuntos e os horários.
+
+Nenhum canal tem custo nem precisa de variável de ambiente. Mais detalhes em [06 — Fontes e integrações](06-fontes-e-integracoes.md#avisos-fora-do-farol-fase-7).
+
 ## Como gerar a MASTER_KEY
 
 Use uma das opções. O resultado é um texto de 44 caracteres terminado em `=`.

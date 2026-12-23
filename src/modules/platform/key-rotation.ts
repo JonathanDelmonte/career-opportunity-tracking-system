@@ -6,7 +6,9 @@ import { piiContext } from "@/modules/profiles/aggregate";
 import { credentialContext } from "@/modules/search/credential-context";
 import { aiCredentialContext } from "@/modules/ai/credential-context";
 import { agendaContext } from "@/modules/events/crypto-context";
+import { pushDeviceContext, telegramChatContext, telegramTokenContext } from "@/modules/notifications/crypto-context";
 import { answerContext, emailDraftContext, senderSecretContext, submissionAnswersContext, submissionEmailContext } from "@/modules/applications/crypto-context";
+import { platformSecretContext } from "./secret-context";
 
 /**
  * Rotação da MASTER_KEY — recriptografa com a chave atual tudo o que ainda está com a anterior.
@@ -20,6 +22,8 @@ import { answerContext, emailDraftContext, senderSecretContext, submissionAnswer
  *  - ApplicationSubmission: emailEnc, answersEnc
  *  - EmailSender: secretEnc (assinatura do script de envio)
  *  - EventAgenda: urlEnc (endereço de calendário .ics)
+ *  - PushDevice: subscriptionEnc; TelegramLink: tokenEnc, chatEnc (avisos fora do Farol)
+ *  - PlatformSecret: valueEnc (chaves que assinam os avisos)
  *  - Arquivos de Document e de ApplicationFile no armazenamento
  *
  * Idempotente: pode rodar quantas vezes for preciso. Só remova MASTER_KEY_PREVIOUS depois de
@@ -120,6 +124,17 @@ export async function reencryptWithCurrentKey({ dryRun }: { dryRun: boolean }): 
 
   for (const a of await prisma.eventAgenda.findMany({ where: { urlEnc: { not: null } }, select: { id: true, urlEnc: true } }))
     await rotate(a.urlEnc, agendaContext(a.id), (urlEnc) => prisma.eventAgenda.update({ where: { id: a.id }, data: { urlEnc } }));
+
+  for (const d of await prisma.pushDevice.findMany({ select: { id: true, userId: true, subscriptionEnc: true } }))
+    await rotate(d.subscriptionEnc, pushDeviceContext(d.userId), (subscriptionEnc) => prisma.pushDevice.update({ where: { id: d.id }, data: { subscriptionEnc } }));
+
+  for (const t of await prisma.telegramLink.findMany({ select: { userId: true, tokenEnc: true, chatEnc: true } })) {
+    await rotate(t.tokenEnc, telegramTokenContext(t.userId), (tokenEnc) => prisma.telegramLink.update({ where: { userId: t.userId }, data: { tokenEnc } }));
+    await rotate(t.chatEnc, telegramChatContext(t.userId), (chatEnc) => prisma.telegramLink.update({ where: { userId: t.userId }, data: { chatEnc } }));
+  }
+
+  for (const s of await prisma.platformSecret.findMany({ select: { key: true, valueEnc: true } }))
+    await rotate(s.valueEnc, platformSecretContext(s.key), (valueEnc) => prisma.platformSecret.update({ where: { key: s.key }, data: { valueEnc } }));
 
   const files = [
     ...(await prisma.document.findMany({ select: { id: true, storageKey: true } })),

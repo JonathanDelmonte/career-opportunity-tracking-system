@@ -24,7 +24,8 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 > - eventos: busca por frase em português ou por filtros, em fontes abertas (confs.tech, developers.events, Agenda Tech Brasil, Sebrae, OpenAgenda e Luma), mais os links, os grupos do Meetup e os calendários que você acrescentar;
 > - calendário por mês, semana e dia, com lembretes, aviso de cancelamento e de mudança de data ou local, exportação `.ics` e assinatura no Google Agenda, no Outlook e no celular;
 > - inteligência de mercado: ranking de 53 países para cada perfil, com salário depois do imposto e do custo de vida, demanda, concorrência, idioma e direito de trabalho;
-> - 14 profissões de tecnologia com salários, tendências, formação e tecnologias pedidas, condições para estrangeiros e relatórios em PDF e planilha. Todo número mostra a fonte, a data e a confiança.
+> - 14 profissões de tecnologia com salários, tendências, formação e tecnologias pedidas, condições para estrangeiros e relatórios em PDF e planilha. Todo número mostra a fonte, a data e a confiança;
+> - avisos no celular, no computador, no e-mail e no Telegram, por assunto, perfil e operação, com horário de silêncio e resumo diário.
 >
 > **O Farol não passa por CAPTCHA, login nem testes,** e não automatiza sites que proíbem isso, como o LinkedIn. Nesses pontos, ele prepara tudo e você conclui.
 >
@@ -32,7 +33,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 >
 > **Os números de mercado comparam países, não prometem um salário.** O valor comparável entre países vem de uma pesquisa voluntária, e as estatísticas oficiais de cada país têm datas e medidas diferentes. O que falta aparece como falta.
 >
-> Notificações por e-mail e no celular e a gravação direta no Google Agenda chegam na próxima fase. Nada é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md), da [Fase 4](docs/fase-4-relatorio.md), da [Fase 5](docs/fase-5-relatorio.md) e da [Fase 6](docs/fase-6-relatorio.md).
+> A gravação direta no Google Agenda e no Outlook e o reconhecimento das respostas das empresas por e-mail estão em desenvolvimento. Nada é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md), da [Fase 4](docs/fase-4-relatorio.md), da [Fase 5](docs/fase-5-relatorio.md) e da [Fase 6](docs/fase-6-relatorio.md).
 >
 > **Começar a IA sem gastar:** crie uma chave gratuita no Groq, sem cartão, e cadastre em Configurações › Provedores de IA. Depois dá para trocar só a chave.
 >
@@ -131,6 +132,6 @@ A pasta [docs/](docs/README.md) reúne:
 4. Candidaturas: modo assistido com extensão do navegador, envio pelo Gmail, modo automático com aprovação, limites e acompanhamento *(concluída)*
 5. Eventos: busca em fontes abertas, agendas, registro por link, calendário, lembretes e assinatura em outros aplicativos *(concluída)*
 6. Inteligência de mercado: ranking de países por perfil, profissões, salários, tendências e relatórios *(concluída)*
-7. Expansão: e-mail, gravação direta no Google Agenda e no Outlook, notificações externas
+7. Expansão: mais fontes de vagas, avisos no celular, no e-mail e no Telegram, gravação direta no Google Agenda e no Outlook, respostas das empresas por e-mail e mais provedores de IA *(em andamento)*
 
 Critérios de aceite de cada fase em [docs/08-roteiro.md](docs/08-roteiro.md).

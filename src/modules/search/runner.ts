@@ -6,7 +6,7 @@ import { evaluatePostingEligibility, evaluationKey, type ProfileEligibilityConte
 import { collectEvents } from "@/modules/events/runner";
 import { EVENT_INTERVAL_DEFAULT } from "@/modules/events/types";
 import type { WebState } from "@/modules/events/web";
-import { notify, type NotificationType } from "@/modules/notifications/service";
+import { notify, type NoticeKind } from "@/modules/notifications/service";
 import { parseBoardKey } from "@/modules/sources/boards";
 import { normalizePosting } from "@/modules/sources/normalize";
 import { SOURCE_INFO, sourceLabel } from "@/modules/sources/registry";
@@ -363,7 +363,7 @@ interface Collected {
   matched: number;
   /** Novidades para o perfil. */
   created: number;
-  notice: { type: NotificationType; title: string; body: string; link: string } | null;
+  notice: { kind: NoticeKind; title: string; body: string; link: string } | null;
 }
 
 interface CollectOptions {
@@ -427,7 +427,7 @@ async function collectJobs(op: RunnableOperation, { manual, now, deadline, state
     matched,
     created: created.length,
     notice: {
-      type: "opportunity",
+      kind: "new_jobs",
       title: `${created.length} ${created.length === 1 ? "nova vaga" : "novas vagas"} em “${op.name}”`,
       body: `${eligible} sem impedimento ou com condições a cumprir, no perfil ${op.profile.label}.`,
       link: `/oportunidades?operacao=${op.id}`,
@@ -466,7 +466,7 @@ export async function runOperation(operationId: string, trigger: "SCHEDULE" | "M
         data: { lastRunAt: now, lastRunStatus: status, nextRunAt, leaseUntil: null, sourceState: state as unknown as Prisma.InputJsonValue },
       }),
     ]);
-    if (found.notice && op.notify && trigger === "SCHEDULE") await notify({ userId: op.profile.userId, profileId: op.profileId, ...found.notice });
+    if (found.notice && op.notify && trigger === "SCHEDULE") await notify({ userId: op.profile.userId, profileId: op.profileId, outside: op.notifyOutside, ...found.notice });
     return { runId: run.id, status, matched: found.matched, created: found.created, sources: results };
   } catch (err) {
     logger.error({ err, operationId }, "falha ao executar operação");

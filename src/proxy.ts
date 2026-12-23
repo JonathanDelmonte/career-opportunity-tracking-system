@@ -17,6 +17,8 @@ function buildCsp(nonce: string, isDev: boolean, https: boolean): string {
     `font-src 'self'`,
     `connect-src 'self'`,
     `frame-src 'self'`,
+    `worker-src 'self'`,
+    `manifest-src 'self'`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,
@@ -59,7 +61,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: "/((?!api|_next/static|_next/image|flags/|favicon.ico|icon.svg|robots.txt).*)",
+      source: "/((?!api|_next/static|_next/image|flags/|icones/|favicon.ico|icon.svg|apple-icon|manifest.webmanifest|sw.js|robots.txt).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

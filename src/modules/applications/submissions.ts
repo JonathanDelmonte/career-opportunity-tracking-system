@@ -235,7 +235,7 @@ export async function completeSend(userId: string, submissionId: string, details
     await notify({
       userId,
       profileId: app.profileId,
-      type: "application",
+      kind: "application_sent",
       title: "Candidatura enviada",
       body: `${app.title}${app.company ? ` — ${app.company}` : ""}. O registro completo está na candidatura.`,
       link: `/candidaturas/${app.id}`,
@@ -263,7 +263,7 @@ export async function failSend(userId: string, submissionId: string, outcome: "F
   await notify({
     userId,
     profileId: app.profileId,
-    type: "application",
+    kind: paused ? "operation_paused" : "send_error",
     title: outcome === "UNCERTAIN" ? "Confira se a candidatura saiu" : "Uma candidatura não foi enviada",
     body: `${app.title}${app.company ? ` — ${app.company}` : ""}. ${text}${paused ? " Os envios deste perfil ficaram em pausa depois de erros seguidos." : ""}`.slice(0, 600),
     link: `/candidaturas/${app.id}`,

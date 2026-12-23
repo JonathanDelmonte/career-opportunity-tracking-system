@@ -36,6 +36,7 @@ export const eventOperationSchema = z
     intervalMinutes: oneOf(EVENT_INTERVALS, "Escolha uma frequência da lista"),
     autoRun: z.boolean(),
     notify: z.boolean(),
+    notifyOutside: z.boolean().default(true),
   })
   .superRefine((v, ctx) => {
     if (!v.sources.length) ctx.addIssue({ code: "custom", path: ["sources"], message: "Escolha pelo menos uma fonte" });
@@ -65,5 +66,6 @@ export function readEventOperationForm(fd: FormData) {
     intervalMinutes: Number(str(fd, "intervalMinutes")),
     autoRun: bool(fd, "autoRun"),
     notify: bool(fd, "notify"),
+    notifyOutside: bool(fd, "notifyOutside"),
   };
 }

@@ -27,3 +27,4 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0021](0021-ranking-de-paises-explicado-e-por-perfil.md) | O ranking de países parte do que sobra do salário e da situação de cada perfil | Aceita |
 | [0022](0022-relatorio-guarda-os-numeros-e-a-ia-so-escreve.md) | O relatório guarda os números do dia, e a IA só escreve o que o código confere | Aceita |
 | [0023](0023-cada-leitura-declara-o-que-cobriu.md) | Cada leitura declara que parte da fonte cobriu, e só nela uma vaga ausente é encerrada | Aceita |
+| [0024](0024-avisos-por-canais-da-propria-pessoa.md) | Os avisos saem do Farol por canais da própria pessoa: aparelhos, Gmail e bot do Telegram | Aceita |

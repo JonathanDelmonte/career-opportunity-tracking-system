@@ -34,6 +34,10 @@ const schema = z.object({
   AI_OPENAI_BASE_URL: optionalText.pipe(z.string().url().optional()),
   AI_GROQ_BASE_URL: optionalText.pipe(z.string().url().optional()),
   AI_OPENROUTER_BASE_URL: optionalText.pipe(z.string().url().optional()),
+  // Outro serviço de entrega de avisos no navegador (UnifiedPush próprio ou servidor de testes), além dos conhecidos.
+  PUSH_EXTRA_ORIGIN: optionalText.pipe(z.string().url().optional()),
+  // Servidor próprio da API de bots do Telegram (ou de testes). Vazio = api.telegram.org.
+  TELEGRAM_API_URL: optionalText.pipe(z.string().url().optional()),
   STORAGE_DIR: z.string().default("./storage"),
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),

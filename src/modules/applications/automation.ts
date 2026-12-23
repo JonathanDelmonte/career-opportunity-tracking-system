@@ -216,7 +216,7 @@ export async function finishAutomatic(opts: { now: Date; deadline: number; meta:
     await notify({
       userId,
       profileId,
-      type: "application",
+      kind: "application_ready",
       title: items.length === 1 ? "Candidatura pronta para aprovar" : `${items.length} candidaturas prontas para aprovar`,
       body: `${names}${items.length > 3 ? `; e mais ${items.length - 3}` : ""}. Confira os documentos antes de enviar.`.slice(0, 600),
       link: items.length === 1 ? `/candidaturas/${items[0]!.id}` : "/candidaturas",

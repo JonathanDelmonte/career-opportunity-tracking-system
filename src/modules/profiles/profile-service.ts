@@ -196,7 +196,7 @@ export async function deleteProfile(userId: string, profileId: string, meta: Req
   });
   await notify({
     userId,
-    type: "profile",
+    kind: "profile",
     title: "Perfil excluído",
     body: `O perfil "${profile.label}" e todos os seus dados, currículos, documentos, candidaturas e eventos foram excluídos definitivamente.`,
   });

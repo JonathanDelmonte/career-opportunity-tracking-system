@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: { default: "Farol", template: "%s · Farol" },
   description: "Plataforma pessoal de inteligência e automação de oportunidades profissionais e eventos.",
   robots: { index: false, follow: false },
+  appleWebApp: { title: "Farol", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {

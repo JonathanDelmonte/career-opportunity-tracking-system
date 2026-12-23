@@ -1,7 +1,7 @@
 import "server-only";
 import type { z } from "zod";
-import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { notify } from "@/modules/notifications/service";
 import { adapterFor } from "./adapters";
 import { finishCall, reserveCall } from "./budget";
 import { PROVIDER_INFO, TASK_EFFORT, costMicroUsd, formatUsd, maxPriceOf, priceOf, supportsRefusalFallback, type AiProvider, type AiTaskKind } from "./catalog";
@@ -114,18 +114,13 @@ function summarize(attempts: Attempt[]): string {
 }
 
 async function notifyBudget(userId: string, spent: number, limit: number) {
-  const since = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
-  const title = "Limite mensal de IA atingido";
-  const exists = await prisma.notification.findFirst({ where: { userId, type: "ai", title, createdAt: { gte: since } }, select: { id: true } });
-  if (exists) return;
-  await prisma.notification.create({
-    data: {
-      userId,
-      type: "ai",
-      title,
-      body: `Gasto do mês: ${formatUsd(spent)} de ${formatUsd(limit)}. Tarefas pagas ficam paradas até você aumentar o limite ou o mês virar; provedores em plano gratuito continuam funcionando.`,
-      link: "/configuracoes/provedores-ia",
-    },
+  await notify({
+    userId,
+    kind: "ai_limit",
+    title: "Limite mensal de IA atingido",
+    body: `Gasto do mês: ${formatUsd(spent)} de ${formatUsd(limit)}. Tarefas pagas ficam paradas até você aumentar o limite ou o mês virar; provedores em plano gratuito continuam funcionando.`,
+    link: "/configuracoes/provedores-ia",
+    dedupeKey: `limite-ia:${new Date().toISOString().slice(0, 7)}`,
   });
 }
 

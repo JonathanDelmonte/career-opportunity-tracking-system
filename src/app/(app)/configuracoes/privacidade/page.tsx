@@ -7,6 +7,7 @@ import { PRIVACY_POLICY_VERSION } from "@/modules/auth/consent";
 import { requireUser } from "@/modules/auth/dal";
 import { APPLICATION_CONSENT_KINDS, APPLICATION_CONSENTS } from "@/modules/applications/consent";
 import { ACCOUNT_DELETE_CONFIRMATION } from "@/modules/account/service";
+import { NOTICE_CONSENTS } from "@/modules/notifications/consent";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Notice, PageHeader, Panel } from "@/components/ui/layout";
@@ -26,12 +27,23 @@ const CONSENT_LABELS: Record<string, string> = {
   browser_extension: APPLICATION_CONSENTS.browser_extension.label,
   email_sending: APPLICATION_CONSENTS.email_sending.label,
   automation: APPLICATION_CONSENTS.automation.label,
+  notice_push: NOTICE_CONSENTS.push.label,
+  notice_email: NOTICE_CONSENTS.email.label,
+  notice_telegram: NOTICE_CONSENTS.telegram.label,
   mailbox_access: "Acesso à caixa de e-mail",
   ai_processing: "Uso de IA com os dados do perfil",
 };
 
 /** Consentimentos que a pessoa revoga daqui mesmo (os demais têm fluxo próprio). */
-const REVOCABLE = new Set<string>(["automated_search", "automated_event_search", "email_alerts", ...APPLICATION_CONSENT_KINDS] satisfies RevocableConsent[]);
+const REVOCABLE = new Set<string>([
+  "automated_search",
+  "automated_event_search",
+  "email_alerts",
+  "notice_push",
+  "notice_email",
+  "notice_telegram",
+  ...APPLICATION_CONSENT_KINDS,
+] satisfies RevocableConsent[]);
 
 export default async function PrivacyPage() {
   const user = await requireUser();
@@ -68,7 +80,7 @@ export default async function PrivacyPage() {
               {matchCount} {matchCount === 1 ? "vaga encontrada" : "vagas encontradas"}, {applicationCount} {applicationCount === 1 ? "candidatura" : "candidaturas"},{" "}
               {savedEventCount} {savedEventCount === 1 ? "evento salvo" : "eventos salvos"} e {auditCount} registros de auditoria. Tudo fica no banco de dados desta
               instalação do Farol; e-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API, endereços de agendas .ics,
-              respostas e e-mails das candidaturas e arquivos são criptografados (AES-256-GCM).
+              endereços dos aparelhos que recebem avisos, token e conversa do Telegram, respostas e e-mails das candidaturas e arquivos são criptografados (AES-256-GCM).
             </p>
             <p>
               As buscas de vagas baixam listas públicas inteiras ou consultam APIs só com as palavras-chave e os locais das operações (cada fonte está em{" "}
@@ -90,6 +102,14 @@ export default async function PrivacyPage() {
               Perguntas sobre raça, gênero, deficiência, religião e outros dados sensíveis nunca são respondidas nem guardadas pelo Farol. A extensão só lê a página de
               uma vaga quando você abre o painel dela ali ou começa a fila, e não lê senhas. O envio por e-mail sai da sua conta do Google, por um script seu que só tem
               permissão para enviar.
+            </p>
+            <p>
+              Os avisos ficam só no Farol até você ligar um canal em{" "}
+              <Link href="/configuracoes/notificacoes" className="text-accent hover:underline">
+                Avisos fora do Farol
+              </Link>
+              . No celular e no computador, o serviço do navegador entrega o aviso criptografado, sem ver o texto; no e-mail e no Telegram, o texto passa pelo Google e
+              pelo Telegram. A opção “Avisar sem dizer o assunto” vale para os três.
             </p>
             <p>
               <Link href="/privacidade" className="text-accent hover:underline">
@@ -118,7 +138,7 @@ export default async function PrivacyPage() {
           </div>
         </Panel>
 
-        <Panel title="Exportar meus dados" description="Arquivo JSON com conta, perfis (dados descriptografados), currículos e versões, metadados de documentos, operações de busca e rodadas, vagas encontradas, eventos salvos, cadastrados e encontrados com observações e lembretes, agendas (sem os endereços privados), estado das chaves de API (sem os segredos), alertas por e-mail (sem o token), análises, cartas e respostas da IA, candidaturas com respostas, envios, histórico e lembretes, chamadas de IA e consumo (sem as chaves), consentimentos, notificações e auditoria.">
+        <Panel title="Exportar meus dados" description="Arquivo JSON com conta, perfis (dados descriptografados), currículos e versões, metadados de documentos, operações de busca e rodadas, vagas encontradas, eventos salvos, cadastrados e encontrados com observações e lembretes, agendas (sem os endereços privados), estado das chaves de API (sem os segredos), alertas por e-mail (sem o token), análises, cartas e respostas da IA, candidaturas com respostas, envios, histórico e lembretes, chamadas de IA e consumo (sem as chaves), consentimentos, notificações, canais e escolhas dos avisos (sem endereços e token) e auditoria.">
           <a href="/api/v1/account/export" className={buttonClass("secondary", "md")} download>
             <Download aria-hidden /> Baixar exportação (JSON)
           </a>
@@ -142,7 +162,7 @@ export default async function PrivacyPage() {
                   ) : (
                     <Badge tone="success">Vigente</Badge>
                   )}
-                  {!c.revokedAt && c.profileId && REVOCABLE.has(c.kind) ? (
+                  {!c.revokedAt && REVOCABLE.has(c.kind) && (c.profileId || c.kind.startsWith("notice_")) ? (
                     <div className="ml-auto">
                       <RevokeConsentForm kind={c.kind as RevocableConsent} profileId={c.profileId} />
                     </div>
@@ -171,8 +191,8 @@ export default async function PrivacyPage() {
         <Panel title="Excluir conta" className="border-danger/25">
           <Notice tone="danger" icon={<ShieldAlert />} className="mb-5">
             Apaga definitivamente todos os perfis, currículos, versões, documentos (inclusive os arquivos), operações de busca, vagas encontradas, candidaturas com tudo o
-            que foi enviado, eventos salvos e cadastrados, agendas, a assinatura do calendário, chaves de API, conexões da extensão e do Gmail, alertas por e-mail, sessões,
-            notificações, consentimentos e o histórico de auditoria. Não há como desfazer. Considere exportar os dados antes.
+            que foi enviado, eventos salvos e cadastrados, agendas, a assinatura do calendário, chaves de API, conexões da extensão e do Gmail, alertas por e-mail, aparelhos e bot
+            dos avisos, sessões, notificações, consentimentos e o histórico de auditoria. Não há como desfazer. Considere exportar os dados antes.
           </Notice>
           <DeleteAccountForm confirmation={ACCOUNT_DELETE_CONFIRMATION} />
         </Panel>
