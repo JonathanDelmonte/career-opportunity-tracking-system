@@ -77,7 +77,7 @@ As duas opções podem ser combinadas. A redefinição desbloqueia a conta, ence
 
 ## Buscas automáticas
 
-Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, agendas, conferência dos salvos e lembretes), executa as operações automáticas vencidas, cuida das candidaturas (lembretes, prazos, modo automático e e-mails aprovados), processa as tarefas de IA (novas tentativas e análises automáticas) e, de hora em hora, faz a limpeza do banco (ver [02 — Arquitetura](02-arquitetura.md#busca-e-agendador)). Rodadas simultâneas não repetem trabalho.
+Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, agendas, conferência dos salvos e lembretes), executa as operações automáticas vencidas, cuida das candidaturas (lembretes, prazos, modo automático e e-mails aprovados), processa as tarefas de IA (novas tentativas e análises automáticas), lê as estatísticas de mercado que passaram do intervalo e, de hora em hora, faz a limpeza do banco (ver [02 — Arquitetura](02-arquitetura.md#busca-e-agendador)). Rodadas simultâneas não repetem trabalho.
 
 - **Na Vercel:** o `vercel.json` agenda uma rodada a cada 30 minutos (`schedules` → `busca-de-vagas`), com `POST` e o `CRON_SECRET`. Basta cadastrar `CRON_SECRET` em Production e fazer um novo deploy (ver [10 — Implantação gratuita](10-implantacao-gratuita.md#7-buscas-automáticas)).
 - **No computador:** com o servidor ligado (`npm run dev` ou `npm start`) e `CRON_SECRET` no `.env`, rode uma rodada:
@@ -92,7 +92,7 @@ Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, ag
   npm run search:tick -- --url https://seu-endereco.exemplo
   ```
 
-  A resposta mostra os feeds lidos, o que foi feito nos eventos, as operações executadas, as que ficaram para a próxima rodada, as tarefas de IA processadas e o que foi feito nas candidaturas, sem dados pessoais.
+  A resposta mostra os feeds lidos, o que foi feito nos eventos, as operações executadas, as que ficaram para a próxima rodada, as tarefas de IA processadas, o que foi feito nas candidaturas e as fontes de mercado lidas, sem dados pessoais.
 - **Em servidor próprio:** agende o mesmo comando no `cron` do sistema, a cada 30 minutos.
 - **Outros agendadores:** GitHub Actions e cron-job.org podem chamar o endereço com o mesmo segredo (ver [10 — Implantação gratuita](10-implantacao-gratuita.md#outros-agendadores)).
 
@@ -128,6 +128,22 @@ Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, ag
 - **Horário dos lembretes:** o aviso sai na rodada mais próxima da hora marcada, até 15 minutos antes ou cerca de 30 minutos depois.
 - **Fonte indisponível:** o motivo aparece em Configurações › Integrações e no histórico da operação. Os eventos já guardados continuam na busca, com a data da última conferência.
 - **Limpeza:** a manutenção de hora em hora apaga os eventos que ninguém salvou, 60 dias depois de acontecerem, os públicos que ninguém procura há 30 dias e as páginas da web depois de 14 dias. O que alguém salvou fica.
+
+## Inteligência de mercado
+
+- **Sem configuração no servidor:** as fontes são abertas e não pedem chave.
+- **Primeira vez:** as fontes são lidas na primeira rodada do agendador ou quando alguém abre a página, o que vier antes. Nos testes, levou 12 segundos. A tela se atualiza sozinha.
+- **Frequência:** de uma vez por semana (Indeed) a uma vez a cada 60 dias (IBGE). A tabela completa está em [06](06-fontes-e-integracoes.md#fontes-lidas-pelo-farol). As contas sobre as vagas do Farol são refeitas a cada três dias, e o resultado de cada semana fica guardado por até dois anos.
+- **Fonte indisponível:** em Inteligência › Mercado de trabalho › **Fontes e método**, cada fonte mostra a última leitura e o motivo da falha. Os números anteriores continuam valendo. A nova tentativa espera de uma hora a um dia.
+- **Sem agendador** (`CRON_SECRET` vazio): as fontes vencidas são lidas quando alguém abre uma página de mercado.
+- **Resumos em arquivo:** cinco fontes acompanham o projeto e só mudam com ele. Refaça uma vez por ano, de preferência em dezembro, quando as edições do ano já saíram:
+
+  ```bash
+  npm run market:snapshots
+  ```
+
+  Confira a diferença antes de versionar. Quando uma fonte publica a edição do ano em outro endereço, ele precisa ser trocado em `scripts/market/sources.ts`. Origem e licença de cada arquivo estão em `src/modules/market/snapshots/README.md`.
+- **Regras para estrangeiros e imposto do Brasil:** são mantidos à mão em `src/modules/market/foreigners.ts` e `src/modules/market/tax.ts`. Os salários mínimos dos vistos mudam em geral em janeiro, e as tabelas do INSS e do Imposto de Renda também. Ao atualizar, mude a data de conferência (`FOREIGNERS_CHECKED`).
 
 ## Rotação da chave mestra
 
@@ -185,8 +201,8 @@ Cada pessoa também pode baixar os próprios dados em Configurações → Privac
 
 | Comando | O que faz |
 | --- | --- |
-| `npm test` | Testes unitários (criptografia, datas, elegibilidade, TOTP, importação de currículo por regras e com IA, conectores com respostas reais gravadas, classificação das vagas, leitura dos alertas por e-mail, adaptadores de IA, nota da análise de compatibilidade, verificador de fidelidade, comparação de currículos, perguntas de formulários, reconhecimento do endereço de candidatura, script de envio, limites, leitura da busca de eventos em português, categorias, lugares, fontes de eventos, calendários `.ics` e lembretes...) |
-| `npm run test:integration` | Testes de integração com PostgreSQL de verdade (contas, cadastro com convite, perfis, documentos nos dois drivers de armazenamento, exportações, rotação de chaves, operações e agendador, consentimentos, alertas por e-mail, registro por link, tarefas de IA com fila, rotas e limite de gasto, candidaturas com aprovação, limites, e-mail, extensão e modo automático, eventos com fontes, mudanças, lembretes, agendas, busca na web e assinatura, e isolamento entre contas e perfis) |
+| `npm test` | Testes unitários (criptografia, datas, elegibilidade, TOTP, importação de currículo por regras e com IA, conectores com respostas reais gravadas, classificação das vagas, leitura dos alertas por e-mail, adaptadores de IA, nota da análise de compatibilidade, verificador de fidelidade, comparação de currículos, perguntas de formulários, reconhecimento do endereço de candidatura, script de envio, limites, leitura da busca de eventos em português, categorias, lugares, fontes de eventos, calendários `.ics`, lembretes, fontes de mercado, imposto, ranking de países e conferência da leitura por IA...) |
+| `npm run test:integration` | Testes de integração com PostgreSQL de verdade (contas, cadastro com convite, perfis, documentos nos dois drivers de armazenamento, exportações, rotação de chaves, operações e agendador, consentimentos, alertas por e-mail, registro por link, tarefas de IA com fila, rotas e limite de gasto, candidaturas com aprovação, limites, e-mail, extensão e modo automático, eventos com fontes, mudanças, lembretes, agendas, busca na web e assinatura, números de mercado, comparações e relatórios, e isolamento entre contas e perfis) |
 | `npm run test:extension` | O leitor de formulários da extensão (`extension/page.js`) num Chromium de verdade, sobre formulários de exemplo (`tests/extension/forms`). Precisa do Playwright, que não é dependência do projeto: `npm install -g playwright` e `npx playwright install chromium`. Sem ele, o comando só avisa |
 | `npm run test:all` | Os dois |
 | `npm run typecheck` | Verificação de tipos |
@@ -199,7 +215,7 @@ Os testes de integração apagam todas as tabelas antes de cada caso. Por isso s
 createdb farol_test
 ```
 
-Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automaticamente antes dos testes. Os testes não acessam a internet: as fontes respondem com os arquivos gravados em `tests/fixtures/sources` e `tests/fixtures/events`, e os provedores de IA, a Tavily e o Google, com respostas simuladas. Nenhum teste chama uma IA, envia um e-mail nem se candidata a uma vaga de verdade.
+Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automaticamente antes dos testes. Os testes não acessam a internet: as fontes respondem com os arquivos gravados em `tests/fixtures/sources`, `tests/fixtures/events` e `tests/fixtures/market`, e os provedores de IA, a Tavily e o Google, com respostas simuladas. Nenhum teste chama uma IA, envia um e-mail nem se candidata a uma vaga de verdade.
 
 ## Lista de verificação para implantar
 
@@ -215,3 +231,4 @@ Aponte para ele com `TEST_DATABASE_URL`. As migrações são aplicadas automatic
 - [ ] Para usar IA: uma chave cadastrada em Configurações › Provedores de IA (o Groq tem plano gratuito), o limite do mês conferido e a autorização de IA dada em cada perfil que vai usar.
 - [ ] Para candidaturas: a extensão conectada em cada navegador, o Gmail conectado (se for usar) e os limites conferidos em Configurações › Limites de automação.
 - [ ] Para eventos: o fuso horário de cada perfil conferido em Eventos › Calendário › Lembretes e assinatura e, se for usar, a chave da Tavily e a assinatura do calendário, criada a partir do Farol publicado.
+- [ ] Para a inteligência de mercado: em Fontes e método, as 23 fontes com uma leitura recente, e os idiomas e as nacionalidades de cada perfil preenchidos, porque a nota dos países depende deles.

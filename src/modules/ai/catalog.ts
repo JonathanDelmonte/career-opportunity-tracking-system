@@ -12,7 +12,7 @@ export function isAiProvider(v: unknown): v is AiProvider {
 }
 
 /** Tipos de tarefa, cada um com a sua rota de provedores. */
-export const AI_TASK_KINDS = ["analysis", "documents", "resumes", "terms", "answers", "events"] as const;
+export const AI_TASK_KINDS = ["analysis", "documents", "resumes", "terms", "answers", "events", "market"] as const;
 export type AiTaskKind = (typeof AI_TASK_KINDS)[number];
 
 /** Nome de cada tipo de tarefa, para a interface e o histórico de atividades. */
@@ -24,6 +24,7 @@ export const TASK_LABELS: Record<AiTaskType, string> = {
   ANSWER_DRAFT: "Resposta do banco",
   FORM_ANSWERS: "Respostas do formulário",
   EVENT_EXTRACTION: "Leitura de página de evento",
+  MARKET_REPORT: "Leitura de relatório de mercado",
 };
 
 export const TASK_INFO: Record<AiTaskKind, { label: string; description: string; typicalInput: number; typicalOutput: number }> = {
@@ -63,12 +64,18 @@ export const TASK_INFO: Record<AiTaskKind, { label: string; description: string;
     typicalInput: 4_000,
     typicalOutput: 1_000,
   },
+  market: {
+    label: "Leitura de relatórios de mercado",
+    description: "Escreve os achados de um relatório só com os números dele, conferidos depois um a um. Não usa dados do perfil.",
+    typicalInput: 4_500,
+    typicalOutput: 1_500,
+  },
 };
 
 export type Effort = "low" | "medium" | "high";
 
-/** Esforço de raciocínio por tarefa: análises e termos são extração; documentos pedem mais cuidado. */
-export const TASK_EFFORT: Record<AiTaskKind, Effort> = { analysis: "low", documents: "medium", resumes: "low", terms: "low", answers: "low", events: "low" };
+/** Esforço de raciocínio por tarefa: análises e termos são extração; documentos e relatórios pedem mais cuidado. */
+export const TASK_EFFORT: Record<AiTaskKind, Effort> = { analysis: "low", documents: "medium", resumes: "low", terms: "low", answers: "low", events: "low", market: "medium" };
 
 export interface ModelInfo {
   id: string;

@@ -111,6 +111,12 @@ As fontes de eventos funcionam sem chave e sem variável de ambiente. O que dá 
 
 Mais detalhes em [06 — Fontes e integrações](06-fontes-e-integracoes.md#eventos-fase-5).
 
+### 12. Inteligência de mercado
+
+Não há nada para ligar. Na primeira vez que alguém abre **Inteligência → Mercado de trabalho**, o Farol lê as fontes em segundo plano, e a página se atualiza sozinha. Nos testes, levou 12 segundos. Depois, as buscas automáticas mantêm os números em dia.
+
+Para a nota dos países fazer sentido, confira os idiomas e as nacionalidades de cada perfil.
+
 ## Como gerar a MASTER_KEY
 
 Use uma das opções. O resultado é um texto de 44 caracteres terminado em `=`.

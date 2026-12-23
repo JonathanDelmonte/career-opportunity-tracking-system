@@ -108,7 +108,12 @@ export type AuditAction =
   | "calendar.export"
   | "calendar.feed.create"
   | "calendar.feed.update"
-  | "calendar.feed.revoke";
+  | "calendar.feed.revoke"
+  | "market.weights.update"
+  | "market.occupation.update"
+  | "market.report.create"
+  | "market.report.delete"
+  | "market.report.export";
 
 export interface RequestMeta {
   ipAddress?: string | null;
@@ -253,6 +258,11 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "calendar.feed.create": "Endereço do calendário gerado",
   "calendar.feed.update": "Conteúdo do calendário assinado alterado",
   "calendar.feed.revoke": "Endereço do calendário desativado",
+  "market.weights.update": "Pesos do ranking de países alterados",
+  "market.occupation.update": "Profissão das comparações alterada",
+  "market.report.create": "Relatório de mercado criado",
+  "market.report.delete": "Relatório de mercado excluído",
+  "market.report.export": "Relatório de mercado baixado",
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -279,4 +289,5 @@ export const ENTITY_LABELS: Record<string, string> = {
   event: "evento",
   eventAgenda: "agenda de eventos",
   calendarFeed: "calendário",
+  marketReport: "relatório de mercado",
 };

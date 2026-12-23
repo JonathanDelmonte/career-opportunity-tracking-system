@@ -2,7 +2,7 @@
 
 Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisar e acompanhar oportunidades profissionais e educacionais e eventos de desenvolvimento, com apoio de IA. Cobre vagas, estágios, trainee, jovem aprendiz, bolsas, projetos e voluntariado.
 
-> **Estado atual: Fase 5 (Eventos) concluída.**
+> **Estado atual: Fase 6 (Inteligência de mercado) concluída.**
 >
 > Funcionam:
 > - contas com senha Argon2id, verificação em duas etapas e sessões no servidor;
@@ -22,13 +22,17 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 > - aprovação antes de cada envio, modo automático com os seus critérios, limites por dia, semana, fonte e operação, e registro exato do que foi enviado;
 > - acompanhamento em quadro, lista e números, com etapas, lembretes, entrevistas e histórico;
 > - eventos: busca por frase em português ou por filtros, em fontes abertas (confs.tech, developers.events, Agenda Tech Brasil, Sebrae, OpenAgenda e Luma), mais os links, os grupos do Meetup e os calendários que você acrescentar;
-> - calendário por mês, semana e dia, com lembretes, aviso de cancelamento e de mudança de data ou local, exportação `.ics` e assinatura no Google Agenda, no Outlook e no celular.
+> - calendário por mês, semana e dia, com lembretes, aviso de cancelamento e de mudança de data ou local, exportação `.ics` e assinatura no Google Agenda, no Outlook e no celular;
+> - inteligência de mercado: ranking de 53 países para cada perfil, com salário depois do imposto e do custo de vida, demanda, concorrência, idioma e direito de trabalho;
+> - 14 profissões de tecnologia com salários, tendências, formação e tecnologias pedidas, condições para estrangeiros e relatórios em PDF e planilha. Todo número mostra a fonte, a data e a confiança.
 >
 > **O Farol não passa por CAPTCHA, login nem testes,** e não automatiza sites que proíbem isso, como o LinkedIn. Nesses pontos, ele prepara tudo e você conclui.
 >
 > **As fontes abertas de eventos são fracas no Brasil.** O Sebrae publica em 15 dos 27 estados. Para Sympla, Even3, Eventbrite e outros, você cola o link do evento, e o Farol cuida das datas.
 >
-> A inteligência de mercado chega na próxima fase. Nada disso é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md), da [Fase 4](docs/fase-4-relatorio.md) e da [Fase 5](docs/fase-5-relatorio.md).
+> **Os números de mercado comparam países, não prometem um salário.** O valor comparável entre países vem de uma pesquisa voluntária, e as estatísticas oficiais de cada país têm datas e medidas diferentes. O que falta aparece como falta.
+>
+> Notificações por e-mail e no celular e a gravação direta no Google Agenda chegam na próxima fase. Nada é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md), da [Fase 4](docs/fase-4-relatorio.md), da [Fase 5](docs/fase-5-relatorio.md) e da [Fase 6](docs/fase-6-relatorio.md).
 >
 > **Começar a IA sem gastar:** crie uma chave gratuita no Groq, sem cartão, e cadastre em Configurações › Provedores de IA. Depois dá para trocar só a chave.
 >
@@ -84,6 +88,7 @@ Abra http://localhost:3000. O primeiro cadastro vira a conta administradora. As 
 | `npm run user:create` | Cria uma conta: `-- --email <e-mail> --name "<nome>" [--admin]` |
 | `npm run user:reset` | Redefine o acesso: `-- --email <e-mail> [--password] [--disable-2fa]` |
 | `npm run search:tick` | Roda uma rodada de buscas no servidor ligado, como a Vercel faz a cada 30 minutos (`-- --url <endereço>` para outro servidor) |
+| `npm run market:snapshots` | Refaz os resumos das cinco fontes de mercado grandes demais para ler no servidor (`-- ashe jobbank` só as citadas) |
 
 A verificação de saúde fica em `GET /api/health`. As buscas automáticas rodam por `POST /api/v1/tarefas/busca`, com `Authorization: Bearer <CRON_SECRET>`.
 
@@ -97,6 +102,7 @@ A verificação de saúde fica em `GET /api/health`. As buscas automáticas roda
 - Buscas automáticas (de vagas e de eventos, cada uma com a sua autorização) e alertas por e-mail só com consentimento próprio, por perfil, revogável a qualquer momento. As fontes recebem só os critérios da busca, nunca dados do perfil.
 - Chaves de API das fontes criptografadas, token dos alertas guardado só como resumo SHA-256 e leitura de links com proteção contra SSRF.
 - Eventos salvos, observações e agendas ficam só no perfil. O endereço de assinatura do calendário é guardado como resumo SHA-256 e pode ser trocado ou desligado na hora. A busca na web, opcional, recebe só o texto da busca, mostrado antes na tela.
+- As fontes de mercado não recebem nada sobre a pessoa. A nota dos países é calculada no servidor do Farol com os idiomas, as nacionalidades, as autorizações de trabalho, a residência e a idade do perfil. Se a pessoa pedir a leitura de um relatório por IA, ela recebe só os quadros públicos.
 - Extensão do navegador, envio pelo Gmail e modo automático só com consentimento próprio de cada um, por perfil. O Farol nunca vê senhas de sites de vagas nem recebe acesso à conta do Google. Respostas sobre dados sensíveis não são preenchidas nem guardadas.
 - IA só com consentimento próprio por perfil. Ela recebe só dados profissionais: nunca nome, contato, endereço, documentos, data de nascimento ou nacionalidades. Chaves de IA criptografadas e nunca devolvidas ao navegador. Perguntas sensíveis de formulários nunca vão para a IA.
 
@@ -124,7 +130,7 @@ A pasta [docs/](docs/README.md) reúne:
 3. IA: compatibilidade, currículos personalizados, cartas, vários provedores *(concluída)*
 4. Candidaturas: modo assistido com extensão do navegador, envio pelo Gmail, modo automático com aprovação, limites e acompanhamento *(concluída)*
 5. Eventos: busca em fontes abertas, agendas, registro por link, calendário, lembretes e assinatura em outros aplicativos *(concluída)*
-6. Inteligência de mercado
+6. Inteligência de mercado: ranking de países por perfil, profissões, salários, tendências e relatórios *(concluída)*
 7. Expansão: e-mail, gravação direta no Google Agenda e no Outlook, notificações externas
 
 Critérios de aceite de cada fase em [docs/08-roteiro.md](docs/08-roteiro.md).

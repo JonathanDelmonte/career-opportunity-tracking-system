@@ -128,11 +128,36 @@ Ver o [relatório da Fase 5](fase-5-relatorio.md).
 - gravação direta no Google Agenda e no Outlook, por OAuth (Fase 7);
 - autorização do Sebrae, da Agenda Tech Brasil e do developers.events, se o Farol virar um produto pago.
 
-## Fase 6 — Inteligência de mercado
+## Fase 6 — Inteligência de mercado ✅
 
-**Entregas:** comparação de países, profissões, salários e tendências, a partir das vagas coletadas e de estatísticas oficiais.
+**Entregas:**
 
-**Critério de aceite:** todo número cita a fonte, a data e o tamanho da amostra.
+- demanda: tendência dos anúncios de vagas, áreas que crescem ou encolhem, países com mais profissionais e com mais vagas abertas, trabalho remoto e inteligência artificial nos anúncios;
+- tecnologias e linguagens mais usadas e mais pedidas, por país;
+- o que as vagas lidas pelo Farol pedem: tecnologias, idiomas, diploma, nível, modalidade, patrocínio de visto e as empresas que mais contratam;
+- ranking de 53 países para cada perfil, em cinco partes com peso ajustável: salário que sobra, demanda, concorrência, idioma e direito de trabalho;
+- página de cada país e comparação lado a lado de até seis mercados, com Brasil, União Europeia, Estados Unidos, Canadá e Reino Unido prontos;
+- condições para profissionais estrangeiros, com as páginas oficiais;
+- 14 profissões, com salários por país e por experiência, projeção de dez anos, formação e tecnologias;
+- relatórios comparativos com os números do dia, em PDF e planilha, com leitura opcional por IA;
+- tela de fontes e método, com a última leitura, a licença e o que cada fonte não mostra.
+
+Ver o [relatório da Fase 6](fase-6-relatorio.md).
+
+**Critério de aceite:**
+
+- ✅ Todo número cita a fonte e a data, e o tamanho da amostra quando a fonte o informa. Além disso, cada um tem um nível de confiança, com o motivo.
+
+**Mudança em relação ao plano:** o plano era partir das vagas coletadas. Elas dizem o que as empresas pedem, mas não onde há mais vagas: isso mediria as fontes conectadas, não o mercado. A base virou a estatística pública, e as vagas do Farol entram como uma amostra identificada. As da Adzuna ficam fora por causa dos termos de uso.
+
+**Ficou para depois:**
+
+- testar a leitura por IA com uma chave real;
+- salários oficiais no Brasil mais novos que o Censo de 2022, por profissão;
+- vagas abertas no Brasil e nos Estados Unidos, por profissão, quando houver uma fonte aberta;
+- outras áreas além da tecnologia: o modelo já permite, e faltam as profissões e os códigos de cada país;
+- aviso quando um país ou uma profissão mudar muito;
+- atualizar uma vez por ano os cinco resumos em arquivo (`npm run market:snapshots`).
 
 ## Fase 7 — Expansão
 

@@ -1,15 +1,16 @@
 # 06 — Fontes e integrações
 
-**Situação atual (Fase 5):**
+**Situação atual (Fase 6):**
 
 - **Vagas:** oito fontes conectadas, além de dois canais privados: os alertas que a pessoa já recebe por e-mail e o registro por link.
 - **Eventos:** seis fontes abertas, sem chave. A pessoa ainda pode acompanhar grupos do Meetup e calendários `.ics`, registrar eventos por link ou à mão e ligar a busca na web, com a chave gratuita dela na Tavily.
 - **Calendário:** o do Farol pode ser assinado pelo Google Agenda, pelo Outlook e por outros aplicativos, ou baixado em arquivo.
 - **IA:** quatro provedores (Groq, OpenRouter, Anthropic e OpenAI), com a chave de cada conta.
 - **Candidaturas:** pela [extensão do navegador](#candidaturas-fase-4) ou pelo [Gmail da própria pessoa](#envio-pelo-gmail).
+- **Mercado:** 23 conjuntos de dados, sem chave: estatísticas oficiais, pesquisas e plataformas abertas, mais as contas do Farol sobre as vagas que ele lê ([ver a lista](#inteligência-de-mercado-fase-6)).
 - **Ainda não conectados:** Google Calendar e Outlook por autorização direta (OAuth), leitura de respostas por e-mail e notificações fora do Farol.
 
-As fontes recebem só os critérios das buscas, nunca dados do perfil.
+As fontes de vagas e de eventos recebem só os critérios das buscas. As de mercado não recebem nada. Nenhuma recebe dados do perfil.
 
 As informações abaixo foram levantadas em dezembro de 2026, a partir da documentação dos serviços e de fontes secundárias quando a oficial não estava acessível. Limites e termos mudam: confira os termos vigentes antes de ampliar o uso de uma fonte.
 
@@ -31,6 +32,8 @@ Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`,
 | [Adzuna](https://developer.adzuna.com) | Consulta, agregador em 19 países (Brasil, Itália, Alemanha, Espanha, França, Reino Unido e EUA, entre outros; Portugal não) | Por operação, no máximo a cada 2 horas, 4 consultas por execução | Chave gratuita obrigatória (`app_id` e `app_key`). Teto padrão de 80 consultas por dia por conta, ajustável até 250. O limite real da chave aparece no painel do desenvolvedor da Adzuna | Cada vaga identifica a Adzuna e leva pelo endereço de redirecionamento dela. Uso comercial exige licença |
 | [Jooble](https://jooble.org/api/about) | Consulta, agregador do país do domínio da chave (`br.jooble.org` = Brasil) | Por operação, no máximo a cada 3 horas, 3 consultas por execução | Chave gratuita obrigatória, pedida no site do Jooble. O plano gratuito permite 100 consultas por dia por chave; o Farol usa 90 por padrão | Cada vaga leva pelo link do Jooble |
 | [Greenhouse](https://developers.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api) e [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) | Quadro oficial de cada empresa | A cada hora, enquanto alguma operação acompanhar a empresa | Sem chave | API pública feita para divulgar as vagas da própria empresa. A candidatura acontece no site da empresa |
+
+**Adzuna num produto pago:** o uso pessoal é gratuito. Pelos [termos](https://developer.adzuna.com/docs/terms_of_service), mostrar os anúncios atrás de login ou de cobrança e publicar números calculados a partir deles exige licença comercial. Para vender o Farol, é preciso contratar essa licença ou desligar a fonte. Desde a Fase 6, os números de mercado não usam as vagas da Adzuna.
 
 **Como cadastrar as chaves:** em Configurações › Integrações, cada conta cadastra as próprias chaves. Elas ficam criptografadas e nunca voltam para o navegador. Enquanto a chave não é cadastrada, a Adzuna e o Jooble aparecem como "Sem chave" no resultado das execuções que as usam, e essas execuções não aparecem como completas. As outras fontes funcionam normalmente.
 
@@ -198,6 +201,79 @@ Páginas do LinkedIn, Facebook, Instagram e X não são abertas nem por link: a 
 | Feiras profissionais no Brasil | Não foi encontrado um calendário aberto |
 | Busca interna da loja do Sebrae | Serviço sem documentação para terceiros. O Farol usa só a lista de páginas declarada no `robots.txt` |
 | PredictHQ | O plano gratuito é limitado ou de avaliação |
+
+## Inteligência de mercado (Fase 6)
+
+Os números de países, profissões, salários e tendências vêm de fontes públicas, sem chave. Cada um aparece com a fonte, a data, o tamanho da amostra (quando a fonte informa) e a confiança. As decisões estão nos ADRs [0020](adr/0020-numeros-de-mercado-com-fonte-data-e-confianca.md), [0021](adr/0021-ranking-de-paises-explicado-e-por-perfil.md) e [0022](adr/0022-relatorio-guarda-os-numeros-e-a-ia-so-escreve.md).
+
+O catálogo com os mesmos dados fica em `src/modules/market/datasets.ts` e aparece em Inteligência › Mercado de trabalho › **Fontes e método**, com a última leitura, a citação e o que cada fonte não mostra. Os conectores têm testes com respostas gravadas em `tests/fixtures/market`.
+
+### Fontes lidas pelo Farol
+
+Uma leitura serve a toda a instalação. O intervalo é o mínimo entre duas leituras.
+
+| Fonte | O que o Farol usa | Cobertura | Intervalo | Licença |
+| --- | --- | --- | --- | --- |
+| [Banco Mundial](https://data.worldbank.org/indicator/PA.NUS.PRVT.PP) | Nível de preços, câmbio médio e desemprego, geral e de jovens | 53 países | 14 dias | CC BY 4.0 |
+| [OIT (ILOSTAT)](https://ilostat.ilo.org/data/) | Pessoas ocupadas em tecnologia, desde 2018 | Países que publicam a profissão em detalhe. Canadá, Japão, Coreia do Sul e Nova Zelândia não | 14 dias | CC BY 4.0 |
+| [Eurostat, especialistas](https://ec.europa.eu/eurostat/databrowser/view/isoc_sks_itspt/default/table?lang=en) | Especialistas em tecnologia, numa definição mais ampla que a da OIT | Europa | 14 dias | [CC BY 4.0](https://ec.europa.eu/eurostat/help/copyright-notice) |
+| [Eurostat, anúncios on-line](https://ec.europa.eu/eurostat/databrowser/view/isoc_sk_oja1/default/table?lang=en) | Peso da tecnologia nos anúncios. Estatística em desenvolvimento: fica fora da nota dos países | Europa | 14 dias | CC BY 4.0 |
+| [Eurostat, vagas abertas](https://ec.europa.eu/eurostat/databrowser/view/jvs_q_r21/default/table?lang=en) | Vagas em aberto e taxa de vagas no setor de tecnologia | Europa, só os países que publicam | 14 dias | CC BY 4.0 |
+| [Eurostat, salários](https://ec.europa.eu/eurostat/databrowser/view/earn_ses22_49/default/table?lang=en) | Salário médio no setor de informação e comunicação, em 2022 | Europa | 30 dias | CC BY 4.0 |
+| [Eurostat, imposto](https://ec.europa.eu/eurostat/databrowser/view/earn_nt_taxrate/default/table?lang=en) | Imposto e contribuição do empregado | Bulgária, Chipre, Croácia, Malta e Romênia, que não estão na OCDE | 30 dias | CC BY 4.0 |
+| [OCDE, Taxing Wages](https://www.oecd.org/en/publications/taxing-wages_20725124.html) | Imposto e contribuição do empregado, em três níveis de salário | 38 países | 30 dias | [Termos da OCDE](https://www.oecd.org/en/about/terms-conditions.html), que permitem uso comercial com o crédito |
+| [IBGE, Censo 2022](https://sidra.ibge.gov.br/tabela/10283) | Pessoas e rendimento por profissão | Brasil | 60 dias | Dados abertos do governo federal |
+| [Statistics Canada, ocupação](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1410041601) | Pessoas ocupadas no grupo que inclui tecnologia | Canadá | 30 dias | [Open Licence](https://www.statcan.gc.ca/en/terms-conditions/open-licence) |
+| [Statistics Canada, vagas](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1410044401) | Vagas e salário oferecido por profissão, a cada trimestre | Canadá | 14 dias | Open Licence |
+| [ONS, série JP9P](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/employmentandemployeetypes/timeseries/jp9p/lms) | Vagas no setor de informação e comunicação | Reino Unido | 14 dias | [OGL 3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) |
+| [Indeed Hiring Lab, por área](https://github.com/hiring-lab/job_postings_tracker) | Índice de anúncios por área, desde 2020 | Estados Unidos, Reino Unido, Canadá, Alemanha, França e Austrália | 7 dias | CC BY 4.0 |
+| [Indeed Hiring Lab, remoto](https://github.com/hiring-lab/remote-tracker) | Parte dos anúncios que cita trabalho remoto ou híbrido | Os seis acima e a Irlanda | 14 dias | CC BY 4.0 |
+| [Indeed Hiring Lab, IA](https://github.com/hiring-lab/ai-tracker) | Parte dos anúncios que cita inteligência artificial | Os mesmos | 14 dias | CC BY 4.0 |
+| [GitHub Innovation Graph](https://innovationgraph.github.com/global-metrics/programming-languages) | Linguagens com mais pessoas programando | Mundo, por país | 30 dias | CC0 |
+| [Stack Overflow, tecnologias](https://survey.stackoverflow.co/2026/technology) | Linguagens, bancos de dados, nuvem e frameworks mais usados, de 2021 a 2026, pelo pacote do [DataHub](https://datahub.io/core/developer-survey) | Mundo | 60 dias | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+
+### Fontes em arquivo
+
+Cinco fontes são grandes demais para ler no servidor. O projeto guarda um resumo delas em `src/modules/market/snapshots`, com a origem e a licença de cada um, e `npm run market:snapshots` refaz os arquivos.
+
+| Fonte | O que o Farol usa | Números de |
+| --- | --- | --- |
+| [BLS](https://www.bls.gov/ooh/computer-and-information-technology/), pelo O*NET OnLine | Faixas de salário, emprego e projeção para dez anos, nos Estados Unidos | Maio de 2025 e 2025–2035 |
+| [O*NET 31.1](https://www.onetonline.org/find/family?f=15) | Tecnologias mais pedidas e formação por profissão, nos Estados Unidos | Novembro de 2026 |
+| [ONS, tabela 14 da ASHE](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/occupation4digitsoc2010ashetable14) | Faixas de salário por profissão, no Reino Unido | 2026, provisórios |
+| [Job Bank](https://open.canada.ca/data/en/dataset/adad580f-76b0-4502-bd05-20c125de9116) | Faixas de salário por hora e por profissão, no Canadá | Edição de 2026 |
+| [Stack Overflow, remuneração](https://survey.stackoverflow.co/2025) | Mediana declarada por país, profissão e experiência, a partir de 20 respostas | 2025. As respostas individuais de 2026 ainda não tinham sido publicadas em 23/12/2026 |
+
+### Vagas lidas pelo Farol
+
+A cada três dias, o Farol conta o que pedem as vagas de tecnologia abertas que ele já leu: tecnologias, idiomas, diploma, nível, modalidade e empresas.
+
+- Entram só as vagas da Remotive, da Arbeitnow, da Himalayas e dos quadros oficiais de empresas (Greenhouse, Lever e Ashby).
+- **Adzuna e Jooble ficam de fora.** Os [termos da Adzuna](https://developer.adzuna.com/docs/terms_of_service) exigem licença comercial para publicar números feitos a partir dos anúncios. Os do Jooble não puderam ser lidos.
+- Uma porcentagem só aparece com 30 vagas ou mais, sempre com o tamanho da amostra.
+- É a amostra que chega às buscas, não o mercado inteiro. Ela pesa para vagas remotas e em inglês, e por isso nunca é usada para dizer qual país tem mais vagas.
+
+### Condições para profissionais estrangeiros
+
+Os vistos, os salários mínimos e as regras vêm das páginas oficiais, lidas em 23/12/2026, com o link e a data em cada quadro. São mantidos à mão em `src/modules/market/foreigners.ts`, porque mudam por lei, não por estatística.
+
+| Mercado | O que o Farol traz |
+| --- | --- |
+| Alemanha, Portugal, França, Países Baixos e Irlanda | As regras e os valores de cada país |
+| Outros países da União Europeia | As regras gerais do [Cartão Azul](https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal/eu-blue-card_en), que não existe na Dinamarca nem na Irlanda |
+| Reino Unido, Canadá e Estados Unidos | Skilled Worker, Global Talent Stream com Express Entry e H-1B |
+| Demais países | Só o endereço da página oficial, sem números |
+
+Isso não substitui orientação jurídica: as regras mudam, e a página oficial é a que vale.
+
+### Fontes avaliadas e deixadas de fora
+
+| Fonte | Motivo |
+| --- | --- |
+| Estatísticas da Adzuna e do Jooble | Termos de uso (ver acima) |
+| API e site do BLS | O site recusa leitura automática, e a API sem chave tem cota por endereço de internet, dividida com quem usa a mesma hospedagem. Os mesmos números estão no O*NET OnLine |
+| IBGE, PNAD Contínua | Mais recente que o Censo, mas não separa as profissões de tecnologia na consulta aberta |
+| Contar as vagas do Farol por país | Mediria as fontes conectadas, não o mercado |
 
 ## Pesquisa na web (descoberta ampla)
 

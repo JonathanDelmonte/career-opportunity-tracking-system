@@ -18,6 +18,7 @@ import { runTick, schedulerStatus } from "@/modules/search/scheduler";
 import { at, eventNotices, icsFixture, later, NOW, saveEvent, setClock, stubSources, type Call } from "./events-fixture";
 import { pages, resetPages, visits } from "./fake-web";
 import { META, makeProfile, makeUser, resetDatabase } from "./helpers";
+import { restMarket } from "./market-fixture";
 
 /** O que acontece sem ninguém na tela: rodadas do agendador, lembretes, limpeza e operações de eventos. */
 
@@ -112,6 +113,7 @@ describe("rodada do agendador", () => {
   });
 
   it("uma rodada completa: agendas, operação, aviso e lembrete, sem repetir na seguinte", async () => {
+    await restMarket();
     const op = await create();
     const near = await saveEvent("luma", { title: "Encontro de amanhã", start: { at: at("2026-12-23T22:00:00Z") } });
     await save(near);

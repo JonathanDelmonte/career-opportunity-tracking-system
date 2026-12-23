@@ -290,6 +290,18 @@ export async function requestSearchTermsAction(_prev: FormState, fd: FormData): 
   );
 }
 
+export async function requestMarketReadingAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const report = await prisma.marketReport.findFirst({ where: { id: str(fd, "reportId"), profile: { userId: user.id } }, select: { id: true, profileId: true } });
+  if (!report) return fail("Relatório não encontrado.");
+  return request(
+    user.id,
+    { profileId: report.profileId, type: "MARKET_REPORT", params: { reportId: report.id }, dedupe: report.id },
+    "Leitura pedida: ela aparece aqui em instantes.",
+    `/inteligencia/relatorios/${report.id}`,
+  );
+}
+
 export async function applySearchTermsAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
   const task = await prisma.aiTask.findFirst({ where: { id: str(fd, "taskId"), userId: user.id, type: "SEARCH_TERMS", status: "DONE" }, select: { result: true } });

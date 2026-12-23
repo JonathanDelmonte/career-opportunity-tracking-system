@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
   CalendarDays,
+  ChartLine,
   CircleAlert,
   DatabaseZap,
   FileCheck2,
@@ -50,6 +51,7 @@ function iconFor(action: string): ReactNode {
   if (action.startsWith("account.")) return <DatabaseZap />;
   if (/^(application|extension|email_sender)\./.test(action)) return <Send />;
   if (/^(event|agenda|calendar)\./.test(action)) return <CalendarDays />;
+  if (action.startsWith("market.")) return <ChartLine />;
   return <ShieldCheck />;
 }
 

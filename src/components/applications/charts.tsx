@@ -1,21 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
-
-/** Largura real do elemento: o gráfico é desenhado em pixels, para o texto não esticar com ele. */
-function useWidth(initial: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(initial);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) => entry && setWidth(Math.round(entry.contentRect.width)));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, width };
-}
+import { useWidth } from "@/components/ui/use-width";
 
 /** Valores redondos para o eixo, sempre inteiros (contagens). */
 function ticksFor(max: number): number[] {

@@ -53,6 +53,8 @@ As formalidades de cada caso, como o registro de residência, aparecem junto ao 
 
 **Cidadania não é idioma.** A cidadania europeia dá direito de trabalhar, mas não comprova domínio do idioma local. A exigência de idioma de cada vaga é comparada com os idiomas e níveis declarados no perfil: na elegibilidade da vaga e, com o nível pedido, na análise de compatibilidade da IA. Nas duas, a cidadania nunca conta como domínio do idioma.
 
+**No ranking de países** (Fase 6), os mesmos direitos de trabalho viram uma das cinco partes da nota, separada da parte do idioma. Direito pleno vale 100; residência pelo Mercosul ou autorização com restrições, 70; e quem depende de visto, 10. Uma pessoa com cidadania portuguesa que não fala alemão tem 100 em direito de trabalho na Alemanha e, em idioma, só o que o inglês dela alcança nas vagas de lá ([ADR 0021](adr/0021-ranking-de-paises-explicado-e-por-perfil.md)).
+
 ## Testes
 
 As regras têm testes unitários em `tests/unit/eligibility.test.ts` e `tests/unit/work-rights.test.ts`. Eles cobrem as faixas de idade, a matrícula e a jornada reduzida no estágio, a emancipação, a base legal de toda decisão restritiva, os países sem regras cadastradas, a cidadania italiana (UE, EEE e Suíça), o Reino Unido, o Mercosul e as autorizações expiradas.

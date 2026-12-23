@@ -35,7 +35,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       orderBy: { createdAt: "asc" },
       select: { id: true, kind: true, name: true, mimeType: true, sizeBytes: true, sha256: true, notes: true, createdAt: true },
     });
-    const [operations, opportunities, alertInbox, analyses, coverLetters, answers, applicationData, eventData] = await Promise.all([
+    const [operations, opportunities, alertInbox, analyses, coverLetters, answers, applicationData, eventData, marketPreference, marketReports] = await Promise.all([
       prisma.searchOperation.findMany({
         where: { profileId: id },
         orderBy: { createdAt: "asc" },
@@ -59,12 +59,14 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       prisma.answerBankEntry.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
       exportApplications(userId, id),
       exportEvents(id),
+      prisma.marketPreference.findUnique({ where: { profileId: id }, omit: { profileId: true } }),
+      prisma.marketReport.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
     ]);
     const { personal, ...rest } = aggregate;
     const cleanPersonal = personal
       ? Object.fromEntries(Object.entries(personal).filter(([k]) => !k.endsWith("Enc")))
       : null;
-    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers, ...applicationData, ...eventData });
+    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers, ...applicationData, ...eventData, marketPreference, marketReports });
   }
   const [sourceCredentials, aiCredentials, aiSettings, aiTasks, aiCalls, consents, notifications, auditLog] = await Promise.all([
     // Só o estado das chaves de API: o segredo criptografado nunca sai do banco.
@@ -114,9 +116,9 @@ export type DeleteAccountResult = { ok: true } | { ok: false; error: string; fie
 /**
  * Exclusão definitiva da conta (LGPD art. 18, VI): remove perfis, currículos, documentos e candidaturas
  * (inclusive os arquivos criptografados), operações de busca, vagas encontradas e vagas de canais
- * privados, eventos salvos e privados, agendas, a assinatura do calendário, chaves de API, conexões da
- * extensão e do Gmail, alertas por e-mail, sessões, notificações, consentimentos e o histórico de
- * auditoria do titular.
+ * privados, eventos salvos e privados, agendas, a assinatura do calendário, relatórios de mercado, chaves
+ * de API, conexões da extensão e do Gmail, alertas por e-mail, sessões, notificações, consentimentos e o
+ * histórico de auditoria do titular.
  * Fica apenas um registro anônimo de que uma conta foi excluída.
  */
 export async function deleteAccount(userId: string, password: string, confirmation: string, _meta: RequestMeta): Promise<DeleteAccountResult> {

@@ -12,6 +12,14 @@ interface PolicyVersion {
  */
 const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
   {
+    version: "2026-12-23",
+    changes: [
+      "Inclui a inteligência de mercado: a profissão e os pesos que você escolhe e os relatórios que salva.",
+      "Informa que a nota dos países usa os idiomas, a nacionalidade, as autorizações de trabalho, a residência e a idade do perfil, e que essa conta é feita dentro do Farol.",
+      "Informa que as estatísticas vêm de fontes públicas, que não recebem nenhum dado seu, e que a leitura de um relatório por IA recebe só os números dele.",
+    ],
+  },
+  {
     version: "2026-12-22.3",
     changes: [
       "Inclui os eventos e o calendário: eventos encontrados, salvos e cadastrados, observações, lembretes e as agendas que você acompanha.",

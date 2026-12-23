@@ -12,8 +12,10 @@ import {
   Compass,
   Cpu,
   DatabaseZap,
+  FileChartColumn,
   FileText,
   FolderLock,
+  Globe2,
   Hammer,
   LayoutDashboard,
   Mail,
@@ -27,12 +29,13 @@ import {
   Send,
   ShieldCheck,
   SlidersHorizontal,
+  TrendingUp,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type NavItem = { href: string; label: string; icon: LucideIcon; phase?: number; badge?: number };
+type NavItem = { href: string; label: string; icon: LucideIcon };
 type NavGroup = { label: string; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
@@ -68,7 +71,12 @@ export const NAV: NavGroup[] = [
   },
   {
     label: "Inteligência",
-    items: [{ href: "/inteligencia", label: "Mercado e países", icon: ChartLine, phase: 6 }],
+    items: [
+      { href: "/inteligencia", label: "Mercado de trabalho", icon: ChartLine },
+      { href: "/inteligencia/paises", label: "Análise de países", icon: Globe2 },
+      { href: "/inteligencia/profissoes", label: "Profissões em alta", icon: TrendingUp },
+      { href: "/inteligencia/relatorios", label: "Relatórios", icon: FileChartColumn },
+    ],
   },
   {
     label: "Perfis",
@@ -126,16 +134,7 @@ export function SidebarNav({ unread, onNavigate }: { unread: number; onNavigate?
                     {active ? <span aria-hidden className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-accent" /> : null}
                     <Icon className={cn("size-4 shrink-0", active ? "text-accent" : "text-fg-subtle group-hover:text-fg-muted")} aria-hidden />
                     <span className="truncate">{item.label}</span>
-                    {count > 0 ? (
-                      <span className="ml-auto rounded-md bg-accent/15 px-1.5 text-[11px] font-medium text-accent num">{count > 99 ? "99+" : count}</span>
-                    ) : item.phase ? (
-                      <span
-                        className="ml-auto rounded px-1 text-[10px] font-medium text-fg-subtle/80 border border-line"
-                        title={`Disponível na fase ${item.phase}`}
-                      >
-                        F{item.phase}
-                      </span>
-                    ) : null}
+                    {count > 0 ? <span className="ml-auto rounded-md bg-accent/15 px-1.5 text-[11px] font-medium text-accent num">{count > 99 ? "99+" : count}</span> : null}
                   </Link>
                 </li>
               );

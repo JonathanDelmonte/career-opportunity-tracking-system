@@ -28,6 +28,7 @@
     "user:create": "tsx --env-file-if-exists=.env scripts/create-user.ts",
     "user:reset": "tsx --env-file-if-exists=.env scripts/reset-access.ts",
     "search:tick": "node --env-file-if-exists=.env scripts/run-search.mjs",
+    "market:snapshots": "tsx scripts/market/snapshots.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

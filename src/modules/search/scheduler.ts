@@ -5,6 +5,7 @@ import { utcTimestamp } from "@/lib/sql";
 import { aiMaintenance, enqueueAutoAnalyses, processDueTasks } from "@/modules/ai/queue";
 import { applicationsAfterAi, applicationsBeforeAi, applicationsMaintenance, type ApplicationsTick } from "@/modules/applications/tick";
 import { eventsMaintenance, eventsTick, type EventsTick } from "@/modules/events/tick";
+import { marketMaintenance, marketTick, type MarketTick } from "@/modules/market/tick";
 import { claimDueFeeds } from "./feed-state";
 import { ensureFeeds, GLOBAL_FEEDS, refreshFeed, type FeedResult } from "./feeds";
 import { runOperation } from "./runner";
@@ -18,7 +19,8 @@ import { closeExpired } from "./store";
  *  4. candidaturas: lembretes, prazos e escolha das vagas do modo automático (Fase 4);
  *  5. tarefas de IA: novas tentativas das que esperavam um provedor e análises automáticas (Fase 3);
  *  6. candidaturas prontas para aprovar e e-mails aprovados cuja hora chegou;
- *  7. de hora em hora, faz a limpeza (vagas encerradas, eventos passados, histórico antigo, cotas).
+ *  7. estatísticas de mercado vencidas, com o tempo que sobrar (Fase 6);
+ *  8. de hora em hora, faz a limpeza (vagas encerradas, eventos passados, histórico antigo, cotas).
  * Tudo com reservas no banco: rodadas simultâneas não repetem trabalho.
  */
 
@@ -36,6 +38,7 @@ export interface TickSummary {
   pendingOperations: number;
   ai: { autoQueued: number; processed: number; pending: number };
   applications: ApplicationsTick;
+  market: MarketTick;
   maintenance: boolean;
 }
 
@@ -124,6 +127,7 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     pendingOperations: 0,
     ai: { autoQueued: 0, processed: 0, pending: 0 },
     applications: { prepared: 0, ready: 0, emails: 0, reminders: 0, expired: 0 },
+    market: { read: 0, failed: 0 },
     maintenance: false,
   };
   await prisma.sourceFeed.upsert({
@@ -184,13 +188,21 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     logger.error({ err }, "falha no envio de candidaturas do agendador");
   }
 
-  // 7. Manutenção (no máximo uma vez por hora)
+  // 7. Estatísticas de mercado: mudam pouco e podem esperar a próxima rodada
+  try {
+    summary.market = await marketTick({ deadline: Math.min(deadline - 15_000, Date.now() + 75_000) });
+  } catch (err) {
+    logger.error({ err }, "falha nas fontes de mercado do agendador");
+  }
+
+  // 8. Manutenção (no máximo uma vez por hora)
   if (Date.now() < deadline - 10_000 && (await claimMaintenance(new Date()))) {
     try {
       await maintenance(new Date());
       await aiMaintenance(new Date());
       await applicationsMaintenance(new Date());
       await eventsMaintenance(new Date());
+      await marketMaintenance();
       summary.maintenance = true;
     } catch (err) {
       logger.error({ err }, "falha na manutenção");
@@ -209,8 +221,8 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
 export async function schedulerStatus() {
   const [control, feeds] = await Promise.all([
     prisma.sourceFeed.findMany({ where: { key: { in: [MAINTENANCE_KEY, HEARTBEAT_KEY] } } }),
-    // Pela fonte: num filtro de texto, o "_" das linhas de controle seria um curinga do SQL.
-    prisma.sourceFeed.findMany({ where: { source: { not: "system" } }, orderBy: { key: "asc" } }),
+    // Pela fonte: num filtro de texto, o "_" das linhas de controle seria um curinga do SQL. As de mercado têm tela própria.
+    prisma.sourceFeed.findMany({ where: { source: { notIn: ["system", "market"] } }, orderBy: { key: "asc" } }),
   ]);
   const heartbeat = control.find((c) => c.key === HEARTBEAT_KEY);
   return {

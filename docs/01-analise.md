@@ -25,10 +25,10 @@ O Farol encontra, analisa e organiza oportunidades profissionais e educacionais 
 | IA | Compatibilidade, currículo personalizado, carta de apresentação, vários provedores, alternativa automática e controle de consumo | 3 | Implementado |
 | Candidaturas | Modo assistido com extensão do navegador, envio pelo Gmail da pessoa, modo automático com aprovação, limites, histórico e acompanhamento | 4 | Implementado |
 | Eventos | Pesquisa por frase ou filtros, categorias, filtros geográficos, operações, calendário, lembretes, aviso de mudanças e ligação com outros calendários | 5 | Implementado |
-| Inteligência de mercado | Países, profissões, salários e tendências | 6 | Planejado |
+| Inteligência de mercado | Comparação de países, ranking por perfil, profissões, salários, tendências, condições para estrangeiros e relatórios, com fonte, data e confiança | 6 | Implementado |
 | Expansão | E-mail, calendários, notificações externas e novos conectores | 7 | Planejado |
 
-As páginas das fases futuras já existem na navegação. Elas informam claramente que o módulo ainda não está disponível e não mostram números simulados.
+O que ainda não existe não aparece na navegação. As telas dizem quando um recurso depende da Fase 7, como as notificações fora do Farol.
 
 ## Requisitos não funcionais
 
@@ -46,6 +46,7 @@ As páginas das fases futuras já existem na navegação. Elas informam claramen
 | Armazenamento de arquivos | Documentos e currículos importados, sempre criptografados | Disco local em servidor próprio; o próprio banco na Vercel. Armazenamento compatível com S3 (ex.: Cloudflare R2) fica como opção para volumes maiores |
 | Provedores de IA | Análise, currículo por vaga, carta, respostas e termos de busca | Opcionais. Cada conta usa a própria chave de API (Groq, OpenRouter, Anthropic ou OpenAI); o Groq tem plano gratuito sem cartão. Assinaturas de chat não dão créditos de API |
 | Fontes de vagas e de eventos | Buscas | As de eventos são abertas e não pedem chave. Entre as de vagas, algumas são abertas e outras exigem chave gratuita (ver [06](06-fontes-e-integracoes.md)) |
+| Estatísticas públicas (Banco Mundial, OIT, Eurostat, OCDE, IBGE e outras) | Inteligência de mercado | Abertas e sem chave. Cinco delas acompanham o projeto em arquivo, e alguém precisa atualizá-las uma vez por ano (ver [09](09-operacao.md#inteligência-de-mercado)) |
 | Tavily | Busca de eventos na web | Opcional. Cada conta usa a própria chave, com 1.000 créditos gratuitos por mês, sem cartão |
 | Chrome ou Edge para computador (versão 116 ou mais recente) | Extensão que preenche os formulários de candidatura | Opcional. Sem ela, a pessoa preenche à mão com os textos prontos |
 | Conta do Google com Apps Script | Alertas de vagas por e-mail e envio de candidaturas pelo Gmail | Opcional. Dois scripts separados, instalados pela própria pessoa, sem senha nem token no Farol |
@@ -62,7 +63,8 @@ Estas limitações vêm das próprias fontes, não do código. O Farol as trata 
 4. **Eventos:** as fontes abertas são fortes na Europa e fracas no Brasil. A busca pública do Eventbrite foi descontinuada, a API do Meetup exige assinatura Pro, a da Sympla atende só organizadores, e Even3 e Doity proíbem a coleta automatizada. Um evento desses sites entra quando a pessoa cola o link. O Sebrae publica eventos em 15 dos 27 estados. Detalhes em [06](06-fontes-e-integracoes.md#eventos-fase-5).
 5. **IA:** assinaturas como ChatGPT Plus, Claude Pro ou Gemini não incluem créditos de API. Os níveis gratuitos de API têm limites baixos: no Groq, 8 mil tokens por minuto e cerca de 100 pedidos por dia por modelo. No caso do Gemini, os termos do nível gratuito permitem usar o conteúdo enviado para melhorar produtos, inclusive com revisão humana. Por isso o Farol não usa a API do Gemini diretamente: os modelos Gemini ficam acessíveis pelo OpenRouter, que só encaminha a provedores que não guardam os dados (ver [06](06-fontes-e-integracoes.md) e [07 — Custos](07-custos.md)).
 6. **Hospedagem serverless** (ex.: Vercel) não tem disco persistente, e cada requisição tem no máximo 4,5 MB. Por isso, lá os arquivos ficam no próprio banco, com até 4 MB por arquivo e 100 MB por conta (ver [10 — Implantação gratuita](10-implantacao-gratuita.md)). Volumes maiores vão precisar de armazenamento compatível com S3. Além disso, o plano gratuito da Vercel é só para uso pessoal e não comercial.
-7. **Adolescentes:** o tratamento de dados de menores exige atenção ao melhor interesse (LGPD, art. 14) e às regras do ECA Digital (Lei 15.211/2025). O Farol registra a autorização do responsável por perfil e restringe as categorias de oportunidade conforme a idade (ver [05](05-elegibilidade.md)).
+7. **Mercado de trabalho:** nenhuma fonte cobre todos os países com a mesma medida. Cada um separa as profissões do seu jeito e publica em datas diferentes, e nenhuma estatística aberta conta as vagas de tecnologia do Brasil ou dos Estados Unidos por profissão. O salário comparável entre países vem de uma pesquisa voluntária. O Farol mostra a fonte, a data e a confiança de cada número e diz o que falta. Detalhes em [06](06-fontes-e-integracoes.md#inteligência-de-mercado-fase-6).
+8. **Adolescentes:** o tratamento de dados de menores exige atenção ao melhor interesse (LGPD, art. 14) e às regras do ECA Digital (Lei 15.211/2025). O Farol registra a autorização do responsável por perfil e restringe as categorias de oportunidade conforme a idade (ver [05](05-elegibilidade.md)).
 
 ## Premissas adotadas
 

@@ -68,6 +68,14 @@ Tudo numa máquina só: aplicação, PostgreSQL e arquivos em disco. O driver de
 - **IA nas páginas da web (opcional):** até 5 páginas por busca. Com o Groq gratuito, nada. O custo de cada página com outros modelos está na tabela abaixo.
 - **Produto pago:** o [developers.events](https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br) não permite uso comercial, e o Sebrae e a Agenda Tech Brasil exigem autorização. Para vender o Farol, é preciso pedir essas autorizações ou desligar as três fontes (ver [06](06-fontes-e-integracoes.md#eventos-fase-5)).
 
+## Inteligência de mercado
+
+- **Fontes:** todas gratuitas e sem chave.
+- **Espaço no banco:** cerca de 4 MB, com índices, para os 14 mil números. Cada relatório guarda algumas dezenas de KB.
+- **Transferência:** uma tela lê até 0,5 MB do banco na primeira vez. Depois, os números ficam na memória do servidor até alguma fonte mudar.
+- **IA (opcional):** a leitura de um relatório é um pedido só. O custo está na tabela abaixo.
+- **Produto pago:** as licenças das fontes de mercado permitem uso comercial, com o crédito de cada uma, que o Farol já mostra. As contas feitas sobre a pesquisa do Stack Overflow precisam continuar sob a licença ODbL. A Adzuna, que fica fora desses números, exige licença comercial para continuar nas buscas (ver [06](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fase-2)).
+
 ## Inteligência artificial
 
 Cada conta paga a IA com a própria chave, direto ao provedor. O Farol não cobra nada por isso. Dá para começar sem gastar com o plano gratuito do Groq e trocar só a chave depois.
@@ -99,6 +107,7 @@ A estimativa usa o consumo típico de cada tarefa, o mesmo que a tela de provedo
 | Termos de busca | 1.500 / 1.500 | US$ 0,036 | US$ 0,018 | US$ 0,0009 | US$ 0,0016 | US$ 0 |
 | Resposta do banco ou perguntas de um formulário | 3.500 / 1.500 | US$ 0,044 | US$ 0,022 | US$ 0,0011 | US$ 0,0022 | US$ 0 |
 | Leitura de uma página de eventos | 4.000 / 1.000 | US$ 0,036 | US$ 0,018 | US$ 0,0009 | US$ 0,0020 | US$ 0 |
+| Leitura de um relatório de mercado | 4.500 / 1.500 | US$ 0,048 | US$ 0,024 | US$ 0,0012 | US$ 0,0026 | US$ 0 |
 
 O custo real de cada chamada fica registrado e aparece na página Consumo de IA (Configurações › Provedores de IA › Ver chamadas).
 

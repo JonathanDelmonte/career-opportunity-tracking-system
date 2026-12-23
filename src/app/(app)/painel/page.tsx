@@ -20,7 +20,6 @@ import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { nextSteps, profileCompleteness } from "@/modules/profiles/completeness";
 import { profileNames } from "@/modules/profiles/naming";
 import { TEMPLATE_INFO } from "@/modules/resumes/config";
-import { PLATFORM_MODULES } from "@/modules/platform/modules";
 import { operationsOverview } from "@/modules/operations/service";
 import { opportunitySummary } from "@/modules/opportunities/service";
 import { monthUsage } from "@/modules/ai/budget";
@@ -379,22 +378,6 @@ export default async function DashboardPage() {
             ) : (
               <p className="text-[13px] text-fg-muted">Nenhuma atividade registrada.</p>
             )}
-          </Panel>
-
-          <Panel title="Módulos" description="O que já funciona e o que chega nas próximas fases." bodyClassName="p-0">
-            <ul className="divide-y divide-line">
-              {PLATFORM_MODULES.map((m) => (
-                <li key={m.key}>
-                  <Link href={m.href} className="flex items-center gap-3 px-5 py-2.5 hover:bg-white/[0.02]">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-fg">{m.title}</span>
-                      <span className="block truncate text-xs text-fg-subtle">{m.statusLine}</span>
-                    </span>
-                    {m.status === "available" ? <Badge tone="success">Disponível</Badge> : <Badge>Fase {m.phase}</Badge>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
           </Panel>
         </div>
       </div>

@@ -10,6 +10,8 @@ import { listAgendas } from "@/modules/events/agendas";
 import { OPENAGENDA_PREFIX } from "@/modules/events/feeds";
 import { EVENT_SOURCE_INFO, type EventSourceInfo } from "@/modules/events/registry";
 import { getCalendarFeed } from "@/modules/events/subscription";
+import { MARKET_DATASETS } from "@/modules/market/datasets";
+import { marketReading } from "@/modules/market/source-status";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
 import { credentialStatus, keyedInfo, MAX_DAILY_LIMIT } from "@/modules/search/credentials";
 import { schedulerStatus } from "@/modules/search/scheduler";
@@ -57,6 +59,9 @@ const FUTURE = [
   { name: "Caixa de e-mail", detail: "Leitura de respostas de candidaturas somente com autorização explícita, por OAuth, nunca com a sua senha.", phase: 7 },
 ];
 
+/** Quem publica as estatísticas de mercado. A conta sobre as próprias vagas fica de fora. */
+const MARKET_PROVIDERS = [...new Set(Object.values(MARKET_DATASETS).flatMap((d) => (d.mode === "own" ? [] : [d.provider])))];
+
 function interval(minutes: number | null) {
   if (!minutes) return "—";
   if (minutes === 24 * 60) return "uma vez por dia";
@@ -65,13 +70,14 @@ function interval(minutes: number | null) {
 
 export default async function IntegrationsPage() {
   const user = await requireUser();
-  const [scheduler, credentials, usage, himalayasGlobal, profiles, activeId] = await Promise.all([
+  const [scheduler, credentials, usage, himalayasGlobal, profiles, activeId, market] = await Promise.all([
     schedulerStatus(),
     credentialStatus(user.id),
     Promise.all(KEYED_SOURCES.map((s) => usageToday(`${s}:${user.id}`))),
     usageToday("himalayas:global"),
     listProfiles(user.id),
     resolveActiveProfileId(user.id, user.activeProfileId),
+    marketReading(),
   ]);
   const profile = profiles.find((p) => p.id === activeId);
   const [browsers, sender, calendarFeed, agendas] = profile
@@ -162,7 +168,7 @@ export default async function IntegrationsPage() {
       <PageHeader
         eyebrow="Configurações"
         title="Integrações"
-        description="Como as candidaturas saem, de onde vêm as vagas e os eventos e o que os termos de cada fonte exigem. Chaves de API ficam criptografadas e nunca são exibidas de volta."
+        description="Como as candidaturas saem, de onde vêm as vagas, os eventos e as estatísticas e o que os termos de cada fonte exigem. Chaves de API ficam criptografadas e nunca são exibidas de volta."
       />
       <div className="flex max-w-4xl flex-col gap-6">
         <Panel
@@ -333,6 +339,22 @@ export default async function IntegrationsPage() {
             </Link>
             .
           </p>
+        </Panel>
+
+        <Panel
+          title="Estatísticas de mercado"
+          description="De onde vêm os números da Inteligência de mercado. Todas as leituras são públicas e sem chave, e nada do seu perfil sai do Farol."
+          actions={
+            <Link href="/inteligencia/fontes" className="text-[13px] text-fg-muted hover:text-fg">
+              Ver cada fonte
+            </Link>
+          }
+        >
+          <p className="text-[13px] leading-snug text-fg-muted">{MARKET_PROVIDERS.join(", ")}.</p>
+          <p className="mt-2 text-xs text-fg-subtle">
+            {market.lastReadAt ? `${market.read} de ${market.total} conjuntos de dados lidos · última leitura ${formatRelative(market.lastReadAt, now)}` : "Ainda não lidas: a leitura começa na próxima rodada do agendador ou quando alguém abre a Inteligência."}
+          </p>
+          {market.failing.length ? <p className="mt-1 text-xs text-warning">Falha na última tentativa: {market.failing.join(", ")}.</p> : null}
         </Panel>
 
         <div className="flex flex-col gap-3">

@@ -61,6 +61,11 @@ export default function PrivacyPolicyPage() {
             assinatura.
           </li>
           <li>
+            <strong>Inteligência de mercado:</strong> a profissão e os pesos escolhidos para comparar países e os relatórios salvos, com a nota de cada
+            país para o perfil. A nota usa os idiomas, a nacionalidade, as autorizações de trabalho, a residência e a idade já registrados no perfil, e a
+            conta é feita dentro do Farol.
+          </li>
+          <li>
             <strong>Inteligência artificial:</strong> análises de compatibilidade, currículos personalizados, cartas de apresentação, respostas do banco de
             respostas, tarefas, registros de uso (provedor, modelo, tokens e custo) e as chaves de API dos provedores cadastradas pelo titular.
           </li>
@@ -133,6 +138,10 @@ export default function PrivacyPolicyPage() {
             período). Nenhum dado do perfil é enviado.
           </li>
           <li>
+            <strong>Estatísticas de mercado</strong> (Banco Mundial, OIT, OCDE, Eurostat, institutos de estatística e outras fontes públicas): o Farol baixa as
+            tabelas inteiras, iguais para todos, sem dizer quem as usa. Nenhum dado do titular é enviado.
+          </li>
+          <li>
             <strong>Busca de eventos na web (Tavily):</strong> opcional, com a chave do próprio titular. A Tavily, empresa dos Estados Unidos, recebe só o texto
             da busca (assunto, lugar e período), que aparece na tela antes do envio, e, segundo os termos dela, pode usá-lo para melhorar os próprios serviços. Por
             isso, dados pessoais não devem ser escritos nas palavras-chave.
@@ -156,7 +165,8 @@ export default function PrivacyPolicyPage() {
             depois da autorização do perfil: recebem os dados profissionais necessários para cada tarefa (competências, experiências, projetos,
             formação, certificações, idiomas, preferências e instruções permanentes), o país de residência, a indicação de menor de idade e o texto da
             vaga ou da pergunta. Na importação, se o titular pedir a leitura com IA, recebem também o texto do currículo, do qual o Farol retira antes os
-            dados de identificação. Para ler uma página de eventos achada na web, recebem o texto público da página e o da busca, sem dados do perfil.{" "}
+            dados de identificação. Para ler uma página de eventos achada na web, recebem o texto público da página e o da busca, e para ler um relatório de
+            mercado, só os números das fontes públicas: nos dois casos, sem dados do perfil.{" "}
             <strong>Nunca recebem</strong> nome, contato, endereço, documentos, data de nascimento, cidade, nacionalidades, dados do
             responsável, links pessoais nem arquivos. Cada provedor trata os dados segundo a própria política, indicada na tela de configuração; pelo
             OpenRouter, o Farol só aceita provedores que não guardam nem usam o conteúdo para treino.
@@ -190,14 +200,13 @@ export default function PrivacyPolicyPage() {
           Os dados são mantidos enquanto a conta existir. Sessões expiram automaticamente. Perfis podem ser excluídos individualmente e a conta pode ser
           excluída a qualquer momento em Configurações → Privacidade e dados: a exclusão remove perfis, currículos, documentos (inclusive os arquivos),
           operações de busca, vagas encontradas, dados de inteligência artificial, candidaturas (inclusive as cópias do que foi enviado), conexões da
-          extensão e do Gmail, eventos salvos e cadastrados, agendas, a assinatura do calendário, sessões, consentimentos, notificações e o histórico de
-          auditoria. Fica apenas um registro anônimo de que uma exclusão
-          ocorreu, sem dados pessoais. O que já foi enviado a uma empresa fica com ela, segundo a política dela.
+          extensão e do Gmail, eventos salvos e cadastrados, agendas, a assinatura do calendário, relatórios de mercado, sessões, consentimentos,
+          notificações e o histórico de auditoria. Fica apenas um registro anônimo de que uma exclusão ocorreu, sem dados pessoais. O que já foi enviado a uma empresa fica com ela, segundo a política dela.
         </p>
         <p>
           As tarefas de inteligência artificial encerradas ficam guardadas por 90 dias. Os registros de uso (provedor, modelo, tokens e custo, sem o
           conteúdo enviado) ficam por até 400 dias, para o controle de gasto. As análises acompanham a vaga encontrada e são apagadas com ela; currículos
-          personalizados, cartas e respostas ficam até o titular excluí-los.
+          personalizados, cartas, respostas e relatórios de mercado ficam até o titular excluí-los.
         </p>
         <p>
           Os eventos salvos, com observações e lembretes, ficam até o titular tirá-los do calendário. Os que ninguém salvou são apagados até 60 dias depois de

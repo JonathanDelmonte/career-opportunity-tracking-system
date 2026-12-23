@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Briefcase, CalendarDays, ChevronLeft } from "lucide-react";
+import { isCountryCode } from "@/lib/countries";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/modules/auth/dal";
 import { parseEventParams, type SearchParams } from "@/modules/events/params";
@@ -27,6 +28,8 @@ export default async function NewOperationPage({ searchParams }: { searchParams:
   if (!activeId) redirect("/operacoes");
   const profile = await assertProfileOwner(user.id, activeId);
   const kind = params.tipo === "eventos" ? "EVENTS" : "JOBS";
+  // Vindo da página de um país da inteligência de mercado.
+  const country = typeof params.pais === "string" && isCountryCode(params.pais.toUpperCase()) ? params.pais.toUpperCase() : null;
   const [hasConsent, minorBlocked, credentials] = await Promise.all([
     hasAutomatedSearchConsent(user.id, profile.id, kind),
     minorWithoutGuardian(profile.id),
@@ -61,7 +64,7 @@ export default async function NewOperationPage({ searchParams }: { searchParams:
           </Link>
         ))}
       </nav>
-      {events ? <EventOperationForm {...common} {...EVENT_FORM_OPTIONS} values={events} /> : <OperationForm {...common} values={await operationDraft(profile.id)} boardNames={[]} />}
+      {events ? <EventOperationForm {...common} {...EVENT_FORM_OPTIONS} values={events} /> : <OperationForm {...common} values={await operationDraft(profile.id, { country })} boardNames={[]} />}
     </div>
   );
 }

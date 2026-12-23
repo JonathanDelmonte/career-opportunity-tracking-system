@@ -15,6 +15,7 @@ import { USER_AGENT } from "@/modules/sources/http";
 import { normalizePosting } from "@/modules/sources/normalize";
 import type { NormalizedPosting, RawPosting, SourceKey } from "@/modules/sources/types";
 import { META, makeProfile, makeUser, resetDatabase } from "./helpers";
+import { restMarket } from "./market-fixture";
 
 /**
  * Operações de busca de ponta a ponta no banco de testes. A internet é trocada por respostas
@@ -84,7 +85,10 @@ async function matchesOf(profileId: string) {
   });
 }
 
-beforeEach(resetDatabase);
+beforeEach(async () => {
+  await resetDatabase();
+  await restMarket();
+});
 afterEach(() => {
   vi.unstubAllGlobals();
 });

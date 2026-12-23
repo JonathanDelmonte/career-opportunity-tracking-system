@@ -22,6 +22,7 @@ flowchart LR
   SV --> ST[("Armazenamento<br/>arquivos AES-256-GCM")]
   SV --> AU["Auditoria e notificações"]
   SV --> FT["Fontes de vagas e de eventos<br/>APIs, listas e agendas públicas"]
+  SV --> ME["Estatísticas públicas<br/>de mercado"]
   SV --> IA["Provedores de IA<br/>com a chave de cada conta"]
   SV -->|"pedido assinado"| GM["Apps Script de envio<br/>no Gmail da pessoa"]
 ```
@@ -43,17 +44,17 @@ flowchart LR
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/app/(app)` | Páginas privadas: visão geral, perfis, currículos (com a comparação da versão personalizada), cartas, banco de respostas, documentos, operações, oportunidades, candidaturas, eventos (busca, categorias, evento, cadastro, agendas e calendário), configurações (com provedores e consumo de IA, limites de envio, extensão e Gmail) e páginas das fases futuras |
+| `src/app/(app)` | Páginas privadas: visão geral, perfis, currículos (com a comparação da versão personalizada), cartas, banco de respostas, documentos, operações, oportunidades, candidaturas, eventos (busca, categorias, evento, cadastro, agendas e calendário), inteligência de mercado (demanda, países, profissões, relatórios e fontes) e configurações (com provedores e consumo de IA, limites de envio, extensão e Gmail) |
 | `src/app/(auth)` | Entrada, cadastro, verificação em duas etapas e consentimento |
 | `src/app/(public)` | Política de privacidade |
-| `src/app/api` | Exportação de currículo, download de documento, exportação da conta, verificação de saúde, rodada do agendador (`/api/v1/tarefas/busca`), recebimento de alertas por e-mail (`/api/v1/alertas/email`), extensão do navegador (`/api/v1/extensao/<ação>` e o pacote em `/api/v1/extensao/pacote`), arquivos das candidaturas, calendário assinado (`/api/v1/calendario/<código>.ics`) e exportação de eventos (`/api/v1/eventos/exportar`) |
-| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform`, `sources`, `search`, `operations`, `opportunities`, `alerts`, `ai`, `applications` e `events` |
+| `src/app/api` | Exportação de currículo, download de documento, exportação da conta, verificação de saúde, rodada do agendador (`/api/v1/tarefas/busca`), recebimento de alertas por e-mail (`/api/v1/alertas/email`), extensão do navegador (`/api/v1/extensao/<ação>` e o pacote em `/api/v1/extensao/pacote`), arquivos das candidaturas, calendário assinado (`/api/v1/calendario/<código>.ics`), exportação de eventos (`/api/v1/eventos/exportar`) e relatórios de mercado em PDF e planilha (`/api/v1/market-reports/<id>/export`) |
+| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform` (rotação de chaves), `sources`, `search`, `operations`, `opportunities`, `alerts`, `ai`, `applications`, `events` e `market` |
 | `src/components` | Componentes de interface reutilizáveis |
 | `src/lib` | Criptografia, banco, ambiente, logs, países, regiões, idiomas, datas, fusos, dados estruturados de páginas (`jsonld.ts`), regras do `robots.txt` (`robots.ts`) e leitura segura de páginas externas (`safe-fetch.ts`) |
 | `prisma` | Esquema e migrações |
 | `extension` | Extensão para Chrome e Edge (Manifest V3, JavaScript sem etapa de build). O Farol monta o pacote na hora, com o endereço dele |
-| `scripts` | Linha de comando: criar conta, redefinir acesso, gerar e rotacionar chaves e chamar o agendador (`search:tick`) |
-| `tests` | Testes unitários e de integração, com respostas das fontes gravadas em `tests/fixtures/sources` (vagas) e `tests/fixtures/events` (eventos) e um perfil fictício para a IA em `tests/unit/fixtures`. Em `tests/extension`, formulários de exemplo para testar a extensão num navegador de verdade |
+| `scripts` | Linha de comando: criar conta, redefinir acesso, gerar e rotacionar chaves, chamar o agendador (`search:tick`) e refazer os resumos das fontes de mercado (`market:snapshots`) |
+| `tests` | Testes unitários e de integração, com respostas das fontes gravadas em `tests/fixtures/sources` (vagas), `tests/fixtures/events` (eventos) e `tests/fixtures/market` (mercado) e um perfil fictício para a IA em `tests/unit/fixtures`. Em `tests/extension`, formulários de exemplo para testar a extensão num navegador de verdade |
 
 ## Os 14 módulos pedidos
 
@@ -68,13 +69,11 @@ flowchart LR
 | 7. Análise de compatibilidade | Elegibilidade de cada vaga em `modules/eligibility/posting.ts`; nota explicável, lacunas e evidências em `modules/ai/analysis` | Implementado (fases 2 e 3) |
 | 8. Personalização de documentos | `modules/ai/tasks` (currículo por vaga, carta, respostas), `modules/ai/verifier.ts` e `modules/resumes/compare.ts` | Implementado (Fase 3) |
 | 9. Candidaturas | `modules/applications` e `extension` | Implementado (Fase 4) |
-| 10. Inteligência de mercado | `modules/market` | Fase 6 |
+| 10. Inteligência de mercado | `modules/market`, com o catálogo de fontes em `modules/market/datasets.ts` | Implementado (Fase 6) |
 | 11. Provedores de IA | `modules/ai` (adaptadores, rotas, fila, limite de gasto e consentimento) | Implementado (Fase 3) |
 | 12. Notificações | `modules/notifications` | Central interna implementada, com aviso de vagas e eventos novos, mudanças em eventos salvos, candidaturas prontas, enviadas ou com erro e lembretes; canais externos na Fase 7 |
 | 13. Calendário | `modules/events` (`calendar.ts`, `reminders.ts`, `subscription.ts` e `ical/`) | Implementado (Fase 5) |
 | 14. Administração e auditoria | `modules/audit`, `modules/platform`, `scripts/` | Implementado |
-
-O catálogo `src/modules/platform/modules.ts` descreve o estado de cada módulo. A interface usa esse catálogo para mostrar "indisponível" em vez de números inventados.
 
 ## Fontes de vagas
 
@@ -109,7 +108,8 @@ flowchart TD
   O --> C1["4. Candidaturas: prazos, lembretes,<br/>vagas encerradas e modo automático"]
   C1 --> IA["5. Tarefas de IA: análises automáticas,<br/>documentos e novas tentativas"]
   IA --> C2["6. Candidaturas prontas para aprovar<br/>e e-mails aprovados"]
-  C2 --> M["7. Manutenção, no máximo uma vez por hora"]
+  C2 --> ME["7. Estatísticas de mercado vencidas,<br/>com o tempo que sobrar"]
+  ME --> M["8. Manutenção, no máximo uma vez por hora"]
   B["Botão Buscar agora"] --> R["Execução de uma operação"]
   O --> R
   R --> FE["Avalia as vagas novas ou alteradas<br/>dos feeds que a operação usa"]
@@ -119,7 +119,7 @@ flowchart TD
   MA --> G["Grava OpportunityMatch<br/>e avisa das vagas novas"]
 ```
 
-- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, cuida dos eventos (até um minuto e meio), executa as operações automáticas vencidas, prepara candidaturas, processa as tarefas de IA, envia os e-mails aprovados e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
+- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, cuida dos eventos (até um minuto e meio), executa as operações automáticas vencidas, prepara candidaturas, processa as tarefas de IA, envia os e-mails aprovados, lê as estatísticas de mercado vencidas (até 75 segundos) e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
 - **Reservas no banco:** feeds e operações são reservados com `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED)` e um prazo (`leaseUntil`). Duas rodadas ao mesmo tempo não repetem trabalho. Se uma execução cai no meio, o prazo vence e outra rodada retoma. Não há Redis nem fila externa ([ADR 0005](adr/0005-sem-redis-na-fase-1.md)).
 - **Execução de uma operação de vagas** (`src/modules/search/runner.ts`; as de eventos estão em [Eventos e calendário](#eventos-e-calendário)):
   - avalia só o que mudou nos feeds desde a última avaliação, com 10 minutos de margem para cobrir gravações simultâneas;
@@ -191,7 +191,8 @@ flowchart TD
   - carta de apresentação (`letter.ts`): segue as instruções permanentes do perfil;
   - rascunho de resposta para o banco de respostas (`answers.ts`);
   - rascunho das perguntas novas do formulário de uma candidatura, numa chamada só (`form-answers.ts`, conferido por `form-check.ts`);
-  - termos de busca alternativos para uma operação (`terms.ts`).
+  - termos de busca alternativos para uma operação (`terms.ts`);
+  - leitura de um relatório de mercado (`modules/market/reports/reading-task.ts`), conferida por `reading.ts`.
 - **Verificador de fidelidade** (`verifier.ts` e `lexicon.ts`): todo texto gerado passa por ele, frase por frase. Saem as frases que citam tecnologia, certificação, número, nível de cargo ou idioma que o perfil não tem, ou que afirmam domínio de algo ainda em desenvolvimento. O que saiu aparece na tela, com o motivo.
 - **Na rodada do agendador:** a etapa 5 cria as análises automáticas e processa as tarefas que esperavam um provedor. A manutenção de hora em hora:
   - fecha chamadas e tarefas presas;
@@ -279,6 +280,39 @@ flowchart TD
 - **Mudanças** (`diff.ts`, `changes.ts`): a cada leitura, o Farol compara situação, data, horário, lugar e formato com o que tinha. O que mudou entra no histórico do evento e vira aviso para quem o salvou. Um evento que sai da lista da fonte é marcado como tal, com o texto "isso não quer dizer que foi cancelado".
 - **Outros aplicativos** (`subscription.ts`, `ical/`): arquivo `.ics`, links para o Google Agenda e o Outlook e um endereço privado de assinatura. O texto do calendário é escrito pelo próprio Farol; a leitura de calendários de terceiros usa a biblioteca `ical.js`.
 - **Manutenção:** apaga os eventos que ninguém salvou 60 dias depois de acontecerem, os públicos que sumiram da fonte ou que ninguém procura há 30 dias e as páginas da web depois de 14 dias. O que alguém salvou nunca é apagado.
+
+## Inteligência de mercado
+
+O módulo fica em `src/modules/market`. Ele lê estatísticas públicas, guarda cada número com a origem dele e calcula o ranking de países na hora, para o perfil ativo ([ADR 0020](adr/0020-numeros-de-mercado-com-fonte-data-e-confianca.md), [ADR 0021](adr/0021-ranking-de-paises-explicado-e-por-perfil.md) e [ADR 0022](adr/0022-relatorio-guarda-os-numeros-e-a-ia-so-escreve.md)).
+
+```mermaid
+flowchart TD
+  L["17 fontes lidas direto de quem publica"] --> R["Leitura no intervalo de cada uma,<br/>com mínimo de linhas e troca de uma vez"]
+  A["5 resumos em arquivo,<br/>que acompanham o projeto"] --> R
+  V["Vagas de tecnologia que o Farol leu<br/>(sem Adzuna nem Jooble)"] --> R
+  R --> O[("MarketObservation<br/>indicador, país, profissão, período,<br/>valor, amostra e ressalva")]
+  O --> F["Leitura com cache na memória<br/>até alguma fonte mudar"]
+  F --> T["Telas: demanda, países e profissões"]
+  F --> K["Ranking: 5 partes, com pesos"]
+  P["Perfil: idiomas, cidadanias, autorizações,<br/>residência e idade"] --> K
+  K --> T
+  F --> RE["Relatório com os números do dia"]
+  K --> RE
+  RE --> X["PDF e planilha"]
+  RE -->|"opcional, só os quadros públicos"| IA["Leitura por IA,<br/>conferida frase a frase"]
+```
+
+- **Catálogos:** `datasets.ts` descreve cada fonte (o que o Farol usa, licença, citação, intervalo e o que ela não mostra); `indicators.ts`, cada indicador e a unidade; `countries.ts`, os 53 países, com a moeda e os idiomas de trabalho; `occupations.ts`, as 14 profissões, com os códigos de cada classificação nacional; `technologies.ts`, as tecnologias reconhecidas nos anúncios.
+- **Conectores** (`connectors/`): cada um lê uma fonte e devolve observações no mesmo formato. Uma linha de `SourceFeed` por conjunto de dados (`market:<fonte>`) garante o intervalo mínimo em toda a instalação.
+- **Gravação** (`refresh.ts`): os números de uma fonte são trocados numa transação só. Se a resposta vier com menos linhas que o mínimo, ou com menos da metade da leitura anterior, a leitura falha e os números antigos continuam. Depois de uma falha, a nova tentativa espera de uma hora a um dia.
+- **Quando lê** (`tick.ts`): na etapa 7 da rodada do agendador. Quem abre o mercado antes da primeira rodada não espera: a página dispara a leitura depois de responder (`after()`) e se atualiza sozinha.
+- **Leitura dos números** (`facts.ts`): as séries são as mesmas para todos e mudam poucas vezes por semana, então cada consulta fica na memória do servidor até alguma fonte mudar. Isso poupa o tráfego do banco.
+- **Confiança** (`reliability.ts`): alta, média ou baixa, com o motivo. Parte do tipo de fonte e só desce.
+- **Ranking** (`ranking.ts`): função pura, sem banco nem rede. Recebe os números dos países, a situação do perfil e os pesos, e devolve a nota, as cinco partes e a explicação de cada uma. O salário que sobra usa `tax.ts`, com as tabelas da OCDE, do Eurostat e do Brasil.
+- **Condições para estrangeiros** (`foreigners.ts`): regras das páginas oficiais, com o link e a data em que foram lidas. São mantidas à mão.
+- **Vagas do Farol** (`vacancies.ts`): conta, por regras, as tecnologias, os idiomas, o diploma, o nível, a modalidade e as empresas das vagas de tecnologia abertas. Guarda 104 semanas.
+- **Relatórios** (`reports/`): `build.ts` monta os quadros e as frases do resumo; `model.ts` define a estrutura guardada; `render-pdf.tsx` e `src/lib/csv.ts` geram os arquivos; `reading.ts` confere cada frase da IA.
+- **Outra área profissional** entra com as profissões dela e os códigos de cada país em `occupations.ts`. O modelo de dados e as telas não mudam.
 
 ## Observabilidade
 

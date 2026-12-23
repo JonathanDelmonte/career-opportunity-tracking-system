@@ -109,6 +109,17 @@ O currículo personalizado é um `Resume` do tipo personalizado, com `matchId` (
 
 Categorias e lugares ficam em colunas do próprio `Event`, como nas vagas. A lista de categorias está em `src/modules/events/categories.ts`.
 
+### Inteligência de mercado (Fase 6)
+
+| Modelo | Conteúdo | Observações |
+| --- | --- | --- |
+| `MarketDataset` | Conjunto de dados, data de publicação informada pela fonte, resumo do conteúdo, número de linhas, última leitura e última mudança | Uma linha por fonte. Se o resumo for igual ao da leitura anterior, nada é regravado. A agenda de leitura fica em `SourceFeed`, com a chave `market:<fonte>` |
+| `MarketObservation` | Fonte, indicador, país (ou `EU` e `WW`), profissão, recorte, período, valor, moeda, tamanho da amostra e ressalva da fonte | Um número por linha, cerca de 14 mil no total (perto de 4 MB). Público: não pertence a nenhum perfil. A chave primária junta os seis primeiros campos. Os números de uma fonte são trocados de uma vez, numa transação |
+| `MarketPreference` | Profissão das comparações e pesos do ranking | Um por perfil. Sem linha, valem os padrões do código |
+| `MarketReport` | Tipo (países ou profissão), título, escolhas, números do dia com as fontes, leitura por IA já conferida e a data dela | Até 50 por perfil. Os números não mudam depois de criados |
+
+O período é um texto que ordena corretamente: `2025`, `2026-Q3`, `2026-11` ou `2026-W51`. A nota dos países não é gravada: é calculada na hora, com o perfil como ele está. Num relatório, ela fica guardada como estava no dia.
+
 ### Unicidade e índices
 
 - Únicos: `User.email`, `Nationality[profileId, countryCode]`, `Skill[profileId, name]`, `LanguageSkill[profileId, language]`, `ResumeVersion[resumeId, number]`, `Document.storageKey`, `Opportunity[source, externalId]`, `OpportunityMatch[profileId, opportunityId]`, `SourceCredential[userId, source]`, `AiCredential[userId, provider]`, `EmailAlertInbox.profileId`, `EmailAlertInbox.tokenHash`, `Application.matchId`, `ApplicationAnswer[applicationId, key]`, `ApplicationFile[profileId, sourceKey]`, `ApplicationFile.storageKey`, `ExtensionConnection.tokenHash`, `Event[source, externalId]`, `EventMatch[profileId, eventId]`, `SavedEvent[profileId, eventId]`, `EventAgenda[profileId, feedKey]`, `EventWebPage[profileId, url]`, `CalendarFeed.profileId` e `CalendarFeed.tokenHash`.
@@ -129,9 +140,9 @@ Categorias e lugares ficam em colunas do próprio `Event`, como nas vagas. A lis
 | Applications, ApplicationDocuments, ApplicationHistory | Implementadas como `Application`, `ApplicationSubmission` com `ApplicationFile` (o que foi enviado) e `ApplicationEvent` (Fase 4). Extras: `ApplicationAnswer`, `ApplicationReminder`, `ApplicationSettings`, `ExtensionConnection` e `EmailSender` |
 | Events, EventCategories, EventLocations, SavedEvents, CalendarReminders | Implementadas como `Event` (categorias e lugar são colunas), `SavedEvent` e `CalendarReminder` (Fase 5). Extras: `EventChange`, `EventMatch`, `EventAgenda`, `EventWebPage`, `CalendarSettings` e `CalendarFeed` |
 | AIProviders, AIUsage | Implementadas como `AiCredential`, `AiSettings`, `AiTask` e `AiCall` (Fase 3). Extras: `CoverLetter` e `AnswerBankEntry` |
+| Extras da Fase 6 | `MarketDataset`, `MarketObservation`, `MarketPreference` e `MarketReport`, para a inteligência de mercado, que não estava na lista de entidades sugeridas |
 | Integrations | Fontes de vagas: `SourceCredential` e `EmailAlertInbox` (Fase 2). Extensão do navegador e envio pelo Gmail: `ExtensionConnection` e `EmailSender` (Fase 4). Busca na web e calendários: `SourceCredential`, `EventAgenda` e `CalendarFeed` (Fase 5). Calendário e e-mail via OAuth: Fase 7 |
 
 ## Proposta para as próximas fases
 
-- **Mercado parte das vagas coletadas.** Os números da Fase 6 virão de `Opportunity`, com a fonte, a data e o tamanho da amostra.
 - **Notificações externas partem de `Notification`.** Na Fase 7, e-mail e push do navegador enviarão o mesmo aviso que já aparece dentro do Farol, com a escolha de canais por perfil.

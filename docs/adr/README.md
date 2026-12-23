@@ -23,3 +23,6 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0017](0017-eventos-de-fontes-abertas-e-da-propria-pessoa.md) | Eventos vêm de fontes abertas e do que a própria pessoa traz | Aceita |
 | [0018](0018-calendario-proprio-e-assinatura-por-endereco-privado.md) | Calendário e lembretes próprios, com assinatura por endereço privado em vez de OAuth | Aceita |
 | [0019](0019-eventos-publicos-privados-e-aviso-de-mudancas.md) | Eventos públicos guardados uma vez, eventos privados por perfil e aviso do que muda | Aceita |
+| [0020](0020-numeros-de-mercado-com-fonte-data-e-confianca.md) | Todo número de mercado tem fonte, data e confiança, e as vagas do Farol são só uma amostra | Aceita |
+| [0021](0021-ranking-de-paises-explicado-e-por-perfil.md) | O ranking de países parte do que sobra do salário e da situação de cada perfil | Aceita |
+| [0022](0022-relatorio-guarda-os-numeros-e-a-ia-so-escreve.md) | O relatório guarda os números do dia, e a IA só escreve o que o código confere | Aceita |

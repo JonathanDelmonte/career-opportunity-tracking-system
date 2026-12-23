@@ -71,7 +71,7 @@ export async function listRuns(operationId: string, take = 30) {
 }
 
 /** Rascunho de operação nova a partir das preferências do perfil (cargos, modalidade, contrato, países). */
-export async function operationDraft(profileId: string) {
+export async function operationDraft(profileId: string, opts: { country?: string | null } = {}) {
   const [prefs, personal, credentials] = await Promise.all([
     prisma.profilePreferences.findUnique({ where: { profileId } }),
     prisma.personalInformation.findUnique({ where: { profileId }, select: { countryOfResidence: true } }),
@@ -79,7 +79,7 @@ export async function operationDraft(profileId: string) {
   ]);
   const keyed = new Set(credentials?.owner.credentials.map((c) => c.source) ?? []);
   const sources = [...DEFAULT_SOURCES, ...(["adzuna", "jooble"] as const).filter((s) => keyed.has(s))];
-  const countries = [...new Set([personal?.countryOfResidence, ...(prefs?.openToRelocation ? prefs.relocationCountries : [])].filter((c): c is string => Boolean(c)))];
+  const countries = opts.country ? [opts.country] : [...new Set([personal?.countryOfResidence, ...(prefs?.openToRelocation ? prefs.relocationCountries : [])].filter((c): c is string => Boolean(c)))];
   return {
     name: prefs?.desiredRoles[0] ? `Vagas de ${prefs.desiredRoles[0]}` : "",
     keywords: prefs?.desiredRoles.slice(0, 5) ?? [],

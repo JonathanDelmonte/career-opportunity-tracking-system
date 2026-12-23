@@ -1,5 +1,5 @@
 // Farol — modelo de dados (Fase 1: fundação; Fase 2: fontes, operações e oportunidades; Fase 3: IA;
-// Fase 4: candidaturas; Fase 5: eventos e calendário)
+// Fase 4: candidaturas; Fase 5: eventos e calendário; Fase 6: inteligência de mercado)
 // Convenções:
 //  * Todo dado pessoal pertence a um Profile, e todo Profile pertence a um User.
 //  * Campos com sufixo "Enc" são criptografados na aplicação (AES-256-GCM, ver src/lib/crypto.ts).
@@ -187,6 +187,8 @@ model Profile {
   savedEvents      SavedEvent[]
   eventAgendas     EventAgenda[]
   eventPages       EventWebPage[]
+  marketPreference MarketPreference?
+  marketReports    MarketReport[]
   calendarSettings CalendarSettings?
   calendarFeed     CalendarFeed?
 
@@ -1000,6 +1002,8 @@ enum AiTaskType {
   FORM_ANSWERS
   // Eventos descritos nas páginas que a busca na web encontrou (Fase 5)
   EVENT_EXTRACTION
+  // Texto de um relatório de mercado, só com os números dele (Fase 6)
+  MARKET_REPORT
 }
 
 enum AiTaskStatus {
@@ -1748,4 +1752,81 @@ model EventWebPage {
   @@unique([profileId, url])
   @@index([profileId, queryKey])
   @@index([foundAt])
+}
+
+// ───────────────────────────── Inteligência de mercado (Fase 6) ─────────────────────────────
+
+/// Conjunto de dados de mercado em uso. A agenda de leitura fica em SourceFeed, com a chave "market:<key>".
+model MarketDataset {
+  key         String    @id
+  // Data de publicação informada pela fonte
+  releasedAt  DateTime? @db.Date
+  // Resumo do conteúdo: se for igual ao da leitura anterior, nada é regravado
+  contentHash String
+  rowCount    Int
+  readAt      DateTime
+  // Última leitura em que algum número mudou
+  changedAt   DateTime
+}
+
+/// Um número de uma fonte: indicador, lugar, período e recorte.
+model MarketObservation {
+  dataset    String
+  indicator  String
+  // ISO 3166-1 alfa-2, "EU" (União Europeia) ou "WW" (mundo)
+  country    String
+  // Profissão do catálogo do Farol. Vazia quando o número vale para a área inteira
+  occupation String  @default("")
+  // Recorte do indicador: percentil, faixa de experiência, tecnologia, setor
+  segment    String  @default("")
+  // 2025, 2026-Q3, 2026-11 ou 2026-W51
+  period     String
+  value      Float
+  currency   String?
+  // Tamanho da amostra, quando a fonte informa
+  sample     Int?
+  // Ressalva da própria fonte (provisório, quebra de série, estimativa, amostra pequena)
+  flag       String?
+
+  @@id([dataset, indicator, country, occupation, segment, period])
+  @@index([indicator, country])
+  @@index([indicator, occupation])
+}
+
+/// Escolhas de um perfil na inteligência de mercado.
+model MarketPreference {
+  profileId  String   @id
+  // Profissão do catálogo usada nas comparações
+  occupation String?
+  // Peso de 0 a 5 de cada componente do ranking
+  weights    Json?
+  updatedAt  DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+enum MarketReportKind {
+  COUNTRIES
+  OCCUPATION
+}
+
+/// Relatório de mercado. Os números ficam como estavam no dia em que ele foi criado.
+model MarketReport {
+  id         String           @id @default(cuid())
+  profileId  String
+  kind       MarketReportKind
+  title      String
+  // Países, profissão e pesos escolhidos
+  params     Json
+  // Números com a fonte, a data e a amostra de cada um
+  data       Json
+  // Texto escrito por IA, já conferido com os números
+  analysis   Json?
+  analyzedAt DateTime?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, createdAt])
 }

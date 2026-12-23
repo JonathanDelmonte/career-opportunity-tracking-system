@@ -31,6 +31,10 @@ const ISO3_CODES =
 const ISO3 = new Map(ISO3_CODES.split(" ").map((code, i) => [COUNTRY_CODES[i]!, code]));
 export const countryCode3 = (code: string | null | undefined): string | null => (code ? (ISO3.get(code) ?? null) : null);
 
+const FROM_ISO3 = new Map([...ISO3].map(([code, code3]) => [code3, code]));
+/** "BRA" → "BR". */
+export const fromCountryCode3 = (code3: string): string | null => FROM_ISO3.get(code3.toUpperCase()) ?? null;
+
 /** União Europeia — 27 Estados-membros. */
 export const EU_MEMBERS: readonly string[] = [
   "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE",
