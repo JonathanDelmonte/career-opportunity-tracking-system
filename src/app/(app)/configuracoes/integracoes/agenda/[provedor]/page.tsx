@@ -4,7 +4,7 @@ import { ArrowLeft, CalendarDays, Copy, MonitorSmartphone, ShieldCheck } from "l
 import { requireUser } from "@/modules/auth/dal";
 import { CALENDARS } from "@/modules/calendars/catalog";
 import { CALENDAR_CONSENTS, hasCalendarConsent } from "@/modules/calendars/consent";
-import { isReturnCode, type ReturnCode } from "@/modules/calendars/return-codes";
+import { isReturnCode, returnProblem, type ReturnCode } from "@/modules/oauth/return-codes";
 import { calendarView, type CalendarView } from "@/modules/calendars/service";
 import { getCalendarFeed } from "@/modules/events/subscription";
 import { noticeState } from "@/modules/notifications/settings";
@@ -13,7 +13,8 @@ import { isOAuthProvider, PROVIDERS, type OAuthProvider } from "@/modules/oauth/
 import { appUrl, redirectUri } from "@/modules/oauth/flow";
 import { minorWithoutGuardian } from "@/modules/operations/guardian";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
-import { CalendarConnection, ReturnMessage } from "@/components/settings/calendar-connection";
+import { CalendarConnection } from "@/components/settings/calendar-connection";
+import { ReturnMessage } from "@/components/settings/oauth-app";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui/layout";
 
@@ -51,18 +52,9 @@ const WHERE_TO_REVOKE: Record<OAuthProvider, { label: string; href: string }[]> 
 
 /** O que dizer na volta do login. Some quando a situação da conexão já mostra outra coisa. */
 function returnText(code: ReturnCode, provider: OAuthProvider, view: CalendarView | null, now: Date): { tone: "success" | "warning"; text: string } | null {
-  const { The, at, of } = PROVIDERS[provider];
   if (code === "conectada") return view && view.status !== "expired" && now.getTime() - view.connectedAt.getTime() < 10 * 60_000 ? { tone: "success", text: "Conta conectada. Os eventos salvos estão indo para o calendário." } : null;
   if (view && view.status !== "expired") return null;
-  const texts: Record<Exclude<ReturnCode, "conectada">, string> = {
-    negada: `A permissão não foi dada na página ${of}, então nada foi conectado.`,
-    vencida: "O pedido de conexão venceu ou foi feito em outro navegador. Conecte de novo por aqui.",
-    permissao: `Faltou a permissão do calendário. Conecte de novo e deixe a opção marcada na página ${of}.`,
-    aplicativo: `${The} não reconheceu o ID ou a chave secreta. Confira os dois em “Aplicativo de login”, abaixo.`,
-    recusada: `${The} não concluiu o pedido. Tente de novo; se repetir, confira o cadastro do aplicativo ${at}.`,
-    falhou: `${The} não respondeu agora. Tente de novo em alguns minutos.`,
-  };
-  return { tone: "warning", text: texts[code] };
+  return { tone: "warning", text: returnProblem(code, provider, "do calendário") };
 }
 
 export default async function CalendarAccountPage({ params, searchParams }: Props) {

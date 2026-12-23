@@ -97,7 +97,8 @@ Tudo é ligado por perfil, no Farol publicado, sem variável de ambiente:
 
 1. **Extensão:** em **Configurações → Integrações → Extensão do navegador**, baixe o pacote, carregue a pasta no Chrome ou no Edge do computador e conecte. O pacote já vem com o endereço deste Farol: não aproveite um pacote baixado de outra instalação, como a do seu computador.
 2. **Gmail:** em **Configurações → Integrações → Envio pelo Gmail**, gere o script e siga os passos da tela. Só faz falta para vagas que pedem currículo por e-mail.
-3. **Limites:** confira em **Configurações → Limites de automação** antes da primeira aprovação.
+3. **Respostas das empresas:** em **Configurações → Integrações → Respostas das empresas**, gere o script do Gmail e siga os passos da tela. O Farol passa a reconhecer convites, confirmações e negativas, e você confere cada um em **Candidaturas**. Sem isso, dá para colar um e-mail na página da candidatura.
+4. **Limites:** confira em **Configurações → Limites de automação** antes da primeira aprovação.
 
 Se você passar a usar um domínio próprio, baixe a extensão e conecte de novo. O passo a passo com mais detalhes está em [06 — Fontes e integrações](06-fontes-e-integracoes.md#candidaturas-fase-4).
 
@@ -234,6 +235,8 @@ Mantenha a aplicação e o banco na mesma região: cada página faz várias cons
 | "redirect_uri_mismatch" ao conectar o Google | O endereço de retorno do aplicativo está diferente do que a tela do Farol mostra. Copie de novo, sem mudar nada, e confira se `APP_URL` é o endereço publicado |
 | O Google recusa outra conta ao conectar | No modo pessoal, só a conta que criou o aplicativo consegue. Use a mesma conta ou crie um aplicativo na outra |
 | O script de alertas registra "O Farol recusou o envio" | O token foi trocado ou os alertas foram desativados. Gere o script de novo em Integrações → Alertas por e-mail |
+| O script das respostas registra "O Farol recusou o acesso" | O token foi trocado ou a leitura foi desligada. Gere outro script em Integrações → Respostas das empresas |
+| O script das respostas para com "Gmail is not defined" | Falta o manifesto. Mostre o arquivo `appsscript.json` nas configurações do projeto e cole o texto da tela do Farol |
 
 ## Fontes
 

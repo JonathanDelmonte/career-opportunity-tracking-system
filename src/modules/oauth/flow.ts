@@ -5,7 +5,7 @@ import { decryptField, encryptField, randomToken, safeEqual } from "@/lib/crypto
 import { env } from "@/lib/env";
 import type { OAuthGrant } from "@/generated/prisma/client";
 import { missingApp, oauthApp } from "./apps";
-import { returnPath, type OAuthProvider, type OAuthPurpose } from "./catalog";
+import { OAUTH_PURPOSES, PROVIDERS, returnPath, type OAuthProvider, type OAuthPurpose } from "./catalog";
 import { endpoints } from "./endpoints";
 import { OAuthError } from "./errors";
 import { exchangeCode } from "./tokens";
@@ -20,14 +20,25 @@ const COOKIE_PATH = "/api/v1/integracoes";
 const ATTEMPT_MS = 10 * 60_000;
 
 /** Permissão pedida para cada uso. `required` é a que precisa vir na resposta. */
-const SCOPES: Record<OAuthPurpose, Record<OAuthProvider, { scope: string; required: string }>> = {
+const SCOPES: Record<OAuthPurpose, Partial<Record<OAuthProvider, { scope: string; required: string }>>> = {
   calendar: {
     // Só os calendários criados pelo próprio aplicativo: o Farol não enxerga a agenda da pessoa.
     google: { scope: "https://www.googleapis.com/auth/calendar.app.created", required: "https://www.googleapis.com/auth/calendar.app.created" },
     // O Outlook não oferece permissão menor: esta alcança todos os calendários da conta.
     microsoft: { scope: "offline_access Calendars.ReadWrite", required: "Calendars.ReadWrite" },
   },
+  // Só leitura. O Gmail não passa por aqui: quem lê é um script na conta da própria pessoa (ADR 0026).
+  mailbox: { microsoft: { scope: "offline_access Mail.Read", required: "Mail.Read" } },
 };
+
+function scopeFor(purpose: OAuthPurpose, provider: OAuthProvider) {
+  const scope = SCOPES[purpose][provider];
+  if (!scope) throw new OAuthError("app", `O Farol não usa o login ${PROVIDERS[provider].of} para isso.`);
+  return scope;
+}
+
+/** Uso de um pedido pela volta dele: serve só para escolher a tela quando o pedido já não vale. */
+export const purposeOf = (state: string | null): OAuthPurpose => OAUTH_PURPOSES.find((p) => state?.startsWith(`${p}.`)) ?? "calendar";
 
 interface Attempt<T> {
   provider: OAuthProvider;
@@ -47,9 +58,10 @@ export const redirectUri = (provider: OAuthProvider) => `${appUrl()}${returnPath
 /** Começa o login: guarda a tentativa no navegador e devolve o endereço da página da conta. */
 export async function beginAuthorization<T>(userId: string, input: { profileId: string; provider: OAuthProvider; purpose: OAuthPurpose; options: T }, now = new Date()): Promise<string> {
   const { provider, purpose } = input;
+  const { scope } = scopeFor(purpose, provider);
   const app = await oauthApp(input.profileId, provider);
   if (!app) throw missingApp(provider);
-  const attempt: Attempt<T> = { ...input, state: randomToken(24), verifier: randomToken(48), until: now.getTime() + ATTEMPT_MS };
+  const attempt: Attempt<T> = { ...input, state: `${purpose}.${randomToken(24)}`, verifier: randomToken(48), until: now.getTime() + ATTEMPT_MS };
   (await cookies()).set(COOKIE, encryptField(JSON.stringify(attempt), attemptContext(userId)), {
     httpOnly: true,
     secure: env().NODE_ENV === "production",
@@ -61,7 +73,7 @@ export async function beginAuthorization<T>(userId: string, input: { profileId: 
     client_id: app.clientId,
     redirect_uri: redirectUri(provider),
     response_type: "code",
-    scope: SCOPES[purpose][provider].scope,
+    scope,
     state: attempt.state,
     code_challenge: createHash("sha256").update(attempt.verifier).digest("base64url"),
     code_challenge_method: "S256",
@@ -91,5 +103,5 @@ export async function takeAttempt<T>(userId: string, provider: OAuthProvider, st
 
 export async function finishAuthorization(attempt: Attempt<unknown>, code: string, now = new Date()): Promise<OAuthGrant> {
   const { profileId, provider, purpose, verifier } = attempt;
-  return exchangeCode({ profileId, provider, purpose }, { code, verifier, redirectUri: redirectUri(provider), ...SCOPES[purpose][provider] }, now);
+  return exchangeCode({ profileId, provider, purpose }, { code, verifier, redirectUri: redirectUri(provider), ...scopeFor(purpose, provider) }, now);
 }

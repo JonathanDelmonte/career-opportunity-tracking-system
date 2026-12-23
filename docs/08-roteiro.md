@@ -92,7 +92,7 @@ Ver o [relatório da Fase 4](fase-4-relatorio.md).
 - publicar a extensão na Chrome Web Store;
 - preencher formulários no celular;
 - enviar por outros provedores de e-mail, como o Outlook;
-- reconhecer respostas das empresas por e-mail (Fase 7, com autorização).
+- ~~reconhecer respostas das empresas por e-mail~~ (feito na Fase 7, com autorização).
 
 ## Fase 5 — Eventos ✅
 

@@ -87,15 +87,20 @@ export default function PrivacyPolicyPage() {
             ou pela Microsoft, as opções escolhidas e, de cada compromisso gravado, a identificação dele e a data em que termina.
           </li>
           <li>
+            <strong>Respostas das empresas:</strong> das mensagens reconhecidas como resposta a uma candidatura, quem enviou, o assunto, a data, um trecho do
+            texto e o que levou ao reconhecimento; e das que o titular colar na página da candidatura, o mesmo. Da caixa de e-mail ligada, a autorização dada pela
+            Microsoft ou a impressão do token do script e quantas mensagens foram conferidas.
+          </li>
+          <li>
             <strong>Consentimentos:</strong> aceite desta política, autorizações de responsáveis legais, autorizações por perfil (buscas automáticas de
-            vagas e de eventos, alertas por e-mail, uso de inteligência artificial, extensão do navegador, envio pelo Gmail, modo automático e gravação no
-            Google Agenda e no Outlook) e por canal de aviso, com data e versão.
+            vagas e de eventos, alertas por e-mail, uso de inteligência artificial, extensão do navegador, envio pelo Gmail, modo automático, gravação no
+            Google Agenda e no Outlook e reconhecimento das respostas no Gmail e no Outlook) e por canal de aviso, com data e versão.
           </li>
         </ul>
         <p>
           E-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API (das fontes de vagas, da busca na web e dos
           provedores de inteligência artificial), endereços de agendas .ics, respostas de formulários, e-mails de candidatura, segredo do script, endereços e chaves dos aparelhos que
-          recebem avisos, token e conversa do Telegram, chave do aplicativo de login e autorizações das agendas conectadas e todos os arquivos são criptografados com AES-256-GCM.
+          recebem avisos, token e conversa do Telegram, chave do aplicativo de login, autorizações das agendas e do Outlook, mensagens das empresas e todos os arquivos são criptografados com AES-256-GCM.
         </p>
         <p>
           <strong>Dados sensíveis</strong> (raça ou cor, gênero e orientação sexual, deficiência, saúde, religião, opinião política, filiação sindical,
@@ -113,10 +118,9 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             Buscas automáticas, recebimento de alertas de vagas por e-mail, envio de dados profissionais a provedores de inteligência artificial,
-            preenchimento de formulários pela extensão do navegador, envio de candidaturas pelo Gmail, modo automático e gravação de eventos na conta do Google ou
-            da Microsoft — somente com consentimento específico e destacado, dado por perfil (art. 7º, I), que pode ser revogado a qualquer momento. Avisos no celular, por e-mail e no Telegram — com
-            o mesmo consentimento, dado por canal. A leitura direta da caixa de e-mail ainda não
-            existe; quando existir, terá consentimento próprio.
+            preenchimento de formulários pela extensão do navegador, envio de candidaturas pelo Gmail, modo automático, gravação de eventos na conta do Google ou
+            da Microsoft e reconhecimento das respostas das empresas no Gmail ou no Outlook — somente com consentimento específico e destacado, dado por perfil (art. 7º, I), que pode ser revogado a qualquer momento. Avisos no celular, por e-mail e no Telegram — com
+            o mesmo consentimento, dado por canal.
           </li>
           <li>
             Segurança da conta, prevenção a fraudes e registros de auditoria — legítimo interesse e dever de segurança (art. 7º, IX, e art. 46).
@@ -129,7 +133,7 @@ export default function PrivacyPolicyPage() {
           Perfis de pessoas com menos de 18 anos são tratados no seu melhor interesse (LGPD, art. 14; Enunciado CD/ANPD nº 1/2023). O Farol não exibe
           publicidade, não cria perfis comportamentais para fins comerciais e não vende nem cede dados: só saem os envios descritos na seção 5. Para
           perfis de menores, a autorização do responsável legal é registrada antes de qualquer operação automatizada, do uso de inteligência
-          artificial e dos envios feitos pelo Farol. Currículos, cartas e candidaturas não recebem informações pessoais sensíveis ou desnecessárias, e
+          artificial, da leitura de e-mails e dos envios feitos pelo Farol. Currículos, cartas e candidaturas não recebem informações pessoais sensíveis ou desnecessárias, e
           nenhum envio sai sem que cada candidatura seja aprovada.
         </p>
         <p>As regras de elegibilidade trabalhista consideram a legislação aplicável (Constituição, art. 7º, XXXIII; CLT; Lei do Estágio — Lei nº 11.788/2008).</p>
@@ -158,8 +162,18 @@ export default function PrivacyPolicyPage() {
             isso, dados pessoais não devem ser escritos nas palavras-chave.
           </li>
           <li>
-            <strong>Alertas por e-mail:</strong> o script roda na conta Google do próprio titular e envia ao Farol só os alertas de vagas. O Farol não
-            acessa a caixa de e-mail.
+            <strong>Alertas por e-mail:</strong> o script roda na conta Google do próprio titular e envia ao Farol só os alertas de vagas.
+          </li>
+          <li>
+            <strong>Respostas das empresas no Gmail:</strong> opcional. Um script na conta Google do titular, com permissão só de leitura, pergunta ao Farol o que
+            procurar (nomes das empresas e das vagas, domínios dos sites delas e assuntos dos e-mails de candidatura) e envia só as mensagens que combinam. O Farol
+            não recebe acesso à conta.
+          </li>
+          <li>
+            <strong>Respostas das empresas no Outlook:</strong> opcional. A permissão da Microsoft é só de leitura, mas <strong>alcança a caixa inteira</strong>,
+            porque ela não oferece uma menor. O Farol confere quem enviou, o assunto e a data das mensagens novas e abre só as que parecem falar de um processo
+            seletivo. Nos dois casos, o que não for reconhecido como resposta a uma candidatura é descartado sem ser guardado, e nenhuma mensagem vai para
+            provedores de inteligência artificial.
           </li>
           <li>
             <strong>Registro por link:</strong> o Farol lê a página pública da vaga ou do evento indicado, sem enviar dados do perfil. A página de um evento
@@ -220,7 +234,7 @@ export default function PrivacyPolicyPage() {
           se baseia no consentimento específico do titular, dado por perfil e com essa informação em destaque (art. 33, VIII). Revogar a autorização
           interrompe na hora novos envios do perfil. O Google e as empresas que recebem candidaturas também podem tratar os dados fora do Brasil; nesses
           casos, a transferência acontece a pedido do titular, para enviar a candidatura que ele escolheu (art. 33, IX). O mesmo vale para os serviços que
-          entregam os avisos e para as agendas conectadas, com o consentimento de cada canal ou conta (art. 33, VIII).
+          entregam os avisos e para as contas conectadas, com o consentimento de cada canal ou conta (art. 33, VIII).
         </p>
       </Section>
 
@@ -229,7 +243,7 @@ export default function PrivacyPolicyPage() {
           Os dados são mantidos enquanto a conta existir. Sessões expiram automaticamente. Perfis podem ser excluídos individualmente e a conta pode ser
           excluída a qualquer momento em Configurações → Privacidade e dados: a exclusão remove perfis, currículos, documentos (inclusive os arquivos),
           operações de busca, vagas encontradas, dados de inteligência artificial, candidaturas (inclusive as cópias do que foi enviado), conexões da
-          extensão, do Gmail e das agendas, aparelhos e bot dos avisos, eventos salvos e cadastrados, agendas, a assinatura do calendário, relatórios de mercado, sessões, consentimentos,
+          extensão, do Gmail, do Outlook e das agendas, respostas das empresas, aparelhos e bot dos avisos, eventos salvos e cadastrados, agendas, a assinatura do calendário, relatórios de mercado, sessões, consentimentos,
           notificações e o histórico de auditoria. Fica apenas um registro anônimo de que uma exclusão ocorreu, sem dados pessoais. O que já foi enviado a uma empresa fica com ela, segundo a política dela.
         </p>
         <p>
@@ -246,11 +260,16 @@ export default function PrivacyPolicyPage() {
           desconecta os navegadores na hora; revogar a do Gmail apaga o endereço e o segredo do script e cancela os e-mails que ainda não saíram.
         </p>
         <p>
+          As mensagens das empresas que o titular não conferir são apagadas em 90 dias. Descartar uma apaga o conteúdo na hora; fica só uma impressão, que não
+          permite ler a mensagem, por 60 dias, para ela não voltar. As confirmadas ficam com a candidatura, até o titular apagá-las. Desligar o Gmail ou o Outlook
+          interrompe a leitura na hora e, se o titular pedir, apaga as que ele ainda não conferiu.
+        </p>
+        <p>
           Desligar um canal de avisos apaga na hora os aparelhos, ou o token e a conversa do Telegram, e cancela o que ainda não saiu. Um aparelho que não recebe
           mais é tirado da lista sozinho.
         </p>
         <p>
-          Desconectar o Google Agenda ou o Outlook apaga na hora a autorização guardada no Farol e a devolve ao Google. A Microsoft não oferece essa devolução a
+          Desconectar o Google Agenda ou o Outlook, da agenda ou do e-mail, apaga na hora a autorização guardada no Farol e a devolve ao Google. A Microsoft não oferece essa devolução a
           aplicativos: o titular pode retirar o acesso na página da própria conta. O calendário do Farol e o que já foi gravado ficam na conta do titular, a não
           ser que ele peça, ao desconectar, para apagá-los.
         </p>
@@ -263,6 +282,7 @@ export default function PrivacyPolicyPage() {
           <li>Criptografia AES-256-GCM de campos sensíveis e arquivos; chaves fora do banco de dados.</li>
           <li>Chaves de API de terceiros guardadas criptografadas e nunca devolvidas ao navegador.</li>
           <li>Endereço de assinatura do calendário guardado só como resumo SHA-256: o Farol o mostra uma vez, na criação.</li>
+          <li>Tokens dos scripts que leem alertas e respostas no Gmail guardados só como resumo SHA-256.</li>
           <li>Código de conexão da extensão guardado só como resumo SHA-256; pedidos ao script de e-mail assinados e com validade de 10 minutos.</li>
           <li>Senhas de sites de vagas nunca são pedidas, lidas nem guardadas.</li>
           <li>Separação estrita entre usuários e entre perfis; registro de auditoria das operações.</li>

@@ -24,6 +24,7 @@ import { saveOAuthApp } from "@/modules/oauth/apps";
 import { oauthTokenContext } from "@/modules/oauth/crypto-context";
 import { accessToken } from "@/modules/oauth/tokens";
 import { reencryptWithCurrentKey } from "@/modules/platform/key-rotation";
+import { addPastedReply, repliesOf } from "@/modules/replies/service";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { updatePersonal } from "@/modules/profiles/profile-service";
 import { fakeGoogle, googleFetch, SCRIPT_URL } from "../apps-script";
@@ -130,6 +131,20 @@ describe("rotação da MASTER_KEY", () => {
     expect(device.received.map((r) => r.title)).toEqual(["Antes", "Depois"]);
     expect(device.headers[0]!.get("authorization")).toBe(device.headers[1]!.get("authorization"));
     expect(bot.sent.at(-1)!.text).toContain("Depois");
+  });
+
+  it("recriptografa as respostas das empresas; a descartada não tem mais o que ler", async () => {
+    const p = await setupPerson();
+    const { match } = await makeJob(p.profileId, { title: "Analista de Dados", company: "Acme" });
+    const { id } = await createApplication(p.userId, p.profileId, match.id, META);
+    await addPastedReply(p.userId, id, { text: "Olá! Recebemos a sua candidatura para Analista de Dados.", receivedAt: null }, META);
+    await prisma.companyReply.create({ data: { profileId: p.profileId, messageKey: "x", source: "google", kind: "other", status: "DISMISSED", receivedAt: new Date() } });
+    const before = (await reencryptWithCurrentKey({ dryRun: true })).fields.total;
+
+    useKeys(NEW_KEY, ORIGINAL_KEY);
+    expect((await reencryptWithCurrentKey({ dryRun: false })).fields).toEqual({ total: before, pending: before, reencrypted: before });
+    useKeys(NEW_KEY);
+    expect((await repliesOf(id))[0]!.content!.excerpt).toBe("Olá! Recebemos a sua candidatura para Analista de Dados.");
   });
 
   it("recriptografa o aplicativo de login e as autorizações das contas, que continuam valendo", async () => {

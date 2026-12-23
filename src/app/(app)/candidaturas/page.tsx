@@ -14,6 +14,7 @@ import { applicationStats } from "@/modules/applications/stats";
 import { expireLeases } from "@/modules/applications/submissions";
 import { sourceName } from "@/modules/opportunities/present";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
+import { pendingReplies, replyTargets } from "@/modules/replies/service";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { EmptyState, PageHeader } from "@/components/ui/layout";
@@ -24,6 +25,7 @@ import { FilterBar } from "@/components/applications/filter-bar";
 import { Funnel } from "@/components/applications/funnel";
 import { ApplicationsList } from "@/components/applications/list";
 import { Numbers } from "@/components/applications/numbers";
+import { PendingReplies } from "@/components/applications/replies";
 
 export const metadata: Metadata = { title: "Candidaturas" };
 // Os e-mails aprovados aqui saem logo depois da resposta, dentro deste limite.
@@ -84,7 +86,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const view: View = params.ver === "numeros" ? "numeros" : params.ver === "lista" || filters.group !== "all" ? "lista" : "quadro";
   const now = new Date();
   await expireLeases(now, profile.id);
-  const [settings, stats, attention, sender, operations, sources, rows] = await Promise.all([
+  const [settings, stats, attention, sender, operations, sources, rows, waiting] = await Promise.all([
     applicationSettings(profile.id),
     applicationStats(user.id, profile.id, { operationId: filters.operationId, now }),
     sendingAttention(user.id, profile.id),
@@ -92,7 +94,9 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
     prisma.searchOperation.findMany({ where: { profileId: profile.id }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
     prisma.application.findMany({ where: { profileId: profile.id }, distinct: ["source"], select: { source: true }, orderBy: { source: "asc" } }),
     view === "numeros" ? [] : listApplications(user.id, profile.id, filters),
+    pendingReplies(user.id, profile.id),
   ]);
+  const targets = waiting.total ? await replyTargets(user.id, profile.id) : [];
   const context = { now, timeZone: settings.timeZone, emailReady: sender?.status === "ok" };
   const cards = rows.map((r) => cardView(r, context, sourceName(r.source)));
   const nowInput = toLocalInput(now, settings.timeZone);
@@ -141,6 +145,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         </div>
       ) : (
         <div className="flex flex-col gap-4">
+          <PendingReplies profileId={profile.id} {...waiting} targets={targets} timeZone={settings.timeZone} now={now} />
           <Attention profileId={profile.id} data={attention} settings={settings} now={now} />
           <Funnel stats={stats} />
 

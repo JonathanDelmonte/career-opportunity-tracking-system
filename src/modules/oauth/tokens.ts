@@ -146,11 +146,14 @@ export type AccountCall = (path: string, init?: { method?: string; json?: unknow
 /** Chamadas à API com a conta da pessoa: renova o acesso quando vence e uma vez mais se o serviço recusar. */
 export function accountCall(grant: OAuthGrant): AccountCall {
   const provider = grant.provider as OAuthProvider;
+  // Pedidos ao mesmo tempo dividem a mesma renovação: com o token trocado a cada uso, uma derrubaria a outra.
+  let asking: Promise<string> | null = null;
+  const token = (renew: boolean) => (asking ??= accessToken(grant, { renew }).finally(() => (asking = null)));
   return async (path, init = {}) => {
     const send = async (renew: boolean) =>
       providerFetch(provider, `${endpoints(provider).api}${path}`, {
         method: init.method ?? "GET",
-        headers: { Authorization: `Bearer ${await accessToken(grant, { renew })}`, Accept: "application/json", ...(init.json === undefined ? {} : { "Content-Type": "application/json" }), ...init.headers },
+        headers: { Authorization: `Bearer ${await token(renew)}`, Accept: "application/json", ...(init.json === undefined ? {} : { "Content-Type": "application/json" }), ...init.headers },
         body: init.json === undefined ? undefined : JSON.stringify(init.json),
       });
     let res = await send(false);

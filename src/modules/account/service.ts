@@ -115,7 +115,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
     format: "farol-export/1",
     exportedAt: new Date().toISOString(),
     notice:
-      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e dos provedores de IA, tokens dos alertas por e-mail e da extensão, o segredo do envio pelo Gmail, os endereços da assinatura do calendário e das agendas .ics, os endereços dos aparelhos que recebem avisos, o token e a conversa do Telegram e as chaves e autorizações das contas do Google e da Microsoft não são exportados. Os arquivos devem ser baixados um a um em Documentos e em cada candidatura.",
+      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e dos provedores de IA, tokens dos alertas por e-mail, das respostas das empresas e da extensão, o segredo do envio pelo Gmail, os endereços da assinatura do calendário e das agendas .ics, os endereços dos aparelhos que recebem avisos, o token e a conversa do Telegram e as chaves e autorizações das contas do Google e da Microsoft não são exportados. Os arquivos devem ser baixados um a um em Documentos e em cada candidatura.",
     account: {
       id: user.id,
       email: user.email,
@@ -144,9 +144,9 @@ export type DeleteAccountResult = { ok: true } | { ok: false; error: string; fie
  * Exclusão definitiva da conta (LGPD art. 18, VI): remove perfis, currículos, documentos e candidaturas
  * (inclusive os arquivos criptografados), operações de busca, vagas encontradas e vagas de canais
  * privados, eventos salvos e privados, agendas, a assinatura do calendário, relatórios de mercado, chaves
- * de API, conexões da extensão e do Gmail, autorizações do Google e da Microsoft, alertas por e-mail,
- * aparelhos e bot dos avisos, sessões, notificações, consentimentos e o histórico de auditoria do titular.
- * Fica apenas um registro anônimo de que uma conta foi excluída.
+ * de API, conexões da extensão e do Gmail, autorizações do Google e da Microsoft, alertas por e-mail, as
+ * respostas das empresas reconhecidas, aparelhos e bot dos avisos, sessões, notificações, consentimentos e
+ * o histórico de auditoria do titular. Fica apenas um registro anônimo de que uma conta foi excluída.
  */
 export async function deleteAccount(userId: string, password: string, confirmation: string, _meta: RequestMeta): Promise<DeleteAccountResult> {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });

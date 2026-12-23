@@ -57,6 +57,7 @@ Tudo numa máquina só: aplicação, PostgreSQL e arquivos em disco. O driver de
 
 - **Extensão do navegador:** gratuita. Instalada sem a loja, não tem taxa nenhuma. Publicar na Chrome Web Store exige uma conta de desenvolvedor, com taxa única.
 - **Envio pelo Gmail:** gratuito. O Google Apps Script permite 100 destinatários por dia em contas pessoais.
+- **Respostas das empresas:** gratuito. O script do Gmail usa poucos segundos por execução, a cada 15 minutos, dentro dos [90 minutos diários do Apps Script](https://developers.google.com/apps-script/guides/services/quotas). No Outlook, o Farol não usa nenhum serviço pago, mas registrar o aplicativo exige uma conta do Azure.
 - **Espaço:** cada candidatura guarda o currículo e a carta em PDF (dezenas de KB cada um) e, com a extensão, uma imagem da confirmação (até 0,9 MB). O mesmo currículo enviado a várias vagas é guardado uma vez. Tudo entra na cota da conta (100 MB no cenário A), e excluir uma candidatura libera o espaço dela.
 - **IA:** uma candidatura completa usa até quatro pedidos: a análise da vaga, o currículo, a carta e as perguntas abertas do formulário, até 20 numa chamada só. Os custos estão na tabela abaixo. O modo automático começa com um teto de 5 candidaturas por dia, para o gasto não surpreender.
 

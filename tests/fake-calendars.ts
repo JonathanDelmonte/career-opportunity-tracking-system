@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 
 /**
- * Google e Microsoft de mentira para os testes: login OAuth com PKCE e a parte das APIs de calendário que o
- * Farol usa, recusando o que a documentação das duas proíbe. Nenhuma conta de verdade é tocada.
+ * Google e Microsoft de mentira para os testes: login OAuth com PKCE e a parte das APIs de calendário e de
+ * e-mail que o Farol usa, recusando o que a documentação das duas proíbe. Nenhuma conta de verdade é tocada.
  */
 
 type Body = Record<string, unknown>;
@@ -25,6 +25,22 @@ interface ApiCall {
   headers: Headers;
 }
 
+/** Mensagem na caixa do Outlook. */
+export interface FakeMail {
+  id: string;
+  /** Cabeçalho Message-ID: continua o mesmo quando a mensagem muda de pasta. */
+  messageId?: string;
+  from: { name?: string; address: string };
+  replyTo?: string;
+  subject: string;
+  at: Date;
+  text: string;
+  folder?: "inbox" | "junkemail" | "deleteditems" | "sentitems" | "drafts";
+  /** Cabeçalhos na ordem em que chegaram: o primeiro é o de quem recebeu. */
+  headers?: [string, string][];
+  webLink?: string;
+}
+
 export const GOOGLE_APP = { clientId: "123456789012-exemplo.apps.googleusercontent.com", clientSecret: "GOCSPX-exemploDeSegredo01" };
 export const MICROSOFT_APP = { clientId: "11111111-2222-4333-8444-555555555555", clientSecret: "Abc8Q~exemplo.de.segredo.da.microsoft" };
 
@@ -35,6 +51,11 @@ export class FakeAccount {
   /** Autorizações em vigor e o token de acesso de cada uma. */
   refresh = new Set<string>();
   access = new Set<string>();
+  /** O que cada token de acesso alcança. */
+  scopes = new Map<string, string>();
+  mail: FakeMail[] = [];
+  /** Mensagens cujo texto foi aberto. */
+  opened: string[] = [];
   revoked: string[] = [];
   /** Permissões que a pessoa deixa marcadas; nulo aceita o que foi pedido. */
   grants: string | null = null;
@@ -46,7 +67,7 @@ export class FakeAccount {
   constructor(
     readonly app: { clientId: string; clientSecret: string },
     private readonly rotates: boolean,
-    private readonly api: (account: FakeAccount, call: ApiCall, query: URLSearchParams) => Response,
+    private readonly api: (account: FakeAccount, call: ApiCall, query: URLSearchParams, scope: string) => Response,
   ) {}
 
   id = (prefix: string) => `${prefix}${++this.n}-${randomBytes(4).toString("hex")}`;
@@ -91,6 +112,7 @@ export class FakeAccount {
     }
     const access = this.id("acesso-");
     this.access.add(access);
+    this.scopes.set(access, scope);
     const first = form.get("grant_type") === "authorization_code";
     return Response.json({ access_token: access, expires_in: 3599, token_type: "Bearer", scope, ...(first || this.rotates ? { refresh_token: refresh } : {}) });
   }
@@ -106,11 +128,12 @@ export class FakeAccount {
   answer(url: URL, init: RequestInit): Response {
     const headers = new Headers(init.headers);
     const call: ApiCall = { method: init.method ?? "GET", path: url.pathname, body: init.body ? (JSON.parse(String(init.body)) as Body) : null, headers };
-    if (!this.access.has((headers.get("authorization") ?? "").replace(/^Bearer /, ""))) return Response.json({ error: { code: 401, message: "Invalid Credentials" } }, { status: 401 });
+    const token = (headers.get("authorization") ?? "").replace(/^Bearer /, "");
+    if (!this.access.has(token)) return Response.json({ error: { code: 401, message: "Invalid Credentials" } }, { status: 401 });
     this.calls.push(call);
     const forced = this.before?.(call) ?? null;
     if (forced && forced !== "lost") return forced;
-    const res = this.api(this, call, url.searchParams);
+    const res = this.api(this, call, url.searchParams, this.scopes.get(token) ?? "");
     if (forced === "lost") throw new TypeError("fetch failed");
     return res;
   }
@@ -208,7 +231,45 @@ function graphProblem(b: Body): string | null {
   return b.reminderMinutesBeforeStart === undefined || Number.isInteger(b.reminderMinutesBeforeStart) ? null : "ErrorInvalidRequest";
 }
 
-function graphApi(a: FakeAccount, { method, path, body, headers }: ApiCall, query: URLSearchParams): Response {
+/** A parte do Graph que lê mensagens (https://learn.microsoft.com/en-us/graph/api/user-list-messages). */
+function graphMail(a: FakeAccount, path: string, headers: Headers, query: URLSearchParams): Response {
+  const folder = /^\/v1\.0\/me\/mailFolders\/(\w+)$/.exec(path)?.[1];
+  if (folder) return Response.json({ id: `pasta-${folder}` });
+  const select = (query.get("$select") ?? "").split(",");
+  const shown = (m: FakeMail) => {
+    const person = (address: string, name = "") => ({ emailAddress: { name, address } });
+    const all: Record<string, unknown> = {
+      internetMessageId: m.messageId ?? `<${m.id}@example.com>`,
+      subject: m.subject,
+      from: person(m.from.address, m.from.name),
+      replyTo: m.replyTo ? [person(m.replyTo)] : [],
+      receivedDateTime: m.at.toISOString().replace(/\.\d+Z$/, "Z"),
+      parentFolderId: `pasta-${m.folder ?? "inbox"}`,
+      isDraft: m.folder === "drafts",
+      body: { contentType: "text", content: m.text },
+      webLink: m.webLink ?? `https://outlook.live.com/owa/?ItemID=${m.id}`,
+      internetMessageHeaders: (m.headers ?? []).map(([name, value]) => ({ name, value })),
+    };
+    return { id: m.id, ...Object.fromEntries(select.filter((f) => f in all).map((f) => [f, all[f]])) };
+  };
+  const one = /^\/v1\.0\/me\/messages\/([^/]+)$/.exec(path)?.[1];
+  if (one) {
+    const m = a.mail.find((x) => x.id === decodeURIComponent(one));
+    if (!m) return graphError(404, "ErrorItemNotFound");
+    if (headers.get("prefer") !== 'outlook.body-content-type="text"') return graphError(400, "faltou pedir o texto");
+    a.opened.push(m.id);
+    return Response.json(shown(m));
+  }
+  const since = /^receivedDateTime ge (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)$/.exec(query.get("$filter") ?? "")?.[1];
+  const top = Number(query.get("$top"));
+  // A lista não pode trazer o texto de mensagens que não têm a ver com candidaturas.
+  if (path !== "/v1.0/me/messages" || !since || query.get("$orderby") !== "receivedDateTime asc" || !(top >= 1 && top <= 1000) || select.some((f) => /body|headers|unique/i.test(f))) return graphError(400, "ErrorInvalidUrlQuery");
+  const found = a.mail.filter((m) => Math.floor(m.at.getTime() / 1000) >= Date.parse(since) / 1000).sort((x, y) => x.at.getTime() - y.at.getTime());
+  return Response.json({ value: found.slice(0, top).map(shown), ...(found.length > top ? { "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/messages?$skip=…" } : {}) });
+}
+
+function graphApi(a: FakeAccount, { method, path, body, headers }: ApiCall, query: URLSearchParams, scope: string): Response {
+  if (/^\/v1\.0\/me\/(messages|mailFolders)/.test(path)) return method === "GET" && /\bMail\.Read\b/.test(scope) ? graphMail(a, path, headers, query) : graphError(403, "ErrorAccessDenied");
   if (headers.get("prefer") !== 'IdType="ImmutableId"') return graphError(400, "faltou pedir o identificador estável");
   const single = /^\/v1\.0\/me\/events\/([^/]+)$/.exec(path)?.[1];
   if (single) {

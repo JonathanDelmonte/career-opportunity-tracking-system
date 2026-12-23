@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { googleBody, hashOf, leadMinutes, outlookBody } from "@/modules/calendars/payload";
-import { isReturnCode } from "@/modules/calendars/return-codes";
+import { isReturnCode } from "@/modules/oauth/return-codes";
 import { sourceOfUid } from "@/modules/events/ical/entries";
 import type { IcsEntry } from "@/modules/events/ical/write";
 import { appProblem } from "@/modules/oauth/apps";

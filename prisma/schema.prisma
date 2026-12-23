@@ -314,6 +314,8 @@ model Profile {
   applicationSettings  ApplicationSettings?
   extensionConnections ExtensionConnection[]
   emailSender          EmailSender?
+  replyMailboxes       ReplyMailbox[]
+  companyReplies       CompanyReply[]
 
   privateEvents    Event[]
   eventMatches     EventMatch[]
@@ -1376,6 +1378,7 @@ model Application {
   events      ApplicationEvent[]
   answers     ApplicationAnswer[]
   reminders   ApplicationReminder[]
+  replies     CompanyReply[]
 
   @@index([profileId, stage])
   @@index([profileId, sentAt])
@@ -1506,7 +1509,7 @@ model ApplicationSubmission {
 model ApplicationEvent {
   id            String            @id @default(cuid())
   applicationId String
-  // created | stage | documents | answers | note | reminder | queue | sent | error | form
+  // created | stage | documents | answers | note | reminder | queue | sent | error | form | reply
   kind          String
   // PERSON | EXTENSION | AUTOMATION | FAROL
   actor         String            @default("PERSON")
@@ -1519,6 +1522,75 @@ model ApplicationEvent {
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
   @@index([applicationId, createdAt])
+}
+
+/// Caixa de e-mail que a pessoa ligou a um perfil, só para reconhecer respostas às candidaturas dele. No Gmail,
+/// quem lê é um script na conta dela; no Outlook, o Farol consulta a API da Microsoft com a autorização dela.
+model ReplyMailbox {
+  id         String    @id @default(cuid())
+  profileId  String
+  // google | microsoft
+  provider   String
+  // Gmail: SHA-256 do token do script (mostrado uma vez só) e os últimos caracteres dele
+  tokenHash  String?   @unique
+  tokenHint  String?
+  // Outlook: a autorização da conta
+  grantId    String?   @unique
+  // Último contato do script ou última leitura do Outlook
+  lastSeenAt DateTime?
+  // Mensagens conferidas e reconhecidas desde que foi ligada
+  checked    Int       @default(0)
+  recognized Int       @default(0)
+  // Outlook: até onde já leu, quando volta e o que deu errado
+  cursorAt   DateTime?
+  nextReadAt DateTime?
+  leaseUntil DateTime?
+  failures   Int       @default(0)
+  lastError  String?
+  createdAt  DateTime  @default(now())
+
+  profile Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  grant   OAuthGrant? @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, provider])
+  @@index([nextReadAt])
+}
+
+/// E-mail reconhecido como resposta a uma candidatura. É sempre uma sugestão: nada muda na candidatura até a
+/// pessoa confirmar. As mensagens que não são reconhecidas nem chegam aqui.
+model CompanyReply {
+  id            String    @id @default(cuid())
+  profileId     String
+  // Candidatura reconhecida ou escolhida pela pessoa; nula enquanto houver mais de uma possível
+  applicationId String?
+  // SHA-256 da identificação da mensagem: a mesma não entra de novo, nem depois de descartada
+  messageKey    String
+  // google | microsoft | pasted (colada pela pessoa)
+  source        String
+  // { fromName, fromAddress, subject, excerpt, url, call }, criptografado; nulo depois de descartada
+  contentEnc    String?
+  // received | in_review | test | info_request | interview | offer | rejection | other
+  kind          String
+  // O que ligou a mensagem à candidatura e os motivos para desconfiar dela (códigos)
+  evidence      String[]  @default([])
+  warnings      String[]  @default([])
+  // Candidaturas possíveis, da mais para a menos provável
+  candidateIds  String[]  @default([])
+  receivedAt    DateTime
+  // Data da entrevista escrita no texto, como sugestão
+  interviewAt   DateTime?
+  // PENDING | CONFIRMED | DISMISSED
+  status        String    @default("PENDING")
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  profile     Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, messageKey])
+  @@index([profileId, status, receivedAt])
+  @@index([applicationId, receivedAt])
+  @@index([status, createdAt])
 }
 
 /// Lembrete, tarefa ou entrevista de uma candidatura. O agendador avisa na hora marcada.
@@ -1873,7 +1945,7 @@ model OAuthGrant {
   id              String    @id @default(cuid())
   profileId       String
   provider        String
-  // calendar
+  // calendar | mailbox
   purpose         String
   // Aplicativo que recebeu a autorização: com outro, ela não vale mais
   clientId        String
@@ -1890,6 +1962,7 @@ model OAuthGrant {
 
   profile  Profile       @relation(fields: [profileId], references: [id], onDelete: Cascade)
   calendar CalendarSync?
+  mailbox  ReplyMailbox?
 
   @@unique([profileId, provider, purpose])
 }

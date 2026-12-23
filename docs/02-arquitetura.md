@@ -49,8 +49,8 @@ flowchart LR
 | `src/app/(app)` | Páginas privadas: visão geral, perfis, currículos (com a comparação da versão personalizada), cartas, banco de respostas, documentos, operações, oportunidades, candidaturas, eventos (busca, categorias, evento, cadastro, agendas e calendário), inteligência de mercado (demanda, países, profissões, relatórios e fontes) e configurações (com provedores e consumo de IA, limites de envio, extensão e Gmail) |
 | `src/app/(auth)` | Entrada, cadastro, verificação em duas etapas e consentimento |
 | `src/app/(public)` | Política de privacidade |
-| `src/app/api` | Exportação de currículo, download de documento, exportação da conta, verificação de saúde, rodada do agendador (`/api/v1/tarefas/busca`), recebimento de alertas por e-mail (`/api/v1/alertas/email`), extensão do navegador (`/api/v1/extensao/<ação>` e o pacote em `/api/v1/extensao/pacote`), arquivos das candidaturas, calendário assinado (`/api/v1/calendario/<código>.ics`), volta do login no Google e na Microsoft (`/api/v1/integracoes/<provedor>/retorno`), exportação de eventos (`/api/v1/eventos/exportar`) e relatórios de mercado em PDF e planilha (`/api/v1/market-reports/<id>/export`) |
-| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform` (rotação de chaves e segredos da instalação), `sources`, `search`, `operations`, `opportunities`, `alerts`, `ai`, `applications`, `events`, `calendars`, `oauth` e `market` |
+| `src/app/api` | Exportação de currículo, download de documento, exportação da conta, verificação de saúde, rodada do agendador (`/api/v1/tarefas/busca`), recebimento de alertas por e-mail (`/api/v1/alertas/email`), respostas das empresas vindas do script do Gmail (`/api/v1/respostas` e `/api/v1/respostas/busca`), extensão do navegador (`/api/v1/extensao/<ação>` e o pacote em `/api/v1/extensao/pacote`), arquivos das candidaturas, calendário assinado (`/api/v1/calendario/<código>.ics`), volta do login no Google e na Microsoft (`/api/v1/integracoes/<provedor>/retorno`), exportação de eventos (`/api/v1/eventos/exportar`) e relatórios de mercado em PDF e planilha (`/api/v1/market-reports/<id>/export`) |
+| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform` (rotação de chaves e segredos da instalação), `sources`, `search`, `operations`, `opportunities`, `alerts`, `ai`, `applications`, `replies`, `events`, `calendars`, `oauth` e `market` |
 | `src/components` | Componentes de interface reutilizáveis |
 | `src/lib` | Criptografia, banco, ambiente, logs, países, regiões, idiomas, datas, fusos, dados estruturados de páginas (`jsonld.ts`), regras do `robots.txt` (`robots.ts`) e leitura segura de páginas externas (`safe-fetch.ts`) |
 | `prisma` | Esquema e migrações |
@@ -70,7 +70,7 @@ flowchart LR
 | 6. Motor de pesquisa | `modules/search` | Implementado (Fase 2) |
 | 7. Análise de compatibilidade | Elegibilidade de cada vaga em `modules/eligibility/posting.ts`; nota explicável, lacunas e evidências em `modules/ai/analysis` | Implementado (fases 2 e 3) |
 | 8. Personalização de documentos | `modules/ai/tasks` (currículo por vaga, carta, respostas), `modules/ai/verifier.ts` e `modules/resumes/compare.ts` | Implementado (Fase 3) |
-| 9. Candidaturas | `modules/applications` e `extension` | Implementado (Fase 4) |
+| 9. Candidaturas | `modules/applications`, `extension` e `modules/replies` (respostas das empresas por e-mail) | Implementado (fases 4 e 7) |
 | 10. Inteligência de mercado | `modules/market`, com o catálogo de fontes em `modules/market/datasets.ts` | Implementado (Fase 6) |
 | 11. Provedores de IA | `modules/ai` (adaptadores, rotas, fila, limite de gasto e consentimento) | Implementado (Fase 3) |
 | 12. Notificações | `modules/notifications` | Implementado: central interna (Fase 1) e avisos no celular, no e-mail e no Telegram (Fase 7) |
@@ -113,9 +113,10 @@ flowchart TD
   C1 --> IA["5. Tarefas de IA: análises automáticas,<br/>documentos e novas tentativas"]
   IA --> C2["6. Candidaturas prontas para aprovar<br/>e e-mails aprovados"]
   C2 --> CA["7. Agendas conectadas:<br/>Google Agenda e Outlook"]
-  CA --> AV["8. Avisos fora do Farol"]
-  AV --> ME["9. Estatísticas de mercado vencidas,<br/>com o tempo que sobrar"]
-  ME --> M["10. Manutenção, no máximo uma vez por hora"]
+  CA --> RE["8. Respostas das empresas:<br/>Outlook de quem ligou a leitura"]
+  RE --> AV["9. Avisos fora do Farol"]
+  AV --> ME["10. Estatísticas de mercado vencidas,<br/>com o tempo que sobrar"]
+  ME --> M["11. Manutenção, no máximo uma vez por hora"]
   B["Botão Buscar agora"] --> R["Execução de uma operação"]
   O --> R
   R --> FE["Avalia as vagas novas ou alteradas<br/>dos feeds que a operação usa"]
@@ -125,7 +126,7 @@ flowchart TD
   MA --> G["Grava OpportunityMatch<br/>e avisa das vagas novas"]
 ```
 
-- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, cuida dos eventos (até um minuto e meio), executa as operações automáticas vencidas, prepara candidaturas, processa as tarefas de IA, envia os e-mails aprovados, grava nas agendas conectadas, manda os avisos para fora do Farol, lê as estatísticas de mercado vencidas (até 75 segundos) e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
+- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, cuida dos eventos (até um minuto e meio), executa as operações automáticas vencidas, prepara candidaturas, processa as tarefas de IA, envia os e-mails aprovados, grava nas agendas conectadas, lê as respostas das empresas no Outlook, manda os avisos para fora do Farol, lê as estatísticas de mercado vencidas (até 75 segundos) e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
 - **Reservas no banco:** feeds e operações são reservados com `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED)` e um prazo (`leaseUntil`). Duas rodadas ao mesmo tempo não repetem trabalho. Se uma execução cai no meio, o prazo vence e outra rodada retoma. Não há Redis nem fila externa ([ADR 0005](adr/0005-sem-redis-na-fase-1.md)).
 - **Execução de uma operação de vagas** (`src/modules/search/runner.ts`; as de eventos estão em [Eventos e calendário](#eventos-e-calendário)):
   - avalia só o que mudou nos feeds desde a última avaliação, com 10 minutos de margem para cobrir gravações simultâneas;
@@ -332,11 +333,35 @@ O Farol grava os eventos salvos num calendário próprio, no Google Agenda ou no
 - **Sem repetir:** cada compromisso ganha uma linha em `CalendarEntry` antes do pedido, com um identificador escolhido pelo Farol. O Google recusa o mesmo identificador duas vezes, e a Microsoft reconhece o mesmo `transactionId`. Uma reserva por conexão impede duas gravações ao mesmo tempo.
 - **Quando roda:** depois da resposta (`after()`), quando a pessoa muda algo, e na rodada do agendador. Depois de uma falha, espera de 30 minutos a 12 horas. Na quinta seguida, a pessoa é avisada.
 
+## Respostas das empresas
+
+O módulo fica em `src/modules/replies` e reconhece, por regras, os e-mails que respondem às candidaturas ([ADR 0026](adr/0026-o-farol-nao-recebe-acesso-a-caixa-do-gmail.md)).
+
+```mermaid
+flowchart LR
+  S["Script no Gmail da pessoa,<br/>a cada 15 minutos"] -->|"1. o que procurar?"| B["/api/v1/respostas/busca"]
+  S -->|"2. mensagens que combinam"| P["/api/v1/respostas"]
+  O["Outlook, pela API da Microsoft"] -->|"remetente, assunto e data;<br/>o texto, só do que parece ter relação"| R
+  P --> R["Reconhecimento por regras:<br/>de qual candidatura é e o que diz"]
+  C["E-mail colado pela pessoa"] --> R
+  R -->|"sem relação"| D["Descartado sem guardar"]
+  R -->|"reconhecido"| E["À espera, criptografado"]
+  E --> H["A pessoa confirma,<br/>corrige ou descarta"]
+  H --> A["Etapa, entrevista e histórico<br/>da candidatura"]
+```
+
+- **De qual candidatura é** (`match.ts`): cada indício vale pontos, e pelo menos um precisa ser de quem enviou. Com duas candidaturas parecidas, a pessoa escolhe.
+- **O que a mensagem diz** (`classify.ts`): regras em seis idiomas. Uma promessa ("se o perfil for selecionado, entraremos em contato") não conta como convite.
+- **O que procurar** (`terms.ts`): as buscas do script saem das candidaturas que ainda podem ter resposta.
+- **Script** (`script.ts`): o texto do Google Apps Script e o manifesto que limita a permissão. Os testes executam o script com um Gmail de mentira.
+- **Outlook** (`reader.ts` e `outlook.ts`): continua de onde parou, com uma leitura por vez em cada caixa. Sem candidatura à espera de resposta, a caixa nem é consultada. Depois de uma falha, espera de 30 minutos a 12 horas.
+- **Conferência** (`service.ts`): confirmar muda a etapa, marca a entrevista e entra no histórico numa operação só; se algo falhar, a mensagem volta a esperar.
+
 ## Avisos
 
 O módulo fica em `src/modules/notifications`. Todo aviso nasce dentro do Farol e, se a pessoa ligou algum canal, também sai por ele ([ADR 0024](adr/0024-avisos-por-canais-da-propria-pessoa.md)).
 
-- **Assuntos** (`catalog.ts`): 16, em quatro grupos. Cada um diz os canais de partida, se é urgente e por quanto tempo ainda interessa. A tela e a entrega usam a mesma lista.
+- **Assuntos** (`catalog.ts`): 17, em quatro grupos. Cada um diz os canais de partida, se é urgente e por quanto tempo ainda interessa. A tela e a entrega usam a mesma lista.
 - **Criação** (`service.ts`): `notify()` grava o aviso e planeja a saída (`plan.ts`): a escolha do perfil vale mais que a da conta, que vale mais que o padrão. Um fato repetido, como a mesma fonte ainda fora do ar, avisa uma vez só (`dedupeKey`).
 - **Entrega** (`deliver.ts`): roda depois da resposta (`after()`) e em cada rodada do agendador. Cada conta e canal é reservado no banco, para duas execuções não mandarem o mesmo aviso. Quatro tentativas, com esperas de 5, 30 e 120 minutos. Com mais de três avisos esperando, sai um só, com a lista.
 - **Limites por canal em 24 horas:** 60 no celular, 60 no Telegram e 20 no e-mail. O que passa disso fica no Farol ou vai para o resumo do dia seguinte.

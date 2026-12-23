@@ -8,6 +8,7 @@ import { revokeApplicationConsentAction } from "@/modules/applications/settings-
 import { disconnectCalendarAction } from "@/modules/calendars/actions";
 import { disconnectChannelAction } from "@/modules/notifications/settings-actions";
 import { revokeAutomatedSearchAction } from "@/modules/operations/actions";
+import { disconnectMailboxAction } from "@/modules/replies/actions";
 import { Field, Input } from "@/components/ui/field";
 import { ConfirmSubmit, FormMessage, SubmitButton, errorsFor } from "@/components/ui/form-controls";
 
@@ -23,6 +24,8 @@ const REVOKE = {
   notice_telegram: { action: disconnectChannelAction, confirm: "Confirmar: apaga o token e a conversa", field: ["channel", "telegram"] },
   calendar_google: { action: disconnectCalendarAction, confirm: "Confirmar: desconecta o Google Agenda", field: ["provider", "google"] },
   calendar_microsoft: { action: disconnectCalendarAction, confirm: "Confirmar: desconecta o Outlook", field: ["provider", "microsoft"] },
+  mailbox_google: { action: disconnectMailboxAction, confirm: "Confirmar: o script passa a ser recusado", field: ["provider", "google"] },
+  mailbox_microsoft: { action: disconnectMailboxAction, confirm: "Confirmar: o Farol para de ler o Outlook", field: ["provider", "microsoft"] },
 } as const;
 
 export type RevocableConsent = keyof typeof REVOKE;

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BellRing, CalendarClock, CalendarDays, CalendarSync, ChevronRight, CircleCheck, ExternalLink, Mail, MailCheck, Puzzle, TriangleAlert } from "lucide-react";
+import { BellRing, CalendarDays, CalendarSync, ChevronRight, CircleCheck, ExternalLink, Mail, MailCheck, MailSearch, Puzzle, TriangleAlert } from "lucide-react";
 import { env } from "@/lib/env";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { pluralize } from "@/lib/utils";
@@ -19,6 +19,8 @@ import { CHANNEL_LABELS, CHANNELS } from "@/modules/notifications/catalog";
 import { noticeState } from "@/modules/notifications/settings";
 import { OAUTH_PROVIDERS, type OAuthProvider } from "@/modules/oauth/catalog";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
+import { REPLIES_PAGE } from "@/modules/replies/catalog";
+import { mailboxViews } from "@/modules/replies/mailboxes";
 import { credentialStatus, keyedInfo, MAX_DAILY_LIMIT } from "@/modules/search/credentials";
 import { schedulerStatus } from "@/modules/search/scheduler";
 import { usageToday } from "@/modules/search/usage";
@@ -28,6 +30,7 @@ import { KEYED_SOURCES, QUERY_SOURCES } from "@/modules/sources/types";
 import { Badge } from "@/components/ui/badge";
 import { Notice, PageHeader, Panel } from "@/components/ui/layout";
 import { CalendarStatusBadge } from "@/components/settings/calendar-status-badge";
+import { MailboxStatusBadge } from "@/components/settings/mailbox-status-badge";
 import { SourceCredentialCard, type CredentialView } from "@/components/settings/source-credentials";
 
 export const metadata: Metadata = { title: "Integrações" };
@@ -70,10 +73,6 @@ const CALENDAR_DETAILS: Record<OAuthProvider, string> = {
   microsoft: "O mesmo, na conta da Microsoft. Para cadastrar o aplicativo de login, ela exige uma conta do Azure.",
 };
 
-const FUTURE = [
-  { name: "Caixa de e-mail", detail: "Leitura de respostas de candidaturas somente com autorização explícita, por OAuth, nunca com a sua senha.", phase: 7 },
-];
-
 /** Quem publica as estatísticas de mercado. A conta sobre as próprias vagas fica de fora. */
 const MARKET_PROVIDERS = [...new Set(Object.values(MARKET_DATASETS).flatMap((d) => (d.mode === "own" ? [] : [d.provider])))];
 
@@ -96,9 +95,9 @@ export default async function IntegrationsPage() {
     noticeState(user.id),
   ]);
   const profile = profiles.find((p) => p.id === activeId);
-  const [browsers, sender, calendarFeed, agendas, calendars] = profile
-    ? await Promise.all([listConnections(profile.id), getEmailSender(profile.id), getCalendarFeed(profile.id), listAgendas(profile.id), calendarStatuses(profile.id)])
-    : [[], null, null, [], {}];
+  const [browsers, sender, calendarFeed, agendas, calendars, mailboxes] = profile
+    ? await Promise.all([listConnections(profile.id), getEmailSender(profile.id), getCalendarFeed(profile.id), listAgendas(profile.id), calendarStatuses(profile.id), mailboxViews(profile.id)])
+    : [[], null, null, [], {}, {}];
   const cronReady = Boolean(env().CRON_SECRET);
   const now = new Date();
   const feeds = new Map(scheduler.feeds.map((f) => [f.key, f]));
@@ -146,6 +145,13 @@ export default async function IntegrationsPage() {
       title: "Envio pelo Gmail",
       detail: "Manda o currículo pela sua conta quando a vaga pede candidatura por e-mail.",
       status: sender?.status === "ok" ? <Badge tone="success">Conectado</Badge> : sender?.status === "error" ? <Badge tone="danger">Com erro</Badge> : sender ? <Badge tone="warning">Falta terminar</Badge> : <Badge>Não conectado</Badge>,
+    },
+    {
+      href: REPLIES_PAGE,
+      icon: <MailSearch />,
+      title: "Respostas das empresas",
+      detail: "Reconhece no Gmail ou no Outlook as confirmações, os convites e as negativas das suas candidaturas. Você confere cada uma.",
+      status: OAUTH_PROVIDERS.some((p) => mailboxes[p]) ? OAUTH_PROVIDERS.map((p) => mailboxes[p] && <MailboxStatusBadge key={p} provider={p} status={mailboxes[p].status} named />) : <Badge>Não ligado</Badge>,
     },
     {
       href: "/configuracoes/integracoes/alertas",
@@ -390,21 +396,6 @@ export default async function IntegrationsPage() {
             <SourceCredentialCard key={v.source} view={v} />
           ))}
         </div>
-
-        <Panel title="Próximas fases" bodyClassName="p-0">
-          <ul className="divide-y divide-line">
-            {FUTURE.map((i) => (
-              <li key={i.name} className="flex items-start gap-3 px-5 py-3.5">
-                <CalendarClock className="mt-0.5 size-4 text-fg-subtle" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] text-fg">{i.name}</span>
-                  <span className="mt-0.5 block text-xs leading-relaxed text-fg-subtle">{i.detail}</span>
-                </span>
-                <Badge>Fase {i.phase}</Badge>
-              </li>
-            ))}
-          </ul>
-        </Panel>
       </div>
     </>
   );

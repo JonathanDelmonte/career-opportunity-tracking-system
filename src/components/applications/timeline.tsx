@@ -7,7 +7,7 @@ import { Panel } from "@/components/ui/layout";
 type Event = ApplicationDetail["events"][number];
 
 const RECENT = 6;
-const DOTS: Record<string, string> = { sent: "bg-success", error: "bg-danger", queue: "bg-accent", stage: "bg-blue" };
+const DOTS: Record<string, string> = { sent: "bg-success", error: "bg-danger", queue: "bg-accent", stage: "bg-blue", reply: "bg-accent" };
 
 function Items({ events, timeZone }: { events: Event[]; timeZone: string }) {
   return events.map((e) => (

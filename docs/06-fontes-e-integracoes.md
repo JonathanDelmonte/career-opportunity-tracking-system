@@ -9,7 +9,7 @@
 - **Candidaturas:** pela [extensão do navegador](#candidaturas-fase-4) ou pelo [Gmail da própria pessoa](#envio-pelo-gmail).
 - **Mercado:** 23 conjuntos de dados, sem chave: estatísticas oficiais, pesquisas e plataformas abertas, mais as contas do Farol sobre as vagas que ele lê ([ver a lista](#inteligência-de-mercado-fase-6)).
 - **Avisos fora do Farol, conectados:** celular e computador (Web Push), e-mail pelo Gmail da pessoa e Telegram por um bot dela.
-- **Ainda não conectada:** a leitura de respostas das empresas por e-mail.
+- **Respostas das empresas:** o Farol [reconhece no e-mail](#respostas-das-empresas-por-e-mail-fase-7) as que falam das candidaturas, por um script no Gmail da pessoa ou pela conta do Outlook. Qualquer mensagem também pode ser colada na página da candidatura.
 
 As fontes de vagas e de eventos recebem só os critérios das buscas. As de mercado não recebem nada. Nenhuma recebe dados do perfil.
 
@@ -375,13 +375,31 @@ Em **Configurações › Avisos fora do Farol**, a pessoa liga os canais e escol
 | E-mail | Com o Gmail já conectado em algum perfil para as candidaturas ([passos](#envio-pelo-gmail)) | Gratuito. Divide com as candidaturas os 100 destinatários por dia de uma conta Google pessoal |
 | Telegram | A pessoa cria um bot no [BotFather](https://core.telegram.org/bots/features#botfather), cola o token e toca em Iniciar | Gratuito. O Farol manda uma mensagem de cada vez, bem abaixo do [limite do Telegram](https://core.telegram.org/bots/faq) |
 
-- **Assuntos:** vagas novas, buscas em pausa, fonte fora do ar, relatório diário das buscas, candidatura esperando aprovação, entrevista, problema no envio, lembretes, candidatura enviada, vaga encerrada, evento chegando, mudança num evento salvo, eventos novos, segurança da conta, conexão com problema e limite de IA.
+- **Assuntos:** vagas novas, buscas em pausa, fonte fora do ar, relatório diário das buscas, candidatura esperando aprovação, entrevista, resposta de uma empresa, problema no envio, lembretes, candidatura enviada, vaga encerrada, evento chegando, mudança num evento salvo, eventos novos, segurança da conta, conexão com problema e limite de IA.
 - **Perfis e operações:** um perfil pode ter escolhas próprias, e cada operação pode avisar só dentro do Farol.
 - **Horários:** o e-mail junta tudo num resumo por dia, menos o que é urgente. O celular e o Telegram respeitam o horário de silêncio, menos em entrevistas, eventos do dia e segurança.
 - **Web Push:** segue as normas [RFC 8030](https://datatracker.ietf.org/doc/html/rfc8030), [RFC 8291](https://datatracker.ietf.org/doc/html/rfc8291) e [RFC 8292](https://datatracker.ietf.org/doc/html/rfc8292) e as [regras da Apple](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers). O servidor aceita os serviços do Google (`fcm.googleapis.com`), da Apple (`*.push.apple.com`), da Mozilla (`*.push.services.mozilla.com`) e da Microsoft (`*.notify.windows.com`). Só o da Apple está escrito numa página que lemos; os outros três são os endereços que os navegadores usam hoje. Um navegador com outro serviço recebe um aviso na tela.
 - **WhatsApp:** não está conectado. Para um programa mandar mensagens, a Meta exige [conta comercial](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started), um [número que não esteja no WhatsApp](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/phone-numbers) e [modelos aprovados](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/overview) fora da janela de 24 horas, e [cobra por modelo entregue](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
 - **O que foi testado:** a criptografia é conferida com o exemplo publicado na RFC 8291. A entrega usa serviços de mentira nos testes, e o aviso foi mostrado num Chromium de verdade. Aparelhos reais e o Telegram real dependem de alguém ligar os canais.
 
-## Respostas por e-mail (próxima etapa da Fase 7)
+## Respostas das empresas por e-mail (Fase 7)
 
-Leitura das respostas das empresas às candidaturas, com autorização e só do que tem relação com elas.
+Em **Configurações › Integrações › Respostas das empresas**, cada perfil pode ligar o Gmail, o Outlook ou os dois. O Farol reconhece as mensagens que respondem às candidaturas e as mostra em **Candidaturas**, com a etapa sugerida. Nada muda até a pessoa confirmar. A decisão está no [ADR 0026](adr/0026-o-farol-nao-recebe-acesso-a-caixa-do-gmail.md).
+
+| | Gmail | Outlook | Colar um e-mail |
+| --- | --- | --- | --- |
+| Quem lê a caixa | Um script na conta do Google da pessoa | O Farol, pela API da Microsoft | Ninguém |
+| O que a permissão alcança | O script lê o Gmail, sem poder enviar nem mudar nada ([`gmail.readonly`](https://developers.google.com/workspace/gmail/api/auth/scopes)). O Farol não recebe acesso | A caixa inteira, só para leitura ([`Mail.Read`](https://learn.microsoft.com/en-us/graph/permissions-reference)): a Microsoft não oferece uma permissão menor que inclua o texto | Nenhuma permissão |
+| O que chega ao Farol | Só as mensagens que combinam com as buscas que ele prepara: até 6.000 caracteres do texto, sem anexos | Remetente, assunto e data das mensagens novas; o texto, só das que parecem ter relação com uma candidatura | O que a pessoa colar |
+| O que a pessoa instala | Um projeto no [Google Apps Script](https://script.google.com), com o script e o [manifesto](https://developers.google.com/apps-script/concepts/manifests) que a tela gera | Um registro de aplicativo no [Microsoft Entra](https://learn.microsoft.com/pt-br/entra/identity-platform/quickstart-register-app), que pede uma conta do Azure. É o mesmo da gravação na agenda | Nada |
+| Quando lê | A cada 15 minutos, as mensagens dos últimos 14 dias | Na rodada do agendador ou no botão **Ler agora**. A primeira leitura cobre 14 dias | Na hora |
+| Custo | Gratuito, dentro das [cotas do Apps Script](https://developers.google.com/apps-script/guides/services/quotas) | O Farol não usa nenhum serviço pago do Azure | Nenhum |
+
+- **O que é reconhecido:** confirmação de recebimento, candidatura em análise, teste, pedido de informação, convite para entrevista, proposta e resposta negativa. As regras entendem português, inglês, espanhol, francês, alemão e italiano.
+- **O que liga a mensagem à vaga:** o domínio da empresa, a conversa iniciada pela candidatura por e-mail, o link da vaga, o nome da vaga e o da empresa, e os sistemas de recrutamento conhecidos. A tela mostra os motivos. Quando duas candidaturas combinam, a pessoa escolhe.
+- **Sistemas de recrutamento:** o Greenhouse publica os [endereços de onde envia](https://support.greenhouse.io/hc/en-us/articles/17675865619099), e o Ashby, [o dele](https://www.ashbyhq.com/resources/report-abuse). Os outros da lista vêm dos domínios que esses sistemas usam. Só o sistema não prova nada: também é preciso o nome da empresa ou da vaga.
+- **Alertas:** mensagem no spam, remetente que o serviço de e-mail não confirmou e endereço comum, como o de uma conta pessoal, em nome de uma empresa.
+- **Entrevista:** quando o texto traz a data e a hora, elas vêm preenchidas para a pessoa conferir. Ao confirmar, a entrevista entra na agenda da candidatura, com lembrete.
+- **Limites por perfil:** 300 mensagens por dia em cada caixa. O script manda até 20 por vez.
+- **Se parar:** o Farol avisa quando o script fica mais de dois dias sem contato e quando o Outlook precisa ser conectado de novo.
+- **O que foi testado:** o script roda nos testes com um Gmail de mentira, e o Outlook, com uma conta de mentira que recusa o que a documentação diz que ele recusa. Nenhuma caixa real foi ligada: a primeira instalação de cada serviço ainda precisa ser conferida.

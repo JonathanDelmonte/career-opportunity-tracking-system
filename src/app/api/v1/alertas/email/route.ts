@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bearerToken, readBody, replyJson } from "@/lib/api";
 import { logger } from "@/lib/logger";
 import { ALERT_HTML_MAX, ALERT_TEXT_MAX } from "@/modules/alerts/parse";
 import { ingestAlertEmail } from "@/modules/alerts/service";
@@ -20,36 +21,24 @@ const payloadSchema = z.object({
   texto: z.string().nullish(),
 });
 
-const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-
 export async function POST(request: Request) {
-  const header = request.headers.get("authorization") ?? "";
-  const token = /^Bearer\s+(\S{10,200})$/i.exec(header.trim())?.[1];
-  if (!token) return json({ error: "Envie o token do Farol no cabeçalho Authorization: Bearer <token>." }, 401);
-
-  const declared = Number(request.headers.get("content-length") ?? 0);
-  if (declared > BODY_MAX) return json({ error: "E-mail grande demais." }, 413);
-  const raw = await request.text();
-  if (raw.length > BODY_MAX) return json({ error: "E-mail grande demais." }, 413);
-
-  let parsed: z.infer<typeof payloadSchema>;
-  try {
-    const result = payloadSchema.safeParse(JSON.parse(raw));
-    if (!result.success) return json({ error: "Formato inválido: envie { html, texto }." }, 400);
-    parsed = result.data;
-  } catch {
-    return json({ error: "Formato inválido: envie JSON." }, 400);
-  }
+  const token = bearerToken(request);
+  if (!token) return replyJson({ error: "Envie o token do Farol no cabeçalho Authorization: Bearer <token>." }, 401);
+  const body = await readBody(request, BODY_MAX);
+  if (body.tooBig) return replyJson({ error: "E-mail grande demais." }, 413);
+  if (body.json === undefined) return replyJson({ error: "Formato inválido: envie JSON." }, 400);
+  const parsed = payloadSchema.safeParse(body.json);
+  if (!parsed.success) return replyJson({ error: "Formato inválido: envie { html, texto }." }, 400);
 
   try {
     const result = await ingestAlertEmail(token, {
-      html: parsed.html?.slice(0, ALERT_HTML_MAX) ?? null,
-      texto: parsed.texto?.slice(0, ALERT_TEXT_MAX) ?? null,
+      html: parsed.data.html?.slice(0, ALERT_HTML_MAX) ?? null,
+      texto: parsed.data.texto?.slice(0, ALERT_TEXT_MAX) ?? null,
     });
-    if (!result.ok) return json({ error: result.error }, result.status);
-    return json({ ok: true, vagas: result.found, novas: result.created });
+    if (!result.ok) return replyJson({ error: result.error }, result.status);
+    return replyJson({ ok: true, vagas: result.found, novas: result.created });
   } catch (err) {
     logger.error({ err }, "falha ao receber alerta por e-mail");
-    return json({ error: "Falha ao processar o alerta. O script tenta de novo na próxima execução." }, 500);
+    return replyJson({ error: "Falha ao processar o alerta. O script tenta de novo na próxima execução." }, 500);
   }
 }

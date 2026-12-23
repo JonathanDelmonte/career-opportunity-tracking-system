@@ -35,6 +35,7 @@ export const NOTICE_KINDS = {
   search_report: { type: "operation", group: "jobs", label: "Relatório diário das buscas", help: "Só quando ele está ligado, em Horários.", defaults: ALL, account: true, daily: true, hours: 24 },
   application_ready: { type: "application", group: "applications", label: "Candidatura esperando aprovação", defaults: ALL, hours: 72 },
   interview: { type: "application", group: "applications", label: "Entrevista chegando", defaults: ALL, urgent: true, hours: 12 },
+  company_reply: { type: "application", group: "applications", label: "Resposta de uma empresa", help: "Um e-mail que parece falar de uma candidatura, para você conferir.", defaults: ALL, hours: 72 },
   send_error: { type: "application", group: "applications", label: "Problema no envio", defaults: ALL, hours: 72 },
   application_reminder: { type: "application", group: "applications", label: "Lembretes de candidatura", help: "Tarefas e candidaturas sem resposta.", defaults: ALL, hours: 48 },
   application_sent: { type: "application", group: "applications", label: "Candidatura enviada", defaults: ["email"], hours: 48 },
@@ -43,7 +44,7 @@ export const NOTICE_KINDS = {
   event_change: { type: "event", group: "events", label: "Mudança num evento salvo", help: "Cancelamento, adiamento ou troca de data, horário ou lugar.", defaults: ALL, hours: 48 },
   new_events: { type: "event", group: "events", label: "Eventos novos", defaults: ["email"], hours: 72 },
   security: { type: "security", group: "account", label: "Segurança da conta", help: "Entrada nova, troca de senha e verificação em duas etapas.", defaults: ALL, urgent: true, account: true, hours: 48 },
-  connection: { type: "system", group: "account", label: "Conexão com problema", help: "Um aparelho, um canal, uma agenda ou uma chave que parou e precisa de você.", defaults: ALL, account: true, hours: 72 },
+  connection: { type: "system", group: "account", label: "Conexão com problema", help: "Um aparelho, um canal, uma agenda, uma caixa de e-mail ou uma chave que parou e precisa de você.", defaults: ALL, account: true, hours: 72 },
   ai_limit: { type: "ai", group: "account", label: "Limite de IA atingido", defaults: ["email"], account: true, hours: 48 },
 } as const satisfies Record<string, NoticeKindInfo>;
 

@@ -19,6 +19,8 @@ import { resolveActiveProfileId } from "@/modules/profiles/access";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { nextSteps, profileCompleteness } from "@/modules/profiles/completeness";
 import { profileNames } from "@/modules/profiles/naming";
+import { replyCountLabel } from "@/modules/replies/catalog";
+import { pendingReplyCount } from "@/modules/replies/service";
 import { TEMPLATE_INFO } from "@/modules/resumes/config";
 import { operationsOverview } from "@/modules/operations/service";
 import { opportunitySummary } from "@/modules/opportunities/service";
@@ -56,7 +58,7 @@ export default async function DashboardPage() {
   const activeId = await resolveActiveProfileId(user.id, user.activeProfileId);
   const now = new Date();
 
-  const [profile, profiles, resumes, recent, opportunities, operations, aiAnalyzed, aiKeys, aiUsage, applications, sending, reminders, sendSettings, events, upcoming] = await Promise.all([
+  const [profile, profiles, resumes, recent, opportunities, operations, aiAnalyzed, aiKeys, aiUsage, applications, sending, reminders, sendSettings, events, upcoming, replies] = await Promise.all([
     activeId ? loadProfileAggregate(user.id, activeId) : null,
     prisma.profile.findMany({ where: { userId: user.id }, select: { id: true, label: true } }),
     activeId
@@ -91,6 +93,7 @@ export default async function DashboardPage() {
     activeId ? applicationSettings(activeId) : null,
     activeId ? eventsOverview(activeId, now) : null,
     activeId ? upcomingItems(activeId, { now, take: AGENDA_MAX, days: 90 }) : null,
+    activeId ? pendingReplyCount(user.id, activeId) : 0,
   ]);
   const profileLabels = new Map(profiles.map((p) => [p.id, p.label]));
   const firstName = user.name.split(/\s+/)[0] ?? user.name;
@@ -133,6 +136,14 @@ export default async function DashboardPage() {
   ].slice(0, AGENDA_MAX);
 
   const steps: Step[] = [];
+  if (replies)
+    steps.push({
+      key: "replies",
+      label: replyCountLabel(replies),
+      detail: "Confira a mensagem para atualizar a etapa e marcar a entrevista.",
+      href: "/candidaturas",
+      urgent: true,
+    });
   if (uncertain.length)
     steps.push({
       key: "uncertain",

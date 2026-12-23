@@ -9,7 +9,6 @@ import { logger } from "@/lib/logger";
 import type { RequestMeta } from "@/modules/audit/audit";
 import { requestMeta } from "@/modules/audit/request-meta";
 import { requireUser } from "@/modules/auth/dal";
-import { appProblem, removeOAuthApp, saveOAuthApp } from "@/modules/oauth/apps";
 import { isOAuthProvider, type OAuthProvider } from "@/modules/oauth/catalog";
 import { OAuthError } from "@/modules/oauth/errors";
 import { appUrl, beginAuthorization } from "@/modules/oauth/flow";
@@ -51,34 +50,6 @@ async function guarded(fd: FormData, work: (ctx: Context) => Promise<FormState>,
 }
 
 const optionsOf = (fd: FormData): CalendarOptions => ({ includeApplications: bool(fd, "includeApplications"), reminders: bool(fd, "reminders") });
-
-// ───────────────────────────── Aplicativo de login ─────────────────────────────
-
-export async function saveOAuthAppAction(_prev: FormState, fd: FormData): Promise<FormState> {
-  const clientId = str(fd, "clientId").slice(0, 300);
-  const clientSecret = str(fd, "clientSecret").slice(0, 300);
-  // A chave secreta não volta para a tela.
-  const values = { clientId };
-  return guarded(
-    fd,
-    async ({ userId, profileId, provider, meta }) => {
-      const problem = appProblem(provider, clientId, clientSecret);
-      if (problem) return fail(problem.message, { [problem.field]: [problem.message] }, values);
-      await saveOAuthApp(userId, profileId, provider, { clientId, clientSecret }, meta);
-      refresh(provider);
-      return success("Aplicativo salvo. Falta conectar.");
-    },
-    values,
-  );
-}
-
-export async function removeOAuthAppAction(_prev: FormState, fd: FormData): Promise<FormState> {
-  return guarded(fd, async ({ userId, profileId, provider, meta }) => {
-    await removeOAuthApp(userId, profileId, provider, meta);
-    refresh(provider);
-    return success("Aplicativo removido.");
-  });
-}
 
 // ───────────────────────────── Conexão ─────────────────────────────
 

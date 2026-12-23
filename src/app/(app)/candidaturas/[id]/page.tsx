@@ -23,6 +23,8 @@ import { copyTexts } from "@/modules/applications/texts";
 import { requireUser } from "@/modules/auth/dal";
 import { ELIGIBILITY_LABELS, sourceName } from "@/modules/opportunities/present";
 import { NotFoundError } from "@/modules/profiles/access";
+import { hasMailbox } from "@/modules/replies/mailboxes";
+import { repliesOf, replyTargets } from "@/modules/replies/service";
 import { companyKey } from "@/modules/sources/normalize";
 import { CoverLetterForm, TailoredResumeForm } from "@/components/ai/request-forms";
 import { TaskRefresher } from "@/components/ai/task-refresher";
@@ -31,6 +33,7 @@ import { Answers } from "@/components/applications/answers";
 import { DocumentsForm, type DocumentOption } from "@/components/applications/documents";
 import { ApplicationOptions, Notes } from "@/components/applications/notes";
 import { Reminders, type ReminderView } from "@/components/applications/reminders";
+import { CompanyReplies, PendingReplies } from "@/components/applications/replies";
 import { SendPanel, type SendPanelData } from "@/components/applications/send-panel";
 import { SentRecord } from "@/components/applications/sent-record";
 import { StagePicker } from "@/components/applications/stage-change";
@@ -221,8 +224,10 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
     await expireLeases(now, app.profileId);
     app = await getApplication(user.id, id);
   }
-  const { settings } = await sendingStatus(app.profileId, app, now);
+  const [{ settings }, replies, connected] = await Promise.all([sendingStatus(app.profileId, app, now), repliesOf(app.id), hasMailbox(app.profileId)]);
+  const waiting = replies.filter((r) => r.status === "PENDING");
   const { timeZone } = settings;
+  const conference = { profileId: app.profileId, targets: waiting.length ? await replyTargets(user.id, app.profileId) : [], timeZone, now };
   const nowInput = toLocalInput(now, timeZone);
   const preparing = isPreparing(app.stage);
   const { match } = app;
@@ -278,6 +283,8 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         </div>
       </div>
 
+      <PendingReplies {...conference} replies={waiting} total={waiting.length} single />
+
       {preparing && over ? (
         <Notice tone="warning" icon={<TriangleAlert />} title="A vaga pode ter encerrado">
           Ela saiu de {sourceName(app.source)} ou passou do prazo em {formatDay(over)}. Confira no site antes de se candidatar.
@@ -288,6 +295,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         <div className="flex min-w-0 flex-col gap-6">
           {preparing ? <Preparation userId={user.id} app={app} now={now} /> : null}
           <SentRecord submissions={app.submissions} timeZone={timeZone} ask={!preparing} />
+          {preparing && !replies.length ? null : <CompanyReplies {...conference} applicationId={app.id} replies={replies} connected={connected} nowInput={nowInput} />}
           <Timeline events={app.events} timeZone={timeZone} />
         </div>
         <aside className={preparing ? "flex min-w-0 flex-col gap-6" : "flex min-w-0 flex-col gap-6 max-lg:order-first"}>

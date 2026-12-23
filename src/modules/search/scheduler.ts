@@ -9,6 +9,9 @@ import { eventsMaintenance, eventsTick, type EventsTick } from "@/modules/events
 import { marketMaintenance, marketTick, type MarketTick } from "@/modules/market/tick";
 import { deliverDue, type DeliveryTick } from "@/modules/notifications/deliver";
 import { noticeRefusedKeys, noticeSearchReports, noticeSourcesDown } from "@/modules/notifications/watch";
+import { noticeSilentScripts } from "@/modules/replies/mailboxes";
+import { readDueMailboxes, type RepliesTick } from "@/modules/replies/reader";
+import { cleanupReplies } from "@/modules/replies/service";
 import { BOARD_SOURCES, isFeedSource } from "@/modules/sources/types";
 import { claimDueFeeds, dueAfter } from "./feed-state";
 import { ensureFeeds, refreshFeed, type FeedResult } from "./feeds";
@@ -24,9 +27,10 @@ import { closeExpired } from "./store";
  *  5. tarefas de IA: novas tentativas das que esperavam um provedor e análises automáticas (Fase 3);
  *  6. candidaturas prontas para aprovar e e-mails aprovados cuja hora chegou;
  *  7. agendas externas: leva ao Google Agenda e ao Outlook o que mudou (Fase 7);
- *  8. avisos fora do Farol: fontes fora do ar, resumo do dia e a fila de entregas (Fase 7);
- *  9. estatísticas de mercado vencidas, com o tempo que sobrar (Fase 6);
- * 10. de hora em hora, faz a limpeza (vagas encerradas, eventos passados, histórico antigo, cotas).
+ *  8. respostas das empresas: lê o que chegou no Outlook de quem ligou a leitura (Fase 7);
+ *  9. avisos fora do Farol: fontes fora do ar, resumo do dia e a fila de entregas (Fase 7);
+ * 10. estatísticas de mercado vencidas, com o tempo que sobrar (Fase 6);
+ * 11. de hora em hora, faz a limpeza (vagas encerradas, eventos passados, histórico antigo, cotas).
  * Tudo com reservas no banco: rodadas simultâneas não repetem trabalho.
  */
 
@@ -45,6 +49,7 @@ export interface TickSummary {
   ai: { autoQueued: number; processed: number; pending: number };
   applications: ApplicationsTick;
   calendars: CalendarsTick;
+  replies: RepliesTick;
   notices: DeliveryTick;
   market: MarketTick;
   maintenance: boolean;
@@ -135,6 +140,7 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     ai: { autoQueued: 0, processed: 0, pending: 0 },
     applications: { prepared: 0, ready: 0, emails: 0, reminders: 0, expired: 0 },
     calendars: { synced: 0, written: 0, failed: 0 },
+    replies: { read: 0, recognized: 0, failed: 0 },
     notices: { sent: 0, failed: 0, skipped: 0 },
     market: { read: 0, failed: 0 },
     maintenance: false,
@@ -204,10 +210,18 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     logger.error({ err }, "falha nas agendas externas do agendador");
   }
 
-  // 8. Avisos fora do Farol, já com tudo o que esta rodada descobriu
+  // 8. Respostas das empresas no Outlook: a primeira leitura cobre duas semanas e pode continuar na próxima rodada
+  try {
+    summary.replies = await readDueMailboxes({ deadline: Math.min(deadline - 20_000, Date.now() + 45_000) });
+  } catch (err) {
+    logger.error({ err }, "falha na leitura das respostas das empresas");
+  }
+
+  // 9. Avisos fora do Farol, já com tudo o que esta rodada descobriu
   try {
     await noticeSourcesDown();
     await noticeRefusedKeys();
+    await noticeSilentScripts();
     await noticeSearchReports();
   } catch (err) {
     logger.error({ err }, "falha nos avisos automáticos do agendador");
@@ -218,19 +232,20 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
     logger.error({ err }, "falha na entrega de avisos do agendador");
   }
 
-  // 9. Estatísticas de mercado: mudam pouco e podem esperar a próxima rodada
+  // 10. Estatísticas de mercado: mudam pouco e podem esperar a próxima rodada
   try {
     summary.market = await marketTick({ deadline: Math.min(deadline - 15_000, Date.now() + 75_000) });
   } catch (err) {
     logger.error({ err }, "falha nas fontes de mercado do agendador");
   }
 
-  // 10. Manutenção (no máximo uma vez por hora)
+  // 11. Manutenção (no máximo uma vez por hora)
   if (Date.now() < deadline - 10_000 && (await claimMaintenance(new Date()))) {
     try {
       await maintenance(new Date());
       await aiMaintenance(new Date());
       await applicationsMaintenance(new Date());
+      await cleanupReplies(new Date());
       await eventsMaintenance(new Date());
       await marketMaintenance();
       summary.maintenance = true;

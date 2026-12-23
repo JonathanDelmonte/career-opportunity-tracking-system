@@ -115,6 +115,7 @@ Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, ag
 
 - **Sem configuração no servidor:** a extensão, o Gmail e os limites são ligados por perfil, nas telas de Configurações. Só `APP_URL` importa: ela vai dentro do pacote da extensão. Se o endereço do Farol mudar, baixe o pacote de novo e conecte cada navegador outra vez.
 - **Sem agendador** (`CRON_SECRET` vazio): o e-mail que não pôde sair na hora da aprovação fica na fila, os lembretes não avisam e o modo automático não roda. O preenchimento pela extensão funciona normalmente.
+- **Respostas das empresas:** ligadas por perfil, sem configuração no servidor. `APP_URL` vai dentro do script do Gmail: se o endereço do Farol mudar, gere outro script. O Outlook usa o mesmo aplicativo de login das [agendas conectadas](#eventos-e-calendário), com a permissão de leitura do e-mail pedida à parte. Sem agendador, o script do Gmail continua funcionando, e o Outlook só é lido pelo botão **Ler agora**.
 - **Horário dos e-mails:** um e-mail aprovado sai na hora, se couber nos limites. Se não couber, sai na primeira rodada depois do horário previsto, com até cerca de 30 minutos de atraso.
 - **Pausas:** depois de três erros seguidos (ajustável), os envios do perfil param e a pessoa recebe uma notificação. Ela retoma em Candidaturas ou em Configurações › Limites de automação.
 - **Envio incerto:** quando não dá para saber se a candidatura saiu, ela espera a pessoa responder na tela ou no painel da extensão. Até lá, a mesma candidatura não é aprovada nem enviada de novo.
@@ -166,7 +167,7 @@ Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, ag
    npm run keys:rotate -- --dry-run
    ```
 
-4. Recriptografe os dados pessoais, os segredos do autenticador, as chaves de API (das fontes, da busca na web e dos provedores de IA), os endereços das agendas `.ics`, as respostas e os e-mails das candidaturas, os segredos do envio pelo Gmail, os canais dos avisos e os arquivos:
+4. Recriptografe os dados pessoais, os segredos do autenticador, as chaves de API (das fontes, da busca na web e dos provedores de IA), os endereços das agendas `.ics`, as respostas e os e-mails das candidaturas, os segredos do envio pelo Gmail, as mensagens das empresas, os canais dos avisos e os arquivos:
 
    ```bash
    npm run keys:rotate

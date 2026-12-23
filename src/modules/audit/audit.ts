@@ -116,6 +116,13 @@ export type AuditAction =
   | "calendar.sync.update"
   | "calendar.sync.recreate"
   | "calendar.sync.disconnect"
+  | `consent.mailbox_${"google" | "microsoft"}.${"grant" | "revoke"}`
+  | "mailbox.connect"
+  | "mailbox.disconnect"
+  | "reply.paste"
+  | "reply.confirm"
+  | "reply.dismiss"
+  | "reply.erase"
   | "market.weights.update"
   | "market.occupation.update"
   | "market.report.create"
@@ -283,6 +290,16 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "calendar.sync.update": "O que vai para a agenda alterado",
   "calendar.sync.recreate": "Calendário criado de novo na agenda",
   "calendar.sync.disconnect": "Agenda desconectada",
+  "consent.mailbox_google.grant": "Respostas das empresas no Gmail autorizadas",
+  "consent.mailbox_google.revoke": "Autorização das respostas no Gmail revogada",
+  "consent.mailbox_microsoft.grant": "Respostas das empresas no Outlook autorizadas",
+  "consent.mailbox_microsoft.revoke": "Autorização das respostas no Outlook revogada",
+  "mailbox.connect": "Caixa de e-mail ligada",
+  "mailbox.disconnect": "Caixa de e-mail desligada",
+  "reply.paste": "E-mail de empresa colado",
+  "reply.confirm": "Resposta de empresa confirmada",
+  "reply.dismiss": "Mensagem descartada",
+  "reply.erase": "Mensagem de empresa apagada",
   "market.weights.update": "Pesos do ranking de países alterados",
   "market.occupation.update": "Profissão das comparações alterada",
   "market.report.create": "Relatório de mercado criado",
@@ -329,6 +346,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   calendarFeed: "calendário",
   calendarSync: "agenda conectada",
   oauthApp: "aplicativo de login",
+  mailbox: "caixa de e-mail",
   marketReport: "relatório de mercado",
   pushDevice: "aparelho",
   telegramLink: "Telegram",

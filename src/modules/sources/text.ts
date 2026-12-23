@@ -26,10 +26,18 @@ const NAMED_ENTITIES: Record<string, string> = {
   trade: "™",
   laquo: "«",
   raquo: "»",
+  ordm: "º",
+  ordf: "ª",
+  deg: "°",
+  szlig: "ß",
   shy: "",
   zwj: "",
   zwnj: "",
 };
+
+/** "&ccedil;", "&Atilde;"...: a letra e o sinal que ela leva. */
+const ACCENT = /^([a-z])(acute|grave|circ|tilde|uml|cedil|ring)$/i;
+const ACCENT_MARKS: Record<string, string> = { acute: "\u0301", grave: "\u0300", circ: "\u0302", tilde: "\u0303", uml: "\u0308", cedil: "\u0327", ring: "\u030a" };
 
 /** Decodifica entidades HTML (nomeadas comuns, decimais e hexadecimais). */
 export function decodeEntities(input: string): string {
@@ -45,8 +53,9 @@ export function decodeEntities(input: string): string {
         return "";
       }
     }
-    const named = NAMED_ENTITIES[body.toLowerCase()];
-    return named ?? match;
+    const accent = ACCENT.exec(body);
+    if (accent) return (accent[1]! + ACCENT_MARKS[accent[2]!.toLowerCase()]!).normalize("NFC");
+    return NAMED_ENTITIES[body.toLowerCase()] ?? match;
   });
 }
 

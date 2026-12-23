@@ -14,6 +14,7 @@ import { USER_AGENT } from "@/modules/sources/http";
 import { parseLocation } from "@/modules/sources/location";
 import { dedupKeyFor, normalizePosting } from "@/modules/sources/normalize";
 import { parseSalaryText } from "@/modules/sources/salary";
+import { decodeEntities, htmlToText } from "@/modules/sources/text";
 import { SourceError, type RawPosting, type SourceKey } from "@/modules/sources/types";
 
 /**
@@ -259,6 +260,18 @@ describe("classificação das vagas", () => {
     expect(parseSalaryText("$14 - $20/hour")).toMatchObject({ min: 14, max: 20, currency: "USD", period: "HOUR" });
     expect(parseSalaryText("€50k–60k")).toMatchObject({ min: 50000, max: 60000, currency: "EUR", period: "YEAR" });
     expect(parseSalaryText("A combinar")).toMatchObject({ min: null, max: null, text: "A combinar" });
+  });
+});
+
+describe("texto que vem em HTML", () => {
+  it("decodifica letras acentuadas, sinais e códigos", () => {
+    expect(decodeEntities("Sele&ccedil;&atilde;o para Est&aacute;gio &ndash; &Uacute;ltima fase &amp; proposta")).toBe("Seleção para Estágio – Última fase & proposta");
+    expect(decodeEntities("Stra&szlig;e M&uuml;nchen, 2&ordm; andar, &#231;&#xE3;o")).toBe("Straße München, 2º andar, ção");
+    expect(decodeEntities("&AMP; &desconhecida; R&D")).toBe("& &desconhecida; R&D");
+  });
+
+  it("vira texto puro, sem estilo nem script", () => {
+    expect(htmlToText("<style>p{color:red}</style><p>Ol&aacute;, <b>Ana</b>!</p><script>alert(1)</script><p>At&eacute; logo</p>")).toBe("Olá, Ana!\n\nAté logo");
   });
 });
 

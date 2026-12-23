@@ -9,7 +9,7 @@ Esta pasta reúne a análise, as decisões e a operação da plataforma. Cada do
 | [03 — Banco de dados](03-banco-de-dados.md) | Modelos, relações, índices, campos criptografados, vagas e buscas, IA, candidaturas, eventos, mercado e entidades sugeridas |
 | [04 — Segurança e LGPD](04-seguranca-e-lgpd.md) | Autenticação, sessões, criptografia, IA, candidaturas, eventos, mercado, auditoria, direitos do titular e dados de adolescentes |
 | [05 — Regras de elegibilidade](05-elegibilidade.md) | Menores de idade no Brasil, cidadania europeia e autorizações de trabalho |
-| [06 — Fontes e integrações](06-fontes-e-integracoes.md) | Fontes de vagas conectadas, alertas por e-mail, registro por link, candidaturas site a site, extensão, envio pelo Gmail, fontes de eventos, estatísticas de mercado, pesquisa na web, IA e outros calendários: o que é possível e o que não é |
+| [06 — Fontes e integrações](06-fontes-e-integracoes.md) | Fontes de vagas conectadas, alertas por e-mail, registro por link, candidaturas site a site, extensão, envio pelo Gmail, respostas das empresas, fontes de eventos, estatísticas de mercado, pesquisa na web, IA e outros calendários: o que é possível e o que não é |
 | [07 — Custos](07-custos.md) | Hospedagem, armazenamento, candidaturas, eventos, mercado e IA, com cenários e estimativas |
 | [08 — Roteiro](08-roteiro.md) | Fases 1 a 7 com critérios de aceite |
 | [09 — Operação](09-operacao.md) | Variáveis de ambiente, comandos, buscas automáticas, candidaturas, eventos, mercado, backups, rotação de chaves, testes e implantação |

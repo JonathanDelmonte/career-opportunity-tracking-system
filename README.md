@@ -25,6 +25,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 > - calendário por mês, semana e dia, com lembretes, aviso de cancelamento e de mudança de data ou local, exportação `.ics`, gravação direta no Google Agenda e no Outlook de quem conectar a conta e assinatura por endereço privado em qualquer aplicativo;
 > - inteligência de mercado: ranking de 53 países para cada perfil, com salário depois do imposto e do custo de vida, demanda, concorrência, idioma e direito de trabalho;
 > - 14 profissões de tecnologia com salários, tendências, formação e tecnologias pedidas, condições para estrangeiros e relatórios em PDF e planilha. Todo número mostra a fonte, a data e a confiança;
+> - respostas das empresas reconhecidas no seu Gmail ou Outlook, se você ligar, com a etapa e a entrevista sugeridas. Nada muda sem você confirmar;
 > - avisos no celular, no computador, no e-mail e no Telegram, por assunto, perfil e operação, com horário de silêncio e resumo diário.
 >
 > **O Farol não passa por CAPTCHA, login nem testes,** e não automatiza sites que proíbem isso, como o LinkedIn. Nesses pontos, ele prepara tudo e você conclui.
@@ -33,7 +34,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 >
 > **Os números de mercado comparam países, não prometem um salário.** O valor comparável entre países vem de uma pesquisa voluntária, e as estatísticas oficiais de cada país têm datas e medidas diferentes. O que falta aparece como falta.
 >
-> O reconhecimento das respostas das empresas por e-mail está em desenvolvimento. Nada é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md), da [Fase 4](docs/fase-4-relatorio.md), da [Fase 5](docs/fase-5-relatorio.md) e da [Fase 6](docs/fase-6-relatorio.md).
+> Nada é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md), da [Fase 4](docs/fase-4-relatorio.md), da [Fase 5](docs/fase-5-relatorio.md) e da [Fase 6](docs/fase-6-relatorio.md).
 >
 > **Começar a IA sem gastar:** crie uma chave gratuita no Groq, sem cartão, e cadastre em Configurações › Provedores de IA. Depois dá para trocar só a chave.
 >
@@ -104,7 +105,8 @@ A verificação de saúde fica em `GET /api/health`. As buscas automáticas roda
 - Chaves de API das fontes criptografadas, token dos alertas guardado só como resumo SHA-256 e leitura de links com proteção contra SSRF.
 - Eventos salvos, observações e agendas ficam só no perfil. O endereço de assinatura do calendário é guardado como resumo SHA-256 e pode ser trocado ou desligado na hora. A gravação no Google Agenda e no Outlook usa OAuth, só com autorização própria, e os tokens ficam criptografados. A busca na web, opcional, recebe só o texto da busca, mostrado antes na tela.
 - As fontes de mercado não recebem nada sobre a pessoa. A nota dos países é calculada no servidor do Farol com os idiomas, as nacionalidades, as autorizações de trabalho, a residência e a idade do perfil. Se a pessoa pedir a leitura de um relatório por IA, ela recebe só os quadros públicos.
-- Extensão do navegador, envio pelo Gmail e modo automático só com consentimento próprio de cada um, por perfil. O Farol nunca vê senhas de sites de vagas nem lê a caixa de e-mail. Respostas sobre dados sensíveis não são preenchidas nem guardadas.
+- Extensão do navegador, envio pelo Gmail e modo automático só com consentimento próprio de cada um, por perfil. O Farol nunca vê senhas de sites de vagas. Respostas sobre dados sensíveis não são preenchidas nem guardadas.
+- Respostas das empresas por e-mail só com consentimento próprio, por perfil. No Gmail, quem lê é um script da própria pessoa, só com permissão de leitura, e o Farol não recebe acesso. No Outlook, a permissão alcança a caixa inteira, e o Farol abre só o que parece ter relação com uma candidatura. O que não é reconhecido não é guardado, e nada vai para a IA.
 - IA só com consentimento próprio por perfil. Ela recebe só dados profissionais: nunca nome, contato, endereço, documentos, data de nascimento ou nacionalidades. Chaves de IA criptografadas e nunca devolvidas ao navegador. Perguntas sensíveis de formulários nunca vão para a IA.
 
 Detalhes em [docs/04-seguranca-e-lgpd.md](docs/04-seguranca-e-lgpd.md).

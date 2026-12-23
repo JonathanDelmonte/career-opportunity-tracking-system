@@ -8,6 +8,7 @@ import { aiCredentialContext } from "@/modules/ai/credential-context";
 import { agendaContext } from "@/modules/events/crypto-context";
 import { pushDeviceContext, telegramChatContext, telegramTokenContext } from "@/modules/notifications/crypto-context";
 import { oauthAppContext, oauthTokenContext } from "@/modules/oauth/crypto-context";
+import { replyContext } from "@/modules/replies/crypto-context";
 import { answerContext, emailDraftContext, senderSecretContext, submissionAnswersContext, submissionEmailContext } from "@/modules/applications/crypto-context";
 import { platformSecretContext } from "./secret-context";
 
@@ -22,6 +23,7 @@ import { platformSecretContext } from "./secret-context";
  *  - Application: emailDraftEnc; ApplicationAnswer: answerEnc
  *  - ApplicationSubmission: emailEnc, answersEnc
  *  - EmailSender: secretEnc (assinatura do script de envio)
+ *  - CompanyReply: contentEnc (respostas das empresas reconhecidas no e-mail)
  *  - EventAgenda: urlEnc (endereço de calendário .ics)
  *  - PushDevice: subscriptionEnc; TelegramLink: tokenEnc, chatEnc (avisos fora do Farol)
  *  - OAuthApp: secretEnc; OAuthGrant: refreshTokenEnc, accessTokenEnc (contas ligadas por OAuth)
@@ -123,6 +125,10 @@ export async function reencryptWithCurrentKey({ dryRun }: { dryRun: boolean }): 
 
   for (const e of await prisma.emailSender.findMany({ select: { profileId: true, secretEnc: true } }))
     await rotate(e.secretEnc, senderSecretContext(e.profileId), (secretEnc) => prisma.emailSender.update({ where: { profileId: e.profileId }, data: { secretEnc } }));
+
+  for (const r of await prisma.companyReply.findMany({ where: { contentEnc: { not: null } }, select: { id: true, profileId: true, messageKey: true, contentEnc: true } }))
+    // Quem descarta a mensagem no meio da rotação apaga o conteúdo: ele não pode voltar.
+    await rotate(r.contentEnc, replyContext(r.profileId, r.messageKey), (contentEnc) => prisma.companyReply.updateMany({ where: { id: r.id, contentEnc: r.contentEnc }, data: { contentEnc } }));
 
   for (const a of await prisma.eventAgenda.findMany({ where: { urlEnc: { not: null } }, select: { id: true, urlEnc: true } }))
     await rotate(a.urlEnc, agendaContext(a.id), (urlEnc) => prisma.eventAgenda.update({ where: { id: a.id }, data: { urlEnc } }));

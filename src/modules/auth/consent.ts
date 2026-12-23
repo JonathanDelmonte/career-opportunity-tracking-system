@@ -12,6 +12,12 @@ interface PolicyVersion {
  */
 const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
   {
+    version: "2026-12-23.5",
+    changes: [
+      "Inclui o reconhecimento das respostas das empresas no seu e-mail, desligado até você ligar o Gmail ou o Outlook. No Gmail, um script seu, só de leitura, manda as mensagens que combinam com as suas candidaturas; no Outlook, a permissão alcança a caixa inteira, e o Farol abre só as que parecem falar de um processo seletivo. O que não for reconhecido não é guardado, e nada vai para uma IA.",
+    ],
+  },
+  {
     version: "2026-12-23.4",
     changes: [
       "Inclui a gravação dos eventos salvos num calendário do Farol dentro da sua conta do Google ou da Microsoft, desligada até você conectar a conta. A permissão do Google alcança só esse calendário; a da Microsoft alcança todos os seus, mas o Farol só lê e muda o dele.",

@@ -4,7 +4,7 @@ import type { ApplicationStage, Prisma } from "@/generated/prisma/client";
 
 /** Quem fez: a pessoa no Farol, a extensão do navegador, o modo automático ou o próprio Farol. */
 export type Actor = "PERSON" | "EXTENSION" | "AUTOMATION" | "FAROL";
-export type EventKind = "created" | "stage" | "documents" | "answers" | "note" | "reminder" | "queue" | "sent" | "error" | "form";
+export type EventKind = "created" | "stage" | "documents" | "answers" | "note" | "reminder" | "queue" | "sent" | "error" | "form" | "reply";
 
 export const ACTOR_LABELS: Record<Actor, string> = {
   PERSON: "Você",

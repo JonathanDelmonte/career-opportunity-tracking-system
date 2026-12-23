@@ -11,7 +11,8 @@ export const PROVIDERS: Record<OAuthProvider, { name: string; The: string; at: s
 };
 
 /** Cada autorização serve a um uso só, com a menor permissão que ele exige. */
-export type OAuthPurpose = "calendar";
+export const OAUTH_PURPOSES = ["calendar", "mailbox"] as const;
+export type OAuthPurpose = (typeof OAUTH_PURPOSES)[number];
 
 /** Endereço para onde a conta devolve a pessoa. Precisa estar igual no cadastro do aplicativo. */
 export const returnPath = (provider: OAuthProvider) => `/api/v1/integracoes/${provider}/retorno`;
