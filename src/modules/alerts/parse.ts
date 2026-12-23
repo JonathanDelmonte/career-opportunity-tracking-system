@@ -32,6 +32,9 @@ export const ALERT_SITES: Record<string, string> = {
   ashby: "Ashby",
   workday: "Workday",
   smartrecruiters: "SmartRecruiters",
+  workable: "Workable",
+  recruitee: "Recruitee",
+  personio: "Personio",
 };
 
 /** Limites de leitura: e-mails maiores que isso são cortados (alertas reais têm bem menos). */
@@ -170,6 +173,32 @@ const RULES: Rule[] = [
       if (hostOf(u) !== "jobs.smartrecruiters.com") return null;
       const m = /^\/([^/]+)\/(\d{6,})/.exec(u.pathname);
       return m ? { id: m[2]!, url: `https://jobs.smartrecruiters.com/${m[1]}/${m[2]}` } : null;
+    },
+  },
+  {
+    site: "workable",
+    match: (u) => {
+      if (hostOf(u) !== "apply.workable.com") return null;
+      const m = /^\/(?:[^/]+\/)?j\/([0-9A-F]{6,16})(?:\/|$)/i.exec(u.pathname);
+      return m ? { id: m[1]!.toUpperCase(), url: `https://apply.workable.com/j/${m[1]!.toUpperCase()}` } : null;
+    },
+  },
+  {
+    site: "recruitee",
+    match: (u) => {
+      const h = hostOf(u);
+      if (!/^[a-z0-9-]+\.recruitee\.com$/.test(h)) return null;
+      const m = /^\/o\/([^/]+)/.exec(u.pathname);
+      return m ? { id: `${h.split(".")[0]}:${m[1]!.toLowerCase()}`, url: `https://${h}/o/${m[1]}` } : null;
+    },
+  },
+  {
+    site: "personio",
+    match: (u) => {
+      const h = hostOf(u);
+      if (!/^[a-z0-9-]+\.jobs\.personio\.(de|com)$/.test(h)) return null;
+      const m = /^\/job\/(\d{4,})(?:\/|$)/.exec(u.pathname);
+      return m ? { id: `${h.split(".")[0]}:${m[1]}`, url: `https://${h}/job/${m[1]}` } : null;
     },
   },
 ];

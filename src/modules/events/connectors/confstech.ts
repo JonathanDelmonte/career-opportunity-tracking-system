@@ -1,9 +1,10 @@
+import { mapLimit } from "@/lib/map-limit";
 import { fetchJson } from "@/modules/sources/http";
 import { SourceError } from "@/modules/sources/types";
 import { normalizeText } from "@/modules/sources/text";
 import type { EventCategory } from "../categories";
 import type { RawEvent } from "../types";
-import { mapLimit, numberRepeated, pagePath, type EventFeedData } from "./shared";
+import { numberRepeated, pagePath, type EventFeedData } from "./shared";
 
 /**
  * confs.tech: conferências de tecnologia no mundo todo, mantidas pela comunidade (licença MIT).

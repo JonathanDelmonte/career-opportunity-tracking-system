@@ -285,7 +285,7 @@ export const MARKET_DATASETS = {
     url: "/inteligencia/fontes#farol_vacancies",
     license: "Contas do Farol sobre anúncios públicos",
     licenseUrl: "/inteligencia/fontes#farol_vacancies",
-    attribution: "Farol, sobre vagas de Remotive, Arbeitnow, Himalayas e quadros oficiais de empresas",
+    attribution: "Farol, sobre vagas de Remotive, Arbeitnow, Himalayas, Remote OK, Jobicy, comunidades no GitHub, Platsbanken e quadros oficiais de empresas",
     mode: "own",
     everyDays: 3,
     caveat: "É a amostra que chega às suas buscas, não o mercado inteiro. Pesa para vagas remotas e em inglês.",

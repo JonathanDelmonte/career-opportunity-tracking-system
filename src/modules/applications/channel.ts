@@ -1,5 +1,6 @@
 import { noFetchSite } from "@/modules/opportunities/no-fetch";
 import { normalizeText } from "@/modules/sources/text";
+import { FEED_SOURCES, QUERY_SOURCES } from "@/modules/sources/types";
 
 /**
  * Por onde a candidatura é feita, a partir do endereço e do texto da vaga:
@@ -28,6 +29,7 @@ interface PlatformRule extends PlatformInfo {
 
 const LOGIN_HELP = "Você entra com a sua conta. O Farol preenche os dados e as perguntas objetivas; testes, aceites e o botão Enviar são seus.";
 const COPY_HELP = "Os termos deste site não permitem automação: o Farol só deixa os textos prontos para você copiar.";
+const FORM_HELP = "O Farol preenche o formulário da página. Se o site pedir login, teste, CAPTCHA ou aceite, essa parte é sua.";
 
 const PLATFORMS: PlatformRule[] = [
   {
@@ -54,11 +56,23 @@ const PLATFORMS: PlatformRule[] = [
     hosts: /^jobs\.ashbyhq\.com$/,
     help: "Formulário sem login, protegido por CAPTCHA. O Farol preenche tudo e você clica em Enviar.",
   },
+  { key: "smartrecruiters", label: "SmartRecruiters", channel: "FORM", fill: "fill", hosts: /(^|\.)smartrecruiters\.com$/, help: FORM_HELP },
+  { key: "workable", label: "Workable", channel: "FORM", fill: "fill", hosts: /(^|\.)workable\.com$/, help: FORM_HELP },
+  { key: "recruitee", label: "Recruitee", channel: "FORM", fill: "fill", hosts: /\.recruitee\.com$/, help: FORM_HELP },
+  { key: "personio", label: "Personio", channel: "FORM", fill: "fill", hosts: /\.jobs\.personio\.(de|com)$/, help: FORM_HELP },
   { key: "gupy", label: "Gupy", channel: "PORTAL", fill: "fill", hosts: /(^|\.)gupy\.io$/, help: LOGIN_HELP },
   { key: "workday", label: "Workday", channel: "PORTAL", fill: "fill", hosts: /(^|\.)(myworkdayjobs|myworkdaysite)\.com$/, help: LOGIN_HELP },
   { key: "linkedin", label: "LinkedIn", channel: "PORTAL", fill: "copy", hosts: /(^|\.)linkedin\.com$/, help: COPY_HELP },
   { key: "indeed", label: "Indeed", channel: "PORTAL", fill: "copy", hosts: /(^|\.)indeed\.[a-z.]+$/, help: COPY_HELP },
   { key: "glassdoor", label: "Glassdoor", channel: "PORTAL", fill: "copy", hosts: /(^|\.)glassdoor\.[a-z.]+$/, help: COPY_HELP },
+  {
+    key: "github",
+    label: "GitHub",
+    channel: "PORTAL",
+    fill: "copy",
+    hosts: /^github\.com$/,
+    help: "A publicação diz como se candidatar. O Farol não escreve no GitHub, e os comentários de lá são públicos: não deixe os seus dados neles.",
+  },
 ];
 
 /** Site da própria empresa (ou de outro sistema de vagas): dá para preencher, mas pode pedir login. */
@@ -67,7 +81,7 @@ export const COMPANY_SITE: PlatformInfo = {
   label: "Site da vaga",
   channel: "FORM",
   fill: "fill",
-  help: "O Farol preenche o formulário da página. Se o site pedir login, teste, CAPTCHA ou aceite, essa parte é sua.",
+  help: FORM_HELP,
 };
 
 /** "no Greenhouse", "na Gupy", "no site da empresa ou do anúncio". */
@@ -76,7 +90,7 @@ export function atSite(site: PlatformInfo): string {
   return `${site.key === "gupy" ? "na" : "no"} ${site.label}`;
 }
 
-const AGGREGATORS = new Set(["remotive", "arbeitnow", "himalayas", "adzuna", "jooble"]);
+const AGGREGATORS = new Set<string>([...FEED_SOURCES, ...QUERY_SOURCES]);
 
 function hostOf(url: string): string | null {
   try {
@@ -210,6 +224,24 @@ export function findApplicationEmail(description: string | null): ApplicationEma
   return best ? { email: best.email, subject: requestedSubject(text) } : null;
 }
 
+/** Título da parte que diz como se candidatar, nas publicações das comunidades. */
+const HOW_TO_APPLY = /^(como (se )?(candidatar|aplicar|inscrever|participar)|(link|pagina|formulario) (da|de|para a?) ?(vaga|candidatura|inscricao|aplicacao)|candidat(ura|uras|e se)|inscri(coes|cao)|inscreva se|how to apply|apply)\b/;
+/** Perfis, grupos e conversas não são a página da vaga. */
+const NOT_A_FORM = /^https?:\/\/([^/]*\.)?(github\.com|linkedin\.com\/(in|company)|instagram\.com|facebook\.com|twitter\.com|x\.com|wa\.me|whatsapp\.com|t\.me|telegram\.me|discord\.(gg|com)|slack\.com)(\/|$)/i;
+
+/** Página que a publicação indica para a candidatura: o primeiro endereço depois de "Como se candidatar". */
+export function findApplicationLink(description: string | null): string | null {
+  const lines = description?.split("\n") ?? [];
+  for (const [i, line] of lines.entries()) {
+    if (!HOW_TO_APPLY.test(normalizeText(line))) continue;
+    for (const m of lines.slice(i, i + 8).join("\n").matchAll(/https?:\/\/[^\s<>()"']+/g)) {
+      const url = m[0].replace(/[.,;:!?*_]+$/, "");
+      if (hostOf(url) && !NOT_A_FORM.test(url)) return url;
+    }
+  }
+  return null;
+}
+
 /** Frase em que o endereço aparece, a anterior e o trecho logo antes dele. */
 function sentencesAround(text: string, start: number, end: number): { own: string; previous: string; before: string } {
   const head = text.slice(Math.max(0, start - 400), start).split(/[.!?;]\s+|\n+/);
@@ -232,14 +264,18 @@ export interface ChannelPlan {
 
 /** Canal da candidatura para uma vaga. */
 export function planChannel(job: { url: string; source: string; description: string | null }): ChannelPlan {
-  const platform = platformOf(job.url);
-  const known = platform.key !== COMPANY_SITE.key;
+  const page = platformOf(job.url);
+  // No GitHub está só o anúncio: a candidatura é pelo e-mail ou pela página que ele indica.
+  const posting = page.key === "github";
   // Num sistema de vagas conhecido, o caminho é o formulário: e-mails no texto são de contato ou acessibilidade.
-  const email = known ? null : findApplicationEmail(job.description);
+  const email = page.key === COMPANY_SITE.key || posting ? findApplicationEmail(job.description) : null;
+  const link = posting && !email ? findApplicationLink(job.description) : null;
+  const platform = link ? platformOf(link) : page;
+  const known = platform.key !== COMPANY_SITE.key;
   return {
     channel: email ? "EMAIL" : platform.channel,
     platform: known ? platform.key : null,
-    applyUrl: applyUrlFor(job.url),
+    applyUrl: applyUrlFor(link ?? job.url) ?? link,
     email,
     viaAggregator: !known && AGGREGATORS.has(job.source),
   };

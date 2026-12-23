@@ -1,0 +1,90 @@
+{
+ "offers": [
+  {
+   "id": 2859976,
+   "slug": "customer-success-manager-france-5",
+   "title": "Customer Success Manager France",
+   "description": "<p><strong><span style=\"color:#000000\">Your challenge</span></strong></p>",
+   "requirements": "<p><strong><span style=\"color:#000000\">Who are you?</span></strong></p><ul><li><p><span style=\"color:#000000\">Proven experience in Customer Success, Account Management, Partnership Management, or a similar client-facing commercial role. Experience on the other side of the table, at a marketing agency or in-house at a brand, counts fully.</span></p></li><li><p><span style=\"color:#000000\">You've carried a commercial target, and you know how to plan towards it rather than hope for it.</span></p>",
+   "company_name": "Channable",
+   "department": "Customer Success",
+   "category_code": "sales",
+   "tags": [],
+   "remote": false,
+   "hybrid": true,
+   "on_site": false,
+   "location": "Utrecht, Utrecht, Netherlands",
+   "country": "Netherlands",
+   "country_code": "NL",
+   "city": "Utrecht",
+   "state_name": "Utrecht",
+   "locations": [
+    {
+     "name": "Utrecht",
+     "state": "Utrecht",
+     "country": "Netherlands",
+     "city": "Utrecht",
+     "country_code": "NL"
+    }
+   ],
+   "employment_type_code": "fulltime_fixed_term",
+   "experience_code": "experienced",
+   "education_code": "professional",
+   "salary": {
+    "max": "5250",
+    "min": "3750",
+    "period": "month",
+    "currency": "EUR"
+   },
+   "published_at": "2026-12-08 09:00:31 UTC",
+   "updated_at": "2026-12-17 08:41:16 UTC",
+   "close_at": null,
+   "careers_url": "https://jobs.channable.com/o/customer-success-manager-france-5",
+   "careers_apply_url": "https://jobs.channable.com/o/customer-success-manager-france-5/c/new",
+   "status": "published"
+  },
+  {
+   "id": 2770498,
+   "slug": "technical-customer-support-french-speaking-1",
+   "title": "Technical Customer Support - French Speaking",
+   "description": "<p><span style=\"color:#000000\">Do you speak French fluently and are you passionate about solving complex problems for a diverse range of customers? Do you want to help ecommerce businesses grow by delivering high-quality technical support? Then this role might be for you!<br><br>You’ll be joining our international Support department, which consists of 5 teams supporting 9+ markets worldwide. Within this global setup, you’ll work in our Southern Europe &amp; International inbox, supporting customers across multiple markets including France, Iberia, Italy, the UK, and beyond. Your French language skills are essential to ensure strong support coverage for our French-speaking customers, while yo",
+   "requirements": "<h4 style=\"text-align:start;\"><strong><span style=\"color:#000000\">Your challenges</span></strong></h4><p><span style=\"color:#000000\">Channable is a powerful, flexible tool with a wide range of features. Mastering the tool and understanding how our customers use it is key to delivering high-quality support.</span></p><p style=\"min-height: 1.7em;\"></p>",
+   "company_name": "Channable",
+   "department": "Support",
+   "category_code": "customer_service",
+   "tags": [],
+   "remote": false,
+   "hybrid": true,
+   "on_site": false,
+   "location": "Utrecht, Utrecht, Netherlands",
+   "country": "Netherlands",
+   "country_code": "NL",
+   "city": "Utrecht",
+   "state_name": "Utrecht",
+   "locations": [
+    {
+     "name": "Utrecht",
+     "state": "Utrecht",
+     "country": "Netherlands",
+     "city": "Utrecht",
+     "country_code": "NL"
+    }
+   ],
+   "employment_type_code": "fulltime_permanent",
+   "experience_code": "entry_level",
+   "education_code": "bachelor_degree",
+   "salary": {
+    "max": "2950",
+    "min": "2850",
+    "period": "month",
+    "currency": "EUR"
+   },
+   "published_at": "2026-10-05 13:40:02 UTC",
+   "updated_at": "2026-12-17 08:41:58 UTC",
+   "close_at": null,
+   "careers_url": "https://jobs.channable.com/o/technical-customer-support-french-speaking-1",
+   "careers_apply_url": "https://jobs.channable.com/o/technical-customer-support-french-speaking-1/c/new",
+   "status": "published"
+  }
+ ]
+}

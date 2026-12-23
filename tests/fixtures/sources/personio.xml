@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<workzag-jobs>
+<position>
+    <id>2919688</id>
+    <subcompany>Personio SE &amp; Co. KG</subcompany>
+    <office>Munich</office>
+    <additionalOffices>
+        <office>Berlin</office>
+    </additionalOffices>
+    <department>Go to Market</department>
+    <name>(Senior) Account Executive DACH - New Logo - Mid Market (d/f/m)</name>
+    <jobDescriptions>
+        <jobDescription>
+            <name>The Role: How you&#039;ll make an impact at Personio</name>
+            <value>
+                <![CDATA[<p><strong>This position is office-based hybrid (Munich or Berlin) - 3 days per week</strong></p>]]>
+            </value>
+        </jobDescription>
+        <jobDescription>
+            <name>Role Responsibilities: What you&#039;ll do</name>
+            <value>
+                <![CDATA[<ul><li><p><strong>Net New ARR: </strong>You’re responsible for bringing in net new, recurring revenue from our largest mid-market customers in Germany.</p></li>]]>
+            </value>
+        </jobDescription>
+    </jobDescriptions>
+    <employmentType>permanent</employmentType>
+    <seniority>experienced</seniority>
+    <schedule>full-or-part-time</schedule>
+    <occupation>general_and_other_sales_and_business_development</occupation>
+    <occupationCategory>sales_and_business_development</occupationCategory>
+    <createdAt>2026-12-03T10:48:29+00:00</createdAt>
+    <applyUrl>https://personio.jobs.personio.de/job/2919688</applyUrl>
+</position>
+<position>
+    <id>2938426</id>
+    <subcompany>Personio SE &amp; Co. KG</subcompany>
+    <office>Munich</office>
+    <department>FLS</department>
+    <name>Working Student Finance &amp; Accounting (f/d/m)</name>
+    <jobDescriptions>
+        <jobDescription>
+            <name>The Role: How you&#039;ll make an impact at Personio</name>
+            <value>
+                <![CDATA[<p><strong>This role is hybrid and based in Munich.</strong></p>]]>
+            </value>
+        </jobDescription>
+        <jobDescription>
+            <name>Role Responsibilities: What you&#039;ll do</name>
+            <value>
+                <![CDATA[<ul><li><p>Processing (checking, pre-accounting, posting) of incoming invoices</p></li></ul><ul><li><p>Verifying and processing travel and other expenses</p></li><li><p>Preparation of monthly account reconciliation and month-end closing reporting</p></li><li><p>Master data maintenance in our ERP system (Workday) and various tools</p></li>]]>
+            </value>
+        </jobDescription>
+    </jobDescriptions>
+    <employmentType>working_student</employmentType>
+    <seniority>student</seniority>
+    <schedule>part-time</schedule>
+    <occupation>general_other_accounting_finance</occupation>
+    <occupationCategory>accounting_and_finance</occupationCategory>
+    <createdAt>2026-12-16T11:24:17+00:00</createdAt>
+    <applyUrl>https://personio.jobs.personio.de/job/2938426</applyUrl>
+</position>
+</workzag-jobs>

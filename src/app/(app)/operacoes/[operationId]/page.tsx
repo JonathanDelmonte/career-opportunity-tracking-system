@@ -14,7 +14,7 @@ import { profileTimeZone } from "@/modules/events/settings";
 import { isEventSource } from "@/modules/events/types";
 import { webPages } from "@/modules/events/web";
 import { webQuery } from "@/modules/events/web-query";
-import { frequencyLabel, sourceDetail } from "@/modules/operations/options";
+import { frequencyLabel, sourceDetail, unusedSources } from "@/modules/operations/options";
 import { boardLabels, getOwnedOperation, listRuns } from "@/modules/operations/service";
 import {
   contractLabel,
@@ -131,6 +131,8 @@ export default async function OperationPage({ params, searchParams }: { params: 
     }),
   ];
 
+  const unused = events ? [] : unusedSources(op, Object.keys(credentials));
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -186,6 +188,14 @@ export default async function OperationPage({ params, searchParams }: { params: 
               );
             })}
           </ul>
+          {unused.length ? (
+            <p className="border-t border-line px-5 py-3 text-xs leading-relaxed text-fg-subtle">
+              Não consultadas por esta operação: {unused.map((o) => o.label).join(", ")}.{" "}
+              <Link href={`/operacoes/${op.id}/editar`} className="text-accent hover:underline">
+                Incluir na edição
+              </Link>
+            </p>
+          ) : null}
         </Panel>
       </div>
 

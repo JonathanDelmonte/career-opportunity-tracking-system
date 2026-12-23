@@ -71,8 +71,11 @@ export default async function PrivacyPage() {
               respostas e e-mails das candidaturas e arquivos são criptografados (AES-256-GCM).
             </p>
             <p>
-              As buscas de vagas consultam APIs públicas de vagas (Remotive, Arbeitnow, Himalayas, Adzuna, Jooble e quadros oficiais de empresas) só com as
-              palavras-chave e os locais das operações: nenhum dado pessoal é enviado às fontes, e a comparação com o perfil acontece dentro do Farol. Alertas por
+              As buscas de vagas baixam listas públicas inteiras ou consultam APIs só com as palavras-chave e os locais das operações (cada fonte está em{" "}
+              <Link href="/configuracoes/integracoes" className="text-accent hover:underline">
+                Integrações
+              </Link>
+              ): nenhum dado pessoal é enviado às fontes, e a comparação com o perfil acontece dentro do Farol. Alertas por
               e-mail só chegam se você instalar o script na sua conta do Google, e o Farol guarda só as vagas extraídas deles. A IA só recebe dados profissionais do
               perfil, e só depois da autorização dele (abaixo), pelos provedores e chaves que você cadastrar. A leitura da caixa de e-mail ainda não existe; quando
               chegar, exigirá configuração e consentimento explícitos.

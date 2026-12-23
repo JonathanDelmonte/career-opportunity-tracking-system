@@ -12,6 +12,12 @@ interface PolicyVersion {
  */
 const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
   {
+    version: "2026-12-23.2",
+    changes: [
+      "Acrescenta fontes de vagas: Remote OK, Jobicy, comunidades de tecnologia no GitHub, o serviço público de empregos da Suécia e os quadros de empresas no SmartRecruiters, Workable, Recruitee e Personio. O Jobicy e o serviço da Suécia recebem as palavras-chave da busca; as outras não recebem nada.",
+    ],
+  },
+  {
     version: "2026-12-23",
     changes: [
       "Inclui a inteligência de mercado: a profissão e os pesos que você escolhe e os relatórios que salva.",

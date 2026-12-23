@@ -81,14 +81,16 @@ Cada fonte tem um conector em `src/modules/sources/connectors`. O conector só l
 
 | Tipo | Fontes | Como é lida |
 | --- | --- | --- |
-| Feed global | Remotive (a cada 6 horas) e Arbeitnow (a cada hora) | Uma leitura serve a todas as operações de todas as contas |
-| Quadro de empresa | Greenhouse, Lever e Ashby, uma empresa por quadro (por exemplo, `greenhouse:stripe`) | Como um feed, a cada hora, enquanto alguma operação acompanhar a empresa |
-| Consulta | Himalayas, Adzuna e Jooble | Por operação, com as palavras-chave e os países dela. Cada fonte é consultada no máximo a cada 1 hora (Himalayas), 2 horas (Adzuna) ou 3 horas (Jooble), dentro de uma cota diária |
+| Feed global | Remotive (a cada 6 horas), Arbeitnow (a cada hora), Remote OK e comunidades no GitHub (a cada 3 horas) | Uma leitura serve a todas as operações de todas as contas |
+| Quadro de empresa | Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee e Personio, uma empresa por quadro (por exemplo, `greenhouse:stripe`) | Como um feed, de 1 em 1 a 3 em 3 horas conforme o sistema, enquanto alguma operação acompanhar a empresa |
+| Consulta | Himalayas, Jobicy, JobTech (Suécia), Adzuna e Jooble | Por operação, com as palavras-chave e os países dela. Cada fonte é consultada no máximo a cada 1 hora (Himalayas), 2 horas (Adzuna) ou 3 horas (as outras), dentro de uma cota diária |
 | Canal privado | Alertas por e-mail e links registrados | A vaga pertence a um perfil e nunca aparece para outro |
 
 - **Normalização:** título, empresa, local, países, alcance do trabalho remoto, modalidade, tipo de contrato, nível, área, idioma do anúncio, idiomas exigidos, restrições (cidadania exigida, habilitação, autorização de trabalho), salário, patrocínio de visto e datas de publicação e expiração. A descrição em HTML vira texto puro.
 - **Deduplicação:** cada vaga é única por fonte e identificador (`[source, externalId]`). Quando a mesma vaga aparece em outra fonte, a cópia ganha um `canonicalId` que aponta para a primeira. A ligação usa a `dedupKey`, feita de empresa, título e local normalizados. A vaga aparece uma vez, com todas as origens. Vagas sem empresa nunca são unidas, e uma vaga pública nunca é ligada a uma vaga de canal privado.
-- **Resultado por fonte:** cada execução grava a situação de cada fonte, com os nomes que aparecem na tela: consultada, em dia (consultada há pouco, dentro do intervalo da fonte), sem chave, limite atingido, tempo esgotado, erro ou não consultada (a operação não precisa dela, por exemplo sem palavras-chave). Sem chave, limite atingido, tempo esgotado e erro contam como falha: se uma fonte falhou e outra funcionou, a execução fica como **parcial**; se nenhuma funcionou, fica como **falhou**. A interface nunca apresenta uma busca parcial como completa.
+- **Uma fonte nova não mexe no resto:** ela entra no catálogo (`registry.ts`), ganha um conector e uma linha na tabela do tipo dela: `READERS` (`search/feeds.ts`) para listas, `PLANNERS` (`search/query-sources.ts`) para consultas e `SYSTEMS` (`sources/boards.ts`) para quadros. As telas, o agendador e as operações leem essas tabelas.
+- **Cobertura declarada:** cada leitura diz que parte da lista trouxe, e só nela uma vaga ausente é encerrada. O que a fonte nunca mostra por inteiro fica em `SourceFeed.note` e aparece na tela ([ADR 0023](adr/0023-cada-leitura-declara-o-que-cobriu.md)).
+- **Resultado por fonte:** cada execução grava a situação de cada fonte, com os nomes que aparecem na tela: consultada, consultada em parte, em dia (consultada há pouco, dentro do intervalo da fonte), sem chave, limite atingido, tempo esgotado, erro ou não consultada (a operação não precisa dela, por exemplo sem palavras-chave). Consulta em parte, sem chave, limite atingido, tempo esgotado e erro contam como falha: se uma fonte falhou e outra funcionou, a execução fica como **parcial**; se nenhuma funcionou, fica como **falhou**. A interface nunca apresenta uma busca parcial como completa.
 - **Boas práticas:** identificação genérica nas requisições (`User-Agent: Farol/0.2 (busca de vagas)`, sem dados da pessoa), cotas diárias em `SourceUsage`, intervalo mínimo por fonte, espera crescente depois de erros, link para a vaga original e atribuição em cada vaga ([ADR 0006](adr/0006-conectores-somente-fontes-oficiais.md)).
 
 ## Vagas e perfis
@@ -113,7 +115,7 @@ flowchart TD
   B["Botão Buscar agora"] --> R["Execução de uma operação"]
   O --> R
   R --> FE["Avalia as vagas novas ou alteradas<br/>dos feeds que a operação usa"]
-  R --> Q["Consulta Himalayas, Adzuna e Jooble<br/>dentro das cotas"]
+  R --> Q["Consulta as fontes por palavra-chave<br/>dentro das cotas"]
   FE --> MA["Filtros da operação + elegibilidade"]
   Q --> MA
   MA --> G["Grava OpportunityMatch<br/>e avisa das vagas novas"]
@@ -222,7 +224,7 @@ flowchart TD
 ```
 
 - **Canal** (`channel.ts`): sai do endereço e do texto da vaga.
-  - **Formulário:** página sem login. Greenhouse, Lever e Ashby são reconhecidos pelo endereço; o resto é tratado como site da empresa.
+  - **Formulário:** página sem login. Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee e Personio são reconhecidos pelo endereço; o resto é tratado como site da empresa. Numa publicação do GitHub, vale a página que o anúncio indica.
   - **Portal:** a pessoa entra com a própria conta (Gupy, Workday, LinkedIn). Nos sites que proíbem automação, o modo é "só copiar": a extensão não toca na página.
   - **E-mail:** o anúncio pede o currículo num endereço, reconhecido por regras conservadoras.
 - **Perguntas do formulário** (`form/` e `answers.ts`): vêm da API pública do Greenhouse, antes de abrir a página, ou são lidas pela extensão. Cada campo é reconhecido por rótulo, tipo e opções, em seis idiomas, e termina em uma destas situações:

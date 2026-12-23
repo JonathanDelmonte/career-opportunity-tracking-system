@@ -21,15 +21,15 @@ export const SENIORITY_LABELS: Record<Seniority, string> = {
 };
 
 const SENIORITY_RULES: [Seniority, RegExp][] = [
-  ["APPRENTICE", /\b(jovem aprendiz|aprendiz|apprentice|apprenticeship|ausbildung|azubi|apprendista|apprentissage|alternance|alternant|alternante)\b/],
-  ["INTERN", /\b(intern|interns|internship|estagio|estagiario|estagiaria|praktikum|praktikant|praktikantin|werkstudent|werkstudentin|working student|stage|stagiaire|tirocinio|tirocinante|stagista|becario|becaria|practicas|pasantia|pasante|co op)\b/],
+  ["APPRENTICE", /\b(jovem aprendiz|aprendiz|apprentice|apprenticeship|ausbildung|azubi|apprendista|apprentissage|alternance|alternant|alternante|larling)\b/],
+  ["INTERN", /\b(intern|interns|internship|estagio|estagiario|estagiaria|praktikum|praktikant|praktikantin|werkstudent|werkstudentin|working student|stage|stagiaire|tirocinio|tirocinante|stagista|becario|becaria|practicas|pasantia|pasante|co op|praktikplats|praktik (inom|pa|hos|som))\b/],
   ["TRAINEE", /\b(trainee|graduate program|graduate programme|programa de trainee|graduate scheme)\b/],
   [
     "LEAD",
-    /\b(lead|leader|tech lead|team lead|principal|staff( \w+)? (engineer|developer|scientist|designer|architect)|head of|head|director|diretor|diretora|vp|vice president|chief|gerente|engineering manager|teamleitung|teamleiter|abteilungsleiter)\b/,
+    /\b(lead|leader|tech lead|team lead|principal|staff( \w+)? (engineer|developer|scientist|designer|architect)|head of|head|director|diretor|diretora|vp|vice president|chief|gerente|engineering manager|teamleitung|teamleiter|abteilungsleiter|teamledare|gruppledare|\w{3,}chef)\b/,
   ],
-  ["SENIOR", /\b(senior|sr|snr|iii|iv|experienced|berufserfahren)\b/],
-  ["JUNIOR", /\b(junior|jr|entry level|graduate|early career|new grad|young professional|einsteiger|berufseinsteiger|debutant|neolaureato)\b/],
+  ["SENIOR", /\b(senior|sr|snr|iii|iv|experienced|berufserfahren|erfaren)\b/],
+  ["JUNIOR", /\b(junior|jr|entry level|graduate|early career|new grad|young professional|einsteiger|berufseinsteiger|debutant|neolaureato|nyexaminerad)\b/],
   ["MID", /\b(pleno|mid|mid level|intermediate|ii)\b/],
 ];
 
@@ -45,6 +45,14 @@ export function detectSeniority(title: string, hints: readonly string[] = []): S
   if (/\b(mid level|mid)\b/.test(h)) return "MID";
   if (/\b(lead|manager|executive|director)\b/.test(h)) return "LEAD";
   return null;
+}
+
+/**
+ * Nível na escala que vários sistemas de vagas copiaram do LinkedIn, como pista de senioridade.
+ * "Mid-Senior level" junta pleno e sênior e "Associate" varia de empresa para empresa: não dizem o nível.
+ */
+export function levelHints(...labels: (string | null | undefined)[]): string[] {
+  return labels.map(normalizeText).flatMap((l) => (!l || /\b(mid senior|associate|not applicable|any)\b/.test(l) ? [] : [l === "internship" ? "intern" : l]));
 }
 
 export interface ContractGuess {
@@ -67,7 +75,7 @@ export function detectContract(fields: readonly (string | null | undefined)[], t
 
   if (seniority === "APPRENTICE" || /\b(apprenticeship|ausbildung|aprendiz)\b/.test(both)) contractType = "APPRENTICESHIP";
   else if (seniority === "INTERN" || /\b(internship|intern|praktikum|werkstudent|stage|estagio)\b/.test(raw)) contractType = "INTERNSHIP";
-  else if (seniority === "TRAINEE") contractType = "TRAINEE";
+  else if (seniority === "TRAINEE" || /\btrainee\b/.test(raw)) contractType = "TRAINEE";
   else if (/\b(volunteer|voluntario|voluntaria|voluntariado|ehrenamt|ehrenamtlich|benevolat|volontariato)\b/.test(both)) contractType = "VOLUNTEER";
   else if (/\bclt\b/.test(both)) contractType = "CLT";
   else if (/\b(pj|pessoa juridica)\b/.test(both)) contractType = "PJ";
@@ -77,13 +85,8 @@ export function detectContract(fields: readonly (string | null | undefined)[], t
   else if (/\b(befristet|befristeter|cdd|fixed term|tempo determinado|prazo determinado|tempo determinato)\b/.test(raw)) contractType = "FIXED_TERM";
   else if (/\b(unbefristet|unbefristeter|cdi|permanent|indeterminato|tempo indeterminado|efetivo)\b/.test(raw)) contractType = "PERMANENT";
 
-  let employmentText: string | null = null;
-  for (const [re, label] of EMPLOYMENT_LABELS)
-    if (re.test(raw)) {
-      employmentText = label;
-      break;
-    }
-  return { contractType, employmentText };
+  const hours = EMPLOYMENT_LABELS.filter(([re]) => re.test(raw)).map(([, label]) => label);
+  return { contractType, employmentText: hours.length > 1 ? "Tempo integral ou meio período" : (hours[0] ?? null) };
 }
 
 /** Categoria legal usada pelo motor de elegibilidade (src/modules/eligibility/minors.ts). */
@@ -105,12 +108,14 @@ const STOPWORDS: Record<string, string[]> = {
   de: ["und", "der", "die", "das", "mit", "fur", "wir", "sie", "ihre", "eine", "ein", "ist", "auf", "bei", "zu", "von", "den", "dem", "des", "erfahrung", "kenntnisse", "unser", "unsere", "aufgaben", "profil", "bieten", "nicht", "auch"],
   fr: ["et", "les", "des", "une", "pour", "avec", "vous", "nous", "est", "dans", "sur", "le", "la", "du", "au", "aux", "votre", "notre", "nos", "experience", "equipe", "poste", "profil", "missions", "pas", "plus", "qui"],
   it: ["e", "il", "la", "di", "che", "per", "con", "una", "un", "del", "della", "dei", "delle", "nel", "nella", "sono", "esperienza", "conoscenza", "lavoro", "nostro", "nostra", "requisiti", "offriamo", "azienda", "gli", "le", "anche"],
+  // Só palavras que não existem iguais em dinamarquês e norueguês, que o Farol não identifica.
+  sv: ["och", "att", "ar", "inte", "till", "ett", "fran", "som", "med", "arbeta", "arbetar", "arbetet", "arbetsuppgifter", "erfarenhet", "soker", "tjanst", "tjansten", "kunskap", "kunskaper", "inom", "samt", "aven", "dar", "nar", "dig", "dina", "ditt", "ska", "goda", "meriterande", "ansokan", "foretag", "utbildning"],
   nl: ["en", "de", "het", "een", "van", "voor", "met", "je", "jij", "wij", "ons", "onze", "zijn", "op", "te", "ervaring", "werk", "bij", "als", "niet", "ook", "kennis", "functie", "wat", "jouw"],
 };
 
 const STOP_SETS = Object.fromEntries(Object.entries(STOPWORDS).map(([k, v]) => [k, new Set(v)])) as Record<string, Set<string>>;
 
-/** Idioma predominante do anúncio (pt, es, en, de, fr, it, nl) ou null quando não há texto suficiente. */
+/** Idioma predominante do anúncio (pt, es, en, de, fr, it, sv, nl) ou null quando não há texto suficiente. */
 export function detectLanguage(text: string | null | undefined): string | null {
   if (!text) return null;
   const words = normalizeText(text.slice(0, 4000)).split(" ");
@@ -138,13 +143,14 @@ export function guessLanguage(text: string): string | null {
 // ───────────────────────────── Idiomas exigidos ─────────────────────────────
 
 const LANGUAGE_WORDS: Record<string, string[]> = {
-  en: ["english", "ingles", "englisch", "anglais", "inglese"],
-  pt: ["portuguese", "portugues", "portugiesisch", "portugais", "portoghese"],
-  es: ["spanish", "espanhol", "espanol", "castellano", "spanisch", "espagnol", "spagnolo"],
-  de: ["german", "alemao", "aleman", "deutsch", "deutsche", "allemand", "tedesco"],
-  fr: ["french", "frances", "franzosisch", "francais", "francese"],
-  it: ["italian", "italiano", "italiana", "italienisch", "italien", "italienne"],
-  nl: ["dutch", "holandes", "neerlandes", "niederlandisch", "neerlandais", "olandese", "nederlands"],
+  en: ["english", "ingles", "englisch", "anglais", "inglese", "engelska"],
+  pt: ["portuguese", "portugues", "portugiesisch", "portugais", "portoghese", "portugisiska"],
+  es: ["spanish", "espanhol", "espanol", "castellano", "spanisch", "espagnol", "spagnolo", "spanska"],
+  de: ["german", "alemao", "aleman", "deutsch", "deutsche", "allemand", "tedesco", "tyska"],
+  fr: ["french", "frances", "franzosisch", "francais", "francese", "franska"],
+  it: ["italian", "italiano", "italiana", "italienisch", "italien", "italienne", "italienska"],
+  sv: ["swedish", "sueco", "schwedisch", "suedois", "svedese", "svenska"],
+  nl: ["dutch", "holandes", "neerlandes", "niederlandisch", "neerlandais", "olandese", "nederlands", "nederlandska"],
 };
 
 const WORD_TO_LANG = new Map<string, string>();
@@ -164,13 +170,13 @@ const LANG_ALT = [...WORD_TO_LANG.keys()].sort((a, b) => b.length - a.length).jo
 /** Níveis de exigência, do mais forte ao mais fraco. */
 export type LanguageDemand = "NATIVE" | "FLUENT";
 
-const NATIVE_WORDS = "native|nativo|nativa|muttersprache|muttersprachlich|langue maternelle|madrelingua|lengua materna";
+const NATIVE_WORDS = "native|nativo|nativa|muttersprache|muttersprachlich|langue maternelle|madrelingua|lengua materna|modersmal";
 const FLUENT_WORDS =
-  "fluent|fluency|fluently|proficient|proficiency|business level|business fluent|advanced|excellent|strong|professional working|full professional|c1|c2|b2|fluente|fluencia|avancado|avancada|dominio|fliessend|fliessende|verhandlungssicher|sehr gute|ausgezeichnete|courant|courante|excellente|maitrise|ottima|ottimo|ottime|buona conoscenza|ottima conoscenza|padronanza|avanzato|avanzata|excelente|nivel alto|alto nivel";
+  "fluent|fluency|fluently|proficient|proficiency|business level|business fluent|advanced|excellent|strong|professional working|full professional|c1|c2|b2|fluente|fluencia|avancado|avancada|dominio|fliessend|fliessende|verhandlungssicher|sehr gute|ausgezeichnete|courant|courante|excellente|maitrise|ottima|ottimo|ottime|buona conoscenza|ottima conoscenza|padronanza|avanzato|avanzata|excelente|nivel alto|alto nivel|flytande|obehindrat|obehindrade kunskaper|goda kunskaper|professionella kunskaper|god|beharskar|i tal och skrift";
 
 const PATTERNS: RegExp[] = [
   // "fluent English", "fluência em inglês", "sehr gute Deutschkenntnisse", "ottima conoscenza della lingua inglese"
-  new RegExp(`\\b(${NATIVE_WORDS}|${FLUENT_WORDS})\\b(?:\\s+(?:in|em|en|of|de|da|do|della|lingua|language|idioma|command of|knowledge of|conhecimento|conocimiento|spoken and written|written and spoken|verbal and written|written and verbal))*\\s+(${LANG_ALT})(kenntnisse)?\\b`, "g"),
+  new RegExp(`\\b(${NATIVE_WORDS}|${FLUENT_WORDS})\\b(?:\\s+(?:in|em|en|of|de|da|do|della|i|pa|bade|det|lingua|language|idioma|command of|knowledge of|conhecimento|conocimiento|spoken and written|written and spoken|verbal and written|written and verbal))*\\s+(${LANG_ALT})(kenntnisse)?\\b`, "g"),
   // "English (fluent)", "inglês fluente", "Deutsch C1", "English: C1"
   new RegExp(`\\b(${LANG_ALT})(?:kenntnisse)?\\b\\s*[:(\\-–]?\\s*(?:level\\s+|nivel\\s+|niveau\\s+)?(${NATIVE_WORDS}|${FLUENT_WORDS})\\b`, "g"),
   // "German-speaking", "French speaker", "falante de inglês", "hablante de alemán"
@@ -201,7 +207,7 @@ export function detectRequiredLanguages(text: string | null | undefined): { lang
 // ───────────────────────────── Visto e autorização de trabalho ─────────────────────────────
 
 const NO_SPONSORSHIP =
-  /\b(no visa sponsorship|not able to sponsor|unable to sponsor|cannot sponsor|can not sponsor|do not sponsor|does not sponsor|will not sponsor|won t sponsor|not offer visa sponsorship|not provide visa sponsorship|without sponsorship|without visa sponsorship|sponsorship is not available|sponsorship not available|no sponsorship|must be authorized to work|must be legally authorized|must have the right to work|must already have the right to work|existing right to work|nao oferecemos patrocinio|sem patrocinio de visto|keine visa|kein visum|arbeitserlaubnis erforderlich)\b/;
+  /\b(no visa sponsorship|not able to sponsor|unable to sponsor|cannot sponsor|can not sponsor|do not sponsor|does not sponsor|will not sponsor|won t sponsor|not offer visa sponsorship|not provide visa sponsorship|without sponsorship|without visa sponsorship|sponsorship is not available|sponsorship not available|no sponsorship|must be authorized to work|must be legally authorized|must have the right to work|must already have the right to work|existing right to work|nao oferecemos patrocinio|sem patrocinio de visto|keine visa|kein visum|arbeitserlaubnis erforderlich|giltigt arbetstillstand)\b/;
 const SPONSORSHIP =
   /\b(visa sponsorship|sponsor visas|sponsor your visa|sponsorship available|we sponsor|will sponsor|visa support|visa assistance|help with your visa|work permit support|patrocinio de visto|apoio com visto|visum unterstutzung|unterstutzung beim visum)\b/g;
 /** Negação logo antes da menção ("we do not provide visa assistance", "sem apoio com visto"). */
@@ -230,19 +236,19 @@ export type PostingRestriction = (typeof POSTING_RESTRICTIONS)[number];
 const RESTRICTION_RULES: [PostingRestriction, RegExp][] = [
   [
     "ADULT_ONLY",
-    /\b(18 anos ou mais|maior de 18|maiores de 18|maioridade|acima de 18 anos|idade minima de 18|must be 18|must be at least 18|at least 18 years|18 years of age or older|18 years or older|over 18|aged 18 or over|mindestens 18|volljahrig|volljahrigkeit|maggiorenne|maggiore eta|mayor de edad|mayores de 18|avoir 18 ans)\b|\s18\+/,
+    /\b(18 anos ou mais|maior de 18|maiores de 18|maioridade|acima de 18 anos|idade minima de 18|must be 18|must be at least 18|at least 18 years|18 years of age or older|18 years or older|over 18|aged 18 or over|mindestens 18|volljahrig|volljahrigkeit|maggiorenne|maggiore eta|mayor de edad|mayores de 18|avoir 18 ans|fyllt 18|fylld 18|minst 18 ar)\b|\s18\+/,
   ],
   [
     "NIGHT",
-    /\b(trabalho noturno|turno noturno|turno da noite|periodo noturno|horario noturno|escala noturna|madrugada|night shift|night shifts|overnight shift|overnight shifts|graveyard shift|nachtschicht|nachtschichten|nachtarbeit|travail de nuit|poste de nuit|turno notturno|lavoro notturno|turno de noche|trabajo nocturno)\b/,
+    /\b(trabalho noturno|turno noturno|turno da noite|periodo noturno|horario noturno|escala noturna|madrugada|night shift|night shifts|overnight shift|overnight shifts|graveyard shift|nachtschicht|nachtschichten|nachtarbeit|travail de nuit|poste de nuit|turno notturno|lavoro notturno|turno de noche|trabajo nocturno|nattarbete|nattskift)\b/,
   ],
   [
     "HAZARD",
-    /\b(periculosidade|insalubridade|insalubre|trabalho em altura|nr 35|nr35|nr 10|nr10|alta tensao|explosivos|produtos quimicos perigosos|hazardous materials|hazmat|heavy machinery|forklift|empilhadeira|working at heights|high voltage|gefahrstoffe|gefahrgut|stapler|travail en hauteur|lavori in quota|carrello elevatore|trabajo en altura|carretilla elevadora)\b/,
+    /\b(periculosidade|insalubridade|insalubre|trabalho em altura|nr 35|nr35|nr 10|nr10|alta tensao|explosivos|produtos quimicos perigosos|hazardous materials|hazmat|heavy machinery|forklift|empilhadeira|working at heights|high voltage|gefahrstoffe|gefahrgut|stapler|travail en hauteur|lavori in quota|carrello elevatore|trabajo en altura|carretilla elevadora|truckkort|farligt gods)\b/,
   ],
   [
     "DRIVING",
-    /\b(cnh|carteira de motorista|carteira nacional de habilitacao|habilitacao categoria|driver s license|drivers license|driving licence|driving license|valid driver|fuhrerschein|permis de conduire|patente di guida|patente b|carnet de conducir|licencia de conducir)\b/,
+    /\b(cnh|carteira de motorista|carteira nacional de habilitacao|habilitacao categoria|driver s license|drivers license|driving licence|driving license|valid driver|fuhrerschein|permis de conduire|patente di guida|patente b|carnet de conducir|licencia de conducir|korkort)\b/,
   ],
 ];
 

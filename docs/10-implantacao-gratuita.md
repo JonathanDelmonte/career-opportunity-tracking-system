@@ -77,7 +77,7 @@ Para fechar o cadastro depois, apague `INVITE_CODE` em **Settings → Environmen
 4. Confira em **Configurações → Integrações**, no painel **Busca automática**: depois de até 30 minutos (mais uma margem de até 15 minutos, que a Vercel usa no plano gratuito), aparece a primeira rodada.
 5. Crie uma operação em **Operações**, autorize as buscas automáticas e use **Buscar agora** para ver os primeiros resultados na hora.
 
-Opcional: cadastre as chaves gratuitas da Adzuna e do Jooble em **Configurações → Integrações** (ver [06 — Fontes e integrações](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fase-2)).
+Opcional: cadastre as chaves gratuitas da Adzuna e do Jooble em **Configurações → Integrações** (ver [06 — Fontes e integrações](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fases-2-e-7)).
 
 ### 8. Alertas por e-mail (opcional)
 

@@ -1,0 +1,121 @@
+{
+ "total": {
+  "value": 3
+ },
+ "hits": [
+  {
+   "id": "31893864",
+   "headline": "Backend Developer – ITS Distribution & Investments | SEB, Solna",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31893864",
+   "removed": false,
+   "publication_date": "2026-12-22T16:53:00",
+   "application_deadline": "2027-01-12T23:59:59",
+   "description": {
+    "text": "Are you a backend developer interested in building reliable, scalable systems that directly shape the customer experience? Join the team behind Investment Overview, a core service that brings together customers’ investment information and powers the experience they see in our app and web channels. \n \n SEB is more than a bank. We are a technology-driven financial institution where everything starts from our customer needs and business outcomes. AI, data and modern engineering are natural parts of how we work, build and deliver value. From core banking platforms to agentic AI, automation, cybersecurity and cloud, we offer a broad tech landscape and many paths to grow. Together, we are shaping secure, responsible and future- proof solutions for our customers and society. Are you ready to take on a new challenge? \n \nAbout the role "
+   },
+   "employer": {
+    "name": "Skandinaviska Enskilda Banken AB"
+   },
+   "workplace_address": {
+    "municipality": "Solna",
+    "city": "Solna",
+    "region": "Stockholms län",
+    "country": "Sverige"
+   },
+   "workplace_model": {
+    "label": "Hybridarbete"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "employment_type": {
+    "label": "Tillsvidareanställning (inkl. eventuell provanställning)"
+   },
+   "duration": {
+    "label": "Tills vidare"
+   },
+   "occupation": {
+    "label": "Systemutvecklare"
+   },
+   "occupation_field": {
+    "label": "Data/IT"
+   }
+  },
+  {
+   "id": "31885528",
+   "headline": "Senior Data Engineer / Software Engineer  Landskrona",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31885528",
+   "removed": false,
+   "publication_date": "2026-12-21T17:29:25",
+   "application_deadline": "2027-01-03T23:59:59",
+   "description": {
+    "text": "Swedish Embedded AB söker nu för kunds räkning en senior Data Engineer för utveckling av nästa generations plattform inom intelligenta access- och säkerhetssystem för den internationella hotellbranschen.\nDu kommer att arbeta i en tekniskt avancerad miljö med modern systemarkitektur, AI-integration, containerisering, automatiserade uppdateringsmekanismer och säker kommunikation mellan mjukvara, inbyggda system och backendtjänster.\nUppdraget befinner sig i en Proof of Concept-fas (PoC), där du får stort inflytande över teknikval, arkitektur och framtida tekniska lösningar.\nDina arbetsuppgifter\nUtveckla och validera lösningar för containerisering och automatiserade mjukvaru- och firmwareuppdateringar.\nUtvärdera och integrera AI-teknik i systemarkitekturen.\nUtveckla robusta och skalbara systemintegrationer.\nUtveckla lösningar för säker nätverkskommunikation."
+   },
+   "employer": {
+    "name": "Swedish Embedded AB"
+   },
+   "workplace_address": {
+    "municipality": null,
+    "city": null,
+    "region": null,
+    "country": "Sverige"
+   },
+   "workplace_model": {
+    "label": "Distansarbete"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "employment_type": {
+    "label": "Tidsbegränsad anställning"
+   },
+   "duration": {
+    "label": "12 månader – upp till 2 år"
+   },
+   "occupation": {
+    "label": "Systemutvecklare"
+   },
+   "occupation_field": {
+    "label": "Data/IT"
+   }
+  },
+  {
+   "id": "31883750",
+   "headline": "Junior AI-utvecklare",
+   "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31883750",
+   "removed": false,
+   "publication_date": "2026-12-21T15:10:40",
+   "application_deadline": "2027-01-20T23:59:59",
+   "description": {
+    "text": "Om tjänsten\nVi söker en junior AI-utvecklare som vill bygga AI-funktioner i en produkt som används av riktiga användare varje dag – från språkmodeller och promptdesign till AI-agenter, API-integrationer och backendlogik.\nDu kommer att arbeta nära vårt grundarteam och samarbeta kring produktutveckling, design och tekniska lösningar.\nHos oss får du möjlighet att ta ansvar tidigt, testa nya AI-modeller och verktyg i praktiken och utvecklas inom en av de snabbast växande delarna av mjukvaruutveckling.\nVi söker dig som\nHar en avslutad eller pågående utbildning inom datavetenskap, systemvetenskap, mjukvaruutveckling, AI eller liknande, alternativt motsvarande kunskaper genom egna projekt.\nHar grundläggande kunskaper i Python, JavaScript eller TypeScript.\nHar erfarenhet av eller ett starkt intresse för språkmodeller (LLM), till exempel att bygga med API:er från OpenAI, Anthropic eller Google."
+   },
+   "employer": {
+    "name": "Faverli AB"
+   },
+   "workplace_address": {
+    "municipality": null,
+    "city": null,
+    "region": null,
+    "country": "Sverige"
+   },
+   "workplace_model": {
+    "label": "Distansarbete"
+   },
+   "working_hours_type": {
+    "label": "Heltid"
+   },
+   "employment_type": {
+    "label": "Tillsvidareanställning (inkl. eventuell provanställning)"
+   },
+   "duration": {
+    "label": "Tills vidare"
+   },
+   "occupation": {
+    "label": "Systemutvecklare"
+   },
+   "occupation_field": {
+    "label": "Data/IT"
+   }
+  }
+ ]
+}

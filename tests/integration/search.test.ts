@@ -224,7 +224,8 @@ describe("execução das operações", () => {
     const stored = await prisma.searchOperation.findUniqueOrThrow({ where: { id: op.id } });
     expect(stored.leaseUntil).toBeNull();
     expect(stored.lastRunStatus).toBe("SUCCESS");
-    expect(stored.nextRunAt!.getTime() - stored.lastRunAt!.getTime()).toBe(30 * 60_000);
+    // Vence um pouco antes da rodada seguinte, para não perder a vez por segundos.
+    expect(stored.nextRunAt!.getTime() - stored.lastRunAt!.getTime()).toBe(22.5 * 60_000);
   });
 
   it("vaga alterada na fonte: a elegibilidade guardada é refeita na execução seguinte e na lista", async () => {

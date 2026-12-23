@@ -164,7 +164,7 @@ const CITIES: Record<string, string> = {
   firenze: "IT", naples: "IT", napoli: "IT", genoa: "IT", genova: "IT", padova: "IT", padua: "IT", verona: "IT",
   pisa: "IT", trieste: "IT", bari: "IT", palermo: "IT", catania: "IT", venezia: "IT", venice: "IT", bergamo: "IT",
   brescia: "IT", modena: "IT", parma: "IT", trento: "IT",
-  stockholm: "SE", gothenburg: "SE", goteborg: "SE", malmo: "SE", copenhagen: "DK", kobenhavn: "DK", aarhus: "DK",
+  stockholm: "SE", gothenburg: "SE", goteborg: "SE", malmo: "SE", uppsala: "SE", linkoping: "SE", vasteras: "SE", orebro: "SE", copenhagen: "DK", kobenhavn: "DK", aarhus: "DK",
   oslo: "NO", bergen: "NO", helsinki: "FI", espoo: "FI", tampere: "FI", reykjavik: "IS",
   warsaw: "PL", warszawa: "PL", krakow: "PL", wroclaw: "PL", gdansk: "PL", poznan: "PL", lodz: "PL",
   prague: "CZ", praha: "CZ", brno: "CZ", budapest: "HU", bucharest: "RO", bucuresti: "RO", "cluj napoca": "RO",
@@ -205,9 +205,9 @@ const REGION_PATTERNS: [RegExp, Region][] = [
 ];
 
 const REMOTE_PATTERN =
-  /\b(remote|remotely|remoto|remota|teletrabalho|home office|homeoffice|anywhere|wfh|work from home|fully distributed|distributed|telearbeit|mobiles arbeiten|teletravail|full remote|100 remote|da remoto|lavoro da remoto|en remoto|trabajo remoto)\b/;
-const HYBRID_PATTERN = /\b(hybrid|hibrido|hibrida|hybride|ibrido|hybrid working|flex office|smart working)\b/;
-const ONSITE_PATTERN = /\b(on site|onsite|in office|in person|presencial|vor ort|sur site|in sede|en sitio)\b/;
+  /\b(remote|remotely|remoto|remota|teletrabalho|home office|homeoffice|anywhere|wfh|work from home|fully distributed|distributed|telearbeit|mobiles arbeiten|teletravail|full remote|100 remote|da remoto|lavoro da remoto|en remoto|trabajo remoto|distans|distansarbete)\b/;
+const HYBRID_PATTERN = /\b(hybrid|hibrido|hibrida|hybride|ibrido|hybrid working|flex office|smart working|hybridarbete)\b/;
+const ONSITE_PATTERN = /\b(on site|onsite|in office|in person|presencial|vor ort|sur site|in sede|en sitio|pa plats)\b/;
 
 type Dictionary = { names: Map<string, string>; maxWords: number };
 

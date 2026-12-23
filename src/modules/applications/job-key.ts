@@ -14,7 +14,7 @@ export interface JobKey {
 }
 
 /** Fim do endereço que muda entre o anúncio, o formulário e a confirmação. */
-const STEP = /\/(apply|application|applications|form|new|confirmation|thanks|thank-you|thank_you|success|candidatar|candidatura|inscricao|bewerben|postuler)$/i;
+const STEP = /\/(apply|application|applications|form|c\/new|new|confirmation|thanks|thank-you|thank_you|success|candidatar|candidatura|inscricao|bewerben|postuler)$/i;
 /** Parâmetros que dizem qual é a vaga em sites de carreira feitos sob medida. */
 const JOB_PARAM = /^(gh_jid|jobid|job_id|job|jid|id|vaga|vaga_id|vagaid|positionid|position|opening|req|reqid|requisitionid|jobreq)$/i;
 

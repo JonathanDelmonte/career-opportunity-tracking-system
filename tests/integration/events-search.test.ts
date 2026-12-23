@@ -278,7 +278,7 @@ describe("operações de eventos", () => {
     expect([again.matched, again.created]).toEqual([4, 0]);
     expect(await eventNotices(ana.userId)).toHaveLength(1);
     expect((await find({}, { operationId: op.id })).items.map((e) => e.isNew)).toEqual([true, true, true, true]);
-    expect((await prisma.searchOperation.findUniqueOrThrow({ where: { id: op.id } })).nextRunAt).toEqual(later(720));
+    expect((await prisma.searchOperation.findUniqueOrThrow({ where: { id: op.id } })).nextRunAt).toEqual(later(720 - 15));
   });
 
   it("uma fonte com erro deixa a busca parcial, nunca completa", async () => {

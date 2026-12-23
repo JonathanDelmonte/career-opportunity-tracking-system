@@ -1,5 +1,5 @@
 import { fetchJson } from "../http";
-import { htmlToText, parseDate } from "../text";
+import { htmlToText, parseDate, titleFromSlug } from "../text";
 import { SourceError, type RawPosting } from "../types";
 
 /**
@@ -72,5 +72,5 @@ export async function fetchLever(slug: string, eu: boolean, boardLabel: string |
 export async function describeLever(slug: string, eu: boolean): Promise<{ label: string; count: number }> {
   const list = await fetchJson<unknown[]>(`${leverHost(eu)}/${encodeURIComponent(slug)}?mode=json&limit=1`, "Lever");
   if (!Array.isArray(list)) throw new SourceError("Lever: resposta inesperada.", "invalid_response");
-  return { label: slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()), count: list.length };
+  return { label: titleFromSlug(slug), count: list.length };
 }

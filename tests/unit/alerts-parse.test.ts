@@ -5,6 +5,18 @@ import { alertScript, TOKEN_PLACEHOLDER } from "@/modules/alerts/script";
 // E-mails sintéticos no formato dos alertas reais (empresas e vagas fictícias).
 
 describe("matchJobUrl", () => {
+  it.each([
+    ["https://apply.workable.com/empresa/j/c2bf69f889/apply/?utm_source=x", { site: "workable", id: "C2BF69F889", url: "https://apply.workable.com/j/C2BF69F889" }],
+    ["https://empresa.recruitee.com/o/analista-de-dados/c/new", { site: "recruitee", id: "empresa:analista-de-dados", url: "https://empresa.recruitee.com/o/analista-de-dados" }],
+    ["https://empresa.jobs.personio.com/job/2919688?language=en#apply", { site: "personio", id: "empresa:2919688", url: "https://empresa.jobs.personio.com/job/2919688" }],
+  ])("sistemas de vagas das empresas: %s", (raw, expected) => {
+    expect(matchJobUrl(raw)).toEqual(expected);
+  });
+
+  it("páginas gerais desses sistemas não são vagas", () => {
+    for (const raw of ["https://apply.workable.com/empresa/", "https://empresa.recruitee.com/", "https://empresa.jobs.personio.de/?language=en", "https://www.workable.com/j/preco"]) expect(matchJobUrl(raw)).toBeNull();
+  });
+
   it("reconhece vagas do LinkedIn e limpa o rastreamento", () => {
     expect(matchJobUrl("https://www.linkedin.com/comm/jobs/view/3912345678/?trackingId=abc%3D%3D&refId=xyz&midToken=AQ")).toEqual({
       site: "linkedin",

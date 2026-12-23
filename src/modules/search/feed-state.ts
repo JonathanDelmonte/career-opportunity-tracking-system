@@ -12,8 +12,20 @@ import type { SourceFeed } from "@/generated/prisma/client";
 
 const LEASE_MS = 4 * 60_000;
 const MAX_BACKOFF_MINUTES = 24 * 60;
+/** Espera mínima depois de um limite atingido, mesmo que a fonte diga uma hora mais próxima. */
+const MIN_LIMIT_WAIT_MS = 5 * 60_000;
 
-export type FeedStatus = "ok" | "error" | "not_found" | "rate_limited" | "skipped";
+/**
+ * Quando algo que roda a cada `minutes` minutos vence de novo. A rodada do agendador passa a cada 30, com
+ * uns minutos de variação: sem folga, o que venceu segundos depois da rodada só seria feito na seguinte, e
+ * "a cada 1 hora" viraria 1 hora e meia.
+ */
+export function dueAfter(now: Date, minutes: number): Date {
+  return new Date(now.getTime() + (minutes - Math.min(15, minutes / 4)) * 60_000);
+}
+
+/** `partial`: a leitura vale, mas uma parte da fonte não respondeu. */
+export type FeedStatus = "ok" | "partial" | "error" | "not_found" | "rate_limited" | "skipped";
 
 export interface FeedRow {
   key: string;
@@ -76,28 +88,39 @@ export async function feedAfterFirstRead(key: string, until: number): Promise<So
   return feed;
 }
 
-export async function recordFeedSuccess(key: string, input: { now: Date; intervalMinutes: number; itemCount: number }): Promise<void> {
+export interface FeedOutcome {
+  now: Date;
+  intervalMinutes: number;
+  itemCount: number;
+  /** O que a fonte nunca mostra por inteiro. */
+  note?: string;
+  /** A parte que não respondeu desta vez. */
+  failed?: string;
+}
+
+export async function recordFeedSuccess(key: string, input: FeedOutcome): Promise<void> {
   await prisma.sourceFeed.update({
     where: { key },
     data: {
       lastAttemptAt: input.now,
       lastSuccessAt: input.now,
-      lastStatus: "ok",
-      lastError: null,
+      lastStatus: input.failed ? "partial" : "ok",
+      lastError: input.failed?.slice(0, 300) ?? null,
+      note: input.note ?? null,
       consecutiveErrors: 0,
       itemCount: input.itemCount,
-      nextFetchAt: new Date(input.now.getTime() + input.intervalMinutes * 60_000),
+      nextFetchAt: dueAfter(input.now, input.intervalMinutes),
       leaseUntil: null,
     },
   });
 }
 
-/** Erro: espera crescente (intervalo × 2^erros, até 24 h). Limite diário: tenta no dia seguinte. */
+/** Erro: espera crescente (intervalo × 2^erros, até 24 h). Limite: espera o que a fonte disser ou o dia seguinte. */
 export async function recordFeedFailure(
   key: string,
   err: unknown,
   input: { now: Date; intervalMinutes: number; consecutiveErrors: number },
-): Promise<{ status: Exclude<FeedStatus, "ok" | "skipped">; message: string }> {
+): Promise<{ status: "error" | "not_found" | "rate_limited"; message: string }> {
   const { now } = input;
   const kind = err instanceof SourceError ? err.kind : "unavailable";
   const message = err instanceof SourceError ? err.message : "Falha inesperada ao ler a fonte.";
@@ -106,6 +129,7 @@ export async function recordFeedFailure(
   const errors = input.consecutiveErrors + 1;
   const backoff = Math.min(input.intervalMinutes * 2 ** Math.min(errors, 6), MAX_BACKOFF_MINUTES);
   const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 5));
+  const retryAt = err instanceof SourceError && err.retryAt ? new Date(Math.min(Math.max(err.retryAt.getTime(), now.getTime() + MIN_LIMIT_WAIT_MS), tomorrow.getTime())) : tomorrow;
   await prisma.sourceFeed.update({
     where: { key },
     data: {
@@ -113,7 +137,7 @@ export async function recordFeedFailure(
       lastStatus: status,
       lastError: message.slice(0, 300),
       consecutiveErrors: errors,
-      nextFetchAt: status === "rate_limited" ? tomorrow : new Date(now.getTime() + backoff * 60_000),
+      nextFetchAt: status === "rate_limited" ? retryAt : new Date(now.getTime() + backoff * 60_000),
       leaseUntil: null,
     },
   });

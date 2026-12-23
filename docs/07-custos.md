@@ -74,7 +74,7 @@ Tudo numa máquina só: aplicação, PostgreSQL e arquivos em disco. O driver de
 - **Espaço no banco:** cerca de 4 MB, com índices, para os 14 mil números. Cada relatório guarda algumas dezenas de KB.
 - **Transferência:** uma tela lê até 0,5 MB do banco na primeira vez. Depois, os números ficam na memória do servidor até alguma fonte mudar.
 - **IA (opcional):** a leitura de um relatório é um pedido só. O custo está na tabela abaixo.
-- **Produto pago:** as licenças das fontes de mercado permitem uso comercial, com o crédito de cada uma, que o Farol já mostra. As contas feitas sobre a pesquisa do Stack Overflow precisam continuar sob a licença ODbL. A Adzuna, que fica fora desses números, exige licença comercial para continuar nas buscas (ver [06](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fase-2)).
+- **Produto pago:** as licenças das fontes de mercado permitem uso comercial, com o crédito de cada uma, que o Farol já mostra. As contas feitas sobre a pesquisa do Stack Overflow precisam continuar sob a licença ODbL. A Adzuna, que fica fora desses números, exige licença comercial para continuar nas buscas (ver [06](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fases-2-e-7)).
 
 ## Inteligência artificial
 

@@ -1,15 +1,28 @@
 import type { ContractType, SalaryPeriod, WorkMode } from "@/generated/prisma/enums";
 
-/** Fontes de vagas do Farol. Cada uma tem um conector próprio em ./connectors. */
-export const SOURCE_KEYS = ["remotive", "arbeitnow", "himalayas", "greenhouse", "lever", "ashby", "adzuna", "jooble", "email", "link"] as const;
-export type SourceKey = (typeof SOURCE_KEYS)[number];
+/** Listas públicas que o agendador lê inteiras e que servem a todas as operações. */
+export const FEED_SOURCES = ["remotive", "arbeitnow", "remoteok", "github"] as const;
+export type FeedSource = (typeof FEED_SOURCES)[number];
 
-/** Fontes que uma operação pode selecionar diretamente (os quadros de empresas entram por `boards`). */
-export const SEARCHABLE_SOURCES = ["remotive", "arbeitnow", "himalayas", "adzuna", "jooble"] as const;
+/** Fontes consultadas pelas palavras-chave de cada operação. */
+export const QUERY_SOURCES = ["himalayas", "jobicy", "jobtech", "adzuna", "jooble"] as const;
+export type QuerySource = (typeof QUERY_SOURCES)[number];
+
+/** Fontes que uma operação pode selecionar diretamente, na ordem do formulário (os quadros de empresas entram por `boards`). */
+export const SEARCHABLE_SOURCES = ["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy", "github", "jobtech", "adzuna", "jooble"] as const satisfies readonly (FeedSource | QuerySource)[];
 export type SearchableSource = (typeof SEARCHABLE_SOURCES)[number];
 
-export const BOARD_SOURCES = ["greenhouse", "lever", "ashby"] as const;
+/** Sistemas de recrutamento com um quadro público por empresa. */
+export const BOARD_SOURCES = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "recruitee", "personio"] as const;
 export type BoardSource = (typeof BOARD_SOURCES)[number];
+
+/** Fontes de vagas do Farol. Cada uma tem um conector próprio em ./connectors. */
+export const SOURCE_KEYS = [...SEARCHABLE_SOURCES, ...BOARD_SOURCES, "email", "link"] as const;
+export type SourceKey = (typeof SOURCE_KEYS)[number];
+
+export const isFeedSource = (key: string): key is FeedSource => (FEED_SOURCES as readonly string[]).includes(key);
+export const isQuerySource = (key: string): key is QuerySource => (QUERY_SOURCES as readonly string[]).includes(key);
+export const isBoardSource = (key: string): key is BoardSource => (BOARD_SOURCES as readonly string[]).includes(key);
 
 /** Serviços com chave de API cadastrada pela pessoa: fontes de vagas e a busca de eventos na web (Tavily). */
 export const KEYED_SOURCES = ["adzuna", "jooble", "himalayas", "tavily"] as const;
@@ -45,6 +58,37 @@ export interface RawPosting {
   expiresAt?: Date | null;
   visaSponsorship?: boolean | null;
 }
+
+/** Uma parte da lista que veio inteira nesta leitura: o que era dela e não apareceu saiu do ar. */
+export interface Coverage {
+  /** Começo dos ids externos dessa parte ("backend-br/vagas#"). Sem ele, é a lista toda. */
+  prefix?: string;
+  /** A parte só veio inteira a partir desta data de publicação (a lista foi cortada nas mais recentes). */
+  since?: Date | null;
+}
+
+/** O que uma leitura de lista ou de quadro trouxe. */
+export interface FeedReading {
+  postings: RawPosting[];
+  /** Vazio quando a fonte só mostra as novidades: sumir da lista não quer dizer que a vaga fechou. */
+  covered: Coverage[];
+  /** Vagas já guardadas que continuam na lista e não precisaram ser lidas de novo. */
+  seen?: string[];
+  /** O que esta fonte não mostra por inteiro, sempre ("as 1.000 mais recentes de 4.906"). */
+  note?: string;
+  /** Parte que falhou agora: a leitura vale, mas ficou incompleta. */
+  failed?: string;
+}
+
+/** Vaga já guardada de uma lista, para o conector não abrir de novo o que não mudou. */
+export interface KnownPosting {
+  title: string;
+  postedAt: Date | null;
+  described: boolean;
+}
+
+/** Vagas abertas já guardadas desta lista, por id externo. */
+export type FeedMemory = () => Promise<Map<string, KnownPosting>>;
 
 /** Vaga normalizada e classificada, pronta para gravar em Opportunity. */
 export interface NormalizedPosting {
@@ -86,6 +130,8 @@ export class SourceError extends Error {
     message: string,
     readonly kind: "rate_limited" | "auth" | "not_found" | "unavailable" | "invalid_response" | "timeout" | "blocked",
     readonly status?: number,
+    /** Quando a própria fonte diz a partir de que hora dá para tentar de novo. */
+    readonly retryAt?: Date,
   ) {
     super(message);
     this.name = "SourceError";

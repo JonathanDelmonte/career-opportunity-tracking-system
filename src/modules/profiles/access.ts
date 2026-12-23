@@ -10,7 +10,7 @@ export class NotFoundError extends Error {
 /**
  * Garante que o perfil pertence ao usuário. É o ponto único de controle de acesso a dados
  * pessoais — toda leitura/escrita de dados de perfil passa por aqui (ou filtra por userId).
- * Para acesso compartilhado no futuro (ex.: o próprio irmão com login), basta estender esta função.
+ * Para acesso compartilhado no futuro (ex.: outra pessoa da família com login próprio), basta estender esta função.
  */
 export async function assertProfileOwner(userId: string, profileId: string) {
   if (!profileId || typeof profileId !== "string") throw new NotFoundError("Perfil não encontrado");

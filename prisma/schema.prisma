@@ -687,9 +687,11 @@ model SourceFeed {
   nextFetchAt       DateTime  @default(now())
   // Reserva de execução: impede que duas execuções simultâneas leiam o mesmo feed.
   leaseUntil        DateTime?
-  // ok | error | not_found | rate_limited
+  // ok | partial | error | not_found | rate_limited
   lastStatus        String?
   lastError         String?
+  // O que a fonte nunca mostra por inteiro ("as 1.000 vagas mais recentes de 4.906")
+  note              String?
   consecutiveErrors Int       @default(0)
   itemCount         Int       @default(0)
   // Fontes lidas página a página: as que não têm evento a mostrar (encerrado, removido) e quando foram abertas
@@ -704,7 +706,7 @@ model SourceFeed {
 /// A mesma vaga em fontes diferentes aponta para a primeira encontrada (canonicalId).
 model Opportunity {
   id                String        @id @default(cuid())
-  // remotive | arbeitnow | himalayas | greenhouse | lever | ashby | adzuna | jooble | email | link
+  // Chave da fonte (SOURCE_KEYS em src/modules/sources/types.ts)
   source            String
   externalId        String
   // Feed que lista a vaga (feeds completos permitem detectar o encerramento)

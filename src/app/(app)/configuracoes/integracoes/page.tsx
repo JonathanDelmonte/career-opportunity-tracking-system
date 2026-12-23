@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarClock, CalendarDays, ChevronRight, CircleCheck, ExternalLink, Mail, MailCheck, Puzzle, TriangleAlert } from "lucide-react";
 import { env } from "@/lib/env";
 import { formatDateTime, formatRelative } from "@/lib/dates";
+import { pluralize } from "@/lib/utils";
 import { getEmailSender } from "@/modules/applications/email/service";
 import { listConnections } from "@/modules/applications/extension/connections";
 import { requireUser } from "@/modules/auth/dal";
@@ -18,7 +19,7 @@ import { schedulerStatus } from "@/modules/search/scheduler";
 import { usageToday } from "@/modules/search/usage";
 import { parseBoardKey } from "@/modules/sources/boards";
 import { SOURCE_INFO, type SourceInfo } from "@/modules/sources/registry";
-import { KEYED_SOURCES } from "@/modules/sources/types";
+import { KEYED_SOURCES, QUERY_SOURCES } from "@/modules/sources/types";
 import { Badge } from "@/components/ui/badge";
 import { Notice, PageHeader, Panel } from "@/components/ui/layout";
 import { SourceCredentialCard, type CredentialView } from "@/components/settings/source-credentials";
@@ -52,6 +53,9 @@ const SIGNUP: Record<(typeof KEYED_SOURCES)[number], Signup> = {
   },
 };
 
+/** Buscas que funcionam sem chave: a cota do dia é dividida por toda a instalação. */
+const SHARED_QUOTA = QUERY_SOURCES.filter((s) => SOURCE_INFO[s].apiKey !== "required");
+
 const EVENT_KIND_LABELS: Record<EventSourceInfo["kind"], string> = { feed: "Lista pública", query: "Busca por tema e lugar", agenda: "Agenda", private: "Só do seu perfil" };
 
 const FUTURE = [
@@ -70,11 +74,11 @@ function interval(minutes: number | null) {
 
 export default async function IntegrationsPage() {
   const user = await requireUser();
-  const [scheduler, credentials, usage, himalayasGlobal, profiles, activeId, market] = await Promise.all([
+  const [scheduler, credentials, usage, shared, profiles, activeId, market] = await Promise.all([
     schedulerStatus(),
     credentialStatus(user.id),
     Promise.all(KEYED_SOURCES.map((s) => usageToday(`${s}:${user.id}`))),
-    usageToday("himalayas:global"),
+    Promise.all(SHARED_QUOTA.map((s) => usageToday(`${s}:global`))),
     listProfiles(user.id),
     resolveActiveProfileId(user.id, user.activeProfileId),
     marketReading(),
@@ -239,13 +243,14 @@ export default async function IntegrationsPage() {
               const feed = feeds.get(s.key);
               const keyed = (KEYED_SOURCES as readonly string[]).includes(s.key);
               const configured = Boolean(credentials[s.key]);
+              const sharedIndex = configured ? -1 : (SHARED_QUOTA as readonly string[]).indexOf(s.key);
               return (
                 <li key={s.key} className="flex flex-col gap-1.5 px-5 py-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium text-fg">{s.label}</span>
                     <Badge>{KIND_LABELS[s.kind]}</Badge>
                     {s.kind === "board" ? (
-                      <Badge tone="accent">{boards.filter((b) => parseBoardKey(b.key)?.source === s.key).length} acompanhados</Badge>
+                      <Badge tone="accent">{pluralize(boards.filter((b) => parseBoardKey(b.key)?.source === s.key).length, "acompanhado", "acompanhados")}</Badge>
                     ) : keyed ? (
                       configured ? (
                         <Badge tone="success">Chave cadastrada</Badge>
@@ -266,12 +271,13 @@ export default async function IntegrationsPage() {
                   <p className="text-[13px] leading-snug text-fg-muted">{s.coverage}</p>
                   <p className="text-xs leading-snug text-fg-subtle">
                     {interval(s.intervalMinutes)}
-                    {s.dailyLimit ? ` · até ${s.dailyLimit} consultas por dia${keyed ? (configured ? " (sua chave)" : " (instalação)") : ""}` : ""}
-                    {s.key === "himalayas" && !configured ? ` · ${himalayasGlobal} usadas hoje` : ""} · {s.terms}
+                    {s.dailyLimit ? ` · até ${s.dailyLimit} ${s.kind === "feed" ? "leituras" : "consultas"} por dia${s.kind === "query" ? (configured ? " (sua chave)" : " (instalação)") : ""}` : ""}
+                    {sharedIndex >= 0 ? ` · ${shared[sharedIndex]} ${shared[sharedIndex] === 1 ? "usada" : "usadas"} hoje` : ""} · {s.terms}
                   </p>
                   {feed ? (
                     <p className="text-xs text-fg-subtle">
                       {feed.lastSuccessAt ? `Última leitura ${formatRelative(feed.lastSuccessAt, now)} · ${feed.itemCount} vagas` : "Ainda não lida"}
+                      {feed.note ? ` · ${feed.note}` : ""}
                       {feed.lastStatus && feed.lastStatus !== "ok" && feed.lastError ? <span className="text-warning"> · {feed.lastError}</span> : null}
                     </p>
                   ) : null}
@@ -282,7 +288,7 @@ export default async function IntegrationsPage() {
         </Panel>
 
         {boards.length ? (
-          <Panel title="Quadros de empresas acompanhados" description="Adicionados nas operações. Cada quadro é lido uma vez por hora e serve a todas as operações que o usam." bodyClassName="p-0">
+          <Panel title="Quadros de empresas acompanhados" description="Adicionados nas operações. Cada quadro é lido no intervalo do sistema dele, de 1 a 3 horas, e serve a todas as operações que o usam." bodyClassName="p-0">
             <ul className="divide-y divide-line">
               {boards.map((b) => (
                 <li key={b.key} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[13px]">
@@ -291,6 +297,7 @@ export default async function IntegrationsPage() {
                   </span>
                   <span className="text-xs text-fg-subtle">
                     {b.lastSuccessAt ? `${b.itemCount} vagas · lido ${formatRelative(b.lastSuccessAt, now)}` : "Ainda não lido"}
+                    {b.note ? ` · ${b.note}` : ""}
                     {b.lastStatus && b.lastStatus !== "ok" && b.lastError ? <span className="text-warning"> · {b.lastError}</span> : null}
                   </span>
                 </li>

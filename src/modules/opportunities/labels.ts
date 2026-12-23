@@ -29,6 +29,7 @@ export const RUN_STATUS_TONES: Record<keyof typeof RUN_STATUS_LABELS, BadgeTone>
 
 export const SOURCE_STATUS_LABELS = {
   ok: "Consultada",
+  partial: "Consultada em parte",
   up_to_date: "Em dia",
   not_configured: "Sem chave",
   rate_limited: "Limite atingido",
@@ -38,6 +39,7 @@ export const SOURCE_STATUS_LABELS = {
 } as const;
 export const SOURCE_STATUS_TONES: Record<keyof typeof SOURCE_STATUS_LABELS, BadgeTone> = {
   ok: "success",
+  partial: "warning",
   up_to_date: "neutral",
   not_configured: "warning",
   rate_limited: "warning",

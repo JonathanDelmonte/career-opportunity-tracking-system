@@ -107,7 +107,7 @@ describe("agenda das leituras", () => {
     expect(calls).toHaveLength(1);
     // Identificação genérica: nada da conta nem do repositório vai para a fonte.
     expect(calls[0]!.agent).toBe(USER_AGENT);
-    expect(await feed("ons_vacancies")).toMatchObject({ lastStatus: "ok", itemCount: 40, consecutiveErrors: 0, nextFetchAt: later(MARKET_DATASETS.ons_vacancies.everyDays * DAY), leaseUntil: null });
+    expect(await feed("ons_vacancies")).toMatchObject({ lastStatus: "ok", itemCount: 40, consecutiveErrors: 0, nextFetchAt: later(MARKET_DATASETS.ons_vacancies.everyDays * DAY - 15), leaseUntil: null });
 
     expect((await refreshDataset("ons_vacancies")).status).toBe("skipped");
     expect(calls).toHaveLength(1);

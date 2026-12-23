@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { utcTimestamp } from "@/lib/sql";
 import type { Prisma } from "@/generated/prisma/client";
-import type { NormalizedPosting } from "@/modules/sources/types";
+import type { Coverage, NormalizedPosting } from "@/modules/sources/types";
 
 /**
  * Gravação das vagas (dados públicos) em Opportunity, uma linha por fonte + id externo.
@@ -169,10 +169,21 @@ export async function findByUrl(urls: string[], profileId: string): Promise<Map<
   return out;
 }
 
-/** Feeds completos: vagas que sumiram da fonte são marcadas como encerradas. */
-export async function closeMissing(feedKey: string, seenExternalIds: string[], now = new Date()): Promise<number> {
+/** Vagas que continuam na lista e não precisaram ser lidas de novo: só a data em que foram vistas muda. */
+export async function markSeen(source: string, externalIds: string[], now = new Date()): Promise<void> {
+  for (const part of chunks(externalIds))
+    await prisma.$executeRaw`UPDATE "Opportunity" SET "lastSeenAt" = ${utcTimestamp(now)} WHERE "source" = ${source} AND "externalId" = ANY(${part}::text[])`;
+}
+
+/** Na parte da lista que veio inteira, a vaga que sumiu é marcada como encerrada. */
+export async function closeMissing(feedKey: string, presentIds: string[], now = new Date(), part: Coverage = {}): Promise<number> {
   const { count } = await prisma.opportunity.updateMany({
-    where: { feedKey, closedAt: null, externalId: { notIn: seenExternalIds } },
+    where: {
+      feedKey,
+      closedAt: null,
+      externalId: { notIn: presentIds, ...(part.prefix ? { startsWith: part.prefix } : {}) },
+      ...(part.since ? { postedAt: { gte: part.since } } : {}),
+    },
     data: { closedAt: now },
   });
   return count;

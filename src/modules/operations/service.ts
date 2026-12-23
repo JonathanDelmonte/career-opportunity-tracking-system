@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { NotFoundError } from "@/modules/profiles/access";
 import { parseBoardInput, parseBoardKey, verifyBoard } from "@/modules/sources/boards";
+import { BOARD_SYSTEMS_TEXT } from "@/modules/sources/registry";
 import { SourceError } from "@/modules/sources/types";
 import { ensureFeeds } from "@/modules/search/feeds";
 import { runOperation, type RunSummary, type SourceRunResult } from "@/modules/search/runner";
@@ -78,8 +79,8 @@ export async function operationDraft(profileId: string, opts: { country?: string
     prisma.profile.findUnique({ where: { id: profileId }, select: { owner: { select: { credentials: { select: { source: true } } } } } }),
   ]);
   const keyed = new Set(credentials?.owner.credentials.map((c) => c.source) ?? []);
-  const sources = [...DEFAULT_SOURCES, ...(["adzuna", "jooble"] as const).filter((s) => keyed.has(s))];
   const countries = opts.country ? [opts.country] : [...new Set([personal?.countryOfResidence, ...(prefs?.openToRelocation ? prefs.relocationCountries : [])].filter((c): c is string => Boolean(c)))];
+  const sources = [...DEFAULT_SOURCES, ...(countries.includes("SE") ? ["jobtech"] : []), ...(["adzuna", "jooble"] as const).filter((s) => keyed.has(s))];
   return {
     name: prefs?.desiredRoles[0] ? `Vagas de ${prefs.desiredRoles[0]}` : "",
     keywords: prefs?.desiredRoles.slice(0, 5) ?? [],
@@ -143,7 +144,7 @@ async function resolveBoards(inputs: string[], already: string[]): Promise<{ key
   const keys: string[] = [];
   for (const input of inputs) {
     const ref = parseBoardInput(input);
-    if (!ref) throw new OperationError(`“${input.slice(0, 80)}” não é o endereço de um quadro do Greenhouse, Lever ou Ashby.`, "boards");
+    if (!ref) throw new OperationError(`“${input.slice(0, 80)}” não é o endereço de um quadro do ${BOARD_SYSTEMS_TEXT}.`, "boards");
     if (!keys.includes(ref.key)) keys.push(ref.key);
   }
   const known = new Set(already);

@@ -1,7 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { countryName } from "@/lib/countries";
 import type { Prisma, SearchOperation } from "@/generated/prisma/client";
 import { evaluatePostingEligibility, evaluationKey, type ProfileEligibilityContext } from "@/modules/eligibility/posting";
 import { collectEvents } from "@/modules/events/runner";
@@ -9,17 +8,15 @@ import { EVENT_INTERVAL_DEFAULT } from "@/modules/events/types";
 import type { WebState } from "@/modules/events/web";
 import { notify, type NotificationType } from "@/modules/notifications/service";
 import { parseBoardKey } from "@/modules/sources/boards";
-import { ADZUNA_COUNTRIES, adzunaCountry, searchAdzuna } from "@/modules/sources/connectors/adzuna";
-import { searchHimalayas } from "@/modules/sources/connectors/himalayas";
-import { joobleHostCountry, searchJooble } from "@/modules/sources/connectors/jooble";
 import { normalizePosting } from "@/modules/sources/normalize";
-import { SOURCE_INFO } from "@/modules/sources/registry";
-import { SourceError, type NormalizedPosting, type RawPosting, type SearchableSource } from "@/modules/sources/types";
-import { loadCredential, markCredential } from "./credentials";
-import { claimFeedIfDue, feedAfterFirstRead } from "./feed-state";
-import { ensureFeeds, GLOBAL_FEEDS, refreshFeed } from "./feeds";
+import { SOURCE_INFO, sourceLabel } from "@/modules/sources/registry";
+import { isFeedSource, isQuerySource, SourceError, type NormalizedPosting, type QuerySource, type SearchableSource } from "@/modules/sources/types";
+import { markCredential } from "./credentials";
+import { claimFeedIfDue, dueAfter, feedAfterFirstRead } from "./feed-state";
+import { ensureFeeds, refreshFeed } from "./feeds";
 import { matchPosting, POSTING_MATCH_SELECT, prepareCriteria, type PostingForMatch, type PreparedCriteria } from "./matching";
 import { eligibilityContextFor } from "./profile-context";
+import { planQueries } from "./query-sources";
 import { upsertPostings } from "./store";
 import { consumeUsage } from "./usage";
 
@@ -40,15 +37,12 @@ const INCREMENTAL_OVERLAP_MS = 10 * 60_000;
 /** Quanto esperar por outra execução que está lendo um feed pela primeira vez. */
 const FIRST_READ_WAIT_MS = 25_000;
 
-/** Consultas por execução, por fonte (o rodízio cobre as demais combinações nas execuções seguintes). */
-const QUERIES_PER_RUN: Record<"himalayas" | "adzuna" | "jooble", number> = { himalayas: 3, adzuna: 4, jooble: 3 };
-
 /**
  * Situação de cada fonte numa execução. `skipped` é só para fonte que a operação não precisa
- * consultar (sem palavras-chave, país não atendido); `timed_out` é fonte que ficou sem consulta
- * por falta de tempo e conta como cobertura incompleta.
+ * consultar (sem palavras-chave, país não atendido). Contam como cobertura incompleta: `partial`
+ * (uma parte da fonte não respondeu) e `timed_out` (ficou sem consulta por falta de tempo).
  */
-export type SourceRunStatus = "ok" | "up_to_date" | "not_configured" | "rate_limited" | "timed_out" | "error" | "skipped";
+export type SourceRunStatus = "ok" | "partial" | "up_to_date" | "not_configured" | "rate_limited" | "timed_out" | "error" | "skipped";
 
 export interface SourceRunResult {
   source: string;
@@ -71,6 +65,8 @@ export interface RunSummary {
 interface SourceState extends WebState {
   evaluatedAt?: string;
   cursor?: number;
+  /** A fonte pediu para só ser consultada de novo depois disto. */
+  waitUntil?: string;
 }
 
 type StateMap = Record<string, SourceState>;
@@ -139,7 +135,7 @@ async function evaluateFeed(
   opts: { manual: boolean; now: Date; deadline: number },
 ): Promise<{ result: SourceRunResult; hits: Hit[] }> {
   const board = parseBoardKey(key);
-  const label = board ? (await prisma.sourceFeed.findUnique({ where: { key }, select: { label: true } }))?.label ?? board.slug : SOURCE_INFO[key as "remotive"].label;
+  const label = board ? ((await prisma.sourceFeed.findUnique({ where: { key }, select: { label: true } }))?.label ?? board.slug) : sourceLabel(key);
   const base: SourceRunResult = { source: key, label, status: "ok", fetched: 0, matched: 0, created: 0 };
 
   await ensureFeeds([key]);
@@ -169,14 +165,15 @@ async function evaluateFeed(
   for (const row of rows) if (matchPosting(row, criteria, opts.now).matched) hits.push({ posting: row, via: board ? board.source : key });
 
   state[key] = { ...prev, evaluatedAt: opts.now.toISOString(), lastStatus: "ok", lastRunAt: feed.lastSuccessAt.toISOString() };
-  const stale = feed.lastStatus !== "ok";
+  const stale = feed.lastStatus !== "ok" && feed.lastStatus !== "partial";
+  const readAtText = feed.lastSuccessAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
   return {
     result: {
       ...base,
-      status: "ok",
+      status: feed.lastStatus === "partial" ? "partial" : "ok",
       fetched: feed.itemCount,
       matched: hits.length,
-      message: stale ? `Última leitura com erro; usando as vagas lidas em ${feed.lastSuccessAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}.` : undefined,
+      message: [stale ? `Última leitura com erro; usando as vagas lidas em ${readAtText}.` : feed.lastStatus === "partial" ? feed.lastError : null, feed.note].filter(Boolean).join(" ") || undefined,
     },
     hits,
   };
@@ -184,20 +181,10 @@ async function evaluateFeed(
 
 // ───────────────────────────── Fontes de consulta ─────────────────────────────
 
-interface PlannedQuery {
-  run: () => Promise<RawPosting[]>;
-  describe: string;
-}
-
-function rotate<T>(list: T[], cursor: number, count: number): { picked: T[]; next: number } {
-  if (!list.length) return { picked: [], next: 0 };
-  const picked: T[] = [];
-  for (let i = 0; i < Math.min(count, list.length); i++) picked.push(list[(cursor + i) % list.length]!);
-  return { picked, next: (cursor + picked.length) % list.length };
-}
+const brTime = (at: Date) => at.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 
 async function runQuerySource(
-  source: "himalayas" | "adzuna" | "jooble",
+  source: QuerySource,
   op: SearchOperation & { profile: { userId: string } },
   criteria: PreparedCriteria,
   state: StateMap,
@@ -211,80 +198,38 @@ async function runQuerySource(
 
   if (!op.keywords.length) return { result: { ...base, status: "skipped", message: "Esta fonte precisa de palavras-chave." }, hits: [] };
 
-  const lastRun = prev.lastRunAt ? new Date(prev.lastRunAt).getTime() : 0;
-  const interval = (opts.manual ? MANUAL_QUERY_COOLDOWN_MINUTES : info.intervalMinutes!) * 60_000;
-  if (lastRun && opts.now.getTime() - lastRun < interval && prev.lastStatus !== "error")
+  const lastRun = prev.lastRunAt ? new Date(prev.lastRunAt) : null;
+  const waiting = lastRun && opts.now < (opts.manual ? new Date(lastRun.getTime() + MANUAL_QUERY_COOLDOWN_MINUTES * 60_000) : dueAfter(lastRun, info.intervalMinutes!));
+  if (waiting && prev.lastStatus !== "error")
     return {
       result: {
         ...base,
         status: "up_to_date",
-        message: `Consultada às ${new Date(lastRun).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}; próxima consulta respeita o intervalo da fonte.`,
+        message: `Consultada às ${brTime(lastRun)}; próxima consulta respeita o intervalo da fonte.`,
       },
       hits: [],
     };
 
-  let planned: PlannedQuery[] = [];
-  let scope: string;
-  let limit: number;
-  let next = prev.cursor ?? 0;
+  const waitUntil = prev.waitUntil ? new Date(prev.waitUntil) : null;
+  if (waitUntil && opts.now < waitUntil) return { result: { ...base, status: "rate_limited", message: `A fonte pediu para esperar até ${brTime(waitUntil)}.` }, hits: [] };
 
-  if (source === "himalayas") {
-    const cred = await loadCredential(userId, "himalayas");
-    scope = cred ? `himalayas:${userId}` : "himalayas:global";
-    limit = cred ? cred.dailyLimit : info.dailyLimit!;
-    const { picked, next: n } = rotate(op.keywords, next, QUERIES_PER_RUN.himalayas);
-    next = n;
-    planned = picked.map((keyword) => ({ describe: keyword, run: () => searchHimalayas({ keyword }, cred?.secret.apiKey ?? null) }));
-  } else if (source === "adzuna") {
-    const cred = await loadCredential(userId, "adzuna");
-    if (!cred) return { result: { ...base, status: "not_configured", message: "Cadastre a chave gratuita da Adzuna em Configurações › Integrações." }, hits: [] };
-    scope = `adzuna:${userId}`;
-    limit = cred.dailyLimit;
-    const wanted = op.countries.length ? op.countries : [ctx.residence ?? "BR"];
-    const countries = wanted.map(adzunaCountry).filter((c): c is string => c !== null);
-    if (!countries.length)
-      return {
-        result: { ...base, status: "skipped", message: `A Adzuna não atende ${wanted.map((c) => countryName(c)).join(", ")}.` },
-        hits: [],
-      };
-    const combos = op.keywords.flatMap((keyword) => countries.map((country) => ({ keyword, country })));
-    const { picked, next: n } = rotate(combos, next, QUERIES_PER_RUN.adzuna);
-    next = n;
-    planned = picked.map((c) => ({
-      describe: `${c.keyword} (${ADZUNA_COUNTRIES[c.country]!.iso})`,
-      run: () => searchAdzuna({ country: c.country, keyword: c.keyword, where: op.cities.length === 1 ? op.cities[0] : null, maxDaysOld: op.maxAgeDays }, cred.secret),
-    }));
-  } else {
-    const cred = await loadCredential(userId, "jooble");
-    if (!cred) return { result: { ...base, status: "not_configured", message: "Cadastre a chave gratuita do Jooble em Configurações › Integrações." }, hits: [] };
-    scope = `jooble:${userId}`;
-    limit = cred.dailyLimit;
-    const host = cred.settings.host!;
-    const hostCountry = joobleHostCountry(host);
-    if (hostCountry && op.countries.length && !op.countries.includes(hostCountry))
-      return {
-        result: { ...base, status: "skipped", message: `Sua chave do Jooble é de ${host} (${countryName(hostCountry)}), país que esta operação não inclui.` },
-        hits: [],
-      };
-    const locations = op.cities.length ? op.cities : [hostCountry ? countryName(hostCountry) : ""];
-    const combos = op.keywords.flatMap((keyword) => locations.map((location) => ({ keyword, location })));
-    const { picked, next: n } = rotate(combos, next, QUERIES_PER_RUN.jooble);
-    next = n;
-    planned = picked.map((c) => ({ describe: `${c.keyword}${c.location ? ` — ${c.location}` : ""}`, run: () => searchJooble(c, { apiKey: cred.secret.apiKey, host }) }));
-  }
+  const planned = await planQueries(source, { op, userId, eligibility: ctx, cursor: prev.cursor ?? 0, manual: opts.manual, now: opts.now });
+  if ("status" in planned) return { result: { ...base, ...planned }, hits: [] };
+  const { queries, next, scope, limit, credential } = planned;
 
   const postings: NormalizedPosting[] = [];
   const errors: string[] = [];
-  const hasCredential = !scope.endsWith(":global");
-  let limited = false;
+  /** Por que as consultas pararam: a cota do dia acabou ou a própria fonte pediu para esperar. */
+  let limited: string | null = null;
+  let retryAt: Date | null = null;
   let done = 0;
-  for (const q of planned) {
+  for (const q of queries) {
     if (Date.now() > opts.deadline) {
       errors.push("tempo da execução esgotado");
       break;
     }
-    if (!(await consumeUsage({ scope, limit, userId: hasCredential ? userId : null, now: opts.now }))) {
-      limited = true;
+    if (!(await consumeUsage({ scope, limit, userId: credential ? userId : null, now: opts.now }))) {
+      limited = `Limite diário de ${limit} consultas atingido${done ? ` depois de ${done} consulta(s)` : ""}; a fonte volta amanhã (00:00 UTC).`;
       break;
     }
     try {
@@ -298,17 +243,19 @@ async function runQuerySource(
       const message = err instanceof SourceError ? err.message : `${info.label}: falha inesperada.`;
       if (!(err instanceof SourceError)) logger.error({ err, source }, "falha em fonte de consulta");
       if (err instanceof SourceError && err.kind === "rate_limited") {
-        limited = true;
+        const hour = 60 * 60_000;
+        retryAt = new Date(Math.min(err.retryAt?.getTime() ?? opts.now.getTime() + hour, opts.now.getTime() + 24 * hour));
+        limited = `${message} Nova consulta depois das ${brTime(retryAt)}.`;
         break;
       }
       errors.push(message);
       if (err instanceof SourceError && err.kind === "auth") {
-        if (hasCredential) await markCredential(userId, source, "error", message);
+        if (credential) await markCredential(userId, credential, "error", message);
         break;
       }
     }
   }
-  if (done > 0 && hasCredential) await markCredential(userId, source, "ok");
+  if (done > 0 && credential) await markCredential(userId, credential, "ok");
 
   const refs = await upsertPostings(postings, { now: opts.now });
   const byExt = new Map(refs.map((r) => [r.externalId, r]));
@@ -323,11 +270,11 @@ async function runQuerySource(
   // Limite atingido ou erro no meio do caminho = cobertura parcial nesta execução.
   const status: SourceRunStatus = limited ? "rate_limited" : errors.length ? "error" : done > 0 ? "ok" : "skipped";
   const parts = [
-    limited ? `Limite diário de ${limit} consultas atingido${done ? ` depois de ${done} consulta(s)` : ""}; a fonte volta amanhã (00:00 UTC).` : null,
+    limited,
     ...errors,
-    done > 0 ? `Consultas: ${planned.slice(0, done).map((q) => q.describe).join("; ")}.` : null,
+    done > 0 ? `Consultas: ${queries.slice(0, done).map((q) => q.describe).join("; ")}.` : null,
   ].filter(Boolean);
-  state[source] = { cursor: next, lastRunAt: done > 0 ? opts.now.toISOString() : prev.lastRunAt, lastStatus: status };
+  state[source] = { cursor: next, lastRunAt: done > 0 ? opts.now.toISOString() : prev.lastRunAt, lastStatus: status, waitUntil: retryAt?.toISOString() };
   return { result: { ...base, status, fetched: postings.length, matched: hits.length, message: parts.join(" ") || undefined }, hits };
 }
 
@@ -403,8 +350,8 @@ async function saveMatches(op: SearchOperation, hits: Hit[], ctx: ProfileEligibi
 }
 
 function overallStatus(results: SourceRunResult[]): "SUCCESS" | "PARTIAL" | "FAILED" {
-  const failed = results.filter((r) => r.status === "error" || r.status === "rate_limited" || r.status === "not_configured" || r.status === "timed_out");
-  const worked = results.filter((r) => r.status === "ok" || r.status === "up_to_date");
+  const failed = results.filter((r) => ["error", "partial", "rate_limited", "not_configured", "timed_out"].includes(r.status));
+  const worked = results.filter((r) => ["ok", "partial", "up_to_date"].includes(r.status));
   if (!results.length) return "FAILED";
   if (!failed.length) return "SUCCESS";
   return worked.length ? "PARTIAL" : "FAILED";
@@ -433,12 +380,12 @@ async function collectJobs(op: RunnableOperation, { manual, now, deadline, state
   const hits: Hit[] = [];
   const ctx = await eligibilityContextFor(op.profileId);
   const criteria = criteriaOf(op);
-  const feeds = [...op.sources.filter((s) => (GLOBAL_FEEDS as readonly string[]).includes(s)), ...op.boards];
-  const queries = op.sources.filter((s): s is "himalayas" | "adzuna" | "jooble" => s === "himalayas" || s === "adzuna" || s === "jooble");
+  const feeds = [...op.sources.filter(isFeedSource), ...op.boards];
+  const queries = op.sources.filter(isQuerySource);
 
   for (const key of feeds) {
     if (Date.now() > deadline) {
-      results.push({ source: key, label: key, status: "timed_out", fetched: 0, matched: 0, created: 0, message: "Tempo da execução esgotado; fica para a próxima." });
+      results.push({ source: key, label: sourceLabel(key), status: "timed_out", fetched: 0, matched: 0, created: 0, message: "Tempo da execução esgotado; fica para a próxima." });
       continue;
     }
     try {
@@ -447,7 +394,7 @@ async function collectJobs(op: RunnableOperation, { manual, now, deadline, state
       hits.push(...r.hits);
     } catch (err) {
       logger.error({ err, feed: key }, "falha ao avaliar feed");
-      results.push({ source: key, label: key, status: "error", fetched: 0, matched: 0, created: 0, message: "Falha inesperada ao avaliar a fonte." });
+      results.push({ source: key, label: sourceLabel(key), status: "error", fetched: 0, matched: 0, created: 0, message: "Falha inesperada ao avaliar a fonte." });
     }
   }
   for (const source of queries) {
@@ -497,7 +444,7 @@ export async function runOperation(operationId: string, trigger: "SCHEDULE" | "M
   const manual = trigger === "MANUAL";
   const state: StateMap = { ...((op.sourceState ?? {}) as StateMap) };
   const results: SourceRunResult[] = [];
-  const nextRunAt = new Date(now.getTime() + intervalOf(op) * 60_000);
+  const nextRunAt = dueAfter(now, intervalOf(op));
 
   try {
     let found: Collected;

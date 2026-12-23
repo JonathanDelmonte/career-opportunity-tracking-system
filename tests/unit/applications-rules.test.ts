@@ -221,6 +221,42 @@ describe("canal da candidatura", () => {
     expect(planChannel({ url: "https://empresa.com/vagas/1", source: "jooble", description: text })).toMatchObject({ channel: "EMAIL", platform: null, viaAggregator: true });
     expect(planChannel({ url: "https://remotive.com/remote-jobs/1", source: "remotive", description: "Apply on the site." })).toMatchObject({ channel: "FORM", viaAggregator: true });
   });
+
+  it.each([
+    ["https://jobs.smartrecruiters.com/Empresa/744000168706195", "smartrecruiters"],
+    ["https://apply.workable.com/j/C2BF69F889", "workable"],
+    ["https://empresa.recruitee.com/o/analista", "recruitee"],
+    ["https://empresa.jobs.personio.de/job/2919688", "personio"],
+  ])("formulário sem login em %s", (url, platform) => {
+    expect(planChannel({ url, source: platform, description: "Dúvidas: vagas@empresa.com" })).toMatchObject({ channel: "FORM", platform, email: null, applyUrl: null, viaAggregator: false });
+    expect(platformOf(url).fill).toBe("fill");
+  });
+
+  describe("publicação numa comunidade do GitHub", () => {
+    const plan = (description: string) => planChannel({ url: "https://github.com/backend-br/vagas/issues/1", source: "github", description });
+
+    it("pede o currículo por e-mail", () => {
+      expect(plan("Sobre a vaga\n\nComo se candidatar\nPor favor envie um email para vagas@example.com com seu CV anexado - enviar no assunto: Vaga Back-end")).toMatchObject({
+        channel: "EMAIL",
+        email: { email: "vagas@example.com", subject: "Vaga Back-end" },
+      });
+    });
+
+    it("indica outra página: vale o sistema de vagas de lá", () => {
+      const text = (url: string) => `Descrição\nVeja https://example.com/sobre\n\nComo se candidatar\nInscrições pelo nosso formulário (${url}).\n`;
+      expect(plan(text("https://empresa.gupy.io/jobs/12345"))).toMatchObject({ channel: "PORTAL", platform: "gupy", applyUrl: "https://empresa.gupy.io/jobs/12345" });
+      expect(plan(text("https://jobs.lever.co/empresa/1"))).toMatchObject({ channel: "FORM", platform: "lever", applyUrl: "https://jobs.lever.co/empresa/1/apply" });
+      expect(plan(text("https://example.com/vaga?a=1&b=2"))).toMatchObject({ channel: "FORM", platform: null, applyUrl: "https://example.com/vaga?a=1&b=2" });
+    });
+
+    it("sem indicação clara: leva à publicação, só com os textos para copiar", () => {
+      for (const text of ["Veja https://example.com/sobre", "Como se candidatar\nMe chame no https://www.linkedin.com/in/pessoa ou https://wa.me/5500000000000", ""]) {
+        const p = plan(text);
+        expect(p).toMatchObject({ channel: "PORTAL", platform: "github", applyUrl: null, email: null });
+      }
+      expect(platformOf("https://github.com/backend-br/vagas/issues/1")).toMatchObject({ fill: "copy", help: expect.stringContaining("os comentários de lá são públicos") });
+    });
+  });
 });
 
 describe("etapas", () => {

@@ -98,7 +98,9 @@ Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, ag
 
 **Como saber se está funcionando:** em Configurações › Integrações, o painel **Busca automática** mostra a última rodada e avisa quando ficaram operações para a rodada seguinte. Na lista de fontes, cada feed mostra a última leitura, o número de vagas ou de eventos e o último erro. Cada operação mostra o histórico das execuções, com o resultado de cada fonte.
 
-**Cotas das fontes:** a Remotive permite no máximo 4 leituras por dia para a instalação inteira. Adzuna, Jooble e Himalayas têm tetos diários por conta, ajustáveis em Configurações › Integrações (ver [06 — Fontes e integrações](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fase-2)). Quando uma cota acaba, a fonte aparece como "limite diário" até a virada do dia em UTC.
+**Cotas das fontes:** a Remotive permite no máximo 4 leituras por dia para a instalação inteira. Adzuna, Jooble e Himalayas têm tetos diários por conta, ajustáveis em Configurações › Integrações. Jobicy e JobTech têm um teto diário para a instalação inteira (ver [06 — Fontes e integrações](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fases-2-e-7)). Quando uma cota acaba, a fonte aparece como "Limite atingido" até a virada do dia em UTC. Se a própria fonte pedir para esperar, o Farol espera até a hora que ela disser.
+
+**GitHub:** sem configuração, as comunidades são lidas com o limite de 60 consultas por hora do endereço do servidor, que na Vercel é dividido com outros projetos. Se a fonte aparecer com "limite de consultas" com frequência, crie um token em [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens), só com leitura de repositórios públicos, e coloque em `GITHUB_TOKEN`.
 
 ## Inteligência artificial
 

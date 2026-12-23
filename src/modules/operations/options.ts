@@ -39,7 +39,7 @@ export function sourceDetail(kind: keyof typeof COUNT_WORDS, s: SourceResult): s
     const n = s[key];
     return n === undefined ? "" : `${n.toLocaleString("pt-BR")} ${COUNT_WORDS[kind][key][n === 1 ? 0 : 1]}`;
   };
-  const consulted = s.matched > 0 || !s.message || ["ok", "up_to_date"].includes(s.status);
+  const consulted = s.matched > 0 || !s.message || ["ok", "partial", "up_to_date"].includes(s.status);
   return [...(consulted ? [count("fetched"), count("matched"), count("created")] : []), s.message].filter(Boolean).join(" · ");
 }
 
@@ -54,6 +54,7 @@ export const AD_LANGUAGES = [
   { value: "fr", label: "Francês" },
   { value: "de", label: "Alemão" },
   { value: "nl", label: "Holandês" },
+  { value: "sv", label: "Sueco" },
 ] as const;
 export const AD_LANGUAGE_CODES = AD_LANGUAGES.map((l) => l.value) as [string, ...string[]];
 
@@ -87,5 +88,10 @@ export const SOURCE_OPTIONS: SourceOption[] = SEARCHABLE_SOURCES.map((key) => {
   return { value: key, label: info.label, description: info.coverage, needsKey: info.apiKey === "required" };
 });
 
-/** Fontes marcadas numa operação nova. Adzuna e Jooble entram sozinhas quando a chave estiver cadastrada. */
-export const DEFAULT_SOURCES: SearchableSource[] = ["remotive", "arbeitnow", "himalayas"];
+/** Fontes marcadas numa operação nova. Adzuna e Jooble entram sozinhas quando a chave estiver cadastrada, e a Suécia, quando está nos países. */
+export const DEFAULT_SOURCES: SearchableSource[] = ["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy", "github"];
+
+/** Fontes que servem a esta operação e que ela ainda não usa: as que chegaram depois de ela ser criada, por exemplo. */
+export function unusedSources(op: { sources: readonly string[]; countries: readonly string[] }, keyed: readonly string[]): SourceOption[] {
+  return SOURCE_OPTIONS.filter((o) => !op.sources.includes(o.value) && (!o.needsKey || keyed.includes(o.value)) && (o.value !== "jobtech" || op.countries.includes("SE")));
+}

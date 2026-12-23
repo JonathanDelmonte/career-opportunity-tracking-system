@@ -1,6 +1,6 @@
 import { fetchJson } from "../http";
 import { periodFrom } from "../salary";
-import { htmlToText, parseDate } from "../text";
+import { htmlToText, parseDate, titleFromSlug } from "../text";
 import { SourceError, type RawPosting } from "../types";
 
 /**
@@ -87,5 +87,5 @@ export async function fetchAshby(name: string, boardLabel: string | null): Promi
 export async function describeAshby(name: string): Promise<{ label: string; count: number }> {
   const body = await fetchJson<{ jobs?: unknown[] }>(`${BASE}/${encodeURIComponent(name)}`, "Ashby");
   if (!Array.isArray(body?.jobs)) throw new SourceError("Ashby: quadro de vagas não encontrado.", "not_found");
-  return { label: name.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()), count: body.jobs.length };
+  return { label: titleFromSlug(name), count: body.jobs.length };
 }

@@ -198,11 +198,21 @@ const COMPANY_PAGE = [
 ];
 const JOB_BOARD = ["job board", "online job board", "job site", "job boards", "job portal", "site de vagas", "portal de vagas", "sites de vagas", "portal de empleo", "bolsa de trabajo", "jobborse", "stellenborse", "site d emploi", "internet", "online", "online search"];
 const OTHER = ["other", "other please specify", "outro", "outros", "outra", "otro", "otra", "altro", "autre", "sonstiges", "andere"];
-const BOARD_NAMES: Record<string, string> = { remotive: "Remotive", arbeitnow: "Arbeitnow", himalayas: "Himalayas", adzuna: "Adzuna", jooble: "Jooble" };
+const BOARD_NAMES: Record<string, string> = {
+  remotive: "Remotive",
+  arbeitnow: "Arbeitnow",
+  himalayas: "Himalayas",
+  remoteok: "Remote OK",
+  jobicy: "Jobicy",
+  github: "GitHub",
+  jobtech: "Arbetsförmedlingen",
+  adzuna: "Adzuna",
+  jooble: "Jooble",
+};
 
 function heardAnswer(field: FormField, ctx: ResolveContext): FieldAnswer | null {
   const platform = platformOf(ctx.jobUrl);
-  // Portais de vagas têm nome próprio; Greenhouse, Lever e Ashby são a página de carreiras da empresa.
+  // Portais de vagas têm nome próprio; Greenhouse, Lever, Workable e afins são a página de carreiras da empresa.
   const board = BOARD_NAMES[ctx.source] ?? (platform.channel === "PORTAL" && platform.key !== "workday" ? platform.label : null);
   if (!field.options.length) return ready([board ?? PHRASES[ctx.lang].careersPage]);
   const option = pickOption(field.options, [...(board ? [board, ...JOB_BOARD] : COMPANY_PAGE), ...OTHER]);

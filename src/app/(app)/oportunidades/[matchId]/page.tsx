@@ -23,7 +23,7 @@ import {
 } from "@/modules/opportunities/present";
 import { STAGE_LABELS, STAGE_TONES } from "@/modules/applications/stages";
 import { NotFoundError } from "@/modules/profiles/access";
-import { SOURCE_INFO } from "@/modules/sources/registry";
+import { SOURCE_INFO, type SourceInfo } from "@/modules/sources/registry";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { DefinitionList, Notice, Panel } from "@/components/ui/layout";
@@ -34,6 +34,9 @@ import { MatchAi } from "@/components/ai/match-ai";
 export const metadata: Metadata = { title: "Vaga" };
 // As tarefas de IA e a leitura das perguntas pedidas nesta página rodam logo depois da resposta, dentro deste limite.
 export const maxDuration = 300;
+
+/** Algumas fontes não dizem quando uma vaga fecha. Depois deste tempo sem vê-la, a tela avisa. */
+const UNSEEN_DAYS = 14;
 
 const CHECK_TONES = { ELIGIBLE: "text-success", CONDITIONAL: "text-warning", UNKNOWN: "text-fg-subtle", INELIGIBLE: "text-danger" } as const;
 
@@ -52,7 +55,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
   const status = (match.eligibilityStatus ?? "UNKNOWN") as keyof typeof ELIGIBILITY_LABELS;
   const attribution = attributionFor(o);
   const salary = formatSalary(o);
-  const info = (SOURCE_INFO as Record<string, { site: string; label: string }>)[o.source];
+  const info = (SOURCE_INFO as Record<string, SourceInfo | undefined>)[o.source];
 
   const details = [
     { label: "Local", value: placeLabel(o) },
@@ -88,7 +91,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass("secondary")}>
+            <a href={o.url} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary")}>
               Abrir a vaga <ExternalLink aria-hidden />
             </a>
             {match.application ? (
@@ -101,7 +104,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-fg-subtle">
             {attribution.href ? (
-              <a href={attribution.href} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 hover:text-fg">
+              <a href={attribution.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-fg">
                 {attribution.text} <ExternalLink className="size-3" aria-hidden />
               </a>
             ) : (
@@ -110,7 +113,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
             {info?.site && o.source !== "link" && o.source !== "email" ? (
               <>
                 {" · "}
-                <a href={info.site} target="_blank" rel="noopener noreferrer nofollow" className="hover:text-fg">
+                <a href={info.site} target="_blank" rel="noopener noreferrer" className="hover:text-fg">
                   {new URL(info.site).hostname.replace(/^www\./, "")}
                 </a>
               </>
@@ -136,6 +139,10 @@ export default async function OpportunityPage({ params, searchParams }: { params
       {o.closedAt ? (
         <Notice tone="warning" icon={<TriangleAlert />} title="A vaga saiu da fonte">
           Ela deixou de aparecer em {sourceName(o.source)} em {formatDay(o.closedAt)}: pode ter sido preenchida ou encerrada. Confira no site antes de se candidatar.
+        </Notice>
+      ) : info && info.kind !== "private" && now.getTime() - o.lastSeenAt.getTime() > UNSEEN_DAYS * 86_400_000 ? (
+        <Notice tone="warning" icon={<Info />}>
+          O Farol não vê esta vaga em {sourceName(o.source)} desde {formatDay(o.lastSeenAt)}, e essa fonte não avisa quando uma vaga fecha. Confira no site se ela continua aberta.
         </Notice>
       ) : null}
 
@@ -210,7 +217,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
                     {d.closedAt ? " · encerrada" : ""}
                   </span>
                 </span>
-                <a href={d.sourceUrl ?? d.url} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass("ghost", "sm")}>
+                <a href={d.sourceUrl ?? d.url} target="_blank" rel="noopener noreferrer" className={buttonClass("ghost", "sm")}>
                   Abrir <ExternalLink aria-hidden />
                 </a>
               </li>

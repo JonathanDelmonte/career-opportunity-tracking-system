@@ -14,8 +14,9 @@ export const metadata: Metadata = { title: "Extensão do navegador" };
 const SITES = [
   { name: "Greenhouse, Lever e Ashby", detail: "Preenche tudo. Eles usam CAPTCHA, então o clique em Enviar é seu." },
   { name: "Gupy e Workday", detail: "Você entra com a sua conta; o Farol preenche os dados e as perguntas objetivas. Testes de lógica, perfil e idioma são seus." },
-  { name: "Site da própria empresa", detail: "Reconhece os campos da página. A extensão pede a sua permissão em cada site novo." },
+  { name: "Site da própria empresa e outros sistemas de vagas", detail: "Reconhece os campos da página, inclusive em SmartRecruiters, Workable, Recruitee e Personio. A extensão pede a sua permissão em cada site novo." },
   { name: "LinkedIn, Indeed e Glassdoor", detail: "Não preenche: os termos deles proíbem, e a sua conta corre risco. O Farol deixa os textos prontos para copiar na candidatura." },
+  { name: "GitHub", detail: "Não preenche: lá está só o anúncio, e os comentários são públicos. O Farol leva ao e-mail ou à página que ele indica." },
 ];
 
 const DOES = [

@@ -12,6 +12,7 @@ import {
   SOURCE_OPTIONS,
 } from "@/modules/operations/options";
 import { CONTRACT_TYPE_LABELS, SALARY_PERIOD_LABELS, WORK_MODE_LABELS, options } from "@/modules/profiles/labels";
+import { BOARD_SYSTEMS_TEXT } from "@/modules/sources/registry";
 import { cn } from "@/lib/utils";
 import { ChoiceGroup, MultiChoice, Switch } from "@/components/ui/choice";
 import { Field, Input } from "@/components/ui/field";
@@ -162,7 +163,7 @@ export function OperationForm({ mode, profileId, operationId, values, hasConsent
           label="Quadros de vagas de empresas"
           htmlFor="boards"
           error={e("boards")}
-          hint="Cole o endereço do quadro oficial: job-boards.greenhouse.io/empresa, jobs.lever.co/empresa ou jobs.ashbyhq.com/empresa. O Farol confere se ele existe."
+          hint={`Cole o endereço da página de vagas da empresa no ${BOARD_SYSTEMS_TEXT}. Ex.: jobs.lever.co/empresa ou empresa.recruitee.com. O Farol confere se ela existe.`}
           className={wide}
         >
           <TagInput id="boards" name="boards" separator={"\n"} defaultValue={list("boards")} placeholder="Ex.: jobs.lever.co/empresa" invalid={Boolean(e("boards"))} />

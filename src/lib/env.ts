@@ -27,6 +27,8 @@ const schema = z.object({
   STORAGE_DRIVER: optionalText.pipe(z.enum(["local", "database"]).optional()),
   // Segredo do agendador de buscas (Vercel Schedules envia "Authorization: Bearer <CRON_SECRET>").
   CRON_SECRET: optionalText.refine((v) => !v || v.length >= 16, "CRON_SECRET precisa ter pelo menos 16 caracteres"),
+  // Token pessoal do GitHub, sem nenhuma permissão: só aumenta o limite de leitura das comunidades de vagas.
+  GITHUB_TOKEN: optionalText,
   // Endereços alternativos das APIs de IA (proxy da empresa ou servidor de testes). Vazio = endereço oficial.
   AI_ANTHROPIC_BASE_URL: optionalText.pipe(z.string().url().optional()),
   AI_OPENAI_BASE_URL: optionalText.pipe(z.string().url().optional()),

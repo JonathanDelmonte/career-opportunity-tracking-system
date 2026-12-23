@@ -1,0 +1,158 @@
+{
+ "page": {
+  "offset": 0,
+  "limit": 100,
+  "totalFound": 3,
+  "content": [
+   {
+    "id": "744000168706195",
+    "name": "Senior Sales Consultant / Technical Expert (w/m/div.) – Security & Life Safety (Brandmeldetechnik, Gefahrenmanagement & Hochsicherheitsanwendungen)",
+    "refNumber": "REF303377O",
+    "company": {
+     "identifier": "BoschGroup",
+     "name": "Bosch Group"
+    },
+    "releasedDate": "2026-12-23T09:37:50.682Z",
+    "industry": {
+     "id": "it_and_services",
+     "label": "Information Technology And Services"
+    },
+    "department": {},
+    "function": {
+     "id": "project_management",
+     "label": "Project Management"
+    },
+    "typeOfEmployment": {
+     "id": "permanent",
+     "label": "Full-time"
+    },
+    "experienceLevel": {
+     "id": "associate",
+     "label": "Associate"
+    },
+    "language": {
+     "code": "de",
+     "label": "German",
+     "labelNative": "Deutsch"
+    },
+    "location": {
+     "city": "München",
+     "region": "BY",
+     "country": "de",
+     "remote": false,
+     "hybrid": true,
+     "fullLocation": "München, BY, Germany"
+    }
+   },
+   {
+    "id": "744000168704849",
+    "name": "IN_RBIC_Senior Engineer_VM/QMC2-ChkP",
+    "refNumber": "REF302706U",
+    "company": {
+     "identifier": "BoschGroup",
+     "name": "Bosch Group"
+    },
+    "releasedDate": "2026-12-23T09:25:38.703Z",
+    "industry": {
+     "id": "mechanical_engineering",
+     "label": "Mechanical Or Industrial Engineering"
+    },
+    "department": {},
+    "function": {
+     "id": "quality_assurance",
+     "label": "Quality Assurance"
+    },
+    "typeOfEmployment": {
+     "id": "permanent",
+     "label": "Full-time"
+    },
+    "experienceLevel": {
+     "id": "associate",
+     "label": "Associate"
+    },
+    "language": {
+     "code": "en",
+     "label": "English",
+     "labelNative": "English (US)"
+    },
+    "location": {
+     "city": "Pune",
+     "region": "MH",
+     "country": "in",
+     "remote": false,
+     "hybrid": false,
+     "fullLocation": "Pune, MH, India"
+    }
+   },
+   {
+    "id": "744000168703809",
+    "name": "Mechatroniker / Elektriker im Sondermaschinenbau (m/w/div.)",
+    "refNumber": "DE60806111",
+    "company": {
+     "identifier": "BoschGroup",
+     "name": "Bosch Group"
+    },
+    "releasedDate": "2026-12-23T09:19:51.327Z",
+    "industry": {
+     "id": "automotive",
+     "label": "Automotive"
+    },
+    "department": {},
+    "function": {
+     "id": "production",
+     "label": "Production"
+    },
+    "typeOfEmployment": {
+     "id": "permanent",
+     "label": "Full-time"
+    },
+    "experienceLevel": {
+     "id": "entry_level",
+     "label": "Entry Level"
+    },
+    "language": {
+     "code": "de",
+     "label": "German",
+     "labelNative": "Deutsch"
+    },
+    "location": {
+     "city": "Homburg/Saar",
+     "region": "SL",
+     "country": "de",
+     "remote": false,
+     "hybrid": false,
+     "fullLocation": "Homburg/Saar, SL, Germany"
+    }
+   }
+  ]
+ },
+ "detail": {
+  "id": "744000168706195",
+  "name": "Senior Sales Consultant / Technical Expert (w/m/div.) – Security & Life Safety (Brandmeldetechnik, Gefahrenmanagement & Hochsicherheitsanwendungen)",
+  "releasedDate": "2026-12-23T09:37:50.682Z",
+  "company": {
+   "name": "Bosch Group",
+   "identifier": "BoschGroup"
+  },
+  "jobAd": {
+   "sections": {
+    "companyDescription": {
+     "title": "Unternehmensbeschreibung",
+     "text": "<p><strong>Bei Bosch gestalten wir Zukunft mit hochwertigen Technologien und Dienstleistungen, die Begeisterung wecken und das Leben der Menschen verbessern. Unser Versprechen an unsere Mitarbeiterinnen und Mitarbeiter steht dabei felsenfest: Wir wachsen gemeinsam, haben Freude an unserer Arbeit und inspirieren uns gegenseitig. Willkommen bei Bosch.</strong></p>"
+    },
+    "jobDescription": {
+     "title": "Stellenbeschreibung",
+     "text": "<ul><li><strong>Technische Expertenberatung:</strong> Eigenverantwortliche Beratung und Lösungsentwicklung für besonders komplexe Kundenprojekte im Bereich Security &amp; Life Safety als zentraler Fachexperte.</li>"
+    },
+    "qualifications": {
+     "title": "Qualifikationen",
+     "text": "<ul><li><p><strong>Ausbildung</strong>: Du hast ein abgeschlossenes technisches Studium, Betriebswirtschaftslehre oder eine vergleichbare Qualifikation.</p></li>"
+    },
+    "additionalInformation": {
+     "title": "Zusätzliche Informationen",
+     "text": "<p>Vielfalt und Inklusion sind für uns keine Trends, sondern fest verankert in unserer Unternehmenskultur. Daher freuen wir uns über alle Bewerbungen: unabhängig von Geschlecht, Alter, Behinderung, Religion, ethnischer Herkunft oder sexueller Identität.</p>"
+    }
+   }
+  }
+ }
+}

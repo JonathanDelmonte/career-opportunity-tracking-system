@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { mapLimit } from "@/lib/map-limit";
 import { parseAgendaTech, type AgendaTechDb } from "@/modules/events/connectors/agendatech";
 import { fetchConfsTech, parseConfsTech, type ConfsTechEntry } from "@/modules/events/connectors/confstech";
 import { fetchDevelopersEvents, parseDevelopersEvents, type DevEventsEntry } from "@/modules/events/connectors/developers-events";
 import { calendarEvents, calendarWindow, fetchLumaCity, fetchMeetupGroup, LUMA_GROUP_URL, lumaEvents, MEETUP_ICAL_URL, meetupEvents, meetupGroup, placeInAddress, readLumaDescription } from "@/modules/events/connectors/ics";
 import { openAgendaDates, openAgendaKnown, openAgendaUid, openAgendaWhere, parseOpenAgenda, readOpenAgendaRecords, searchOpenAgenda, type OpenAgendaRecord } from "@/modules/events/connectors/openagenda";
 import { factsOnlySite, parseEventTime, readEventList, readEventPage } from "@/modules/events/connectors/page";
-import { mapLimit, numberRepeated, pagePath } from "@/modules/events/connectors/shared";
+import { numberRepeated, pagePath } from "@/modules/events/connectors/shared";
 import { parseTavily, searchTavily, tavilyUsage } from "@/modules/events/connectors/tavily";
 import { parseCalendar } from "@/modules/events/ical/parse";
 import { normalizeEvent } from "@/modules/events/normalize";

@@ -19,6 +19,8 @@ export interface HttpOptions {
   retry?: boolean;
   /** A chamada leva uma chave de API: uma recusa costuma ser dela. */
   keyed?: boolean;
+  /** Padrão: seguir. "error" para endereços montados com o nome de uma empresa, que só valem no próprio site da fonte. */
+  redirect?: "follow" | "error";
 }
 
 async function readLimited(res: Response, maxBytes: number): Promise<string> {
@@ -41,8 +43,22 @@ async function readLimited(res: Response, maxBytes: number): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-function errorFor(status: number, label: string, keyed: boolean): SourceError {
-  if (status === 429) return new SourceError(`${label}: limite de consultas da fonte atingido (HTTP 429).`, "rate_limited", status);
+/** Hora de tentar de novo que a fonte informa: Retry-After (segundos ou data) ou o fim da janela do limite. */
+function retryAtFrom(headers: Headers): Date | undefined {
+  const after = headers.get("retry-after");
+  if (after) {
+    const at = /^\d+$/.test(after.trim()) ? new Date(Date.now() + Number(after) * 1000) : new Date(after);
+    if (!Number.isNaN(at.getTime())) return at;
+  }
+  const reset = Number(headers.get("x-ratelimit-reset"));
+  return reset > 1e9 && reset < 1e11 ? new Date(reset * 1000) : undefined;
+}
+
+function errorFor(res: Response, label: string, keyed: boolean): SourceError {
+  const { status } = res;
+  // O GitHub avisa que o limite acabou com 403 e o contador zerado.
+  if (status === 429 || (status === 403 && (res.headers.get("x-ratelimit-remaining") === "0" || res.headers.has("retry-after"))))
+    return new SourceError(`${label}: limite de consultas da fonte atingido (HTTP ${status}).`, "rate_limited", status, retryAtFrom(res.headers));
   if (status === 401 || status === 403) return new SourceError(`${label}: acesso recusado (HTTP ${status}).${keyed ? " Confira a chave de API." : ""}`, "auth", status);
   if (status === 404) return new SourceError(`${label}: não encontrado (HTTP 404).`, "not_found", status);
   if (status >= 500) return new SourceError(`${label}: fonte indisponível no momento (HTTP ${status}).`, "unavailable", status);
@@ -62,13 +78,13 @@ export async function fetchText(url: string, label: string, opts: HttpOptions = 
         method,
         headers: { "user-agent": USER_AGENT, accept: "application/json", ...opts.headers },
         body: opts.body,
-        redirect: "follow",
+        redirect: opts.redirect ?? "follow",
         cache: "no-store",
         signal: AbortSignal.timeout(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS),
       });
       if (!res.ok) {
         await res.body?.cancel().catch(() => undefined);
-        const err = errorFor(res.status, label, opts.keyed ?? false);
+        const err = errorFor(res, label, opts.keyed ?? false);
         if (err.kind === "unavailable" && attempt < attempts) {
           lastError = err;
           await sleep(1500);

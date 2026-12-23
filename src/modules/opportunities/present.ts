@@ -89,6 +89,6 @@ export function attributionFor(p: { source: string; url: string; sourceUrl: stri
     }
     return { text: host ? `${info.attribution} · ${host}` : info.attribution, href: null, site: null };
   }
-  // Remotive e Himalayas pedem o link para a página da vaga no próprio site.
+  // Remotive, Himalayas, Remote OK e Jobicy pedem o link para a página da vaga no próprio site.
   return { text: info.attribution, href: p.sourceUrl ?? p.url, site: info.site || null };
 }

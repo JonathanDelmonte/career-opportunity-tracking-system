@@ -25,6 +25,9 @@ describe("a mesma vaga em endereços diferentes", () => {
       ["https://beta.gupy.io/jobs/9000001", "https://beta.gupy.io/candidates/jobs/9000001/apply"],
       ["https://empresa.com/vagas/dev-python", "https://www.empresa.com/vagas/dev-python/candidatar/"],
       ["https://empresa.com/vagas?id=10&utm_campaign=z", "https://empresa.com/vagas/?id=10"],
+      // Formulário do Recruitee no endereço da própria empresa, e o do Workable com e sem o nome dela.
+      ["https://vagas.empresa.com/o/analista", "https://vagas.empresa.com/o/analista/c/new"],
+      ["https://apply.workable.com/j/C2BF69F889", "https://apply.workable.com/empresa/j/C2BF69F889/apply/"],
     ];
     for (const [a, b] of same) expect([a, b, sameJob(a, b)]).toEqual([a, b, true]);
     expect(sameJob("https://empresa.com/vagas?id=10", "https://empresa.com/vagas?id=11")).toBe(false);

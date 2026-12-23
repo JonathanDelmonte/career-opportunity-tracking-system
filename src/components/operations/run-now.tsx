@@ -35,6 +35,9 @@ export function RunNow({ operationId, kind }: { operationId: string; kind: "JOBS
   const events = kind === "EVENTS";
   const [state, action] = useActionState(runOperationNowAction, undefined);
   const result = state?.data;
+  // A situação de cada fonte já está no painel da página. Aqui ficam as que trouxeram algo ou falharam.
+  const quiet = result?.sources.filter((s) => (s.status === "ok" || s.status === "up_to_date") && !s.matched) ?? [];
+  const shown = result?.sources.filter((s) => !quiet.includes(s)) ?? [];
   return (
     <form action={action} className="flex flex-col items-stretch gap-3 sm:items-end">
       <input type="hidden" name="_operationId" value={operationId} />
@@ -45,7 +48,7 @@ export function RunNow({ operationId, kind }: { operationId: string; kind: "JOBS
           <FormMessage state={state} />
           {result ? (
             <ul className="surface divide-y divide-line text-[13px]" aria-label="Resultado por fonte">
-              {result.sources.map((s) => (
+              {shown.map((s) => (
                 <li key={s.source} className="flex flex-col gap-0.5 px-3 py-2">
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-fg">{s.label}</span>
@@ -56,6 +59,11 @@ export function RunNow({ operationId, kind }: { operationId: string; kind: "JOBS
                   </span>
                 </li>
               ))}
+              {quiet.length ? (
+                <li className="px-3 py-2 text-xs leading-relaxed text-fg-subtle">
+                  {events ? "Sem evento que combine" : "Sem vaga compatível"}: {quiet.map((s) => s.label).join(", ")}.
+                </li>
+              ) : null}
             </ul>
           ) : null}
           {result && result.matched > 0 ? (

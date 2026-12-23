@@ -6,8 +6,9 @@ import { aiMaintenance, enqueueAutoAnalyses, processDueTasks } from "@/modules/a
 import { applicationsAfterAi, applicationsBeforeAi, applicationsMaintenance, type ApplicationsTick } from "@/modules/applications/tick";
 import { eventsMaintenance, eventsTick, type EventsTick } from "@/modules/events/tick";
 import { marketMaintenance, marketTick, type MarketTick } from "@/modules/market/tick";
-import { claimDueFeeds } from "./feed-state";
-import { ensureFeeds, GLOBAL_FEEDS, refreshFeed, type FeedResult } from "./feeds";
+import { BOARD_SOURCES, isFeedSource } from "@/modules/sources/types";
+import { claimDueFeeds, dueAfter } from "./feed-state";
+import { ensureFeeds, refreshFeed, type FeedResult } from "./feeds";
 import { runOperation } from "./runner";
 import { closeExpired } from "./store";
 
@@ -47,8 +48,7 @@ export async function neededFeedKeys(): Promise<string[]> {
   const ops = await prisma.searchOperation.findMany({ where: { kind: "JOBS", status: "ACTIVE", autoRun: true }, select: { sources: true, boards: true } });
   const keys = new Set<string>();
   for (const op of ops) {
-    for (const s of op.sources) if ((GLOBAL_FEEDS as readonly string[]).includes(s)) keys.add(s);
-    for (const b of op.boards) keys.add(b);
+    for (const k of [...op.sources.filter(isFeedSource), ...op.boards]) keys.add(k);
   }
   return [...keys];
 }
@@ -75,7 +75,7 @@ async function claimMaintenance(now: Date): Promise<boolean> {
   await prisma.sourceFeed.createMany({ data: [{ key: MAINTENANCE_KEY, source: "system", label: "Manutenção", nextFetchAt: new Date(0) }], skipDuplicates: true });
   const { count } = await prisma.sourceFeed.updateMany({
     where: { key: MAINTENANCE_KEY, nextFetchAt: { lte: now } },
-    data: { nextFetchAt: new Date(now.getTime() + 60 * 60_000), lastAttemptAt: now },
+    data: { nextFetchAt: dueAfter(now, 60), lastAttemptAt: now },
   });
   return count > 0;
 }
@@ -107,7 +107,7 @@ export async function maintenance(now = new Date()) {
   await prisma.sourceUsage.deleteMany({ where: { day: { lt: new Date(now.getTime() - 7 * day) } } });
   // Quadros de empresas que nenhuma operação acompanha mais
   const boardsInUse = new Set((await prisma.searchOperation.findMany({ select: { boards: true } })).flatMap((o) => o.boards));
-  const boardFeeds = await prisma.sourceFeed.findMany({ where: { source: { in: ["greenhouse", "lever", "ashby"] } }, select: { key: true } });
+  const boardFeeds = await prisma.sourceFeed.findMany({ where: { source: { in: [...BOARD_SOURCES] } }, select: { key: true } });
   const unused = boardFeeds.map((f) => f.key).filter((k) => !boardsInUse.has(k));
   if (unused.length) await prisma.sourceFeed.deleteMany({ where: { key: { in: unused } } });
   return { closedDeleted: closed.count, staleDeleted: stale.count, feedsRemoved: unused.length };

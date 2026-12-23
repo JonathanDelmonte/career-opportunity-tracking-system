@@ -1,0 +1,116 @@
+{
+ "apiVersion": "2.4.1",
+ "jobCount": 4,
+ "jobs": [
+  {
+   "id": 170711,
+   "url": "https://jobicy.com/jobs/170711-senior-data-engineer-ads-data-ai-native-2",
+   "jobSlug": "170711-senior-data-engineer-ads-data-ai-native-2",
+   "jobTitle": "Senior Data Engineer, Ads Data (AI Native)",
+   "companySlug": "tile",
+   "companyName": "Life360",
+   "jobIndustry": [
+    "Data Science & Analytics"
+   ],
+   "jobType": [
+    "Full-Time"
+   ],
+   "jobTypeSlugs": [
+    "full-time"
+   ],
+   "jobLevelSlugs": [
+    "senior"
+   ],
+   "jobGeo": "Canada,  USA",
+   "jobLevel": "Senior",
+   "jobExcerpt": "About Life360 Life360’s mission is to keep people close to the ones they love. Our category-leading mobile app, Tile tracking devices, and Pet GPS tracker empower members to protect the people, pets, and things they care about most with a range of services, including location sharing, safe driver reports, and crash detection with emergency dispatch.&hellip;",
+   "jobDescription": "<h3>About <a href=\"https://jobicy.com/company/tile\" target=\"_blank\" rel=\"noopener\">Life360</a></h3>\n<p>Life360’s mission is to keep people close to the ones they love. Our category-leading mobile app, Tile tracking devices, and Pet GPS tracker empower members to protect the people, pets, and things they care about most with a range of services, including location sharing, safe driver reports, and crash detection with emergency dispatch. Life360 serves approximately 107.7 million monthly active users (MAU), as of September 30, 2026, across more than 180 countries. </p>",
+   "pubDate": "2026-12-23T03:03:55+00:00",
+   "expiryDate": "2027-01-22T23:59:59+00:00",
+   "salaryMin": 146500,
+   "salaryMax": 192000,
+   "salaryCurrency": "USD",
+   "salaryPeriod": "yearly"
+  },
+  {
+   "id": 163686,
+   "url": "https://jobicy.com/jobs/163686-senior-software-engineer-27",
+   "jobSlug": "163686-senior-software-engineer-27",
+   "jobTitle": "Senior Software Engineer",
+   "companySlug": "3y-health",
+   "companyName": "3Y Health",
+   "jobIndustry": [
+    "Software Engineering"
+   ],
+   "jobType": [
+    "Contract"
+   ],
+   "jobTypeSlugs": [
+    "contract"
+   ],
+   "jobLevelSlugs": [
+    "senior"
+   ],
+   "jobGeo": "Brazil",
+   "jobLevel": "Senior",
+   "jobExcerpt": "About 3Y Health 3Y Health is building the operating system for healthcare practices, an AI-native platform that helps clinicians start, run and grow their practice. We work as a managed services organization (MSO): along with the software, our operations team runs the back office for the clinics we partner with, including billing, insurance and compliance.&hellip;",
+   "jobDescription": "<h3>About <a href=\"https://jobicy.com/company/3y-health\" rel=\"noopener\" target=\"_blank\">3Y Health</a></h3>\n<p>3Y Health is building the operating system for healthcare practices, an AI-native platform that helps clinicians start, run and grow their practice. We work as a managed services organization (MSO): along with the software, our operations team runs the back office for the clinics we partner with, including billing, insurance and compliance. We currently serve applied behavior analysis (ABA) therapy practices and are expanding into speech, occupational and physical therapy, and psychiat",
+   "pubDate": "2026-12-22T02:38:44+00:00",
+   "expiryDate": "2027-01-22T23:59:59+00:00"
+  },
+  {
+   "id": 150975,
+   "url": "https://jobicy.com/jobs/150975-backend-software-engineer-2",
+   "jobSlug": "150975-backend-software-engineer-2",
+   "jobTitle": "Backend Software Engineer",
+   "companySlug": "northflank",
+   "companyName": "Northflank",
+   "jobIndustry": [
+    "Software Engineering"
+   ],
+   "jobType": [
+    "Full-Time"
+   ],
+   "jobTypeSlugs": [
+    "full-time"
+   ],
+   "jobLevelSlugs": [
+    "midweight"
+   ],
+   "jobGeo": "Europe",
+   "jobLevel": "Midweight",
+   "jobExcerpt": "Northflank is a cutting-edge cloud platform enabling developers to build and ship highly scalable, full-stack applications faster than ever before. We are a venture-backed company, and our platform is used by tens of thousands of developers worldwide in production. We are currently looking for a backend software engineer to join our team of passionate, dedicated professionals.&hellip;",
+   "jobDescription": "<p>Northflank is a cutting-edge cloud platform enabling developers to build and ship highly scalable, full-stack applications faster than ever before. We are a venture-backed company, and our platform is used by tens of thousands of developers worldwide in production. </p><p>We are currently looking for a backend software engineer to join our team of passionate, dedicated professionals. As a backend software engineer at Northflank, you will play a crucial role in building core technology and contributing to the platform's stability, performance, and product roadmap.</p><p></p>",
+   "pubDate": "2026-12-22T02:36:18+00:00",
+   "expiryDate": "2027-01-22T23:59:59+00:00",
+   "salaryMin": 75000,
+   "salaryMax": 104000,
+   "salaryCurrency": "GBP",
+   "salaryPeriod": "yearly"
+  },
+  {
+   "id": 151013,
+   "url": "https://jobicy.com/jobs/151013-distributed-systems-testing-software-engineer-python-go",
+   "jobSlug": "151013-distributed-systems-testing-software-engineer-python-go",
+   "jobTitle": "Distributed Systems Testing Software Engineer, Python / Go",
+   "companySlug": "canonical-ltd",
+   "companyName": "Canonical",
+   "jobIndustry": [
+    "QA & Testing"
+   ],
+   "jobType": [
+    "Full-Time"
+   ],
+   "jobTypeSlugs": [
+    "full-time"
+   ],
+   "jobLevelSlugs": [],
+   "jobGeo": "Anywhere",
+   "jobLevel": "Any",
+   "jobExcerpt": "Canonical is a leading provider of open source software and operating systems to the global enterprise and technology markets. Our platform, Ubuntu, is very widely used in breakthrough enterprise initiatives such as public cloud, data science, AI, engineering innovation, and IoT. Our customers include the world's leading public cloud and silicon providers, and industry leaders&hellip;",
+   "jobDescription": "<p>Canonical is a leading provider of open source software and operating systems to the global enterprise and technology markets. Our platform, Ubuntu, is very widely used in breakthrough enterprise initiatives such as public cloud, data science, AI, engineering innovation, and IoT. Our customers include the world's leading public cloud and silicon providers, and industry leaders in many sectors. The company is a pioneer of global distributed collaboration, with 1200+ colleagues in 75+ countries and very few office-based roles. Teams meet two to four times yearly in person, in interesting loca",
+   "pubDate": "2026-12-22T02:36:07+00:00",
+   "expiryDate": "2027-01-22T23:59:59+00:00"
+  }
+ ]
+}

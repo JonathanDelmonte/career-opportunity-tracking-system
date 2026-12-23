@@ -19,7 +19,7 @@ Dezembro de 2026.
 - A busca automática exige a autorização do perfil (consentimento `automated_search`). Revogar a autorização pausa na hora as buscas automáticas do perfil. Perfil de menor sem a autorização do responsável não tem busca automática.
 
 **Fontes de vagas**
-- Oito fontes conectadas: Remotive, Arbeitnow, Himalayas, Adzuna, Jooble e os quadros Greenhouse, Lever e Ashby ([06](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fase-2)).
+- Oito fontes conectadas: Remotive, Arbeitnow, Himalayas, Adzuna, Jooble e os quadros Greenhouse, Lever e Ashby ([06](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fases-2-e-7)).
 - Normalização: local, países, alcance do trabalho remoto, modalidade, contrato, nível, área, idioma, idiomas exigidos, restrições, salário, patrocínio de visto e datas. A descrição em HTML vira texto puro.
 - Deduplicação entre fontes: a mesma vaga aparece uma vez, com todas as origens.
 - Cotas diárias contadas no banco, intervalo mínimo por fonte e espera crescente depois de erros. As requisições se identificam só como `Farol/0.2 (busca de vagas)`, sem dados da pessoa.

@@ -1,8 +1,8 @@
 # 06 — Fontes e integrações
 
-**Situação atual (Fase 6):**
+**Situação atual (Fase 7, em andamento):**
 
-- **Vagas:** oito fontes conectadas, além de dois canais privados: os alertas que a pessoa já recebe por e-mail e o registro por link.
+- **Vagas:** dezesseis fontes conectadas (nove sites e serviços e sete sistemas de quadros de empresas), além de dois canais privados: os alertas que a pessoa já recebe por e-mail e o registro por link.
 - **Eventos:** seis fontes abertas, sem chave. A pessoa ainda pode acompanhar grupos do Meetup e calendários `.ics`, registrar eventos por link ou à mão e ligar a busca na web, com a chave gratuita dela na Tavily.
 - **Calendário:** o do Farol pode ser assinado pelo Google Agenda, pelo Outlook e por outros aplicativos, ou baixado em arquivo.
 - **IA:** quatro provedores (Groq, OpenRouter, Anthropic e OpenAI), com a chave de cada conta.
@@ -20,9 +20,9 @@ As informações abaixo foram levantadas em dezembro de 2026, a partir da docume
 2. Termos de uso que permitam o uso pretendido, com atribuição e link para a página original quando exigidos.
 3. Nada de raspagem de sites que a proíbem, nem de contornar login, CAPTCHA ou limites de uso. Endpoints internos não documentados só entram quando o próprio órgão ou a comunidade os documenta abertamente, e ficam marcados como instáveis.
 
-## Vagas: fontes conectadas (Fase 2)
+## Vagas: fontes conectadas (Fases 2 e 7)
 
-Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`, reduzidas e sem dados pessoais). O catálogo com os mesmos dados fica em `src/modules/sources/registry.ts` e aparece em Configurações › Integrações.
+Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`, reduzidas e sem dados pessoais). A exceção é o do GitHub, testado com publicações fictícias no formato da documentação oficial: o ambiente em que o Farol é desenvolvido não alcança repositórios de terceiros. O catálogo com os mesmos dados fica em `src/modules/sources/registry.ts` e aparece em Configurações › Integrações.
 
 | Fonte | Tipo | Leitura | Chave e cota | Termos respeitados |
 | --- | --- | --- | --- | --- |
@@ -31,7 +31,13 @@ Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`,
 | [Himalayas](https://himalayas.app/api) | Consulta, vagas 100% remotas | Por operação, no máximo a cada hora, 3 consultas por execução | Funciona sem chave, com teto de 200 consultas por dia para a instalação. Com chave gratuita da própria conta, o teto é definido pela pessoa (até 10.000 por dia) | O botão de candidatura usa o link da Himalayas sem alterações. Cada vaga mostra o link para a página dela na Himalayas. Vagas expiradas são retiradas. Sem dados estruturados `JobPosting` nas páginas do Farol |
 | [Adzuna](https://developer.adzuna.com) | Consulta, agregador em 19 países (Brasil, Itália, Alemanha, Espanha, França, Reino Unido e EUA, entre outros; Portugal não) | Por operação, no máximo a cada 2 horas, 4 consultas por execução | Chave gratuita obrigatória (`app_id` e `app_key`). Teto padrão de 80 consultas por dia por conta, ajustável até 250. O limite real da chave aparece no painel do desenvolvedor da Adzuna | Cada vaga identifica a Adzuna e leva pelo endereço de redirecionamento dela. Uso comercial exige licença |
 | [Jooble](https://jooble.org/api/about) | Consulta, agregador do país do domínio da chave (`br.jooble.org` = Brasil) | Por operação, no máximo a cada 3 horas, 3 consultas por execução | Chave gratuita obrigatória, pedida no site do Jooble. O plano gratuito permite 100 consultas por dia por chave; o Farol usa 90 por padrão | Cada vaga leva pelo link do Jooble |
+| [Remote OK](https://remoteok.com/legal) | Feed global de vagas remotas, com foco em tecnologia | A cada 3 horas, uma leitura para toda a instalação. A API mostra só as cerca de 100 vagas mais recentes, uns 4 dias de publicações | Sem chave | Cada vaga cita o Remote OK como fonte e leva à página dela lá, com um link comum, sem `nofollow` |
+| [Jobicy](https://jobicy.com/jobs-rss-feed) | Consulta, vagas remotas dos últimos 7 dias | Por operação, no máximo a cada 3 horas, 2 consultas por execução. As rodadas automáticas evitam a virada da hora, como a documentação pede | Sem chave. Teto de 100 consultas por dia para a instalação | Crédito e link direto para a página da vaga no Jobicy, onde a candidatura começa |
+| [Comunidades no GitHub](https://docs.github.com/en/rest/issues/issues#list-repository-issues) | Feed, vagas no Brasil em 9 comunidades de tecnologia (`backend-br`, `frontendbr`, `react-brasil`, `datascience-br`, `pydevbr`, `dotnetdevbr`, `phpdevbr`, `androiddevbr` e `qa-brasil`) | A cada 3 horas, as 100 publicações abertas mais recentes de cada uma | Sem chave, com [60 consultas por hora](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) por endereço de internet. Com `GITHUB_TOKEN` no servidor, 5.000 | API oficial. O anúncio leva à publicação original, e o Farol não guarda quem publicou |
+| [JobTech Dev](https://jobsearch.api.jobtechdev.se), do serviço público de empregos da Suécia | Consulta, vagas publicadas na Suécia, a maioria em sueco | Só nas operações que incluem a Suécia. No máximo a cada 3 horas, 3 consultas por execução | Sem chave. Teto de 150 consultas por dia para a instalação | Dados abertos, licença CC0. O Farol pede só os campos da vaga, sem os contatos do anúncio |
 | [Greenhouse](https://developers.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api) e [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) | Quadro oficial de cada empresa | A cada hora, enquanto alguma operação acompanhar a empresa | Sem chave | API pública feita para divulgar as vagas da própria empresa. A candidatura acontece no site da empresa |
+| [Workable](https://workable.readme.io/reference/jobs-1), [Recruitee](https://docs.recruitee.com/reference/offers) e [Personio](https://developer.personio.de/docs/retrieving-open-job-positions) | Quadro oficial de cada empresa | A cada 2 horas, enquanto alguma operação acompanhar a empresa | Sem chave | Listas públicas que alimentam o site de carreiras da empresa |
+| [SmartRecruiters](https://developers.smartrecruiters.com/docs/posting-api) | Quadro oficial de cada empresa | A cada 3 horas. O texto de cada vaga vem em uma consulta separada: até 80 por leitura, e só das vagas novas ou alteradas | Sem chave | API pública de vagas publicadas. Em quadros com mais de 1.000 vagas, o Farol acompanha as 1.000 mais recentes e avisa |
 
 **Adzuna num produto pago:** o uso pessoal é gratuito. Pelos [termos](https://developer.adzuna.com/docs/terms_of_service), mostrar os anúncios atrás de login ou de cobrança e publicar números calculados a partir deles exige licença comercial. Para vender o Farol, é preciso contratar essa licença ou desligar a fonte. Desde a Fase 6, os números de mercado não usam as vagas da Adzuna.
 
@@ -41,17 +47,17 @@ Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`,
 - Jooble: pedido de chave em [jooble.org/api/about](https://jooble.org/api/about) (a chave vale para o domínio do país em que foi criada).
 - Himalayas: chave opcional, pedida em [himalayas.app/api](https://himalayas.app/api).
 
-**Quadros de empresas:** na operação, a pessoa cola o endereço da página de vagas da empresa (por exemplo, `boards.greenhouse.io/stripe`, `jobs.lever.co/palantir` ou `jobs.ashbyhq.com/ramp`). O Farol reconhece o sistema e passa a acompanhar o quadro.
+**Quadros de empresas:** na operação, a pessoa cola o endereço da página de vagas da empresa (por exemplo, `boards.greenhouse.io/stripe`, `jobs.lever.co/palantir`, `jobs.ashbyhq.com/ramp`, `careers.smartrecruiters.com/BoschGroup`, `apply.workable.com/neowork`, `channable.recruitee.com` ou `personio.jobs.personio.de`). O Farol reconhece o sistema, confere se o quadro existe e passa a acompanhá-lo. O endereço de uma vaga também serve, menos no Workable, quando ele não traz o nome da empresa.
+
+**O que cada leitura cobre:** uma leitura diz ao Farol que parte da lista ela trouxe. Só nessa parte uma vaga que sumiu é dada como encerrada ([ADR 0023](adr/0023-cada-leitura-declara-o-que-cobriu.md)). Quando uma parte não responde, como uma das comunidades do GitHub, a fonte aparece como **Consultada em parte**, e a execução, como parcial.
 
 ## Vagas: outras fontes viáveis (ainda não conectadas)
 
 | Fonte | Cobertura | Acesso | Observações |
 | --- | --- | --- | --- |
-| Remote OK (`remoteok.com/api`) | Vagas remotas | Aberto | Os termos vêm no próprio feed: link direto para a vaga e menção à fonte |
-| We Work Remotely | Vagas remotas | Feed RSS público | Pede atribuição; os termos proíbem raspagem. A API deles serve para publicar vagas, não para ler |
-| Quadros públicos de outros ATS: SmartRecruiters, Workable, Recruitee, Personio | Vagas publicadas por cada empresa | Aberto, por empresa | Mesmo modelo dos quadros Greenhouse, Lever e Ashby |
-| Agência Federal de Emprego da Alemanha (`rest.arbeitsagentur.de`) | Alemanha | Chave pública fixa (`X-API-Key: jobboerse-jobsuche`) | Interface sem documentação oficial, descrita pela comunidade (`bundesAPI/jobsuche-api`); pode mudar sem aviso |
-| USAJOBS, Reed, The Muse, Findwork | EUA (governo), Reino Unido, EUA, tecnologia | Cadastro de chave | Para operações nesses mercados |
+| Reed | Reino Unido | Cadastro de chave | Para operações nesse mercado |
+| Findwork | Tecnologia | Cadastro de chave | Boa parte já chega por outras fontes |
+| Agência Federal de Emprego da Alemanha (`rest.arbeitsagentur.de`) | Alemanha | Chave pública fixa (`X-API-Key: jobboerse-jobsuche`) | Interface descrita só pela comunidade (`bundesAPI/jobsuche-api`). Não foi encontrada confirmação de que o órgão autoriza outros programas a usá-la |
 
 ## Vagas: sem acesso viável
 
@@ -62,6 +68,13 @@ Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`,
 | Gupy | A API oficial (`api.gupy.io/api/v2`) é para empresas clientes. O portal público usa endpoints sem documentação oficial, que não serão usados |
 | EURES | Não há API oficial para desenvolvedores. O portal usa uma interface interna sem documentação |
 | InfoJobs, Vagas.com, CIEE | Não foi encontrada API pública oficial |
+| We Work Remotely | Os termos da API proíbem copiar, salvar ou guardar os dados |
+| Landing.jobs | O `robots.txt` bloqueia a API, e os [termos](https://landing.jobs/tos) proíbem coletar e republicar as vagas |
+| Working Nomads e The Muse | As páginas da documentação recusaram a leitura automática. Sem confirmar a permissão, a fonte não entra |
+| USAJOBS (governo dos Estados Unidos) | Exige uma chave e o e-mail da pessoa em cada consulta, e quase todas as vagas são só para cidadãos do país |
+| NAV (Noruega) | O acesso aberto é só para experimentos |
+| France Travail (França) e Job Market Finland (Finlândia) | As páginas com as condições de uso não puderam ser lidas |
+| Teamtailor, Rippling, BambooHR, Breezy e Pinpoint | Não foi encontrada documentação pública de um quadro aberto de vagas |
 
 Para essas plataformas, o Farol oferece dois caminhos, já implementados na Fase 2: os **alertas por e-mail** e o **registro por link**. Nos dois, a elegibilidade é calculada do mesmo jeito que nas fontes conectadas.
 
@@ -97,6 +110,8 @@ Nenhum sistema de vagas oferece ao candidato uma API para se candidatar: no Gree
 | Ashby | Preenche tudo e anexa o currículo | Conferir, passar pelo CAPTCHA e clicar em Enviar | O arquivo e cada resposta, salvos conforme são preenchidos |
 | Gupy, Workday | Preenche os dados e as perguntas objetivas | Entrar com a conta, fazer testes, aceitar termos e clicar em Enviar | O que o site salvar a cada etapa |
 | Site da própria empresa | Preenche o formulário da página, quando a pessoa libera o endereço | Conferir e enviar. Com a opção ligada, a extensão pode enviar as candidaturas aprovadas, se não houver login, CAPTCHA, teste nem aceite | Depende do site |
+| SmartRecruiters, Workable, Recruitee, Personio | O mesmo do site da própria empresa. São reconhecidos pelo endereço, mas **o preenchimento neles ainda não foi testado em páginas reais** | Conferir e enviar | Depende do site |
+| Publicação numa comunidade do GitHub | Leva ao e-mail ou à página que o anúncio indica. Se for um e-mail, escreve a mensagem | O que o anúncio pedir. O Farol não escreve no GitHub, e os comentários de lá são públicos | Nada pelo Farol |
 | LinkedIn, Indeed, Glassdoor, Facebook, Instagram, X | Deixa contato, carta e respostas prontos para copiar | Preencher e enviar. Os termos desses sites não permitem automação, e o Farol não toca na página | Nada pelo Farol |
 | Vaga que pede currículo por e-mail | Escreve o e-mail a partir da carta e envia pelo Gmail da pessoa, com o currículo em PDF | Revisar e aprovar | Não se aplica |
 
@@ -248,7 +263,7 @@ Cinco fontes são grandes demais para ler no servidor. O projeto guarda um resum
 
 A cada três dias, o Farol conta o que pedem as vagas de tecnologia abertas que ele já leu: tecnologias, idiomas, diploma, nível, modalidade e empresas.
 
-- Entram só as vagas da Remotive, da Arbeitnow, da Himalayas e dos quadros oficiais de empresas (Greenhouse, Lever e Ashby).
+- Entram as vagas de todas as fontes públicas sem chave: Remotive, Arbeitnow, Himalayas, Remote OK, Jobicy, comunidades no GitHub, Platsbanken e quadros oficiais de empresas. As cinco últimas chegaram na Fase 7, então parte da mudança de uma semana para outra pode vir delas, e não do mercado.
 - **Adzuna e Jooble ficam de fora.** Os [termos da Adzuna](https://developer.adzuna.com/docs/terms_of_service) exigem licença comercial para publicar números feitos a partir dos anúncios. Os do Jooble não puderam ser lidos.
 - Uma porcentagem só aparece com 30 vagas ou mais, sempre com o tamanho da amostra.
 - É a amostra que chega às buscas, não o mercado inteiro. Ela pesa para vagas remotas e em inglês, e por isso nunca é usada para dizer qual país tem mais vagas.

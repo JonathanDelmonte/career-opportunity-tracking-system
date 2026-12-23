@@ -256,7 +256,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
                         <span>{o.postedAt ? `Publicada ${formatRelative(o.postedAt, now)}` : `Encontrada ${formatRelative(m.firstMatchedAt, now)}`}</span>
                         <span aria-hidden>·</span>
                         {attribution.href ? (
-                          <a href={attribution.href} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 hover:text-fg">
+                          <a href={attribution.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-fg">
                             {attribution.text} <ExternalLink className="size-3" aria-hidden />
                           </a>
                         ) : (

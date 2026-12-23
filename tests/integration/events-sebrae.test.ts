@@ -83,7 +83,7 @@ describe("entre uma leitura e outra", () => {
     let opened = store(pages);
     expect(await read()).toMatchObject({ status: "ok", created: 1, fetched: 1, message: "Lojas: São Paulo." });
     expect(opened.sort()).toEqual(["encerrada-ev-102", "palestra-ev-101"]);
-    expect(await prisma.sourceFeed.findUniqueOrThrow({ where: { key: "sebrae:sp" } })).toMatchObject({ label: "São Paulo", itemCount: 1, emptyPages: { "102": NOW.toISOString() }, nextFetchAt: later(24 * 60) });
+    expect(await prisma.sourceFeed.findUniqueOrThrow({ where: { key: "sebrae:sp" } })).toMatchObject({ label: "São Paulo", itemCount: 1, emptyPages: { "102": NOW.toISOString() }, nextFetchAt: later(24 * 60 - 15) });
 
     setClock(later(25 * 60));
     opened = store({ ...pages, "nova-ev-103": sebraePage({ name: "Oficina nova", when: ["04/02 às 09:00"], day: "20270204" }) });

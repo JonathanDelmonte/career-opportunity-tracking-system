@@ -107,6 +107,11 @@ export function oneLine(s: string | null | undefined, max = 300): string | null 
   return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
 }
 
+/** Nome de empresa a partir do trecho do endereço ("minha-empresa" → "Minha Empresa"). */
+export function titleFromSlug(slug: string): string {
+  return slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 /** Minúsculas, sem acentos e sem pontuação: base para comparações e para a chave de duplicidade. */
 export function normalizeText(s: string | null | undefined): string {
   if (!s) return "";

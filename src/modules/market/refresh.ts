@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { claimFeedIfDue, ensureFeedRows, recordFeedFailure, recordFeedSuccess } from "@/modules/search/feed-state";
-import { SourceError } from "@/modules/sources/types";
+import { BOARD_SOURCES, SEARCHABLE_SOURCES, SourceError } from "@/modules/sources/types";
 import * as eurostat from "./connectors/eurostat";
 import { readLanguages } from "./connectors/github";
 import { readIbge } from "./connectors/ibge";
@@ -23,8 +23,8 @@ import { vacancyObservations, type VacancyForStats } from "./vacancies";
 
 /** Leitura das fontes de mercado: cada uma no seu intervalo, com troca de todos os números de uma vez. */
 
-/** Fontes de vagas cujos termos permitem publicar contagens. Adzuna exige licença comercial, e Jooble não trata do assunto. */
-export const COUNTABLE_SOURCES = ["remotive", "arbeitnow", "himalayas", "greenhouse", "lever", "ashby"];
+/** Fontes de vagas que entram nas contagens. Ficam de fora a Adzuna, que exige licença comercial, e o Jooble, que não trata do assunto. */
+export const COUNTABLE_SOURCES: string[] = [...SEARCHABLE_SOURCES.filter((s) => s !== "adzuna" && s !== "jooble"), ...BOARD_SOURCES];
 /** Semanas guardadas das contas do Farol, para mostrar a evolução. */
 const KEEP_WEEKS = 104;
 
