@@ -12,7 +12,9 @@ describe("descrição das atividades", () => {
 
   it("não repete a entidade que o rótulo da ação já nomeia", () => {
     expect(describeActivity({ action: "operation.update", entityType: "operation" })).toBe("Operação de busca editada");
-    expect(describeActivity({ action: "ai.credential.save", entityType: "aiCredential" })).toBe("Chave de provedor de IA cadastrada");
+    expect(describeActivity({ action: "ai.credential.save", entityType: "aiCredential" })).toBe("Provedor de IA cadastrado");
+    expect(describeActivity({ action: "ai.credential.pause", entityType: "aiCredential" })).toBe("Provedor de IA pausado");
+    expect(describeActivity({ action: "ai.provider.order", entityType: null })).toBe("Ordem dos provedores de IA alterada");
     expect(describeActivity({ action: "ai.answer.create", entityType: "answer" })).toBe("Resposta adicionada ao banco");
     expect(describeActivity({ action: "profile.item.create", entityType: "experience" })).toBe("Item adicionado ao perfil · experiência");
   });

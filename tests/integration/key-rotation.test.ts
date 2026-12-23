@@ -97,17 +97,18 @@ describe("rotação da MASTER_KEY", () => {
     expect(await prisma.user.count()).toBe(1);
   });
 
-  it("recriptografa as chaves dos provedores de IA", async () => {
+  it("recriptografa as chaves dos provedores de IA, inclusive a vazia de um servidor sem chave", async () => {
     const userId = await makeUser("ana@example.com");
     const key = `gsk_${"r".repeat(40)}`;
     await saveAiCredential(userId, "groq", key, { plan: "free" }, { status: "ok" });
+    await saveAiCredential(userId, "compatible", "", { model: "qwen3:14b", baseUrl: "http://192.0.2.10:11434/v1" }, { status: "ok" });
 
     useKeys(NEW_KEY, ORIGINAL_KEY);
     const run = await reencryptWithCurrentKey({ dryRun: false });
-    expect(run.fields).toEqual({ total: 1, pending: 1, reencrypted: 1 });
+    expect(run.fields).toEqual({ total: 2, pending: 2, reencrypted: 2 });
 
     useKeys(NEW_KEY);
-    expect((await loadAiCredentials(userId))[0]!.apiKey).toBe(key);
+    expect((await loadAiCredentials(userId)).map((c) => c.apiKey)).toEqual([key, ""]);
   });
 
   it("recriptografa aparelhos, bot do Telegram e a chave dos avisos, que continuam chegando", async () => {

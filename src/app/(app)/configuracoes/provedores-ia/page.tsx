@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Gauge, Info, Sparkles } from "lucide-react";
+import { env } from "@/lib/env";
 import { formatDate } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/dal";
 import { monthUsage, nextMonthStart } from "@/modules/ai/budget";
 import { formatUsd } from "@/modules/ai/catalog";
 import { aiConsentViews, aiProviderPageData } from "@/modules/ai/views";
-import { AiProviderCard } from "@/components/ai/provider-card";
+import { AiProviders } from "@/components/ai/provider-list";
 import { AiSettingsForm } from "@/components/ai/settings-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -14,11 +15,13 @@ import { Notice, PageHeader, Panel } from "@/components/ui/layout";
 import { Meter } from "@/components/ui/meter";
 
 export const metadata: Metadata = { title: "Provedores de IA" };
+/** A conferência de um servidor próprio espera o modelo carregar, e as tarefas que esperavam rodam depois da resposta. */
+export const maxDuration = 300;
 
 export default async function AiProvidersPage() {
   const user = await requireUser();
   const [data, usage, consents] = await Promise.all([aiProviderPageData(user.id), monthUsage(user.id), aiConsentViews(user.id)]);
-  const configured = data.creds.length > 0;
+  const reachesLocal = env().AI_LOCAL_HOSTS.length > 0;
   const limit = usage.limitMicroUsd;
   const used = usage.spentMicroUsd + usage.reservedMicroUsd;
   const pct = limit > 0 ? (used / limit) * 100 : used > 0 ? 100 : 0;
@@ -29,10 +32,10 @@ export default async function AiProvidersPage() {
       <PageHeader
         eyebrow="Configurações"
         title="Provedores de IA"
-        description="A IA lê currículos importados, analisa vagas, monta currículos personalizados e cartas e sugere termos de busca, sempre a partir dos dados reais do perfil. Você usa a sua própria chave: cada provedor cobra direto de você (ou nada, nos planos gratuitos)."
+        description="A IA lê currículos importados, analisa vagas, monta currículos personalizados e cartas e sugere termos de busca, sempre a partir dos dados reais do perfil. Você usa a sua própria chave ou um modelo no seu computador: cada provedor cobra direto de você (ou nada, nos planos gratuitos)."
       />
       <div className="flex max-w-4xl flex-col gap-6">
-        {!configured ? (
+        {!data.configured.length ? (
           <Notice tone="accent" icon={<Sparkles />} title="Para começar sem pagar nada">
             <ol className="mt-1 list-decimal space-y-1 pl-5">
               <li>
@@ -42,11 +45,12 @@ export default async function AiProvidersPage() {
                 </a>
                 .
               </li>
-              <li>Cole a chave no cartão do Groq abaixo, com o plano “Gratuito”.</li>
+              <li>Cole a chave no Groq, logo abaixo, com o plano “Gratuito”.</li>
               <li>Autorize o uso de IA no perfil (abaixo ou na página de uma vaga) e peça a análise de uma vaga.</li>
             </ol>
             <p className="mt-2">
-              Para currículos e cartas, que pedem textos maiores, some um modelo gratuito do OpenRouter ou uma chave paga. Trocar de provedor depois é só trocar a chave.
+              Para currículos e cartas, que pedem textos maiores, some a Cloudflare: a cota gratuita dela também se renova todo dia. Com dois provedores, o Farol passa
+              para o seguinte quando um falha ou fica sem cota; com todos sem cota, a tarefa espera na fila.
             </p>
           </Notice>
         ) : null}
@@ -73,12 +77,7 @@ export default async function AiProvidersPage() {
           </div>
         </Panel>
 
-        <div className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold text-fg">Chaves dos provedores</h2>
-          {data.providers.map((v) => (
-            <AiProviderCard key={v.provider} view={v} />
-          ))}
-        </div>
+        <AiProviders configured={data.configured} available={data.available} />
 
         <Panel title="Limites e rotas" description="Quanto a IA pode gastar e qual modelo faz cada tarefa.">
           <AiSettingsForm view={data.form} />
@@ -117,12 +116,19 @@ export default async function AiProvidersPage() {
           <ul className="mt-1 list-disc space-y-1 pl-5">
             <li>
               <span className="text-fg">Google Gemini (direto):</span> no plano gratuito da API, o Google pode usar o conteúdo enviado para melhorar os produtos, inclusive
-              com revisão humana. Os modelos Gemini continuam acessíveis pelo OpenRouter, que só encaminha a provedores sem retenção nem treino.
+              com revisão humana, e exige 18 anos. Os modelos Gemini continuam acessíveis pelo OpenRouter e pela Vercel, que o Farol só usa com provedores que não treinam
+              com o conteúdo.
             </li>
             <li>
-              <span className="text-fg">Modelos locais (Ollama):</span> exigem um computador ligado com o modelo instalado e não rodam na hospedagem gratuita. Ficam para
-              uma próxima etapa.
+              <span className="text-fg">Mistral, Cerebras e GitHub Models:</span> o modo gratuito da Mistral não inclui a API, a Cerebras só oferece um período de teste e o
+              GitHub Models foi encerrado em julho de 2026.
             </li>
+            {reachesLocal ? null : (
+              <li>
+                <span className="text-fg">Modelo no seu computador, com o Farol na internet:</span> o servidor não chega até a sua rede. Funciona com o Farol rodando no mesmo
+                computador ou com um endereço https:// protegido por chave que leve até ele.
+              </li>
+            )}
             <li>
               <span className="text-fg">Assinaturas de chat</span> (planos pagos do Claude, do ChatGPT ou do Gemini) não incluem créditos de API: o uso pela plataforma é
               cobrado à parte.

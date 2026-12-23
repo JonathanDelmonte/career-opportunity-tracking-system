@@ -1107,12 +1107,17 @@ model AiCredential {
   provider      String
   // A chave, criptografada (contexto "AiCredential:<userId>:<provider>"); nunca volta ao navegador
   secretEnc     String
-  // Ajustes não secretos: plano (gratuito ou pago) e modelo escolhido
+  // Ajustes não secretos: plano (gratuito ou pago), modelo escolhido, conta da Cloudflare ou endereço do servidor
   settings      Json?
   lastCheckedAt DateTime?
   // ok | invalid_key | no_credit | rate_limited | error
   lastStatus    String?
   lastError     String?
+  // Pausado pela pessoa: a chave continua guardada, mas nenhuma tarefa usa o provedor
+  disabledAt    DateTime?
+  // Cota do provedor esgotada: até quando ele fica de fora (sem modelo = vale para todos os modelos dele)
+  cooldownUntil DateTime?
+  cooldownModel String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -1129,6 +1134,8 @@ model AiSettings {
   // Provedor e modelo por tipo de tarefa, em ordem de preferência:
   // { "analysis": [{ "provider": "groq", "model": "openai/gpt-oss-120b" }], "documents": [...] }
   routes               Json?
+  // Ordem dos provedores nas tarefas sem escolha própria; quem não está na lista vem depois, pela data do cadastro
+  providerOrder        String[] @default([])
   // Analisar sozinho as vagas novas sem impedimento (perfis com o consentimento de IA)
   autoAnalysis         Boolean  @default(false)
   autoAnalysisDailyMax Int      @default(10)

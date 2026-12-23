@@ -5,7 +5,7 @@
 - **Vagas:** dezesseis fontes conectadas (nove sites e serviços e sete sistemas de quadros de empresas), além de dois canais privados: os alertas que a pessoa já recebe por e-mail e o registro por link.
 - **Eventos:** seis fontes abertas, sem chave. A pessoa ainda pode acompanhar grupos do Meetup e calendários `.ics`, registrar eventos por link ou à mão e ligar a busca na web, com a chave gratuita dela na Tavily.
 - **Calendário:** o Farol grava os eventos salvos no Google Agenda e no Outlook de quem [conectar a conta](#gravação-direta-no-google-agenda-e-no-outlook-fase-7). Sem conta conectada, o calendário pode ser assinado por esses e outros aplicativos, ou baixado em arquivo.
-- **IA:** quatro provedores (Groq, OpenRouter, Anthropic e OpenAI), com a chave de cada conta.
+- **IA:** [sete opções](#provedores-de-ia-fases-3-e-7): Groq, Cloudflare Workers AI, OpenRouter, Vercel AI Gateway, Anthropic e OpenAI, com a chave de cada conta, e um servidor da própria pessoa, como um modelo no computador dela.
 - **Candidaturas:** pela [extensão do navegador](#candidaturas-fase-4) ou pelo [Gmail da própria pessoa](#envio-pelo-gmail).
 - **Mercado:** 23 conjuntos de dados, sem chave: estatísticas oficiais, pesquisas e plataformas abertas, mais as contas do Farol sobre as vagas que ele lê ([ver a lista](#inteligência-de-mercado-fase-6)).
 - **Avisos fora do Farol, conectados:** celular e computador (Web Push), e-mail pelo Gmail da pessoa e Telegram por um bot dela.
@@ -302,27 +302,52 @@ A Fase 5 usa a Tavily para achar páginas de eventos (ver [acima](#o-que-cada-pe
 | Tavily | **Conectada para eventos (Fase 5),** com a chave de cada conta: [1.000 créditos gratuitos por mês](https://docs.tavily.com/documentation/api-credits), sem cartão. Uma busca básica gasta 1 |
 | Exa | Créditos iniciais e crédito mensal gratuito |
 
-## Provedores de IA (Fase 3)
+## Provedores de IA (Fases 3 e 7)
 
-**Conectados:** Groq, OpenRouter, Anthropic e OpenAI, cada um com a chave de API da própria conta ([ADR 0007](adr/0007-ia-multiprovedor-com-chaves-do-usuario.md)). O Farol confere a chave com o provedor antes de salvar.
+Cada conta usa as próprias chaves de API ([ADR 0007](adr/0007-ia-multiprovedor-com-chaves-do-usuario.md)) ou um servidor dela ([ADR 0027](adr/0027-provedores-novos-e-modelo-local.md)). O Farol confere a chave com o provedor antes de salvar. As páginas citadas foram lidas em 23/12/2026.
+
+**Conectados:**
 
 | Provedor | Acesso | Modelos no Farol | O que o provedor faz com os dados da API |
 | --- | --- | --- | --- |
 | Groq | Plano gratuito sem cartão (no GPT-OSS 120B, 8 mil tokens por minuto e cerca de 100 pedidos por dia) ou pago por uso | GPT-OSS 120B (padrão), GPT-OSS 20B e Qwen 3.8 27B (prévia) | Não guarda o conteúdo por padrão; registros de confiabilidade e abuso ficam até 30 dias, e dá para ligar a retenção zero ([política](https://console.groq.com/docs/your-data)) |
+| Cloudflare Workers AI | Cota gratuita de 10 mil neurônios por dia, renovada à meia-noite em UTC. Acima disso, só no plano Workers Paid, a US$ 0,011 por mil neurônios ([preços](https://developers.cloudflare.com/workers-ai/platform/pricing/)). Pede um token e o Account ID | GPT-OSS 120B (padrão), Gemma 4 26B, GLM 4.7 Flash e Llama 3.3 70B | Não usa o conteúdo para treinar e não o guarda depois de responder, salvo exceções de segurança e da lei ([política](https://developers.cloudflare.com/workers-ai/platform/data-usage/)) |
 | OpenRouter | Pago por uso, com créditos. Modelos com final `:free` não cobram: 20 pedidos por minuto e 50 por dia, ou 1.000 por dia depois de comprar US$ 10 em créditos | Lista ao vivo do OpenRouter, inclusive os modelos Gemini; a pessoa escolhe o modelo | O Farol só aceita provedores que não guardam nem treinam com os dados (`data_collection: deny`). Um modelo sem provedor assim não responde ([política](https://openrouter.ai/privacy)) |
-| Anthropic (Claude) | Pago por uso, com créditos comprados antes | Claude Opus 5.5 (padrão), Claude Sonnet 5.5 e Claude Haiku 5.5 | Não usa o conteúdo para treinar e apaga em até 30 dias; conteúdo marcado por violar a política de uso pode ficar até 2 anos ([termos](https://www.anthropic.com/legal/commercial-terms)) |
+| Vercel AI Gateway | US$ 5 por mês em créditos gratuitos, para parte dos modelos. Quem compra créditos passa a pagar por uso e perde os gratuitos ([preços](https://vercel.com/docs/ai-gateway/pricing)) | Lista ao vivo da Vercel, só com os modelos que dão resposta estruturada e têm um provedor que não treina com o conteúdo | O Farol só aceita provedores que não usam o conteúdo para treino (`disallowPromptTraining`). O tempo em que cada um guarda registros varia ([política](https://vercel.com/docs/ai-gateway/capabilities/disallow-prompt-training)) |
+| Servidor da pessoa | Ollama, LM Studio, llama.cpp, vLLM ou outro serviço com a API no formato da OpenAI. Sem custo por uso ou com o preço que a pessoa informar | Os instalados no servidor | O conteúdo vai só para o endereço informado. Com o modelo no computador da pessoa, não sai dele |
+| Anthropic (Claude) | Pago por uso, com créditos comprados antes | Claude Opus 5.6 (padrão), Claude Sonnet 5.6, Claude Haiku 5.5 e as versões 5.5 do Opus e do Sonnet | Não usa o conteúdo para treinar e apaga em até 30 dias; conteúdo marcado por violar a política de uso pode ficar até 2 anos ([termos](https://www.anthropic.com/legal/commercial-terms)) |
 | OpenAI | Pago por uso, com créditos comprados antes | GPT-6.2 Sol (padrão), GPT-6.1 Terra, GPT-6 Luna e GPT-6.3 Astra | Não usa o conteúdo para treinar; registros para monitorar abuso ficam até 30 dias ([política](https://openai.com/enterprise-privacy/)) |
 
 Os preços por modelo e o custo de cada tarefa estão em [07 — Custos](07-custos.md#inteligência-artificial).
+
+### Como os provedores se revezam
+
+- **Ordem:** as tarefas seguem a ordem que a pessoa define na tela, arrastando. Um tipo de tarefa pode ter uma escolha própria.
+- **Pausa:** um provedor pausado não recebe nada, e a chave continua guardada.
+- **Cota esgotada:** quando um provedor avisa que a cota do dia acabou, o Farol para de chamá-lo até ela voltar e segue com o próximo. Com todos sem cota, a tarefa espera na fila por até dois dias, e um provedor novo ou reativado a retoma na hora.
+- **Uso de hoje:** a tela mostra quanto da cota gratuita do Groq, da Cloudflare e do OpenRouter o Farol já usou no dia. É a conta do Farol: o uso da mesma chave em outros programas não aparece.
+
+### Modelo no computador da pessoa
+
+O Farol precisa conseguir chegar ao servidor do modelo:
+
+| Onde o Farol roda | Como usar um modelo local |
+| --- | --- |
+| No mesmo computador ou na mesma rede | Quem administra o Farol libera o endereço em `AI_LOCAL_HOSTS` (ver [09](09-operacao.md#modelo-local-de-ia)). O endereço padrão do Ollama é `http://localhost:11434`, e o do LM Studio, `http://localhost:1234` |
+| Publicado na internet (Vercel, por exemplo) | Ele não alcança a rede da casa. Só funciona com um endereço `https://` público que leve ao servidor e peça uma chave. O LM Studio tem chave própria ([autenticação](https://lmstudio.ai/docs/developer/core/authentication)). O Ollama não tem: não exponha a porta dele na internet |
+
+- **Teste:** ao salvar, o Farol faz um pedido curto de verdade. Ele descobre qual formato de resposta o servidor aceita e o contexto com que o modelo foi carregado.
+- **Contexto:** análises e currículos pedem uns 16 mil tokens. O Ollama escolhe o contexto pela memória da placa de vídeo, e com pouca memória ele começa em 4 mil ([documentação](https://docs.ollama.com/context-length)). Para aumentar, defina `OLLAMA_CONTEXT_LENGTH=16000`. Um pedido que não cabe vai para o próximo provedor, em vez de ser cortado sem aviso.
+- **Qualidade:** a nota e a fidelidade continuam conferidas pelo código, mas um modelo pequeno lê pior o anúncio. O Farol sugere 7 bilhões de parâmetros ou mais.
 
 **Não conectados:**
 
 | Provedor | Motivo |
 | --- | --- |
-| Google Gemini (API direta) | No nível gratuito, o Google usa o conteúdo enviado para melhorar produtos, com revisão humana, e recomenda não enviar dados pessoais ([termos](https://ai.google.dev/gemini-api/terms)). Os modelos Gemini continuam acessíveis pelo OpenRouter |
-| Modelos locais (Ollama) | Exigem um computador ligado o tempo todo e não rodam na hospedagem gratuita. Ficam como próximo passo |
-| Mistral | No plano gratuito "Experiment", as requisições podem ser usadas para treinar os modelos. Não serve para dados pessoais |
-| Cerebras | Só créditos únicos de avaliação: o nível gratuito permanente acabou |
+| Google Gemini (API direta) | No nível gratuito, o Google usa o conteúdo enviado para melhorar produtos, com revisão humana, recomenda não enviar dados pessoais e exige 18 anos ([termos](https://aistudio.google.com/docs/terms)). Os modelos Gemini continuam acessíveis pelo OpenRouter e pela Vercel |
+| Mistral | O modo gratuito não inclui o uso da API e pode usar o conteúdo para treinar os modelos |
+| Cerebras | Só um período de avaliação: não há nível gratuito permanente |
+| GitHub Models | Encerrado em 30/07/2026 |
 
 **Assinaturas de chat** (ChatGPT, Claude, Gemini) **não incluem créditos de API.** Cada conta cadastra as próprias chaves em Configurações › Provedores de IA. Antes do primeiro envio de cada perfil, a pessoa vê o que vai e o que nunca vai para a IA e dá um consentimento específico (ver [04 — Segurança e LGPD](04-seguranca-e-lgpd.md#inteligência-artificial)).
 

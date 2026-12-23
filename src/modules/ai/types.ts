@@ -1,13 +1,24 @@
 import type { AiProvider, Effort } from "./catalog";
 
+/** Como o servidor aceita que se peça a resposta estruturada: pelo esquema, só por JSON ou só pelo texto do pedido. */
+export type AnswerFormat = "schema" | "object" | "text";
+
 /** Ajustes não secretos de um provedor (guardados em AiCredential.settings). */
 export interface ProviderSettings {
   /** Plano declarado pela pessoa: no gratuito, as chamadas não contam no limite de gasto. */
   plan?: "free" | "paid";
-  /** Modelo escolhido (no OpenRouter, qualquer modelo da lista ao vivo). */
+  /** Modelo escolhido (onde a lista é ao vivo, qualquer modelo dela). */
   model?: string;
-  /** Preço do modelo do OpenRouter na hora da escolha (US$ por milhão de tokens), para estimar a reserva. */
+  /** Preço do modelo na hora da escolha (US$ por milhão de tokens), onde o catálogo não tem: serve para a reserva e o custo. */
   price?: { input: number; output: number };
+  /** Conta da Cloudflare: faz parte do endereço da API. */
+  accountId?: string;
+  /** Endereço do servidor da pessoa, até o "/v1". */
+  baseUrl?: string;
+  /** Formato de resposta que o servidor da pessoa aceitou na conferência. */
+  format?: AnswerFormat;
+  /** Contexto do modelo no servidor da pessoa, em tokens (o pedido e a resposta precisam caber nele). */
+  contextTokens?: number;
 }
 
 /** Um pedido de resposta estruturada (JSON validado por esquema). */
@@ -39,7 +50,7 @@ export interface AdapterResponse {
   text: string;
   inputTokens: number;
   outputTokens: number;
-  /** Custo informado pelo próprio provedor (OpenRouter), em micro-dólares; null = calcular pelo catálogo. */
+  /** Custo informado pelo próprio provedor (OpenRouter), em micro-dólares; null = calcular pelo preço. */
   reportedCostMicroUsd: number | null;
   /** Modelos que de fato responderam (com a alternativa automática da Anthropic pode ser mais de um). */
   servedModels: string[];
@@ -62,21 +73,44 @@ export type AiErrorKind =
 /** Falhas que passam com o tempo: a tarefa volta para a fila. */
 export const RETRIABLE: ReadonlySet<AiErrorKind> = new Set(["rate_limit", "unavailable", "timeout"]);
 
+export interface AiErrorOptions {
+  status?: number;
+  retryAfterMs?: number;
+  usage?: { inputTokens: number; outputTokens: number; servedModels: string[] };
+  /** A mensagem já está em português e explica o que fazer: vai para a tela no lugar da geral. */
+  explained?: boolean;
+  /** A cota que acabou é de todos os modelos do provedor, e não só do que foi pedido. */
+  wholeAccount?: boolean;
+  /** Campo do cadastro que a pessoa precisa corrigir. */
+  field?: "accountId" | "baseUrl" | "model";
+}
+
 export class AiProviderError extends Error {
   constructor(
     readonly kind: AiErrorKind,
     message: string,
-    readonly opts: { status?: number; retryAfterMs?: number; usage?: { inputTokens: number; outputTokens: number; servedModels: string[] } } = {},
+    readonly opts: AiErrorOptions = {},
   ) {
     super(message);
     this.name = "AiProviderError";
   }
+
+  /** O que mostrar à pessoa. */
+  get forPerson(): string {
+    return this.opts.explained ? this.message : ERROR_MESSAGES[this.kind];
+  }
+}
+
+/** O que a conferência da chave descobriu: ajustes para guardar e uma observação para a pessoa. */
+export interface KeyCheck {
+  settings?: Partial<ProviderSettings>;
+  note?: string;
 }
 
 export interface ProviderAdapter {
   complete(req: AdapterRequest): Promise<AdapterResponse>;
-  /** Confere a chave sem gastar tokens (lista de modelos). */
-  verifyKey(apiKey: string, settings: ProviderSettings): Promise<void>;
+  /** Confere a chave sem gastar tokens (no servidor da pessoa, com um pedido curto de teste). */
+  verifyKey(apiKey: string, settings: ProviderSettings): Promise<KeyCheck | void>;
 }
 
 export const ERROR_MESSAGES: Record<AiErrorKind, string> = {

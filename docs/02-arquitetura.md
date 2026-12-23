@@ -146,7 +146,7 @@ flowchart TD
 
 ## Inteligência artificial
 
-A IA fica em `src/modules/ai` e só roda com a chave de API da própria conta ([ADR 0007](adr/0007-ia-multiprovedor-com-chaves-do-usuario.md)). Ela lê e escreve rascunhos. O código decide a nota e confere cada frase contra o perfil ([ADR 0012](adr/0012-ia-le-e-o-codigo-decide.md)).
+A IA fica em `src/modules/ai` e só roda com a chave de API da própria conta ou num servidor dela ([ADR 0007](adr/0007-ia-multiprovedor-com-chaves-do-usuario.md) e [0027](adr/0027-provedores-novos-e-modelo-local.md)). Ela lê e escreve rascunhos. O código decide a nota e confere cada frase contra o perfil ([ADR 0012](adr/0012-ia-le-e-o-codigo-decide.md)).
 
 ```mermaid
 flowchart TD
@@ -156,29 +156,35 @@ flowchart TD
   A -->|"com"| Q["AiTask na fila"]
   Q -->|"logo depois da resposta (after)<br/>ou na rodada seguinte"| H["Tarefa monta o resumo profissional<br/>sem nome, contato nem documentos"]
   H --> G["Gateway: rota da tarefa<br/>e reserva no limite do mês"]
-  G --> P["Provedores da rota, em ordem<br/>Groq · OpenRouter · Anthropic · OpenAI"]
-  P -->|"falha passageira em todos"| Q
+  G --> P["Provedores em uso, na ordem da pessoa<br/>pausados e sem cota ficam de fora"]
+  P -->|"ninguém pôde atender agora"| Q
   P --> V["Resposta validada no esquema"]
   V --> C["Código: evidências, nota ponderada<br/>e verificador de fidelidade"]
   C --> R[("MatchAnalysis · Resume · CoverLetter<br/>AnswerBankEntry · AiCall")]
 ```
 
 - **Adaptadores** (`src/modules/ai/adapters`): uma interface única, `ProviderAdapter`.
-  - **Anthropic**, pelo SDK oficial: resposta estruturada em `output_config.format` e esforço por tarefa em `output_config.effort`. Em Opus 5.5 e Sonnet 5.5, a alternativa automática do servidor para recusas fica ligada (`fallbacks: "default"`), e o custo soma cada tentativa cobrada.
-  - **Chat Completions**, para OpenAI, Groq e OpenRouter: resposta estruturada em modo estrito (`response_format: json_schema`). No OpenRouter, o pedido exige provedores que não guardam nem treinam com os dados (`data_collection: "deny"`).
+  - **Anthropic**, pelo SDK oficial: resposta estruturada em `output_config.format` e esforço por tarefa em `output_config.effort`. No Opus e no Sonnet 5.5 e 5.6, a alternativa automática do servidor para recusas fica ligada (`fallbacks: "default"`), e o custo soma cada tentativa cobrada.
+  - **Chat Completions** (`chat.ts`), para os outros seis. A base cuida de prazo, erros e leitura da resposta, e cada serviço declara o que tem de diferente:
+    - **OpenAI, Groq e OpenRouter:** resposta estruturada em modo estrito (`response_format: json_schema`). No OpenRouter, o pedido exige provedores que não guardam nem treinam com os dados (`data_collection: "deny"`).
+    - **Cloudflare:** o corpo muda com a família do modelo, e o esquema também vai escrito no pedido. O erro de cota deixa o provedor de fora até a meia-noite em UTC.
+    - **Vercel:** todo pedido exige provedores que não treinam com os dados (`disallowPromptTraining`). O custo sai do preço do mais caro entre eles, porque a resposta não o informa.
+    - **Servidor da pessoa:** a conferência faz um pedido curto e descobre se o servidor aceita um esquema, só JSON ou nenhum dos dois. No Ollama e no LM Studio, também lê com quanto contexto o modelo foi carregado. O endereço passa por `serverFetch` (`src/lib/safe-fetch.ts`), que só alcança a rede interna se ele estiver em `AI_LOCAL_HOSTS`.
   - Os endereços podem ser trocados por `AI_*_BASE_URL` (ver [09 — Operação](09-operacao.md)). Os testes usam um adaptador ou servidor simulado, nunca as APIs reais.
 - **Catálogo** (`catalog.ts`): provedores, modelos, preços por milhão de tokens, política de dados de cada um, quanto uma tarefa típica consome e a estimativa de custo mostrada na tela.
-- **Rotas** (`settings.ts`): cada tipo de tarefa (análise, documentos, termos, respostas) tem até 3 opções de provedor e modelo, escolhidas pela pessoa. Sem escolha, valem todos os provedores com chave, na ordem do cadastro. Chaves recusadas pelo provedor ficam de fora até serem trocadas.
+- **Rotas** (`settings.ts`): cada tipo de tarefa (análise, documentos, termos, respostas) pode ter até 3 opções de provedor e modelo, escolhidas pela pessoa. Sem escolha, valem todos os provedores em uso, na ordem que ela definiu na tela. Ficam de fora os pausados e os que recusaram a chave.
 - **Gateway** (`gateway.ts`), a porta única para os provedores. Para cada opção da rota, ele:
   1. reserva o pior caso da chamada no limite do mês;
   2. chama o provedor e valida a resposta no esquema Zod, com uma nova tentativa se ela vier fora do formato;
   3. registra provedor, modelo, tokens, custo e tempo em `AiCall`.
 
-  Se a opção falhar, ele passa para a próxima. Se nenhuma der certo e alguma falha for passageira (limite por minuto, instabilidade, tempo esgotado), a tarefa volta para a fila. Se todas as falhas forem definitivas (chave inválida, falta de créditos, recusa, limite do mês), a tarefa termina com a explicação.
-- **Plano gratuito do Groq:** o limite é de 8 mil tokens por minuto, contando entrada e saída. O gateway estima o tamanho do pedido. Se não couber, pula para a próxima opção da rota; se couber, limita a saída ao que sobra e pede raciocínio curto.
+  Se a opção falhar, ele passa para a próxima. Quando o provedor avisa que a cota acabou, ele fica de fora até ela voltar (`cooldownUntil`): a conta inteira ou só aquele modelo, conforme o aviso. Se nenhuma opção der certo e alguma falha for passageira (cota, instabilidade, tempo esgotado), a tarefa volta para a fila pela menor das esperas. Se todas as falhas forem definitivas (chave inválida, falta de créditos, recusa, limite do mês), a tarefa termina com a explicação.
+- **O que cabe em cada modelo:** no plano gratuito do Groq, o limite é de 8 mil tokens por minuto, contando entrada e saída. Num servidor próprio, é o contexto com que o modelo foi carregado. O gateway estima o tamanho do pedido. Se não couber, pula para a próxima opção da rota; se couber, limita a saída ao que sobra. No Groq e na Cloudflare gratuitos, ele também pede raciocínio curto, porque cada token conta na cota.
 - **Fila** (`queue.ts`, tabela `AiTask`): o pedido grava a tarefa e ela roda logo depois da resposta (`after()`). A tela acompanha até o fim.
   - A reserva de tempo (`leaseUntil`) impede que duas execuções peguem a mesma tarefa.
-  - Novas tentativas seguem o `retry-after` do provedor ou uma espera que dobra a cada vez, a partir de 30 segundos, até 5 tentativas.
+  - Novas tentativas seguem a espera pedida pelo provedor ou uma que cresce a cada vez, a partir de 30 segundos. Quando ninguém chegou a trabalhar no pedido (sem cota, servidor desligado), a tarefa espera até 2 dias sem gastar tentativas. Nas falhas em que o provedor trabalhou, e pode ter cobrado, são até 5.
+  - Um provedor novo, reativado ou com a chave trocada retoma na hora as tarefas que esperavam.
+  - Cada execução dura até 280 segundos na Vercel, por causa do limite da função, e até 15 minutos em servidor próprio, para um modelo local lento terminar.
   - Pedidos repetidos (mesma vaga, mesma pergunta) reaproveitam a tarefa que já está na fila. Há no máximo 60 pedidos manuais por hora por conta.
   - A análise automática das vagas novas é opcional e vem desligada. Ela pega vagas dos últimos 7 dias sem impedimento de elegibilidade, até um limite diário de 1 a 50 (padrão 10).
 - **Limite de gasto** (`budget.ts`): o limite mensal por conta vem com US$ 5 e vai de zero (só planos gratuitos) a US$ 500.

@@ -87,31 +87,33 @@ Tudo numa máquina só: aplicação, PostgreSQL e arquivos em disco. O driver de
 
 ## Inteligência artificial
 
-Cada conta paga a IA com a própria chave, direto ao provedor. O Farol não cobra nada por isso. Dá para começar sem gastar com o plano gratuito do Groq e trocar só a chave depois.
+Cada conta paga a IA com a própria chave, direto ao provedor. O Farol não cobra nada por isso. Dá para começar sem gastar com os planos gratuitos do Groq e da Cloudflare, que se revezam, ou com um modelo no próprio computador.
 
 ### Preços por milhão de tokens
 
 | Provedor e modelo | Entrada | Saída |
 | --- | --- | --- |
-| Claude Opus 5.5 (padrão da Anthropic) | US$ 4 | US$ 20 |
-| Claude Sonnet 5.5 | US$ 2 | US$ 10 |
+| Claude Opus 5.6 (padrão da Anthropic) e Opus 5.5 | US$ 4 | US$ 20 |
+| Claude Sonnet 5.6 e Sonnet 5.5 | US$ 2 | US$ 10 |
 | Claude Haiku 5.5 (prompts de até 100 mil tokens) | US$ 0,10 | US$ 0,50 |
 | GPT-6.3 Astra | US$ 8 | US$ 40 |
 | GPT-6.2 Sol (padrão da OpenAI) | US$ 2 | US$ 10 |
 | GPT-6.1 Terra | US$ 1 | US$ 5 |
 | GPT-6 Luna | US$ 0,10 | US$ 0,50 |
 | Groq GPT-OSS 120B, plano pago | US$ 0,33 | US$ 0,71 |
-| Groq, plano gratuito | US$ 0 | US$ 0 |
+| Cloudflare GPT-OSS 120B, plano Workers Paid | US$ 0,35 | US$ 0,75 |
+| Cloudflare Gemma 4 26B, plano Workers Paid | US$ 0,10 | US$ 0,30 |
+| Groq e Cloudflare, plano gratuito | US$ 0 | US$ 0 |
 
-No OpenRouter, vale o preço do modelo escolhido, e os modelos com final `:free` não cobram.
+No OpenRouter e na Vercel, vale o preço do modelo escolhido. No OpenRouter, os modelos com final `:free` não cobram. Na Vercel, o Farol conta o preço do provedor mais caro entre os que não treinam com o conteúdo, para o limite do mês errar para mais. Num servidor próprio, o custo é zero ou o preço que a pessoa informar.
 
 ### Custo estimado por tarefa
 
 A estimativa usa o consumo típico de cada tarefa, o mesmo que a tela de provedores mostra. A saída inclui o raciocínio do modelo, que é cobrado como saída.
 
-| Tarefa | Tokens (entrada / saída) | Opus 5.5 | Sonnet 5.5 ou GPT-6.2 Sol | Haiku 5.5 ou GPT-6 Luna | Groq pago | Groq gratuito |
+| Tarefa | Tokens (entrada / saída) | Opus 5.6 | Sonnet 5.6 ou GPT-6.2 Sol | Haiku 5.5 ou GPT-6 Luna | Groq pago | Groq ou Cloudflare gratuitos |
 | --- | --- | --- | --- | --- | --- | --- |
-| Análise de compatibilidade | 4.000 / 3.000 | US$ 0,076 | US$ 0,038 | US$ 0,0019 | US$ 0,0035 | US$ 0 |
+| Análise de compatibilidade | 4.000 / 3.000 | US$ 0,076 | US$ 0,038 | US$ 0,0019 | US$ 0,0034 | US$ 0 |
 | Currículo personalizado ou carta | 7.000 / 5.000 | US$ 0,128 | US$ 0,064 | US$ 0,0032 | US$ 0,0059 | US$ 0 |
 | Termos de busca | 1.500 / 1.500 | US$ 0,036 | US$ 0,018 | US$ 0,0009 | US$ 0,0016 | US$ 0 |
 | Resposta do banco ou perguntas de um formulário | 3.500 / 1.500 | US$ 0,044 | US$ 0,022 | US$ 0,0011 | US$ 0,0022 | US$ 0 |
@@ -126,32 +128,45 @@ Com 300 análises, 60 currículos ou cartas, 10 sugestões de termos e 30 respos
 
 | Modelo | Custo por mês |
 | --- | --- |
-| Claude Opus 5.5 | ≈ US$ 32,16 |
-| Claude Sonnet 5.5 ou GPT-6.2 Sol | ≈ US$ 16,08 |
+| Claude Opus 5.6 | ≈ US$ 32,16 |
+| Claude Sonnet 5.6 ou GPT-6.2 Sol | ≈ US$ 16,08 |
 | GPT-6.1 Terra | ≈ US$ 8,04 |
+| Cloudflare GPT-OSS 120B, plano Workers Paid | ≈ US$ 1,55, menos a cota gratuita de cada dia |
 | Groq GPT-OSS 120B, plano pago | ≈ US$ 1,47 |
 | Claude Haiku 5.5 ou GPT-6 Luna | ≈ US$ 0,80 |
-| Groq, plano gratuito | US$ 0, dentro dos limites do plano |
+| Groq ou Cloudflare, plano gratuito | US$ 0, dentro dos limites de cada plano |
 
-Uma rota econômica usa um modelo barato (ou o Groq gratuito) nas análises e um modelo mais capaz só nos documentos. A rota de cada tipo de tarefa é escolhida em Configurações › Provedores de IA.
+Uma rota econômica usa um modelo barato (ou os planos gratuitos) nas análises e um modelo mais capaz só nos documentos. A rota de cada tipo de tarefa é escolhida em Configurações › Provedores de IA.
 
-Uma candidatura completa (análise, currículo, carta e perguntas do formulário) custa, por essa estimativa, cerca de US$ 0,38 no Opus 5.5, US$ 0,19 no Sonnet 5.5 ou no GPT-6.2 Sol, US$ 0,009 no Haiku 5.5 ou no GPT-6 Luna e nada no Groq gratuito.
+Uma candidatura completa (análise, currículo, carta e perguntas do formulário) custa, por essa estimativa, cerca de US$ 0,38 no Opus 5.6, US$ 0,19 no Sonnet 5.6 ou no GPT-6.2 Sol, US$ 0,009 no Haiku 5.5 ou no GPT-6 Luna e nada nos planos gratuitos.
 
 ### Limite de gasto
 
 - O limite mensal por conta começa em US$ 5 e vai de zero (só planos gratuitos) a US$ 500.
 - Antes de cada chamada paga, o Farol reserva o pior caso. Com isso, o limite nunca é ultrapassado, mesmo com várias tarefas ao mesmo tempo.
 - Chamadas em plano gratuito declarado custam zero e não contam no limite.
-- Na Anthropic, a alternativa automática para recusas (Opus 5.5 e Sonnet 5.5) cobra a tentativa recusada e a da alternativa. A reserva já conta as duas.
+- Na Anthropic, a alternativa automática para recusas (Opus e Sonnet 5.5 e 5.6) cobra a tentativa recusada e a da alternativa. A reserva já conta as duas.
 
 ### Planos gratuitos
 
 | Provedor | Limite | Observação |
 | --- | --- | --- |
 | Groq | No GPT-OSS 120B: 8 mil tokens por minuto e cerca de 100 pedidos por dia | Sem cartão. Currículos e cartas de perfis longos podem passar do limite por minuto; nesse caso, o Farol usa a próxima opção da rota |
+| Cloudflare Workers AI | 10 mil neurônios por dia, renovados à meia-noite em UTC (21h em Brasília), e 300 pedidos por minuto | A tabela seguinte mostra quanto isso rende. Acabou a cota, só o plano Workers Paid continua |
 | OpenRouter, modelos `:free` | 20 pedidos por minuto e 50 por dia; 1.000 por dia depois de comprar US$ 10 em créditos | O Farol só aceita provedores que não guardam os dados, o que pode deixar alguns modelos gratuitos de fora |
+| Vercel AI Gateway | US$ 5 por mês em créditos | Só para parte dos modelos, e a Vercel não informa quais pela API ([lista dela](https://vercel.com/ai-gateway/models?freeTier=true)). Ela pode pedir uma forma de pagamento cadastrada. Quem compra créditos perde os gratuitos |
+| Modelo no computador da pessoa | O do computador | Sem custo por uso, fora a energia |
 
-Os níveis gratuitos do Gemini (API direta) e do Mistral podem usar o conteúdo enviado para melhorar ou treinar modelos. Por isso não são usados com dados de currículo (ver [06](06-fontes-e-integracoes.md#provedores-de-ia-fase-3)). Assinaturas de chat não incluem créditos de API.
+**Quanto rende a cota diária da Cloudflare,** pelo consumo típico de cada tarefa:
+
+| Modelo | Análises por dia | Currículos ou cartas por dia |
+| --- | --- | --- |
+| GPT-OSS 120B (padrão) | 30 | 17 |
+| Gemma 4 26B | 84 | 49 |
+| GLM 4.7 Flash | 76 | 45 |
+| Llama 3.3 70B | 13 | 8 |
+
+O nível gratuito do Gemini (API direta) pode usar o conteúdo enviado para melhorar os produtos do Google, e por isso não serve para dados de currículo. O da Mistral não inclui a API (ver [06](06-fontes-e-integracoes.md#provedores-de-ia-fases-3-e-7)). Assinaturas de chat não incluem créditos de API.
 
 ## Fontes
 
@@ -164,6 +179,8 @@ Os níveis gratuitos do Gemini (API direta) e do Mistral podem usar o conteúdo 
 - OpenAI: [preços da API](https://openai.com/api/pricing/)
 - Groq: [modelos e preços](https://console.groq.com/docs/models) e [limites](https://console.groq.com/docs/rate-limits)
 - OpenRouter: [modelos e preços](https://openrouter.ai/models) e [limites](https://openrouter.ai/docs/api_reference/limits)
-- Gemini API: [termos adicionais](https://ai.google.dev/gemini-api/terms)
+- Cloudflare Workers AI: [preços e cota gratuita](https://developers.cloudflare.com/workers-ai/platform/pricing/) e [limites](https://developers.cloudflare.com/workers-ai/platform/limits/)
+- Vercel AI Gateway: [preços e créditos](https://vercel.com/docs/ai-gateway/pricing)
+- Gemini API: [termos adicionais](https://aistudio.google.com/docs/terms)
 - Google Apps Script: [cotas](https://developers.google.com/apps-script/guides/services/quotas)
 - Tavily: [créditos e planos](https://docs.tavily.com/documentation/api-credits)

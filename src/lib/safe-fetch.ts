@@ -82,8 +82,7 @@ function safeLookup(hostname: string, options: { all?: boolean; family?: number 
   });
 }
 
-/** Confere o endereço antes de qualquer conexão. */
-export function checkPublicUrl(raw: string): URL {
+function parseWebUrl(raw: string): URL {
   let url: URL;
   try {
     url = new URL(raw);
@@ -92,13 +91,84 @@ export function checkPublicUrl(raw: string): URL {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new SafeFetchError("Só endereços http:// ou https://.", "invalid_url");
   if (url.username || url.password) throw new SafeFetchError("Endereços com usuário e senha não são aceitos.", "invalid_url");
+  return url;
+}
+
+const hostName = (url: URL) => url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+
+function isInternalHost(host: string): boolean {
+  return !host || /(^|\.)(localhost|local|internal)$/.test(host) || (isIP(host) > 0 && isBlockedAddress(host));
+}
+
+/** Confere o endereço antes de qualquer conexão. */
+export function checkPublicUrl(raw: string): URL {
+  const url = parseWebUrl(raw);
   if (url.port && url.port !== "80" && url.port !== "443") throw new SafeFetchError("Só as portas padrão (80 e 443) são aceitas.", "invalid_url");
-  const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
-  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal"))
-    throw new SafeFetchError("Endereço interno não é aceito.", "blocked");
-  if (isIP(host) && isBlockedAddress(host)) throw new SafeFetchError("Endereço interno não é aceito.", "blocked");
+  const host = hostName(url);
+  if (isInternalHost(host)) throw new SafeFetchError("Endereço interno não é aceito.", "blocked");
   if (!isIP(host) && !host.includes(".")) throw new SafeFetchError("Endereço inválido.", "invalid_url");
   return url;
+}
+
+const INTERNAL_ADDRESS = "Endereço interno não liberado nesta instalação.";
+
+/**
+ * Endereço de um servidor da própria pessoa (modelo de IA local). Os internos só valem se quem administra a
+ * instalação os liberou, como "localhost:11434"; os da internet precisam de HTTPS, porque o pedido leva a chave
+ * e dados do perfil.
+ */
+export function checkServerUrl(raw: string, trusted: readonly string[]): URL {
+  const url = parseWebUrl(raw);
+  if (trusted.includes(url.host)) return url;
+  const host = hostName(url);
+  if (isInternalHost(host) || !host.includes(".")) throw new SafeFetchError(INTERNAL_ADDRESS, "blocked");
+  if (url.protocol !== "https:") throw new SafeFetchError("Use um endereço https://: o pedido leva dados do seu perfil.", "invalid_url");
+  return checkPublicUrl(raw);
+}
+
+const SERVER_MAX_BYTES = 8 * 1024 * 1024;
+
+/**
+ * `fetch` para o servidor da pessoa: nunca segue redirecionamento e, fora dos endereços liberados, confere na
+ * conexão que o nome não aponta para dentro da rede. Usa `http`/`https` porque o fetch do Node desiste depois
+ * de 5 minutos sem resposta, e um modelo local pode levar mais que isso.
+ */
+export function serverFetch(trusted: readonly string[]): typeof fetch {
+  return async (input, init = {}) => {
+    const url = checkServerUrl(input instanceof Request ? input.url : String(input), trusted);
+    const body = typeof init.body === "string" ? Buffer.from(init.body) : undefined;
+    const headers = Object.fromEntries(new Headers(init.headers));
+    if (body) headers["content-length"] = String(body.length);
+    const lookup = trusted.includes(url.host) ? undefined : (safeLookup as unknown as typeof dnsLookup);
+    return new Promise<Response>((resolve, reject) => {
+      const refuse = (message: string, kind: SafeFetchError["kind"]) => reject(new SafeFetchError(message, kind));
+      const req = (url.protocol === "https:" ? https : http).request(url, { method: init.method ?? "GET", headers, lookup, signal: init.signal ?? undefined }, (res) => {
+        const status = res.statusCode ?? 502;
+        if (status >= 300 && status < 400) {
+          res.destroy();
+          return refuse("O endereço redireciona para outro lugar. Informe o endereço final.", "http");
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > SERVER_MAX_BYTES) {
+            res.destroy();
+            return refuse("A resposta do servidor é grande demais.", "too_large");
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => {
+          const received = new Headers();
+          for (const [name, value] of Object.entries(res.headers)) if (value !== undefined) received.set(name, String(value));
+          resolve(new Response(status === 204 ? null : Buffer.concat(chunks), { status, headers: received }));
+        });
+        res.on("error", reject);
+      });
+      req.on("error", (err: NodeJS.ErrnoException) => (err.code === "EBLOCKED" ? refuse(INTERNAL_ADDRESS, "blocked") : reject(err)));
+      req.end(body);
+    });
+  };
 }
 
 interface Hop {

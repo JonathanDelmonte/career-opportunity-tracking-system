@@ -2,7 +2,7 @@ import { Check, CircleAlert, Minus, TriangleAlert } from "lucide-react";
 import { formatDateTime } from "@/lib/dates";
 import type { AnalysisView } from "@/modules/ai/analysis/service";
 import { RECOMMENDATION_HELP, RECOMMENDATION_LABELS, SENIORITY_LABELS, STATUS_LABELS, type Recommendation, type ReqStatus } from "@/modules/ai/analysis/scoring";
-import { formatUsd, isAiProvider, modelLabel } from "@/modules/ai/catalog";
+import { formatUsd, isAiProvider, modelLabel, modelTitle } from "@/modules/ai/catalog";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/layout";
 import { Meter } from "@/components/ui/meter";
@@ -26,8 +26,6 @@ const REF_LABELS: Record<string, string> = {
   certification: "Certificação",
   language: "Idioma",
 };
-const PROVIDER_SHORT: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI", groq: "Groq", openrouter: "OpenRouter" };
-
 const modelName = (provider: string, model: string) => (isAiProvider(provider) ? modelLabel(provider, model) : model);
 
 export function AnalysisResult({ analysis }: { analysis: AnalysisView }) {
@@ -173,7 +171,7 @@ export function AnalysisResult({ analysis }: { analysis: AnalysisView }) {
       ) : null}
 
       <p className="border-t border-line pt-3 text-xs text-fg-subtle">
-        Analisada em {formatDateTime(a.createdAt)} por {PROVIDER_SHORT[a.provider] ?? a.provider} · {modelName(a.provider, a.model)}
+        Analisada em {formatDateTime(a.createdAt)} por {modelTitle(a.provider, a.model)}
         {served.length ? ` (respondeu: ${served.map((m) => modelName(a.provider, m)).join(", ")})` : ""}
         {typeof ex.costMicroUsd === "number" ? ` · ${ex.free ? "plano gratuito" : formatUsd(ex.costMicroUsd)}` : ""}. A IA lê o anúncio; nada do que ela diz entra no
         perfil, e o que não está no perfil nunca conta como atendido.

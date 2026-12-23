@@ -34,6 +34,11 @@ const schema = z.object({
   AI_OPENAI_BASE_URL: optionalText.pipe(z.string().url().optional()),
   AI_GROQ_BASE_URL: optionalText.pipe(z.string().url().optional()),
   AI_OPENROUTER_BASE_URL: optionalText.pipe(z.string().url().optional()),
+  AI_CLOUDFLARE_BASE_URL: optionalText.pipe(z.string().url().optional()),
+  AI_VERCEL_BASE_URL: optionalText.pipe(z.string().url().optional()),
+  // Endereços internos (host:porta, separados por vírgula) em que o Farol pode chamar um modelo de IA próprio,
+  // como o Ollama no mesmo computador: "localhost:11434". Vazio = só endereços públicos com HTTPS.
+  AI_LOCAL_HOSTS: optionalText.transform((v) => (v ?? "").toLowerCase().split(/[\s,]+/).filter(Boolean)),
   // Aplicativos de login desta instalação, para gravar no Google Agenda e no Outlook. Sem eles, cada pessoa cadastra o seu na tela.
   GOOGLE_CLIENT_ID: optionalText,
   GOOGLE_CLIENT_SECRET: optionalText,

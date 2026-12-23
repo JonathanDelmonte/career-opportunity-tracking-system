@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import type { AiTask, AiTaskType, Prisma } from "@/generated/prisma/client";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
@@ -7,14 +8,16 @@ import type { AiTaskKind } from "./catalog";
 import { aiAccess } from "./consent";
 import { AiAccessError, AiTaskError } from "./errors";
 import { AiFailedError, AiRetryLaterError } from "./gateway";
+import { utcDayStart } from "./quotas";
 import { runTaskHandler } from "./tasks";
 
 /**
  * Fila das tarefas de IA. O pedido grava a tarefa e ela roda logo em seguida, depois da resposta
  * (after()); se nenhum provedor puder atender (limite por minuto, instabilidade), a tarefa volta
- * para a fila com espera crescente e o agendador tenta de novo. Uma reserva de tempo (lease)
- * impede que duas execuções peguem a mesma tarefa; se a execução cair no meio, a reserva vence e
- * a tarefa é retomada.
+ * para a fila com espera crescente e o agendador tenta de novo. Quando ninguém chegou a trabalhar no
+ * pedido (cota esgotada, servidor desligado), esperar não custa nada, e a tarefa fica até dois dias na
+ * fila. Uma reserva de tempo (lease) impede que duas execuções peguem a mesma tarefa; se a execução cair
+ * no meio, a reserva vence e a tarefa é retomada.
  */
 
 export const TASK_KIND: Record<AiTaskType, AiTaskKind> = {
@@ -30,8 +33,11 @@ export const TASK_KIND: Record<AiTaskType, AiTaskKind> = {
 
 export { TASK_LABELS } from "./catalog";
 
-const LEASE_MS = 6 * 60_000;
+/** Duração de uma execução: na Vercel, a função para em 300 s (maxDuration); num servidor próprio, um modelo local pode precisar de mais. */
+export const taskWindowMs = () => (env().ON_VERCEL ? 280_000 : 15 * 60_000);
+const leaseMs = () => taskWindowMs() + 80_000;
 export const MAX_ATTEMPTS = 5;
+export const PATIENCE_MS = 2 * 86_400_000;
 /** Pedidos manuais por hora, por conta (protege o limite de gasto e os limites dos provedores). */
 export const MANUAL_PER_HOUR = 60;
 const AUTO_WINDOW_MS = 7 * 86_400_000;
@@ -106,7 +112,7 @@ async function claim(id: string): Promise<AiTask | null> {
         { status: "RUNNING", leaseUntil: { lt: now } },
       ],
     },
-    data: { status: "RUNNING", leaseUntil: new Date(now.getTime() + LEASE_MS), attempts: { increment: 1 }, startedAt: now },
+    data: { status: "RUNNING", leaseUntil: new Date(now.getTime() + leaseMs()), attempts: { increment: 1 }, startedAt: now },
   });
   if (!count) return null;
   return prisma.aiTask.findUnique({ where: { id } });
@@ -128,7 +134,8 @@ async function execute(task: AiTask, deadline: number): Promise<Outcome> {
   }
   const access = await aiAccess(task.userId, task.profileId);
   if (!access.ok) {
-    await finish(task.id, "CANCELED", { error: access.message });
+    // Sem provedor em uso, a pessoa pode reativar um e tentar de novo; sem autorização, a tarefa acabou.
+    await finish(task.id, access.reason === "no_provider" ? "FAILED" : "CANCELED", { error: access.message });
     return { kind: "done" };
   }
   try {
@@ -137,14 +144,17 @@ async function execute(task: AiTask, deadline: number): Promise<Outcome> {
     return { kind: "done" };
   } catch (err) {
     if (err instanceof AiRetryLaterError) {
-      if (task.attempts >= MAX_ATTEMPTS) {
+      const age = Date.now() - task.createdAt.getTime();
+      const patient = err.idle && age < PATIENCE_MS;
+      if (!patient && task.attempts >= MAX_ATTEMPTS) {
         await finish(task.id, "FAILED", { error: `${err.message} (desisti depois de ${MAX_ATTEMPTS} tentativas)` });
         return { kind: "done" };
       }
-      const waitMs = err.retryAfterMs > 0 ? Math.max(5_000, err.retryAfterMs) : Math.min(30 * 60_000, 30_000 * 2 ** (task.attempts - 1));
+      const backoff = patient ? Math.min(3_600_000, Math.max(30_000, age / 2)) : Math.min(30 * 60_000, 30_000 * 2 ** (task.attempts - 1));
+      const waitMs = err.retryAfterMs > 0 ? Math.max(5_000, err.retryAfterMs) : backoff;
       await prisma.aiTask.update({
         where: { id: task.id },
-        data: { status: "QUEUED", nextAttemptAt: new Date(Date.now() + waitMs), leaseUntil: null, error: err.message },
+        data: { status: "QUEUED", nextAttemptAt: new Date(Date.now() + waitMs), leaseUntil: null, error: err.message, ...(patient ? { attempts: { decrement: 1 } } : {}) },
       });
       return { kind: "retry", waitMs };
     }
@@ -173,8 +183,8 @@ export async function processTask(id: string, opts: { deadline: number; wait?: b
   }
 }
 
-/** Rodada do agendador: tarefas vencidas (novas tentativas e as automáticas), as manuais primeiro. */
-export async function processDueTasks(opts: { deadline: number; max?: number }): Promise<{ processed: number; pending: number }> {
+/** Rodada do agendador: tarefas vencidas (novas tentativas e as automáticas), as manuais primeiro. Com `userId`, só as da conta. */
+export async function processDueTasks(opts: { deadline: number; max?: number; userId?: string }): Promise<{ processed: number; pending: number }> {
   let processed = 0;
   const tried: string[] = [];
   while (Date.now() < opts.deadline - 60_000 && processed < (opts.max ?? 20)) {
@@ -182,6 +192,7 @@ export async function processDueTasks(opts: { deadline: number; max?: number }):
     const next = await prisma.aiTask.findFirst({
       where: {
         id: { notIn: tried },
+        userId: opts.userId,
         OR: [
           { status: "QUEUED", nextAttemptAt: { lte: now } },
           { status: "RUNNING", leaseUntil: { lt: now } },
@@ -195,12 +206,15 @@ export async function processDueTasks(opts: { deadline: number; max?: number }):
     await processTask(next.id, { deadline: opts.deadline, wait: false });
     processed++;
   }
-  const pending = await prisma.aiTask.count({ where: { status: "QUEUED" } });
+  const pending = await prisma.aiTask.count({ where: { status: "QUEUED", userId: opts.userId } });
   return { processed, pending };
 }
 
-function utcDayStart(now: Date): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+/** Um provedor novo ou reativado pode atender o que esperava outro: adianta as tarefas da conta. */
+export async function wakeTasks(userId: string): Promise<number> {
+  const now = new Date();
+  const { count } = await prisma.aiTask.updateMany({ where: { userId, status: "QUEUED", nextAttemptAt: { gt: now } }, data: { nextAttemptAt: now } });
+  return count;
 }
 
 /**
@@ -311,7 +325,7 @@ export async function latestTasks(userId: string, profileId: string, type: AiTas
 export async function aiMaintenance(now = new Date()) {
   const day = 86_400_000;
   const stuckCalls = await prisma.aiCall.updateMany({
-    where: { status: "running", createdAt: { lt: new Date(now.getTime() - 15 * 60_000) } },
+    where: { status: "running", createdAt: { lt: new Date(now.getTime() - 20 * 60_000) } },
     data: { status: "error", errorKind: "timeout", error: "A execução foi interrompida.", reservedMicroUsd: 0, finishedAt: now },
   });
   const stuckTasks = await prisma.aiTask.updateMany({

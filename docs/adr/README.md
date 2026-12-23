@@ -30,3 +30,4 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0024](0024-avisos-por-canais-da-propria-pessoa.md) | Os avisos saem do Farol por canais da própria pessoa: aparelhos, Gmail e bot do Telegram | Aceita |
 | [0025](0025-gravar-num-calendario-proprio-com-o-login-da-pessoa.md) | O Farol grava num calendário próprio, na conta da pessoa, com um aplicativo de login dela | Aceita |
 | [0026](0026-o-farol-nao-recebe-acesso-a-caixa-do-gmail.md) | O Farol reconhece respostas por e-mail, sem receber acesso ao Gmail e sem mudar nada sozinho | Aceita |
+| [0027](0027-provedores-novos-e-modelo-local.md) | A IA ganha provedores com cota gratuita e aceita um modelo no computador da pessoa | Aceita |

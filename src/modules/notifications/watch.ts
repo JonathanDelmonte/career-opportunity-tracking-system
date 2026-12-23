@@ -67,7 +67,7 @@ export async function noticeSourcesDown(now = new Date()): Promise<number> {
 export async function noticeRefusedKeys(): Promise<number> {
   const [sources, ai] = await Promise.all([
     prisma.sourceCredential.findMany({ where: { lastStatus: "error" }, select: { userId: true, source: true, secretEnc: true, lastError: true } }),
-    prisma.aiCredential.findMany({ where: { lastStatus: "invalid_key" }, select: { userId: true, provider: true, secretEnc: true, lastError: true } }),
+    prisma.aiCredential.findMany({ where: { lastStatus: "invalid_key", disabledAt: null }, select: { userId: true, provider: true, secretEnc: true, lastError: true } }),
   ]);
   const rows = [
     ...sources.map((c) => ({ ...c, name: c.source === "tavily" ? EVENT_SOURCE_INFO.web.label : (SOURCE_INFO[c.source as SourceKey]?.label ?? c.source), link: "/configuracoes/integracoes" })),

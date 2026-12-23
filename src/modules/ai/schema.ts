@@ -52,18 +52,26 @@ export function portableSchema(schema: z.ZodType): Record<string, unknown> {
   return clean(z.toJSONSchema(schema)) as Record<string, unknown>;
 }
 
+/**
+ * O JSON de dentro da resposta. Sem o modo estruturado, alguns modelos escrevem o raciocínio antes, embrulham
+ * o JSON num bloco de código ou põem uma frase em volta. undefined = não há JSON.
+ */
+function findJson(text: string): unknown {
+  const answer = text.split("</think>").at(-1)!.trim();
+  for (const candidate of [answer, answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)]) {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // Tenta só o trecho entre a primeira e a última chave.
+    }
+  }
+  return undefined;
+}
+
 /** Lê o JSON devolvido pelo modelo e valida no esquema. Fora do formato, a resposta é recusada. */
 export function parseStructured<T>(text: string, schema: z.ZodType<T>): T {
-  let raw = text.trim();
-  // Alguns modelos embrulham o JSON num bloco de código mesmo no modo estruturado.
-  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(raw);
-  if (fenced) raw = fenced[1]!;
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    throw new AiProviderError("invalid_output", "A resposta não é um JSON válido.");
-  }
+  const data = findJson(text);
+  if (data === undefined) throw new AiProviderError("invalid_output", "A resposta não é um JSON válido.");
   const parsed = schema.safeParse(data);
   if (!parsed.success) {
     const where = parsed.error.issues[0]?.path.join(".") || "raiz";

@@ -85,7 +85,7 @@ export default async function DashboardPage() {
     activeId ? opportunitySummary(user.id, activeId) : null,
     activeId ? operationsOverview(user.id, activeId) : null,
     activeId ? prisma.opportunityMatch.count({ where: { profileId: activeId, aiScore: { not: null } } }) : 0,
-    prisma.aiCredential.count({ where: { userId: user.id } }),
+    prisma.aiCredential.findMany({ where: { userId: user.id }, select: { disabledAt: true } }),
     monthUsage(user.id),
     activeId ? applicationOverview(user.id, activeId) : null,
     activeId ? sendingAttention(user.id, activeId) : null,
@@ -263,9 +263,11 @@ export default async function DashboardPage() {
           value={aiAnalyzed}
           href="/configuracoes/provedores-ia"
           detail={
-            aiKeys
+            aiKeys.some((k) => !k.disabledAt)
               ? `${formatUsd(aiUsage.spentMicroUsd)} de ${formatUsd(aiUsage.limitMicroUsd)} neste mês`
-              : "Configure um provedor (há opção gratuita)"
+              : aiKeys.length
+                ? "Provedores de IA pausados"
+                : "Configure um provedor (há opção gratuita)"
           }
         />
       </section>

@@ -83,13 +83,15 @@ Opcional: cadastre as chaves gratuitas da Adzuna e do Jooble em **Configuraçõe
 
 Em **Configurações → Integrações → Alertas por e-mail**, no Farol publicado, gere o script do perfil e siga os passos da tela (ver também [06 — Fontes e integrações](06-fontes-e-integracoes.md#alertas-por-e-mail)). O script envia os alertas para o endereço público do Farol: `APP_URL` ou, se ela estiver vazia, o domínio de produção da Vercel. Se você passar a usar um domínio próprio, defina `APP_URL` com ele, faça **Redeploy** e gere o script de novo.
 
-### 9. Inteligência artificial (opcional, grátis com o Groq)
+### 9. Inteligência artificial (opcional, grátis com o Groq e a Cloudflare)
 
 1. Crie uma chave em [console.groq.com/keys](https://console.groq.com/keys). Não precisa de cartão.
-2. No Farol publicado, abra **Configurações → Provedores de IA**, cole a chave no cartão do Groq, escolha o plano **Gratuito** e salve. O Farol confere a chave com o Groq antes de guardar.
+2. No Farol publicado, abra **Configurações → Provedores de IA**, escolha **Groq**, cole a chave, deixe o plano **Gratuito** e salve. O Farol confere a chave com o Groq antes de guardar.
 3. Abra uma vaga em **Oportunidades**, autorize o uso de IA para o perfil e clique em **Analisar com IA**.
 
-A IA não precisa de nenhuma variável de ambiente: as chaves ficam criptografadas no banco, por conta. No plano gratuito do Groq, as chamadas custam zero. Com outros provedores, o limite de gasto do mês (US$ 5 por padrão) vale desde a primeira chamada (ver [07 — Custos](07-custos.md#inteligência-artificial)).
+**Para ter mais cota gratuita,** cadastre também a **Cloudflare**: o formulário mostra onde criar o token e copiar o Account ID. Quando a cota de um acaba, o Farol segue com o outro.
+
+A IA não precisa de nenhuma variável de ambiente: as chaves ficam criptografadas no banco, por conta. Nos planos gratuitos, as chamadas custam zero. Um modelo no seu computador não serve para o Farol publicado, que não alcança a rede da sua casa (ver [06](06-fontes-e-integracoes.md#modelo-no-computador-da-pessoa)). Com outros provedores, o limite de gasto do mês (US$ 5 por padrão) vale desde a primeira chamada (ver [07 — Custos](07-custos.md#inteligência-artificial)).
 
 ### 10. Candidaturas (opcional)
 

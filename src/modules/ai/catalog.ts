@@ -1,15 +1,19 @@
-// Catálogo dos provedores e modelos de IA, com preços e políticas de dados verificados em
-// 21/12/2026 nas páginas oficiais. É usado no servidor (custo de cada chamada, limite mensal) e na
-// tela de provedores (estimativas). Preços mudam: confira a página oficial antes de contar com eles.
+// Catálogo dos provedores e modelos de IA, com preços e políticas de dados verificados nas páginas
+// oficiais: Anthropic, Cloudflare e Vercel em 23/12/2026; OpenAI, Groq e OpenRouter em 21/12/2026. É
+// usado no servidor (custo de cada chamada, limite mensal) e na tela de provedores (estimativas).
+// Preços mudam: confira a página oficial antes de contar com eles.
 
 import type { AiTaskType } from "@/generated/prisma/client";
 
-export const AI_PROVIDERS = ["anthropic", "openai", "groq", "openrouter"] as const;
+export const AI_PROVIDERS = ["anthropic", "openai", "groq", "openrouter", "cloudflare", "vercel", "compatible"] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
 
 export function isAiProvider(v: unknown): v is AiProvider {
   return (AI_PROVIDERS as readonly unknown[]).includes(v);
 }
+
+/** Nome de modelo aceito: "claude-opus-5-6", "openai/gpt-oss-120b:free", "@cf/meta/llama…", "hf.co/autor/modelo:Q4_K_M". */
+export const MODEL_ID = /^[a-z0-9@][a-z0-9._\-/:@+]{0,158}$/i;
 
 /** Tipos de tarefa, cada um com a sua rota de provedores. */
 export const AI_TASK_KINDS = ["analysis", "documents", "resumes", "terms", "answers", "events", "market"] as const;
@@ -86,11 +90,25 @@ export interface ModelInfo {
   note: string;
   /** Prévia do provedor (pode sair do ar sem aviso). */
   preview?: boolean;
+  /** Tamanho do contexto (entrada e saída), em tokens, quando é curto a ponto de um pedido não caber. */
+  context?: number;
+  /** Neurônios por milhão de tokens: a medida da cota gratuita da Cloudflare. */
+  neurons?: { input: number; output: number };
+}
+
+/** Cota diária conhecida do plano gratuito, para a tela comparar com o que o Farol usou no dia. */
+export interface DailyQuota {
+  unit: "requests" | "neurons";
+  max: number;
+  /** Só deste modelo (no Groq, cada um tem a sua). */
+  model?: string;
 }
 
 export interface ProviderInfo {
   label: string;
-  /** Onde criar a chave. */
+  /** Nome curto, para as rotas e o consumo. */
+  short: string;
+  /** Onde criar a chave (vazio = a pessoa não cria chave em lugar nenhum: servidor próprio). */
   keysUrl: string;
   pricingUrl: string;
   dataPolicyUrl: string;
@@ -99,17 +117,21 @@ export interface ProviderInfo {
   /** Sobre cobrança e plano gratuito. */
   billing: string;
   keyPlaceholder: string;
+  /** Onde achar a chave ou como reconhecê-la. */
+  keyHint: string;
   keyPattern: RegExp;
-  /** Tem plano gratuito que a pessoa pode declarar (sem cobrança no Farol). */
-  hasFreePlan: boolean;
+  /** Planos que a pessoa declara (o primeiro não cobra e não conta no limite de gasto); null = sempre pago por uso. */
+  plans: { free: string; paid: string } | null;
+  dailyQuota?: DailyQuota;
   defaultModel: string;
-  /** Modelos oferecidos (vazio = lista ao vivo do provedor, caso do OpenRouter). */
+  /** Modelos oferecidos (vazio = lista ao vivo do provedor ou do servidor da pessoa). */
   models: ModelInfo[];
 }
 
 export const PROVIDER_INFO: Record<AiProvider, ProviderInfo> = {
   anthropic: {
     label: "Anthropic (Claude)",
+    short: "Anthropic",
     keysUrl: "https://platform.claude.com/settings/keys",
     pricingUrl: "https://www.anthropic.com/pricing",
     dataPolicyUrl: "https://www.anthropic.com/legal/commercial-terms",
@@ -117,25 +139,30 @@ export const PROVIDER_INFO: Record<AiProvider, ProviderInfo> = {
       "Pela API, o conteúdo não é usado para treinar modelos e é apagado em até 30 dias. Conteúdo marcado por violar a política de uso pode ser guardado por até 2 anos.",
     billing: "Pago por uso, com créditos comprados antes (a partir de US$ 5). Não há plano gratuito.",
     keyPlaceholder: "sk-ant-…",
+    keyHint: "Começa com sk-ant-",
     keyPattern: /^sk-ant-[A-Za-z0-9_-]{20,200}$/,
-    hasFreePlan: false,
-    defaultModel: "claude-opus-5-5",
+    plans: null,
+    defaultModel: "claude-opus-5-6",
     models: [
-      { id: "claude-opus-5-5", label: "Claude Opus 5.5", input: 4, output: 20, note: "O mais capaz da linha Opus. Melhor qualidade de escrita." },
-      { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", input: 2, output: 10, note: "Rápido e capaz, pela metade do preço do Opus." },
+      { id: "claude-opus-5-6", label: "Claude Opus 5.6", input: 4, output: 20, note: "O mais capaz da linha Opus. Melhor qualidade de escrita." },
+      { id: "claude-sonnet-5-6", label: "Claude Sonnet 5.6", input: 2, output: 10, note: "Rápido e capaz, pela metade do preço do Opus." },
       { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", input: 0.1, output: 0.5, note: "O mais barato. Bom para análises em quantidade." },
+      { id: "claude-opus-5-5", label: "Claude Opus 5.5", input: 4, output: 20, note: "Versão anterior do Opus, pelo mesmo preço." },
+      { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", input: 2, output: 10, note: "Versão anterior do Sonnet, pelo mesmo preço." },
     ],
   },
   openai: {
     label: "OpenAI",
+    short: "OpenAI",
     keysUrl: "https://platform.openai.com/api-keys",
     pricingUrl: "https://openai.com/api/pricing/",
     dataPolicyUrl: "https://openai.com/enterprise-privacy/",
     dataPolicy: "Pela API, o conteúdo não é usado para treinar modelos. Registros para monitorar abuso ficam até 30 dias.",
     billing: "Pago por uso, com créditos comprados antes. Não há plano gratuito.",
     keyPlaceholder: "sk-…",
+    keyHint: "Começa com sk-",
     keyPattern: /^sk-[A-Za-z0-9_-]{20,300}$/,
-    hasFreePlan: false,
+    plans: null,
     defaultModel: "gpt-6.2-sol",
     models: [
       { id: "gpt-6.2-sol", label: "GPT-6.2 Sol", input: 2, output: 10, note: "O modelo de uso geral recomendado pela OpenAI." },
@@ -146,6 +173,7 @@ export const PROVIDER_INFO: Record<AiProvider, ProviderInfo> = {
   },
   groq: {
     label: "Groq",
+    short: "Groq",
     keysUrl: "https://console.groq.com/keys",
     pricingUrl: "https://console.groq.com/docs/models",
     dataPolicyUrl: "https://console.groq.com/docs/your-data",
@@ -154,8 +182,10 @@ export const PROVIDER_INFO: Record<AiProvider, ProviderInfo> = {
     billing:
       "Plano gratuito sem cartão, com limites por minuto e por dia (no gpt-oss-120b: 8 mil tokens por minuto e cerca de 100 pedidos por dia). No plano pago, cobra por uso.",
     keyPlaceholder: "gsk_…",
+    keyHint: "Começa com gsk_",
     keyPattern: /^gsk_[A-Za-z0-9]{20,200}$/,
-    hasFreePlan: true,
+    plans: { free: "Gratuito (sem cartão)", paid: "Pago (cobrança por uso)" },
+    dailyQuota: { unit: "requests", max: 100, model: "openai/gpt-oss-120b" },
     defaultModel: "openai/gpt-oss-120b",
     models: [
       { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B", input: 0.33, output: 0.71, note: "Modelo aberto da OpenAI, o mais capaz do Groq." },
@@ -165,6 +195,7 @@ export const PROVIDER_INFO: Record<AiProvider, ProviderInfo> = {
   },
   openrouter: {
     label: "OpenRouter",
+    short: "OpenRouter",
     keysUrl: "https://openrouter.ai/settings/keys",
     pricingUrl: "https://openrouter.ai/models",
     dataPolicyUrl: "https://openrouter.ai/privacy",
@@ -173,8 +204,65 @@ export const PROVIDER_INFO: Record<AiProvider, ProviderInfo> = {
     billing:
       "Pago por uso, com créditos. Modelos com final :free não cobram: 20 pedidos por minuto e 50 por dia (1.000 por dia depois de comprar US$ 10 em créditos).",
     keyPlaceholder: "sk-or-v1-…",
+    keyHint: "Começa com sk-or-",
     keyPattern: /^sk-or-[A-Za-z0-9_-]{20,200}$/,
-    hasFreePlan: false,
+    // O plano vem do modelo: os de final ":free" não cobram.
+    plans: null,
+    dailyQuota: { unit: "requests", max: 50 },
+    defaultModel: "",
+    models: [],
+  },
+  cloudflare: {
+    label: "Cloudflare Workers AI",
+    short: "Cloudflare",
+    keysUrl: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
+    pricingUrl: "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    dataPolicyUrl: "https://developers.cloudflare.com/workers-ai/platform/data-usage/",
+    dataPolicy: "A Cloudflare não usa o conteúdo para treinar modelos e não o guarda depois de responder, salvo exceções de segurança e da lei.",
+    billing:
+      "Cota gratuita de 10 mil neurônios por dia (a medida de uso da Cloudflare), renovada à meia-noite em UTC, 21h em Brasília. Passou disso, só no plano Workers Paid, que cobra por uso.",
+    keyPlaceholder: "Token da API do Workers AI",
+    keyHint: "No painel da Cloudflare: Workers AI › Use REST API › Create a Workers AI API Token",
+    keyPattern: /^[A-Za-z0-9_-]{30,200}$/,
+    plans: { free: "Workers Free (gratuito)", paid: "Workers Paid (cobrança por uso)" },
+    dailyQuota: { unit: "neurons", max: 10_000 },
+    defaultModel: "@cf/openai/gpt-oss-120b",
+    models: [
+      { id: "@cf/openai/gpt-oss-120b", label: "GPT-OSS 120B", input: 0.35, output: 0.75, neurons: { input: 31_818, output: 68_182 }, note: "Modelo aberto da OpenAI, o mais capaz desta lista. A cota gratuita dá para cerca de 30 análises ou 17 currículos por dia." },
+      { id: "@cf/google/gemma-4-26b-a4b-it", label: "Gemma 4 26B", input: 0.1, output: 0.3, neurons: { input: 9_091, output: 27_273 }, note: "Modelo aberto do Google. A cota gratuita dá para cerca de 80 análises ou 50 currículos por dia." },
+      { id: "@cf/zai-org/glm-4.7-flash", label: "GLM 4.7 Flash", input: 0.0605, output: 0.4, neurons: { input: 5_500, output: 36_400 }, note: "Leve e multilíngue. A cota gratuita dá para cerca de 75 análises ou 45 currículos por dia." },
+      { id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", label: "Llama 3.3 70B", input: 0.293, output: 2.253, neurons: { input: 26_668, output: 204_805 }, context: 24_000, note: "Modelo aberto da Meta. A cota gratuita dá para cerca de 13 análises por dia." },
+    ],
+  },
+  vercel: {
+    label: "Vercel AI Gateway",
+    short: "Vercel",
+    keysUrl: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
+    pricingUrl: "https://vercel.com/ai-gateway/models",
+    dataPolicyUrl: "https://vercel.com/docs/ai-gateway/capabilities/disallow-prompt-training",
+    dataPolicy:
+      "O Farol pede à Vercel só provedores que se comprometem a não usar o conteúdo para treino (disallowPromptTraining). Sem um provedor assim, o modelo não responde. Por quanto tempo cada um guarda registros varia.",
+    billing:
+      "US$ 5 por mês em créditos gratuitos, para parte dos modelos; a Vercel pode pedir uma forma de pagamento cadastrada para liberar. Quem compra créditos passa a pagar por uso e perde os gratuitos.",
+    keyPlaceholder: "Chave do AI Gateway",
+    keyHint: "No painel da Vercel: AI Gateway › API Keys › Create key",
+    keyPattern: /^[A-Za-z0-9_-]{20,300}$/,
+    plans: { free: "Créditos gratuitos do mês", paid: "Créditos comprados (cobrança por uso)" },
+    defaultModel: "openai/gpt-oss-120b",
+    models: [],
+  },
+  compatible: {
+    label: "Modelo local ou outro servidor",
+    short: "Servidor próprio",
+    keysUrl: "",
+    pricingUrl: "",
+    dataPolicyUrl: "",
+    dataPolicy: "O conteúdo vai só para o endereço que você informar. Com um modelo no seu computador, nada sai dele; num serviço de terceiros, vale a política desse serviço.",
+    billing: "Para um modelo aberto que roda no seu computador ou servidor (Ollama, LM Studio, llama.cpp, vLLM) ou outro serviço com a API no formato da OpenAI.",
+    keyPlaceholder: "Só se o servidor pedir",
+    keyHint: "O Ollama não usa chave; no LM Studio, ela só existe se você ligar a autenticação",
+    keyPattern: /^[\x21-\x7e]{1,400}$/,
+    plans: { free: "Meu (sem cobrança por uso)", paid: "Serviço que cobra por uso" },
     defaultModel: "",
     models: [],
   },
@@ -182,6 +270,8 @@ export const PROVIDER_INFO: Record<AiProvider, ProviderInfo> = {
 
 /** Modelos que podem aparecer na resposta da Anthropic (inclui os da alternativa automática em recusas). */
 const ANTHROPIC_BILLING: Record<string, { input: number; output: number }> = {
+  "claude-opus-5-6": { input: 4, output: 20 },
+  "claude-sonnet-5-6": { input: 2, output: 10 },
   "claude-opus-5-5": { input: 4, output: 20 },
   "claude-sonnet-5-5": { input: 2, output: 10 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5 },
@@ -215,11 +305,22 @@ export function costMicroUsd(price: { input: number; output: number }, inputToke
 
 /** Modelos da Anthropic que aceitam a alternativa automática do servidor em recusas. */
 export function supportsRefusalFallback(model: string): boolean {
-  return model === "claude-opus-5-5" || model === "claude-sonnet-5-5";
+  return /^claude-(opus|sonnet)-5-[56]$/.test(model);
+}
+
+/** Quanto uma chamada gasta da cota gratuita da Cloudflare (null = modelo sem a conta publicada). */
+export function neuronsOf(model: string, inputTokens: number, outputTokens: number): number | null {
+  const rate = PROVIDER_INFO.cloudflare.models.find((m) => m.id === model)?.neurons;
+  return rate ? (rate.input * inputTokens + rate.output * outputTokens) / 1_000_000 : null;
 }
 
 export function modelLabel(provider: AiProvider, model: string): string {
   return PROVIDER_INFO[provider].models.find((m) => m.id === model)?.label ?? model;
+}
+
+/** "Groq · GPT-OSS 120B", também para um provedor que saiu do catálogo. */
+export function modelTitle(provider: string, model: string): string {
+  return isAiProvider(provider) ? `${PROVIDER_INFO[provider].short} · ${modelLabel(provider, model)}` : `${provider} · ${model}`;
 }
 
 /** "US$ 0,0123" com casas suficientes para valores pequenos. */

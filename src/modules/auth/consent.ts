@@ -12,6 +12,12 @@ interface PolicyVersion {
  */
 const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
   {
+    version: "2026-12-23.6",
+    changes: [
+      "Acrescenta provedores de IA que você pode cadastrar: Cloudflare Workers AI, Vercel AI Gateway e um servidor seu, como um modelo no seu computador. Os dados enviados e a autorização de cada perfil continuam os mesmos. Com o modelo no seu próprio computador, o conteúdo não vai para nenhuma empresa de IA.",
+    ],
+  },
+  {
     version: "2026-12-23.5",
     changes: [
       "Inclui o reconhecimento das respostas das empresas no seu e-mail, desligado até você ligar o Gmail ou o Outlook. No Gmail, um script seu, só de leitura, manda as mensagens que combinam com as suas candidaturas; no Outlook, a permissão alcança a caixa inteira, e o Farol abre só as que parecem falar de um processo seletivo. O que não for reconhecido não é guardado, e nada vai para uma IA.",

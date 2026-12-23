@@ -15,7 +15,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 > - alertas de vagas que você já recebe por e-mail (LinkedIn, Gupy, Indeed...) e registro de vagas por link;
 > - visão geral, histórico de atividades e notificações;
 > - exportação e exclusão de dados (LGPD), com consentimento próprio para buscas automáticas, alertas e IA;
-> - IA com as chaves de cada conta (Groq, OpenRouter, Anthropic e OpenAI), com rota por tipo de tarefa, alternativa automática, fila e limite mensal de gasto;
+> - IA com as chaves de cada conta (Groq, Cloudflare, OpenRouter, Vercel, Anthropic e OpenAI) ou um modelo local, com ordem definida pela pessoa, alternativa automática, fila e limite mensal de gasto;
 > - análise de compatibilidade explicável, com critérios ponderados e as evidências do perfil;
 > - currículo personalizado por vaga como versão nova, com comparação lado a lado, carta de apresentação, banco de respostas e termos de busca alternativos, sempre conferidos contra o perfil;
 > - candidaturas: uma extensão para Chrome e Edge preenche o formulário oficial e para antes do Enviar, e vagas que pedem currículo por e-mail saem pelo seu próprio Gmail;
@@ -36,7 +36,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 >
 > Nada é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md), da [Fase 4](docs/fase-4-relatorio.md), da [Fase 5](docs/fase-5-relatorio.md) e da [Fase 6](docs/fase-6-relatorio.md).
 >
-> **Começar a IA sem gastar:** crie uma chave gratuita no Groq, sem cartão, e cadastre em Configurações › Provedores de IA. Depois dá para trocar só a chave.
+> **Começar a IA sem gastar:** crie uma chave gratuita no Groq, sem cartão, e cadastre em Configurações › Provedores de IA. Com a Cloudflare, também gratuita, um cobre a cota do outro.
 >
 > **Hospedagem gratuita:** o projeto está pronto para a Vercel com banco Neon, para uso pessoal, com as buscas automáticas incluídas. Veja o [passo a passo](docs/10-implantacao-gratuita.md).
 
@@ -46,7 +46,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 - PostgreSQL 14+ com Prisma 7
 - Tailwind CSS 4
 - @react-pdf/renderer (PDF), docx (DOCX), unpdf e mammoth (importação)
-- SDK oficial da Anthropic e a API de Chat Completions (OpenAI, Groq, OpenRouter) para a IA
+- SDK oficial da Anthropic e a API de Chat Completions (OpenAI, Groq, OpenRouter, Cloudflare, Vercel e servidores próprios) para a IA
 - ical.js para ler calendários `.ics`
 - Extensão de navegador em Manifest V3, sem etapa de build (pasta `extension/`)
 - Vitest

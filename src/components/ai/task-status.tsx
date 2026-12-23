@@ -3,6 +3,9 @@ import { TASK_LABELS, type TaskView } from "@/modules/ai/queue";
 import { TaskControls } from "./request-forms";
 
 const time = (d: Date) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+const day = (d: Date) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+/** "às 14:30" ou, em outro dia, "em 24/12, às 21:00" (uma cota diária pode levar até o dia seguinte). */
+const whenNext = (d: Date, now: Date) => `${day(d) === day(now) ? "" : `em ${day(d)}, `}às ${time(d)}`;
 
 export const isActive = (t: TaskView | null | undefined) => t?.status === "QUEUED" || t?.status === "RUNNING";
 
@@ -31,7 +34,7 @@ export function TaskStatusLine({ task, path, now = new Date() }: { task: TaskVie
         <p className="flex items-start gap-2 text-[13px] text-fg-muted">
           {waiting ? <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden /> : <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-accent" aria-hidden />}
           <span>
-            {label}: {waiting ? `na fila, nova tentativa às ${time(task.nextAttemptAt)}.` : "na fila, começa em instantes."}
+            {label}: {waiting ? `na fila, nova tentativa ${whenNext(task.nextAttemptAt, now)}.` : "na fila, começa em instantes."}
             {task.error ? <span className="block text-xs text-fg-subtle">{task.error}</span> : null}
           </span>
         </p>

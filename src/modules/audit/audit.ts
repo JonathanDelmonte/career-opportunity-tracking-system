@@ -63,6 +63,9 @@ export type AuditAction =
   | "ai.credential.save"
   | "ai.credential.update"
   | "ai.credential.delete"
+  | "ai.credential.pause"
+  | "ai.credential.resume"
+  | "ai.provider.order"
   | "ai.settings.update"
   | "ai.task.create"
   | "ai.task.cancel"
@@ -231,9 +234,12 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "alerts.token.revoke": "Endereço de alertas por e-mail revogado",
   "consent.ai_processing.grant": "Uso de IA autorizado",
   "consent.ai_processing.revoke": "Autorização de uso de IA revogada",
-  "ai.credential.save": "Chave de provedor de IA cadastrada",
-  "ai.credential.update": "Modelo ou plano de provedor de IA alterado",
-  "ai.credential.delete": "Chave de provedor de IA removida",
+  "ai.credential.save": "Provedor de IA cadastrado",
+  "ai.credential.update": "Ajustes de provedor de IA alterados",
+  "ai.credential.delete": "Provedor de IA removido",
+  "ai.credential.pause": "Provedor de IA pausado",
+  "ai.credential.resume": "Provedor de IA de volta ao uso",
+  "ai.provider.order": "Ordem dos provedores de IA alterada",
   "ai.settings.update": "Preferências de IA alteradas",
   "ai.task.create": "Tarefa de IA pedida",
   "ai.task.cancel": "Tarefa de IA cancelada",
@@ -334,7 +340,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   opportunity: "vaga",
   sourceCredential: "chave de fonte",
   alertInbox: "alertas por e-mail",
-  aiCredential: "chave de provedor de IA",
+  aiCredential: "provedor de IA",
   aiTask: "tarefa de IA",
   coverLetter: "carta de apresentação",
   answer: "resposta",

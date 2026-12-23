@@ -1,9 +1,10 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { decryptField, encryptField } from "@/lib/crypto";
-import { AI_PROVIDERS, PROVIDER_INFO, type AiProvider } from "./catalog";
+import { MODEL_ID, PROVIDER_INFO, isAiProvider, type AiProvider } from "./catalog";
 import { aiCredentialContext } from "./credential-context";
 import type { ProviderSettings } from "./types";
+import type { AiCredential } from "@/generated/prisma/client";
 
 /**
  * Chaves de API dos provedores de IA, por conta. Criptografadas com contexto próprio, nunca
@@ -12,7 +13,9 @@ import type { ProviderSettings } from "./types";
 
 export { aiCredentialContext };
 
-const OPENROUTER_MODEL = /^[a-z0-9][a-z0-9._\-/:]{1,118}$/i;
+export const ACCOUNT_ID = /^[0-9a-f]{32}$/;
+/** Contexto informado pela pessoa: de 1 mil a 2 milhões de tokens. */
+export const validContext = (n: number | undefined): n is number => n !== undefined && Number.isInteger(n) && n >= 1_000 && n <= 2_000_000;
 
 export function validKey(provider: AiProvider, key: string): boolean {
   return PROVIDER_INFO[provider].keyPattern.test(key.trim());
@@ -20,15 +23,21 @@ export function validKey(provider: AiProvider, key: string): boolean {
 
 export function cleanProviderSettings(provider: AiProvider, input: ProviderSettings): ProviderSettings {
   const info = PROVIDER_INFO[provider];
-  const out: ProviderSettings = { plan: info.hasFreePlan && input.plan !== "paid" ? "free" : "paid" };
-  if (provider === "openrouter") {
-    if (input.model && OPENROUTER_MODEL.test(input.model)) out.model = input.model;
+  const out: ProviderSettings = { plan: info.plans && input.plan !== "paid" ? "free" : "paid" };
+  if (info.models.length) {
+    out.model = info.models.some((m) => m.id === input.model) ? input.model : info.defaultModel;
+  } else {
+    out.model = input.model && MODEL_ID.test(input.model) ? input.model : info.defaultModel || undefined;
     const p = input.price;
     if (p && Number.isFinite(p.input) && Number.isFinite(p.output) && p.input >= 0 && p.output >= 0) out.price = { input: p.input, output: p.output };
-    // Modelos ":free" do OpenRouter não cobram; os demais são pagos por uso.
-    out.plan = out.model?.endsWith(":free") ? "free" : "paid";
-  } else {
-    out.model = info.models.some((m) => m.id === input.model) ? input.model : info.defaultModel;
+  }
+  // Modelos ":free" do OpenRouter não cobram; os demais são pagos por uso.
+  if (provider === "openrouter") out.plan = out.model?.endsWith(":free") ? "free" : "paid";
+  if (provider === "cloudflare" && input.accountId && ACCOUNT_ID.test(input.accountId)) out.accountId = input.accountId;
+  if (provider === "compatible") {
+    if (input.baseUrl) out.baseUrl = input.baseUrl;
+    if (input.format) out.format = input.format;
+    if (validContext(input.contextTokens)) out.contextTokens = input.contextTokens;
   }
   return out;
 }
@@ -40,21 +49,33 @@ export async function saveAiCredential(
   settings: ProviderSettings,
   check: { status: string; error?: string | null },
 ) {
-  const secretEnc = encryptField(apiKey.trim(), aiCredentialContext(userId, provider));
-  const clean = cleanProviderSettings(provider, settings);
-  const now = new Date();
+  const data = {
+    secretEnc: encryptField(apiKey.trim(), aiCredentialContext(userId, provider)),
+    settings: cleanProviderSettings(provider, settings) as object,
+    lastStatus: check.status,
+    lastError: check.error ?? null,
+    lastCheckedAt: new Date(),
+  };
+  // Chave ou ajuste novo: a cota esgotada de antes não vale mais.
   return prisma.aiCredential.upsert({
     where: { userId_provider: { userId, provider } },
-    create: { userId, provider, secretEnc, settings: clean as object, lastStatus: check.status, lastError: check.error ?? null, lastCheckedAt: now },
-    update: { secretEnc, settings: clean as object, lastStatus: check.status, lastError: check.error ?? null, lastCheckedAt: now },
+    create: { userId, provider, ...data },
+    update: { ...data, cooldownUntil: null, cooldownModel: null },
   });
 }
 
-export async function updateAiCredentialSettings(userId: string, provider: AiProvider, settings: ProviderSettings) {
-  return prisma.aiCredential.update({
-    where: { userId_provider: { userId, provider } },
-    data: { settings: cleanProviderSettings(provider, settings) as object },
+/** Pausa ou volta a usar um provedor, sem mexer na chave. Falso se nada mudou. */
+export async function setAiProviderPaused(userId: string, provider: AiProvider, paused: boolean): Promise<boolean> {
+  const { count } = await prisma.aiCredential.updateMany({
+    where: { userId, provider, disabledAt: paused ? null : { not: null } },
+    data: { disabledAt: paused ? new Date() : null },
   });
+  return count > 0;
+}
+
+/** Cota esgotada: até lá, as tarefas passam direto para o próximo provedor da rota. */
+export async function coolDownAiCredential(userId: string, provider: AiProvider, until: Date, model: string | null) {
+  await prisma.aiCredential.updateMany({ where: { userId, provider }, data: { cooldownUntil: until, cooldownModel: model } });
 }
 
 export async function deleteAiCredential(userId: string, provider: AiProvider): Promise<boolean> {
@@ -62,29 +83,34 @@ export async function deleteAiCredential(userId: string, provider: AiProvider): 
   return count > 0;
 }
 
-export interface LoadedAiCredential {
+/** O que se sabe de um provedor cadastrado, sem o segredo. */
+interface CredentialState extends Pick<AiCredential, "lastStatus" | "disabledAt" | "cooldownUntil" | "cooldownModel" | "createdAt"> {
   provider: AiProvider;
-  apiKey: string;
   settings: ProviderSettings;
-  lastStatus: string | null;
-  createdAt: Date;
+}
+
+export interface LoadedAiCredential extends CredentialState {
+  apiKey: string;
+}
+
+export interface AiCredentialView extends CredentialState, Pick<AiCredential, "lastError" | "lastCheckedAt"> {
+  hint: string;
+}
+
+const readCredentials = (userId: string) => prisma.aiCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" } });
+
+/** null = provedor que esta versão do Farol não conhece. */
+function stateOf(row: AiCredential): CredentialState | null {
+  if (!isAiProvider(row.provider)) return null;
+  const { lastStatus, disabledAt, cooldownUntil, cooldownModel, createdAt, provider } = row;
+  return { provider, settings: cleanProviderSettings(provider, (row.settings ?? {}) as ProviderSettings), lastStatus, disabledAt, cooldownUntil, cooldownModel, createdAt };
 }
 
 export async function loadAiCredentials(userId: string): Promise<LoadedAiCredential[]> {
-  const rows = await prisma.aiCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" } });
-  const out: LoadedAiCredential[] = [];
-  for (const row of rows) {
-    if (!(AI_PROVIDERS as readonly string[]).includes(row.provider)) continue;
-    const provider = row.provider as AiProvider;
-    out.push({
-      provider,
-      apiKey: decryptField(row.secretEnc, aiCredentialContext(userId, provider)),
-      settings: cleanProviderSettings(provider, (row.settings ?? {}) as ProviderSettings),
-      lastStatus: row.lastStatus,
-      createdAt: row.createdAt,
-    });
-  }
-  return out;
+  return (await readCredentials(userId)).flatMap((row) => {
+    const state = stateOf(row);
+    return state ? [{ ...state, apiKey: decryptField(row.secretEnc, aiCredentialContext(userId, row.provider)) }] : [];
+  });
 }
 
 export async function markAiCredential(userId: string, provider: AiProvider, status: string, error?: string | null) {
@@ -94,38 +120,20 @@ export async function markAiCredential(userId: string, provider: AiProvider, sta
   });
 }
 
-export interface AiCredentialView {
-  provider: AiProvider;
-  hint: string;
-  settings: ProviderSettings;
-  lastStatus: string | null;
-  lastError: string | null;
-  lastCheckedAt: Date | null;
-  createdAt: Date;
+/** Os 4 últimos caracteres; "" = sem chave (servidor da pessoa) ou curta demais para mostrar um pedaço. */
+function keyHint(row: AiCredential): string {
+  try {
+    const key = decryptField(row.secretEnc, aiCredentialContext(row.userId, row.provider));
+    return key.length > 8 ? `…${key.slice(-4)}` : "";
+  } catch {
+    return "";
+  }
 }
 
 /** Situação das chaves, sem nunca devolver a chave. */
 export async function aiCredentialStatus(userId: string): Promise<AiCredentialView[]> {
-  const rows = await prisma.aiCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" } });
-  return rows
-    .filter((row) => (AI_PROVIDERS as readonly string[]).includes(row.provider))
-    .map((row) => {
-      const provider = row.provider as AiProvider;
-      let hint = "";
-      try {
-        const key = decryptField(row.secretEnc, aiCredentialContext(userId, provider));
-        hint = key.length > 8 ? `…${key.slice(-4)}` : "";
-      } catch {
-        hint = "";
-      }
-      return {
-        provider,
-        hint,
-        settings: cleanProviderSettings(provider, (row.settings ?? {}) as ProviderSettings),
-        lastStatus: row.lastStatus,
-        lastError: row.lastError,
-        lastCheckedAt: row.lastCheckedAt,
-        createdAt: row.createdAt,
-      };
-    });
+  return (await readCredentials(userId)).flatMap((row) => {
+    const state = stateOf(row);
+    return state ? [{ ...state, hint: keyHint(row), lastError: row.lastError, lastCheckedAt: row.lastCheckedAt }] : [];
+  });
 }

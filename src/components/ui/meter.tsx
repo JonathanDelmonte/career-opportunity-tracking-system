@@ -16,9 +16,9 @@ export function Meter({
   className?: string;
 }) {
   const v = Math.max(0, Math.min(100, Math.round(value)));
-  const fill = { accent: "fill-accent", success: "fill-success", warning: "fill-warning" }[tone];
+  const fill = { accent: "stroke-accent", success: "stroke-success", warning: "stroke-warning" }[tone];
   // O trilho é um passo mais claro da mesma cor: o estado se lê na barra inteira.
-  const track = { accent: "fill-accent/15", success: "fill-success/15", warning: "fill-warning/15" }[tone];
+  const track = { accent: "bg-accent/15", success: "bg-success/15", warning: "bg-warning/15" }[tone];
   return (
     <svg
       role="meter"
@@ -26,12 +26,12 @@ export function Meter({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={v}
-      className={cn("block h-1.5 w-full overflow-hidden rounded-full", className)}
+      className={cn("block h-1.5 w-full overflow-hidden rounded-full", track, className)}
       preserveAspectRatio="none"
       viewBox="0 0 100 6"
     >
-      <rect x="0" y="0" width="100" height="6" rx="3" className={track} />
-      {v > 0 ? <rect x="0" y="0" width={v} height="6" rx="3" className={fill} /> : null}
+      {/* Um traço, e não um retângulo: a ponta fica redonda em qualquer largura. */}
+      {v > 0 ? <line x1="0" y1="3" x2={v} y2="3" strokeWidth="6" strokeLinecap="round" vectorEffect="non-scaling-stroke" className={fill} /> : null}
     </svg>
   );
 }

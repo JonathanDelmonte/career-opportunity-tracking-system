@@ -193,15 +193,16 @@ export default function PrivacyPolicyPage() {
             mesmo criou.
           </li>
           <li>
-            <strong>Provedores de inteligência artificial</strong> (Anthropic, OpenAI, Groq e OpenRouter), com a chave de API do próprio titular e só
-            depois da autorização do perfil: recebem os dados profissionais necessários para cada tarefa (competências, experiências, projetos,
+            <strong>Provedores de inteligência artificial</strong> (Anthropic, OpenAI, Groq, OpenRouter, Cloudflare e Vercel), com a chave de API do próprio
+            titular, ou um servidor que ele mesmo indicar, e só depois da autorização do perfil: recebem os dados profissionais necessários para cada tarefa (competências, experiências, projetos,
             formação, certificações, idiomas, preferências e instruções permanentes), o país de residência, a indicação de menor de idade e o texto da
             vaga ou da pergunta. Na importação, se o titular pedir a leitura com IA, recebem também o texto do currículo, do qual o Farol retira antes os
             dados de identificação. Para ler uma página de eventos achada na web, recebem o texto público da página e o da busca, e para ler um relatório de
             mercado, só os números das fontes públicas: nos dois casos, sem dados do perfil.{" "}
             <strong>Nunca recebem</strong> nome, contato, endereço, documentos, data de nascimento, cidade, nacionalidades, dados do
-            responsável, links pessoais nem arquivos. Cada provedor trata os dados segundo a própria política, indicada na tela de configuração; pelo
-            OpenRouter, o Farol só aceita provedores que não guardam nem usam o conteúdo para treino.
+            responsável, links pessoais nem arquivos. Cada provedor trata os dados segundo a própria política, indicada na tela de configuração. O
+            OpenRouter e a Vercel repassam o pedido a outros provedores: pelo OpenRouter, o Farol só aceita os que não guardam nem usam o conteúdo para
+            treino; pela Vercel, só os que não o usam para treino. Com um modelo no computador do titular, o conteúdo vai só para esse computador.
           </li>
           <li>
             <strong>Empresas e sites de vagas:</strong> recebem o que o titular decide enviar numa candidatura: os dados de contato, o currículo, a carta e
@@ -230,8 +231,8 @@ export default function PrivacyPolicyPage() {
           </li>
         </ul>
         <p>
-          Os provedores de inteligência artificial ficam fora do Brasil (em geral, nos Estados Unidos). Essa <strong>transferência internacional</strong>{" "}
-          se baseia no consentimento específico do titular, dado por perfil e com essa informação em destaque (art. 33, VIII). Revogar a autorização
+          Os provedores de inteligência artificial, salvo o servidor do próprio titular, ficam fora do Brasil (em geral, nos Estados Unidos). Essa{" "}
+          <strong>transferência internacional</strong> se baseia no consentimento específico do titular, dado por perfil e com essa informação em destaque (art. 33, VIII). Revogar a autorização
           interrompe na hora novos envios do perfil. O Google e as empresas que recebem candidaturas também podem tratar os dados fora do Brasil; nesses
           casos, a transferência acontece a pedido do titular, para enviar a candidatura que ele escolheu (art. 33, IX). O mesmo vale para os serviços que
           entregam os avisos e para as contas conectadas, com o consentimento de cada canal ou conta (art. 33, VIII).

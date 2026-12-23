@@ -122,11 +122,21 @@ describe("catálogo e custos", () => {
     expect(maxPriceOf("openrouter")).toEqual({ input: 10, output: 50 });
   });
 
-  it("Opus 5.5 é o padrão da Anthropic, e a alternativa em recusas só vale onde é aceita", () => {
-    expect(PROVIDER_INFO.anthropic.defaultModel).toBe("claude-opus-5-5");
-    expect(supportsRefusalFallback("claude-opus-5-5")).toBe(true);
-    expect(supportsRefusalFallback("claude-sonnet-5-5")).toBe(true);
+  it("o padrão da Anthropic é o Opus mais novo, e a alternativa em recusas só vale onde é aceita", () => {
+    const { defaultModel, models } = PROVIDER_INFO.anthropic;
+    expect(defaultModel).toBe("claude-opus-5-6");
+    expect(models.filter((m) => supportsRefusalFallback(m.id)).map((m) => m.id)).toEqual(models.filter((m) => !m.id.includes("haiku")).map((m) => m.id));
     expect(supportsRefusalFallback("claude-haiku-5-5")).toBe(false);
+  });
+
+  it("todo provedor diz quanto custa, o que faz com os dados e como achar a chave", () => {
+    for (const [provider, info] of Object.entries(PROVIDER_INFO)) {
+      for (const text of [info.label, info.short, info.dataPolicy, info.billing, info.keyHint]) expect(text.length, provider).toBeGreaterThan(3);
+      // O modelo padrão está na lista, e todo modelo da lista tem preço (sem ele, a reserva do limite falharia).
+      if (info.models.length) expect(info.models.map((m) => m.id)).toContain(info.defaultModel);
+      for (const m of info.models) expect(m.input > 0 && m.output > 0, m.id).toBe(true);
+      for (const url of [info.keysUrl, info.pricingUrl, info.dataPolicyUrl]) if (provider !== "compatible") expect(url).toMatch(/^https:\/\//);
+    }
   });
 
   it("formata valores pequenos com casas suficientes", () => {

@@ -52,8 +52,8 @@ export async function MatchAi({ userId, matchId, profileId, adLanguage }: { user
       >
         <div className="flex flex-col gap-4">
           {!access.ok && access.reason === "no_provider" ? (
-            <Notice tone="accent" icon={<KeyRound />} title="Nenhum provedor de IA cadastrado">
-              <p>Dá para começar de graça com uma chave do Groq. A análise usa só os dados profissionais do perfil.</p>
+            <Notice tone="accent" icon={<KeyRound />} title="Nenhum provedor de IA em uso">
+              <p>{access.message} A análise usa só os dados profissionais do perfil.</p>
               <Link href="/configuracoes/provedores-ia" className={buttonClass("secondary", "sm", "mt-2")}>
                 Configurar provedores de IA
               </Link>

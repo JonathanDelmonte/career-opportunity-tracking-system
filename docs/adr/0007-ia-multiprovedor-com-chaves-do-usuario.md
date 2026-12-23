@@ -1,6 +1,6 @@
 # 0007 — IA com vários provedores e chaves de cada conta
 
-**Situação:** aceita, implementada na Fase 3 · dezembro de 2026
+**Situação:** aceita, implementada na Fase 3 e ampliada pela [ADR 0027](0027-provedores-novos-e-modelo-local.md) · dezembro de 2026
 
 ## Contexto
 

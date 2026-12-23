@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { saveAiSettingsAction } from "@/modules/ai/actions";
+import { saveAiSettingsAction } from "@/modules/ai/provider-actions";
 import { Switch } from "@/components/ui/choice";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Field, Input, Select } from "@/components/ui/field";
 import { FormMessage, SubmitButton, errorsFor } from "@/components/ui/form-controls";
 
@@ -35,6 +36,36 @@ export interface AiSettingsFormView {
 }
 
 const ORDINAL = ["1ª opção", "2ª opção (se a 1ª falhar)", "3ª opção"];
+
+/** Um tipo de tarefa: recolhido, já diz quem o faz. */
+function RouteFields({ kind: k, view }: { kind: RouteKindView; view: AiSettingsFormView }) {
+  const chosen = k.chosen.map((value) => view.options.find((o) => o.value === value)?.label ?? value);
+  return (
+    <Disclosure title={k.label} summary={chosen.length ? `Sua escolha: ${chosen.join(" → ")}` : `Automático: ${k.automatic}`}>
+      <div className="flex flex-col gap-4">
+        <p className="text-[13px] leading-relaxed text-fg-subtle">{k.description}</p>
+        <div className="grid grid-cols-1 gap-3 @lg:grid-cols-3">
+          {Array.from({ length: view.maxRouteEntries }, (_, i) => {
+            const current = k.chosen[i] ?? "";
+            const warn = view.options.find((o) => o.value === current)?.warning?.[k.kind];
+            return (
+              <Field key={i} label={ORDINAL[i] ?? `${i + 1}ª opção`} htmlFor={`route-${k.kind}-${i}`} hint={warn}>
+                <Select id={`route-${k.kind}-${i}`} name={`route.${k.kind}.${i}`} defaultValue={current}>
+                  <option value="">{i === 0 ? "Automático" : "Nenhuma"}</option>
+                  {view.options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {[o.label, o.estimate[k.kind]].filter(Boolean).join(" · ")}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            );
+          })}
+        </div>
+      </div>
+    </Disclosure>
+  );
+}
 
 export function AiSettingsForm({ view }: { view: AiSettingsFormView }) {
   const [state, action] = useActionState(saveAiSettingsAction, undefined);
@@ -74,39 +105,18 @@ export function AiSettingsForm({ view }: { view: AiSettingsFormView }) {
         <div>
           <h3 className="text-sm font-semibold text-fg">Qual modelo faz cada tarefa</h3>
           <p className="mt-0.5 text-[13px] leading-relaxed text-fg-subtle">
-            Se a 1ª opção falhar (limite do provedor, instabilidade, recusa), o Farol tenta a próxima. Sem escolha, usa os provedores com chave na ordem em que foram
-            cadastrados. Os valores são estimativas para uma tarefa típica.
+            No automático, vale a ordem dos seus provedores. Escolha aqui só quando quiser um modelo específico para um tipo de tarefa: se a 1ª opção falhar (cota,
+            instabilidade, recusa), o Farol tenta a próxima. Os valores são estimativas para uma tarefa típica.
           </p>
         </div>
         {!hasOptions ? (
-          <p className="text-[13px] text-fg-muted">Cadastre a chave de um provedor acima para escolher os modelos.</p>
+          <p className="text-[13px] text-fg-muted">Cadastre um provedor acima para escolher os modelos.</p>
         ) : (
-          view.kinds.map((k) => (
-            <fieldset key={k.kind} className="flex flex-col gap-3 rounded-xl border border-line p-4">
-              <legend className="px-1 text-[13px] font-medium text-fg">{k.label}</legend>
-              <p className="-mt-1 text-xs leading-relaxed text-fg-subtle">
-                {k.description} Sem escolha: {k.automatic}.
-              </p>
-              <div className="grid grid-cols-1 gap-3 @lg:grid-cols-3">
-                {Array.from({ length: view.maxRouteEntries }, (_, i) => {
-                  const current = k.chosen[i] ?? "";
-                  const warn = view.options.find((o) => o.value === current)?.warning?.[k.kind];
-                  return (
-                    <Field key={i} label={ORDINAL[i] ?? `${i + 1}ª opção`} htmlFor={`route-${k.kind}-${i}`} hint={warn}>
-                      <Select id={`route-${k.kind}-${i}`} name={`route.${k.kind}.${i}`} defaultValue={current}>
-                        <option value="">{i === 0 ? "Automático" : "—"}</option>
-                        {view.options.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label} · {o.estimate[k.kind]}
-                          </option>
-                        ))}
-                      </Select>
-                    </Field>
-                  );
-                })}
-              </div>
-            </fieldset>
-          ))
+          <div className="flex flex-col gap-2.5">
+            {view.kinds.map((k) => (
+              <RouteFields key={k.kind} kind={k} view={view} />
+            ))}
+          </div>
         )}
       </div>
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { AI_TASK_KINDS, PROVIDER_INFO, isAiProvider, type AiProvider, type AiTaskKind } from "./catalog";
+import { AI_TASK_KINDS, MODEL_ID, PROVIDER_INFO, isAiProvider, type AiProvider, type AiTaskKind } from "./catalog";
 import type { ProviderSettings } from "./types";
 
 export interface RouteEntry {
@@ -18,11 +18,11 @@ export const MAX_AUTO_DAILY = 50;
 export interface AiSettingsView {
   monthlyLimitMicroUsd: number;
   routes: Routes;
+  /** Ordem de preferência dos provedores nas tarefas sem escolha própria. */
+  providerOrder: AiProvider[];
   autoAnalysis: boolean;
   autoAnalysisDailyMax: number;
 }
-
-const MODEL_ID = /^[a-z0-9][a-z0-9._\-/:]{1,118}$/i;
 
 export function normalizeRoutes(raw: unknown): Routes {
   const out: Routes = {};
@@ -48,11 +48,14 @@ export function normalizeRoutes(raw: unknown): Routes {
   return out;
 }
 
+export const normalizeOrder = (raw: readonly string[]): AiProvider[] => [...new Set(raw.filter(isAiProvider))];
+
 export async function getAiSettings(userId: string): Promise<AiSettingsView> {
   const row = await prisma.aiSettings.findUnique({ where: { userId } });
   return {
     monthlyLimitMicroUsd: row?.monthlyLimitMicroUsd ?? DEFAULT_MONTHLY_LIMIT_MICRO,
     routes: normalizeRoutes(row?.routes),
+    providerOrder: normalizeOrder(row?.providerOrder ?? []),
     autoAnalysis: row?.autoAnalysis ?? false,
     autoAnalysisDailyMax: row?.autoAnalysisDailyMax ?? 10,
   };
@@ -66,6 +69,7 @@ export async function saveAiSettings(userId: string, input: Partial<AiSettingsVi
         ? current.monthlyLimitMicroUsd
         : Math.max(0, Math.min(Math.round(input.monthlyLimitMicroUsd), MAX_MONTHLY_LIMIT_MICRO)),
     routes: input.routes === undefined ? current.routes : normalizeRoutes(input.routes),
+    providerOrder: input.providerOrder === undefined ? current.providerOrder : normalizeOrder(input.providerOrder),
     autoAnalysis: input.autoAnalysis ?? current.autoAnalysis,
     autoAnalysisDailyMax:
       input.autoAnalysisDailyMax === undefined ? current.autoAnalysisDailyMax : Math.max(1, Math.min(Math.round(input.autoAnalysisDailyMax), MAX_AUTO_DAILY)),
@@ -82,6 +86,7 @@ export interface ConfiguredProvider {
   provider: AiProvider;
   settings: ProviderSettings;
   lastStatus: string | null;
+  disabledAt: Date | null;
   createdAt: Date;
 }
 
@@ -90,15 +95,27 @@ export function providerModel(c: { provider: AiProvider; settings: ProviderSetti
   return c.settings.model || PROVIDER_INFO[c.provider].defaultModel;
 }
 
+/** Uso que não cobra e não conta no limite de gasto: o plano declarado ou, no OpenRouter, o modelo ":free". */
+export function isFreeUse(c: { provider: AiProvider; settings: ProviderSettings }, model: string): boolean {
+  return c.provider === "openrouter" ? model.endsWith(":free") : c.settings.plan === "free";
+}
+
+/** Na ordem escolhida pela pessoa; quem não está nela vem depois, pela data do cadastro. */
+export function inOrder<T extends { provider: AiProvider; createdAt: Date }>(list: readonly T[], order: readonly AiProvider[]): T[] {
+  const rank = (c: T) => (order.includes(c.provider) ? order.indexOf(c.provider) : order.length);
+  return [...list].sort((a, b) => rank(a) - rank(b) || a.createdAt.getTime() - b.createdAt.getTime());
+}
+
 /**
- * Rota efetiva de uma tarefa: a escolhida pela pessoa (só com provedores que têm chave) ou, sem
- * escolha, todos os provedores com chave na ordem em que foram cadastrados. Chaves recusadas
- * ficam de fora até serem trocadas.
+ * Rota efetiva de uma tarefa: a escolhida pela pessoa ou, sem escolha, todos os provedores na ordem de
+ * preferência. Só entram os que têm chave e não estão pausados; os de chave recusada ficam de fora até
+ * a troca.
  */
-export function effectiveRoute(kind: AiTaskKind, routes: Routes, configured: ConfiguredProvider[]): RouteEntry[] {
-  const usable = configured.filter((c) => c.lastStatus !== "invalid_key" && providerModel(c));
-  const byProvider = new Map(usable.map((c) => [c.provider, c]));
-  const chosen = (routes[kind] ?? []).filter((e) => byProvider.has(e.provider));
-  if (chosen.length) return chosen;
-  return usable.map((c) => ({ provider: c.provider, model: providerModel(c) }));
+export function effectiveRoute(kind: AiTaskKind, settings: Pick<AiSettingsView, "routes" | "providerOrder">, configured: readonly ConfiguredProvider[]): RouteEntry[] {
+  const usable = inOrder(
+    configured.filter((c) => !c.disabledAt && c.lastStatus !== "invalid_key" && providerModel(c)),
+    settings.providerOrder,
+  );
+  const chosen = (settings.routes[kind] ?? []).filter((e) => usable.some((c) => c.provider === e.provider));
+  return chosen.length ? chosen : usable.map((c) => ({ provider: c.provider, model: providerModel(c) }));
 }

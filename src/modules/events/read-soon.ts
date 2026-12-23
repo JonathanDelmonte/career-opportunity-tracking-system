@@ -2,8 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { processTask } from "@/modules/ai/queue";
-import { RUN_WINDOW_MS } from "@/modules/ai/run-soon";
+import { processTask, taskWindowMs } from "@/modules/ai/queue";
 
 /** Margem para a última leitura terminar dentro do tempo da função. */
 const LAST_START_MS = 40_000;
@@ -26,5 +25,5 @@ export async function readQueuedPages(profileId: string, deadline: number): Prom
 
 /** O mesmo, depois de responder à pessoa. */
 export function readQueuedPagesSoon(profileId: string): void {
-  after(() => readQueuedPages(profileId, Date.now() + RUN_WINDOW_MS));
+  after(() => readQueuedPages(profileId, Date.now() + taskWindowMs()));
 }

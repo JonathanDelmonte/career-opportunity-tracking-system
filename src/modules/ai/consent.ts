@@ -80,12 +80,12 @@ export type AiAccess =
   | { ok: true }
   | { ok: false; reason: "no_consent" | "minor_without_guardian" | "no_provider"; message: string };
 
-/** Pode usar IA neste perfil? (consentimento, responsável e pelo menos uma chave). */
+/** Pode usar IA neste perfil? (consentimento, responsável e pelo menos um provedor em uso). */
 export async function aiAccess(userId: string, profileId: string): Promise<AiAccess> {
-  const [consent, minor, providers] = await Promise.all([
+  const [consent, minor, credentials] = await Promise.all([
     hasAiConsent(userId, profileId),
     minorWithoutGuardian(profileId),
-    prisma.aiCredential.count({ where: { userId, NOT: { lastStatus: "invalid_key" } } }),
+    prisma.aiCredential.findMany({ where: { userId }, select: { disabledAt: true, lastStatus: true } }),
   ]);
   if (minor)
     return {
@@ -93,7 +93,17 @@ export async function aiAccess(userId: string, profileId: string): Promise<AiAcc
       reason: "minor_without_guardian",
       message: "Perfil de menor de idade: registre a autorização do responsável em Dados pessoais antes de usar a IA.",
     };
-  if (!providers) return { ok: false, reason: "no_provider", message: "Cadastre a chave de um provedor de IA em Configurações › Provedores de IA." };
+  const accepted = credentials.filter((c) => c.lastStatus !== "invalid_key");
+  if (!accepted.some((c) => !c.disabledAt))
+    return {
+      ok: false,
+      reason: "no_provider",
+      message: accepted.length
+        ? "Seus provedores de IA estão pausados. Volte a usar um deles em Configurações › Provedores de IA."
+        : credentials.length
+          ? "O provedor de IA recusou a sua chave. Troque-a em Configurações › Provedores de IA."
+          : "Cadastre um provedor de IA em Configurações › Provedores de IA. Dá para começar de graça com o Groq.",
+    };
   if (!consent) return { ok: false, reason: "no_consent", message: "Autorize o uso de IA neste perfil para continuar." };
   return { ok: true };
 }

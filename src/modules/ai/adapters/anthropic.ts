@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { supportsRefusalFallback } from "../catalog";
-import { AiProviderError, type AdapterRequest, type AdapterResponse, type ProviderAdapter, type UsageIteration } from "../types";
+import { AiProviderError, type AdapterRequest, type AdapterResponse, type AiErrorKind, type ProviderAdapter, type UsageIteration } from "../types";
+import { retryAfterMs } from "./chat";
 
 /**
  * Anthropic pelo SDK oficial. Resposta estruturada com `output_config.format` (esquema JSON) e
@@ -17,12 +18,12 @@ export interface AnthropicAdapterOptions {
   fetch?: typeof fetch;
 }
 
-function retryAfterMs(headers: Headers | undefined): number | undefined {
-  const v = headers?.get("retry-after");
-  if (!v) return undefined;
-  const seconds = Number(v);
-  return Number.isFinite(seconds) ? Math.max(0, seconds * 1000) : undefined;
-}
+/** Paradas em que a resposta não pode ser usada, mesmo com HTTP 200 (e cobrada). */
+const UNUSABLE: Record<string, [AiErrorKind, string]> = {
+  max_tokens: ["invalid_output", "A resposta foi cortada no limite de tamanho."],
+  schema_enforcement_failed: ["invalid_output", "A resposta não seguiu o formato pedido."],
+  model_context_window_exceeded: ["too_large", "O pedido não cabe no contexto do modelo."],
+};
 
 export function mapAnthropicError(err: unknown): AiProviderError {
   if (err instanceof AiProviderError) return err;
@@ -129,12 +130,11 @@ export function createAnthropicAdapter(opts: AnthropicAdapterOptions = {}): Prov
       const outputTokens = iterations.reduce((n, i) => n + i.outputTokens, 0);
       const usage = { inputTokens, outputTokens, servedModels };
       if (message.stop_reason === "refusal") {
-        const category = message.stop_details?.category;
+        const category = message.stop_details?.type === "refusal" ? message.stop_details.category : null;
         throw new AiProviderError("refusal", category ? `Recusa do modelo (categoria: ${category}).` : "Recusa do modelo.", { usage });
       }
-      if (message.stop_reason === "max_tokens") {
-        throw new AiProviderError("invalid_output", "A resposta foi cortada no limite de tamanho.", { usage });
-      }
+      const unusable = UNUSABLE[message.stop_reason ?? ""];
+      if (unusable) throw new AiProviderError(...unusable, { usage });
       const text = message.content
         .filter((b): b is Extract<typeof b, { type: "text" }> => b.type === "text")
         .map((b) => b.text)

@@ -1,8 +1,9 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { utcTimestamp } from "@/lib/sql";
-import { aiMaintenance, enqueueAutoAnalyses, processDueTasks } from "@/modules/ai/queue";
+import { aiMaintenance, enqueueAutoAnalyses, processDueTasks, taskWindowMs } from "@/modules/ai/queue";
 import { applicationsAfterAi, applicationsBeforeAi, applicationsMaintenance, type ApplicationsTick } from "@/modules/applications/tick";
 import { syncDueCalendars, type CalendarsTick } from "@/modules/calendars/sync";
 import { eventsMaintenance, eventsTick, type EventsTick } from "@/modules/events/tick";
@@ -129,7 +130,7 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
   const started = Date.now();
   const now = new Date(started);
   const budget = opts.budgetMs ?? 240_000;
-  const deadline = started + budget;
+  let deadline = started + budget;
   const summary: TickSummary = {
     startedAt: now.toISOString(),
     durationMs: 0,
@@ -189,9 +190,12 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
   // 5. Tarefas de IA (o que esperava um provedor e as análises automáticas das vagas novas)
   try {
     summary.ai.autoQueued = await enqueueAutoAnalyses(new Date());
-    const ai = await processDueTasks({ deadline: deadline - 10_000 });
+    const aiStarted = Date.now();
+    const ai = await processDueTasks({ deadline: env().ON_VERCEL ? deadline - 10_000 : aiStarted + taskWindowMs() });
     summary.ai.processed = ai.processed;
     summary.ai.pending = ai.pending;
+    // Num servidor próprio, um modelo local leva minutos por tarefa: esse tempo não sai do das etapas seguintes.
+    if (!env().ON_VERCEL) deadline += Date.now() - aiStarted;
   } catch (err) {
     logger.error({ err }, "falha nas tarefas de IA do agendador");
   }

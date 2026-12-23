@@ -9,8 +9,8 @@ import { bool, echoValues, fail, invalid, optStr, str, strList, success, type Fo
 import { logger } from "@/lib/logger";
 import { parseLocalInput } from "@/lib/timezone";
 import { AiAccessError, AiTaskError } from "@/modules/ai/errors";
-import { processTask } from "@/modules/ai/queue";
-import { RUN_WINDOW_MS, runSoon } from "@/modules/ai/run-soon";
+import { processTask, taskWindowMs } from "@/modules/ai/queue";
+import { runSoon } from "@/modules/ai/run-soon";
 import type { RequestMeta } from "@/modules/audit/audit";
 import { requestMeta } from "@/modules/audit/request-meta";
 import { requireUser } from "@/modules/auth/dal";
@@ -48,7 +48,7 @@ const appId = (fd: FormData) => str(fd, "_applicationId");
 function sendEmailsSoon(profileId: string, meta: RequestMeta) {
   after(async () => {
     try {
-      await sendDueEmails({ deadline: Date.now() + RUN_WINDOW_MS, meta, profileId });
+      await sendDueEmails({ deadline: Date.now() + 280_000, meta, profileId });
     } catch (err) {
       logger.error({ err, profileId }, "falha ao enviar e-mails aprovados");
     }
@@ -69,7 +69,7 @@ export async function startApplicationAction(_prev: FormState, fd: FormData): Pr
     if (created.created) {
       after(async () => {
         const prepared = await prepareQuestions(user.id, id, meta);
-        if (prepared?.taskId) await processTask(prepared.taskId, { deadline: Date.now() + RUN_WINDOW_MS - 30_000, wait: true });
+        if (prepared?.taskId) await processTask(prepared.taskId, { deadline: Date.now() + taskWindowMs() - 30_000, wait: true });
       });
     }
   } catch (err) {

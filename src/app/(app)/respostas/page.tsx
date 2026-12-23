@@ -68,7 +68,7 @@ export default async function AnswersPage() {
             <AiConsentForm view={consent} />
           ) : access.reason === "no_provider" ? (
             <Notice tone="accent" icon={<KeyRound />}>
-              Cadastre a chave de um provedor de IA para rascunhar respostas.{" "}
+              {access.message}{" "}
               <Link href="/configuracoes/provedores-ia" className="text-accent hover:underline">
                 Configurar
               </Link>

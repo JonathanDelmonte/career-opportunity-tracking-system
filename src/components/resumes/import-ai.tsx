@@ -24,7 +24,7 @@ export function AiReadingOption({ ai, profileId, checked, onChange }: { ai: AiRe
     );
 
   const missing = {
-    no_provider: "Cadastre a chave de um provedor. Dá para começar de graça com o Groq.",
+    no_provider: "Cadastre um provedor de IA ou volte a usar um que está pausado. Dá para começar de graça com o Groq.",
     no_guardian: "Antes, registre a autorização do responsável em Dados pessoais.",
     no_consent: "Entende até currículos fora do padrão. Você autoriza uma vez para este perfil.",
   }[ai.status];

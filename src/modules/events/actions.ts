@@ -8,7 +8,7 @@ import { logger } from "@/lib/logger";
 import { parseLocalInput } from "@/lib/timezone";
 import type { SavedEventStatus } from "@/generated/prisma/enums";
 import { AiAccessError, AiTaskError } from "@/modules/ai/errors";
-import { RUN_WINDOW_MS } from "@/modules/ai/run-soon";
+import { taskWindowMs } from "@/modules/ai/queue";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { requestMeta } from "@/modules/audit/request-meta";
 import { requireUser } from "@/modules/auth/dal";
@@ -295,7 +295,7 @@ export async function searchWebAction(_prev: FormState, fd: FormData): Promise<F
     const found = await searchWeb({ userId, profileId, operationId: null, query, now });
     await audit({ action: "event.web_search", userId, profileId, metadata: { found: found.found }, ...meta });
     after(async () => {
-      const deadline = Date.now() + RUN_WINDOW_MS;
+      const deadline = Date.now() + taskWindowMs();
       try {
         await readWebPages({ userId, profileId, pageIds: found.unread, origin: "MANUAL", deadline: Math.min(deadline, Date.now() + 90_000), now });
       } catch (err) {

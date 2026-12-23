@@ -199,6 +199,17 @@ describe("adaptador da Anthropic", () => {
     expect(res.servedModels).toEqual(["claude-opus-5-5", "claude-opus-4-8"]);
   });
 
+  it.each([
+    ["schema_enforcement_failed", "invalid_output"],
+    ["max_tokens", "invalid_output"],
+    ["model_context_window_exceeded", "too_large"],
+  ] as const)("resposta cobrada, mas parada por %s, não é usada e conta no consumo", async (stop_reason, kind) => {
+    const { fn } = fakeFetch(() => json(200, message({ stop_reason })));
+    const err = await failure(createAnthropicAdapter({ baseURL: "http://falso.local", fetch: fn }).complete(ANTHROPIC_REQ));
+    expect(err.kind).toBe(kind);
+    expect(err.opts.usage).toMatchObject({ inputTokens: 100, outputTokens: 50 });
+  });
+
   it("recusa e chave inválida viram erros conhecidos", async () => {
     const refusal = fakeFetch(() => json(200, message({ stop_reason: "refusal", stop_details: { type: "refusal", category: "cyber" }, content: [] })));
     const r = await failure(createAnthropicAdapter({ baseURL: "http://falso.local", fetch: refusal.fn }).complete(ANTHROPIC_REQ));

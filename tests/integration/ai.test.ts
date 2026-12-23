@@ -6,12 +6,12 @@ import { setAdapterForTests } from "@/modules/ai/adapters";
 import type { RequirementResult } from "@/modules/ai/analysis/scoring";
 import { latestAnalysis } from "@/modules/ai/analysis/service";
 import { monthUsage } from "@/modules/ai/budget";
-import type { AiProvider } from "@/modules/ai/catalog";
+import { AI_PROVIDERS, type AiProvider } from "@/modules/ai/catalog";
 import { aiAccess, grantAiConsent, revokeAiConsent } from "@/modules/ai/consent";
 import { aiCredentialStatus, loadAiCredentials, saveAiCredential } from "@/modules/ai/credentials";
 import { AiAccessError } from "@/modules/ai/errors";
 import { AiFailedError, runStructured } from "@/modules/ai/gateway";
-import { MAX_ATTEMPTS, cancelTask, enqueueAutoAnalyses, enqueueTask, processDueTasks, processTask, retryTask } from "@/modules/ai/queue";
+import { MAX_ATTEMPTS, PATIENCE_MS, cancelTask, enqueueAutoAnalyses, enqueueTask, processDueTasks, processTask, retryTask } from "@/modules/ai/queue";
 import { effectiveRoute, getAiSettings, saveAiSettings } from "@/modules/ai/settings";
 import type { AnswerReport } from "@/modules/ai/tasks/answers";
 import type { LetterReport } from "@/modules/ai/tasks/letter";
@@ -34,7 +34,6 @@ import { META, makeUser, personalInput, resetDatabase } from "./helpers";
 
 const GROQ_KEY = `gsk_${"t".repeat(40)}`;
 const OPENROUTER_KEY = `sk-or-v1-${"o".repeat(40)}`;
-const PROVIDERS: AiProvider[] = ["anthropic", "openai", "groq", "openrouter"];
 
 type Handler = (req: AdapterRequest) => AdapterResponse | Promise<AdapterResponse>;
 
@@ -189,7 +188,7 @@ beforeEach(async () => {
   await resetDatabase();
 });
 afterEach(() => {
-  for (const p of PROVIDERS) setAdapterForTests(p, null);
+  for (const p of AI_PROVIDERS) setAdapterForTests(p, null);
 });
 
 describe("acesso à IA", () => {
@@ -203,7 +202,7 @@ describe("acesso à IA", () => {
 
   it("sem chave de provedor, nada é enviado", async () => {
     const f = await setup({ credential: false });
-    expect(await aiAccess(f.userId, f.profileId)).toMatchObject({ ok: false, reason: "no_provider" });
+    expect(await aiAccess(f.userId, f.profileId)).toMatchObject({ ok: false, reason: "no_provider", message: expect.stringMatching(/^Cadastre um provedor/) });
   });
 
   it("perfil de menor exige a autorização do responsável", async () => {
@@ -327,7 +326,7 @@ describe("fila, rotas e limites", () => {
     ]);
   });
 
-  it("limite por minuto: a tarefa volta para a fila e desiste depois de várias tentativas", async () => {
+  it("limite por minuto: a tarefa volta para a fila sem gastar tentativas e desiste só depois de dois dias", async () => {
     const f = await setup();
     const calls = stubProvider("groq", () => {
       throw new AiProviderError("rate_limit", "limite por minuto", { status: 429, retryAfterMs: 20_000 });
@@ -337,14 +336,15 @@ describe("fila, rotas e limites", () => {
     const before = Date.now();
     await run(task.id);
     const queued = await prisma.aiTask.findUniqueOrThrow({ where: { id: task.id } });
-    expect(queued).toMatchObject({ status: "QUEUED", attempts: 1 });
+    expect(queued).toMatchObject({ status: "QUEUED", attempts: 0 });
     expect(queued.error).toMatch(/Groq/);
     expect(queued.nextAttemptAt.getTime()).toBeGreaterThanOrEqual(before + 19_000);
     // Ainda não venceu: o agendador não pega.
     await run(task.id);
     expect(calls).toHaveLength(1);
 
-    await prisma.aiTask.update({ where: { id: task.id }, data: { attempts: MAX_ATTEMPTS - 1, nextAttemptAt: new Date(Date.now() - 1_000) } });
+    // Passados os dois dias de paciência, valem as tentativas contadas.
+    await prisma.aiTask.update({ where: { id: task.id }, data: { attempts: MAX_ATTEMPTS - 1, createdAt: new Date(Date.now() - PATIENCE_MS - 1_000), nextAttemptAt: new Date(Date.now() - 1_000) } });
     await processDueTasks({ deadline: Date.now() + 280_000 });
     const failed = await prisma.aiTask.findUniqueOrThrow({ where: { id: task.id } });
     expect(failed.status).toBe("FAILED");
@@ -377,7 +377,7 @@ describe("fila, rotas e limites", () => {
     await run(task.id);
     expect(await prisma.aiTask.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({ status: "FAILED" });
     expect(await prisma.aiCredential.findFirstOrThrow({ where: { userId: f.userId } })).toMatchObject({ lastStatus: "invalid_key" });
-    expect(await aiAccess(f.userId, f.profileId)).toMatchObject({ ok: false, reason: "no_provider" });
+    expect(await aiAccess(f.userId, f.profileId)).toMatchObject({ ok: false, reason: "no_provider", message: expect.stringMatching(/recusou a sua chave/) });
   });
 
   it("plano pago: o custo é registrado e o limite mensal é respeitado", async () => {
@@ -439,9 +439,9 @@ describe("fila, rotas e limites", () => {
     const settings = await getAiSettings(f.userId);
     const creds = await loadAiCredentials(f.userId);
     // Sem chave do OpenRouter, a rota escolhida não vale e entram os provedores com chave.
-    expect(effectiveRoute("analysis", settings.routes, creds)).toEqual([{ provider: "groq", model: "openai/gpt-oss-120b" }]);
+    expect(effectiveRoute("analysis", settings, creds)).toEqual([{ provider: "groq", model: "openai/gpt-oss-120b" }]);
     await saveAiCredential(f.userId, "openrouter", OPENROUTER_KEY, { model: "meta/modelo:free" }, { status: "ok" });
-    expect(effectiveRoute("analysis", settings.routes, await loadAiCredentials(f.userId))).toEqual([{ provider: "openrouter", model: "meta/modelo:free" }]);
+    expect(effectiveRoute("analysis", settings, await loadAiCredentials(f.userId))).toEqual([{ provider: "openrouter", model: "meta/modelo:free" }]);
   });
 
   it("análise automática: só vagas novas sem impedimento, dentro do limite diário", async () => {
