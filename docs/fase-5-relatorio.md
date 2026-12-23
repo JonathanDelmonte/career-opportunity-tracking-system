@@ -150,12 +150,12 @@ E em partes novas, antes da publicação:
 **Projeto**
 - As categorias são escolhidas por regras, e um evento com nome vago pode ficar sem categoria. A tela mostra quantos ficaram assim e deixa ver a lista.
 - A suíte completa de ponta a ponta continua fora do repositório.
-- **A publicação na Vercel é do dono do projeto** e não foi conferida nesta fase.
+- **Publicação:** a Vercel publica sozinha cada commit da `main`, e o deploy desta fase terminou com sucesso, segundo o GitHub. O Farol publicado não foi aberto nem testado, porque depende da conta do dono.
 
 ## Quais são os próximos passos
 
-1. Publicar a versão nova na Vercel. Se o projeto estiver ligado ao GitHub, o deploy sai sozinho quando a `main` muda. A migração roda no deploy de produção.
-2. Aceitar a nova política e conferir o fuso e os lembretes do perfil.
+1. Entrar no Farol publicado, aceitar a nova política e conferir o fuso e os lembretes do perfil.
+2. Em **Configurações → Integrações**, conferir se o painel **Busca automática** mostra uma rodada recente. Os lembretes e as operações dependem dela.
 3. Criar a assinatura do calendário **a partir do Farol publicado** e adicionar ao Google Agenda.
 4. Acompanhar as agendas que interessam: grupos do Meetup, universidade, comunidades.
 5. Se quiser cobrir melhor o Brasil, cadastrar a chave gratuita da Tavily.

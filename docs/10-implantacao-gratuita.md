@@ -15,6 +15,8 @@ O plano Hobby da Vercel é **só para uso pessoal e não comercial**. Para vende
 - **Primeira conta protegida:** o endereço da Vercel é público. Por isso, em produção, a primeira conta só pode ser criada com o código de convite (`INVITE_CODE`).
 - **Buscas automáticas:** o `vercel.json` agenda uma rodada de buscas a cada 30 minutos com o Vercel Schedules. Ela só roda depois que você cadastra o `CRON_SECRET` (passo 7).
 
+- **Versões novas:** depois do primeiro deploy, cada commit na `main` é publicado sozinho, com as migrações. Se o build falhar, a versão anterior continua no ar. O resultado aparece ao lado do commit no GitHub.
+
 ## Passo a passo
 
 Tempo estimado: 15 minutos.
