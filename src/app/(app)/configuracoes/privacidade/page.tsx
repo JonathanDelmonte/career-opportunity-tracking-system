@@ -7,6 +7,7 @@ import { PRIVACY_POLICY_VERSION } from "@/modules/auth/consent";
 import { requireUser } from "@/modules/auth/dal";
 import { APPLICATION_CONSENT_KINDS, APPLICATION_CONSENTS } from "@/modules/applications/consent";
 import { ACCOUNT_DELETE_CONFIRMATION } from "@/modules/account/service";
+import { CALENDAR_CONSENTS } from "@/modules/calendars/consent";
 import { NOTICE_CONSENTS } from "@/modules/notifications/consent";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -30,6 +31,8 @@ const CONSENT_LABELS: Record<string, string> = {
   notice_push: NOTICE_CONSENTS.push.label,
   notice_email: NOTICE_CONSENTS.email.label,
   notice_telegram: NOTICE_CONSENTS.telegram.label,
+  calendar_google: CALENDAR_CONSENTS.google.label,
+  calendar_microsoft: CALENDAR_CONSENTS.microsoft.label,
   mailbox_access: "Acesso à caixa de e-mail",
   ai_processing: "Uso de IA com os dados do perfil",
 };
@@ -42,6 +45,8 @@ const REVOCABLE = new Set<string>([
   "notice_push",
   "notice_email",
   "notice_telegram",
+  "calendar_google",
+  "calendar_microsoft",
   ...APPLICATION_CONSENT_KINDS,
 ] satisfies RevocableConsent[]);
 
@@ -80,7 +85,8 @@ export default async function PrivacyPage() {
               {matchCount} {matchCount === 1 ? "vaga encontrada" : "vagas encontradas"}, {applicationCount} {applicationCount === 1 ? "candidatura" : "candidaturas"},{" "}
               {savedEventCount} {savedEventCount === 1 ? "evento salvo" : "eventos salvos"} e {auditCount} registros de auditoria. Tudo fica no banco de dados desta
               instalação do Farol; e-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API, endereços de agendas .ics,
-              endereços dos aparelhos que recebem avisos, token e conversa do Telegram, respostas e e-mails das candidaturas e arquivos são criptografados (AES-256-GCM).
+              endereços dos aparelhos que recebem avisos, token e conversa do Telegram, autorizações das agendas conectadas, respostas e e-mails das candidaturas e arquivos são
+              criptografados (AES-256-GCM).
             </p>
             <p>
               As buscas de vagas baixam listas públicas inteiras ou consultam APIs só com as palavras-chave e os locais das operações (cada fonte está em{" "}
@@ -96,6 +102,11 @@ export default async function PrivacyPage() {
               As buscas de eventos leem listas e agendas públicas; ao OpenAgenda e, se você cadastrar a chave dela, à Tavily vai só o texto da busca (assunto, lugar e
               período). A Tavily pode usar esse texto para melhorar os serviços dela. Se você criar o endereço de assinatura do calendário, quem tiver esse endereço vê
               os eventos do perfil: use-o só nos seus aplicativos e troque-o se ele vazar.
+            </p>
+            <p>
+              Se você conectar o Google Agenda ou o Outlook, os eventos salvos vão para um calendário do Farol na sua conta, sem as suas observações. No Google, a permissão
+              alcança só esse calendário; na Microsoft, alcança todos os seus, mas o Farol só lê e muda o dele. Desconectar apaga a autorização daqui e a devolve ao Google; na
+              Microsoft, que não oferece essa devolução, você também pode retirá-la na página da sua conta.
             </p>
             <p>
               Cada candidatura guarda uma cópia do que foi enviado: currículo, carta, respostas e, quando a extensão consegue, uma imagem da página depois do envio.
@@ -138,7 +149,7 @@ export default async function PrivacyPage() {
           </div>
         </Panel>
 
-        <Panel title="Exportar meus dados" description="Arquivo JSON com conta, perfis (dados descriptografados), currículos e versões, metadados de documentos, operações de busca e rodadas, vagas encontradas, eventos salvos, cadastrados e encontrados com observações e lembretes, agendas (sem os endereços privados), estado das chaves de API (sem os segredos), alertas por e-mail (sem o token), análises, cartas e respostas da IA, candidaturas com respostas, envios, histórico e lembretes, chamadas de IA e consumo (sem as chaves), consentimentos, notificações, canais e escolhas dos avisos (sem endereços e token) e auditoria.">
+        <Panel title="Exportar meus dados" description="Arquivo JSON com conta, perfis (dados descriptografados), currículos e versões, metadados de documentos, operações de busca e rodadas, vagas encontradas, eventos salvos, cadastrados e encontrados com observações e lembretes, agendas (sem os endereços privados), estado das chaves de API (sem os segredos), alertas por e-mail (sem o token), análises, cartas e respostas da IA, candidaturas com respostas, envios, histórico e lembretes, chamadas de IA e consumo (sem as chaves), consentimentos, notificações, canais e escolhas dos avisos (sem endereços e token), agendas conectadas (sem as autorizações) e auditoria.">
           <a href="/api/v1/account/export" className={buttonClass("secondary", "md")} download>
             <Download aria-hidden /> Baixar exportação (JSON)
           </a>
@@ -191,7 +202,7 @@ export default async function PrivacyPage() {
         <Panel title="Excluir conta" className="border-danger/25">
           <Notice tone="danger" icon={<ShieldAlert />} className="mb-5">
             Apaga definitivamente todos os perfis, currículos, versões, documentos (inclusive os arquivos), operações de busca, vagas encontradas, candidaturas com tudo o
-            que foi enviado, eventos salvos e cadastrados, agendas, a assinatura do calendário, chaves de API, conexões da extensão e do Gmail, alertas por e-mail, aparelhos e bot
+            que foi enviado, eventos salvos e cadastrados, agendas, a assinatura do calendário, chaves de API, conexões da extensão, do Gmail e das agendas, alertas por e-mail, aparelhos e bot
             dos avisos, sessões, notificações, consentimentos e o histórico de auditoria. Não há como desfazer. Considere exportar os dados antes.
           </Notice>
           <DeleteAccountForm confirmation={ACCOUNT_DELETE_CONFIRMATION} />

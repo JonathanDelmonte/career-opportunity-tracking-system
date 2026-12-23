@@ -4,6 +4,7 @@ import { randomToken, sha256Hex } from "@/lib/crypto";
 import { SafeFetchError } from "@/lib/safe-fetch";
 import type { Event, Prisma } from "@/generated/prisma/client";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
+import { syncCalendarsSoon } from "@/modules/calendars/soon";
 import { NotFoundError } from "@/modules/profiles/access";
 import { cleanCategories } from "./categories";
 import type { EventPage } from "./connectors/page";
@@ -179,6 +180,7 @@ export async function updateEvent(userId: string, eventId: string, input: EventF
   const event = eventFromForm(input, { source: current.source as EditableSource, externalId: current.externalId, viewerZone: await profileTimeZone(profileId), existing: current, now });
   if (!event) throw new EventError("Confira a data do evento.", "startDate");
   await storeOwn(profileId, event, { pageFacts: null, url: current.sourceUrl, now });
+  syncCalendarsSoon(profileId);
   await audit({ action: "event.edit", userId, profileId, entityType: "event", entityId: current.id, ...meta });
   return current;
 }
@@ -197,6 +199,7 @@ export async function confirmEvent(userId: string, eventId: string, meta: Reques
 export async function deleteEvent(userId: string, eventId: string, meta: RequestMeta): Promise<Event> {
   const event = await ownEvent(userId, eventId);
   await prisma.event.delete({ where: { id: event.id } });
+  syncCalendarsSoon(event.ownerProfileId!);
   await audit({ action: "event.delete", userId, profileId: event.ownerProfileId, entityType: "event", entityId: event.id, metadata: { source: event.source }, ...meta });
   return event;
 }

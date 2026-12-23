@@ -52,10 +52,20 @@ export interface EntryContext {
   appUrl: string;
   /** Fuso em que a pessoa lê os horários. */
   timeZone: string;
+  /** Lembretes de antes disto ficam de fora. */
   now: Date;
 }
 
 export const EVENT_UID = (id: string) => `${id}@farol`;
+const DEADLINE_PREFIX = "inscricao-";
+const APPOINTMENT_PREFIX = "candidatura-";
+
+/** De onde veio um compromisso, pelo identificador dele. */
+export function sourceOfUid(uid: string): { kind: "event" | "appointment"; id: string } {
+  const id = uid.replace(/@farol$/, "");
+  if (id.startsWith(APPOINTMENT_PREFIX)) return { kind: "appointment", id: id.slice(APPOINTMENT_PREFIX.length) };
+  return { kind: "event", id: id.startsWith(DEADLINE_PREFIX) ? id.slice(DEADLINE_PREFIX.length) : id };
+}
 
 const PREFIX: Record<EventStatus, string> = { SCHEDULED: "", POSTPONED: "Adiado: ", CANCELLED: "Cancelado: " };
 const EXCERPT_MAX = 700;
@@ -118,7 +128,7 @@ export function deadlineEntry(e: ExportableEvent, saved: SavedInfo | null, ctx: 
   if (!e.registrationDeadline || e.status === "CANCELLED" || saved?.status === "REGISTERED" || saved?.status === "ATTENDED") return null;
   const day = new Date(`${dayIso(zonedParts(e.registrationDeadline, ctx.timeZone))}T00:00:00Z`);
   return {
-    uid: `inscricao-${EVENT_UID(e.id)}`,
+    uid: `${DEADLINE_PREFIX}${EVENT_UID(e.id)}`,
     title: `Fim das inscrições: ${e.title}`,
     start: day,
     end: null,
@@ -149,7 +159,7 @@ export function appointmentEntry(r: ExportableAppointment, ctx: EntryContext): I
   const job = `${r.application.title}${r.application.company ? ` (${r.application.company})` : ""}`;
   const title = r.kind === "INTERVIEW" ? `Entrevista: ${job}` : r.kind === "FOLLOW_UP" ? `Acompanhar candidatura: ${job}` : `${r.title}: ${job}`;
   return {
-    uid: `candidatura-${r.id}@farol`,
+    uid: `${APPOINTMENT_PREFIX}${EVENT_UID(r.id)}`,
     title,
     start: r.dueAt,
     end: null,

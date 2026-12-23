@@ -4,12 +4,12 @@
 
 - **Vagas:** dezesseis fontes conectadas (nove sites e serviços e sete sistemas de quadros de empresas), além de dois canais privados: os alertas que a pessoa já recebe por e-mail e o registro por link.
 - **Eventos:** seis fontes abertas, sem chave. A pessoa ainda pode acompanhar grupos do Meetup e calendários `.ics`, registrar eventos por link ou à mão e ligar a busca na web, com a chave gratuita dela na Tavily.
-- **Calendário:** o do Farol pode ser assinado pelo Google Agenda, pelo Outlook e por outros aplicativos, ou baixado em arquivo.
+- **Calendário:** o Farol grava os eventos salvos no Google Agenda e no Outlook de quem [conectar a conta](#gravação-direta-no-google-agenda-e-no-outlook-fase-7). Sem conta conectada, o calendário pode ser assinado por esses e outros aplicativos, ou baixado em arquivo.
 - **IA:** quatro provedores (Groq, OpenRouter, Anthropic e OpenAI), com a chave de cada conta.
 - **Candidaturas:** pela [extensão do navegador](#candidaturas-fase-4) ou pelo [Gmail da própria pessoa](#envio-pelo-gmail).
 - **Mercado:** 23 conjuntos de dados, sem chave: estatísticas oficiais, pesquisas e plataformas abertas, mais as contas do Farol sobre as vagas que ele lê ([ver a lista](#inteligência-de-mercado-fase-6)).
 - **Avisos fora do Farol, conectados:** celular e computador (Web Push), e-mail pelo Gmail da pessoa e Telegram por um bot dela.
-- **Ainda não conectados:** Google Calendar e Outlook por autorização direta (OAuth) e leitura de respostas por e-mail.
+- **Ainda não conectada:** a leitura de respostas das empresas por e-mail.
 
 As fontes de vagas e de eventos recebem só os critérios das buscas. As de mercado não recebem nada. Nenhuma recebe dados do perfil.
 
@@ -328,7 +328,7 @@ Os preços por modelo e o custo de cada tarefa estão em [07 — Custos](07-cust
 
 ## Calendário em outros aplicativos (Fase 5)
 
-O Farol tem o próprio calendário, com os próprios lembretes, e não depende de nenhum aplicativo externo. Para ver os eventos também em outro lugar, há três caminhos, todos sem senha nem autorização de acesso à conta da pessoa:
+O Farol tem o próprio calendário, com os próprios lembretes, e não depende de nenhum aplicativo externo. Para ver os eventos também em outro lugar, há três caminhos sem senha nem autorização de acesso à conta da pessoa, além da [gravação direta](#gravação-direta-no-google-agenda-e-no-outlook-fase-7):
 
 | Caminho | Como funciona | Quando usar |
 | --- | --- | --- |
@@ -343,6 +343,27 @@ O que saber sobre cada aplicativo:
 - **Lembretes:** os do Farol são os confiáveis. O arquivo leva os avisos de cada evento, mas cada aplicativo decide se os usa num calendário assinado.
 
 O endereço funciona como uma chave: quem o tiver vê os eventos. Ele aparece uma vez, na criação, e pode ser trocado ou desligado quando a pessoa quiser (ver [04 — Segurança e LGPD](04-seguranca-e-lgpd.md#eventos-e-calendário)).
+
+## Gravação direta no Google Agenda e no Outlook (Fase 7)
+
+Em **Configurações › Integrações**, cada perfil pode conectar uma conta. O Farol cria nela um calendário separado, "Farol: nome do perfil", e mantém ali os eventos salvos: o que muda no Farol muda lá em segundos. A decisão está no [ADR 0025](adr/0025-gravar-num-calendario-proprio-com-o-login-da-pessoa.md).
+
+| | Google Agenda | Outlook |
+| --- | --- | --- |
+| O que a pessoa cadastra | Um aplicativo de login no Google Cloud, no [modo pessoal](https://support.google.com/cloud/answer/15544987) | Um registro de aplicativo no [Microsoft Entra](https://learn.microsoft.com/pt-br/entra/identity-platform/quickstart-register-app) |
+| O que isso exige | Só a conta do Google. No modo pessoal, apenas a conta que criou o aplicativo consegue conectar | Uma conta do Azure com assinatura ativa. Só o Outlook.com não basta |
+| Custo | Gratuito: a API do Google Agenda [não gera cobrança](https://developers.google.com/workspace/calendar/api/guides/quota) no nível padrão | O Farol não usa nenhum serviço pago do Azure |
+| O que a permissão alcança | [Só os calendários criados pelo aplicativo](https://developers.google.com/workspace/calendar/api/auth) | [Todos os calendários da conta](https://learn.microsoft.com/en-us/graph/permissions-reference), porque a Microsoft não oferece uma menor. O Farol só lê e muda o que ele criou |
+| Lembretes por compromisso | Até cinco | Um: o mais perto do evento |
+| O que a pessoa renova | Nada | O segredo do aplicativo, que vale até 24 meses |
+
+- **O que vai:** título, datas, lugar, endereços oficiais, organização, preço, resumo e a situação da pessoa no evento, além do prazo de inscrição. Entrevistas e tarefas das candidaturas só vão com a opção marcada. As observações pessoais nunca vão.
+- **O que a pessoa muda por lá:** o Farol não coloca de volta um compromisso que ela apagou. Se ela apagar o calendário inteiro, ele para, avisa e só cria outro se ela pedir.
+- **Quando grava:** logo depois de uma mudança feita no Farol, e na rodada do agendador quando a mudança vem da fonte do evento. Com a API fora do ar, ele tenta de novo depois de 30 minutos, com esperas cada vez maiores, e avisa a pessoa depois de cinco falhas seguidas.
+- **Quando a autorização vence:** o Farol avisa e pede para conectar de novo. O calendário e o que já foi gravado continuam os mesmos.
+- **Desconectar:** o que foi gravado fica na conta, a não ser que a pessoa marque a opção de apagar o calendário. O Farol devolve a autorização ao Google. Na Microsoft, a pessoa a retira na página da conta dela.
+- **Fusos horários:** os compromissos com hora vão em UTC, e cada aplicativo os mostra no fuso da pessoa. Os de dia inteiro vão no fuso do perfil. A [lista da Microsoft](https://learn.microsoft.com/en-us/graph/api/resources/datetimetimezone?view=graph-rest-1.0) não traz todos os do Brasil: quando ela recusa um, o Farol grava as mesmas datas em UTC.
+- **O que foi testado:** os testes usam contas de mentira do Google e da Microsoft, que recusam o que a documentação diz que elas recusam. Nenhuma conta real foi conectada: a primeira conexão de cada serviço ainda precisa ser conferida.
 
 ## Avisos fora do Farol (Fase 7)
 
@@ -361,7 +382,6 @@ Em **Configurações › Avisos fora do Farol**, a pessoa liga os canais e escol
 - **WhatsApp:** não está conectado. Para um programa mandar mensagens, a Meta exige [conta comercial](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started), um [número que não esteja no WhatsApp](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/phone-numbers) e [modelos aprovados](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/overview) fora da janela de 24 horas, e [cobra por modelo entregue](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
 - **O que foi testado:** a criptografia é conferida com o exemplo publicado na RFC 8291. A entrega usa serviços de mentira nos testes, e o aviso foi mostrado num Chromium de verdade. Aparelhos reais e o Telegram real dependem de alguém ligar os canais.
 
-## Calendários por OAuth e respostas por e-mail (próximas etapas da Fase 7)
+## Respostas por e-mail (próxima etapa da Fase 7)
 
-- **Calendários:** Google Calendar e Microsoft Graph, por OAuth, para gravar direto na agenda da pessoa.
-- **E-mail:** leitura de respostas de candidaturas, com autorização e só do que tem relação com elas.
+Leitura das respostas das empresas às candidaturas, com autorização e só do que tem relação com elas.

@@ -7,6 +7,7 @@ import { credentialContext } from "@/modules/search/credential-context";
 import { aiCredentialContext } from "@/modules/ai/credential-context";
 import { agendaContext } from "@/modules/events/crypto-context";
 import { pushDeviceContext, telegramChatContext, telegramTokenContext } from "@/modules/notifications/crypto-context";
+import { oauthAppContext, oauthTokenContext } from "@/modules/oauth/crypto-context";
 import { answerContext, emailDraftContext, senderSecretContext, submissionAnswersContext, submissionEmailContext } from "@/modules/applications/crypto-context";
 import { platformSecretContext } from "./secret-context";
 
@@ -23,6 +24,7 @@ import { platformSecretContext } from "./secret-context";
  *  - EmailSender: secretEnc (assinatura do script de envio)
  *  - EventAgenda: urlEnc (endereço de calendário .ics)
  *  - PushDevice: subscriptionEnc; TelegramLink: tokenEnc, chatEnc (avisos fora do Farol)
+ *  - OAuthApp: secretEnc; OAuthGrant: refreshTokenEnc, accessTokenEnc (contas ligadas por OAuth)
  *  - PlatformSecret: valueEnc (chaves que assinam os avisos)
  *  - Arquivos de Document e de ApplicationFile no armazenamento
  *
@@ -131,6 +133,15 @@ export async function reencryptWithCurrentKey({ dryRun }: { dryRun: boolean }): 
   for (const t of await prisma.telegramLink.findMany({ select: { userId: true, tokenEnc: true, chatEnc: true } })) {
     await rotate(t.tokenEnc, telegramTokenContext(t.userId), (tokenEnc) => prisma.telegramLink.update({ where: { userId: t.userId }, data: { tokenEnc } }));
     await rotate(t.chatEnc, telegramChatContext(t.userId), (chatEnc) => prisma.telegramLink.update({ where: { userId: t.userId }, data: { chatEnc } }));
+  }
+
+  for (const a of await prisma.oAuthApp.findMany({ select: { id: true, profileId: true, provider: true, secretEnc: true } }))
+    await rotate(a.secretEnc, oauthAppContext(a.profileId, a.provider), (secretEnc) => prisma.oAuthApp.update({ where: { id: a.id }, data: { secretEnc } }));
+
+  for (const g of await prisma.oAuthGrant.findMany({ select: { id: true, profileId: true, provider: true, purpose: true, refreshTokenEnc: true, accessTokenEnc: true } })) {
+    // O Farol pode renovar a autorização no meio da rotação: só troca o que foi lido aqui.
+    await rotate(g.refreshTokenEnc, oauthTokenContext(g, "refresh"), (refreshTokenEnc) => prisma.oAuthGrant.updateMany({ where: { id: g.id, refreshTokenEnc: g.refreshTokenEnc }, data: { refreshTokenEnc } }));
+    await rotate(g.accessTokenEnc, oauthTokenContext(g, "access"), (accessTokenEnc) => prisma.oAuthGrant.updateMany({ where: { id: g.id, accessTokenEnc: g.accessTokenEnc }, data: { accessTokenEnc } }));
   }
 
   for (const s of await prisma.platformSecret.findMany({ select: { key: true, valueEnc: true } }))

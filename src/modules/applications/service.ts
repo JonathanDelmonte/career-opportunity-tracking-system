@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { decryptField, encryptField } from "@/lib/crypto";
 import { logger } from "@/lib/logger";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
+import { syncCalendarsSoon } from "@/modules/calendars/soon";
 import { NotFoundError } from "@/modules/profiles/access";
 import type { PostingEligibility } from "@/modules/eligibility/posting";
 import type { Application, Prisma } from "@/generated/prisma/client";
@@ -198,7 +199,9 @@ export async function changeStage(
     });
     return current.stage;
   });
-  if (from) await audit({ action: "application.stage", userId, profileId: app.profileId, entityType: "application", entityId: app.id, metadata: { from, to }, ...meta });
+  if (!from) return;
+  syncCalendarsSoon(app.profileId);
+  await audit({ action: "application.stage", userId, profileId: app.profileId, entityType: "application", entityId: app.id, metadata: { from, to }, ...meta });
 }
 
 /** "Já enviei": registra o envio feito fora do Farol, ou confirma o que tinha ficado em dúvida. */
@@ -218,6 +221,7 @@ export async function markAlreadySent(userId: string, applicationId: string, at:
     await markSent(tx, current, previous ?? at ?? now, { actor: "PERSON", summary: previous ? "Você confirmou que a candidatura saiu." : "Envio registrado por você." });
     return previous !== null;
   });
+  syncCalendarsSoon(app.profileId);
   await audit({ action: "application.sent", userId, profileId: app.profileId, entityType: "application", entityId: app.id, metadata: confirmed ? { evidence: "person" } : { method: "MANUAL" }, ...meta });
 }
 
@@ -270,6 +274,7 @@ export async function deleteApplication(userId: string, applicationId: string, m
     if ((await unresolvedSend(tx, app.id))?.status === "SENDING") throw new ApplicationError("Esta candidatura está sendo enviada agora. Espere terminar para excluir.", "conflict");
     await tx.application.delete({ where: { id: app.id } });
   });
+  syncCalendarsSoon(app.profileId);
   await deleteUnusedFiles({ profileId: app.profileId, olderThan: new Date() });
   await audit({ action: "application.delete", userId, profileId: app.profileId, entityType: "application", entityId: app.id, metadata: { stage: app.stage }, ...meta });
   return { profileId: app.profileId };

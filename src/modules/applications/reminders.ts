@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/dates";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
+import { syncCalendarsSoon } from "@/modules/calendars/soon";
 import { notify } from "@/modules/notifications/service";
 import { NotFoundError } from "@/modules/profiles/access";
 import { ApplicationError } from "./errors";
@@ -50,6 +51,7 @@ export async function addReminder(userId: string, applicationId: string, input: 
   });
   // Entrevista marcada é resposta da empresa: a etapa acompanha.
   if (input.kind === "INTERVIEW" && isInProgress(app.stage) && app.stage !== "INTERVIEW") await changeStage(userId, app.id, "INTERVIEW", meta);
+  syncCalendarsSoon(app.profileId);
   await audit({ action: "application.update", userId, profileId: app.profileId, entityType: "application", entityId: app.id, metadata: { reminder: input.kind }, ...meta });
 }
 
@@ -61,12 +63,14 @@ export async function updateReminder(userId: string, id: string, input: Reminder
     data: { kind: input.kind, title: input.title, dueAt: input.dueAt, remindAt: remindTime(input.dueAt, input.leadMinutes), place: input.place, notes: input.notes, ...(moved ? { notifiedAt: null } : {}) },
   });
   await addEvent(prisma, reminder.applicationId, { kind: "reminder", summary: input.kind === "INTERVIEW" ? "Entrevista alterada." : `Lembrete alterado: ${input.title}.` });
+  syncCalendarsSoon(reminder.application.profileId);
   return reminder.applicationId;
 }
 
 export async function setReminderDone(userId: string, id: string, done: boolean): Promise<string> {
   const reminder = await ownedReminder(userId, id);
   await prisma.applicationReminder.update({ where: { id: reminder.id }, data: { doneAt: done ? new Date() : null } });
+  syncCalendarsSoon(reminder.application.profileId);
   return reminder.applicationId;
 }
 
@@ -74,6 +78,7 @@ export async function deleteReminder(userId: string, id: string): Promise<string
   const reminder = await ownedReminder(userId, id);
   await prisma.applicationReminder.delete({ where: { id: reminder.id } });
   await addEvent(prisma, reminder.applicationId, { kind: "reminder", summary: reminder.kind === "INTERVIEW" ? "Entrevista removida." : `Lembrete removido: ${reminder.title}.` });
+  syncCalendarsSoon(reminder.application.profileId);
   return reminder.applicationId;
 }
 

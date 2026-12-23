@@ -51,7 +51,7 @@ O que ainda não existe não aparece na navegação. As telas dizem quando um re
 | Chrome ou Edge para computador (versão 116 ou mais recente) | Extensão que preenche os formulários de candidatura | Opcional. Sem ela, a pessoa preenche à mão com os textos prontos |
 | Conta do Google com Apps Script | Alertas de vagas por e-mail e envio de candidaturas pelo Gmail | Opcional. Dois scripts separados, instalados pela própria pessoa, sem senha nem token no Farol |
 | E-mail transacional | Redefinição de senha por e-mail, alertas | Ainda não configurado; a redefinição é feita pelo administrador (`npm run user:reset`) |
-| OAuth de e-mail e calendário | Fase 7 (ler retornos de candidaturas, gravar direto no Google Agenda ou no Outlook) | Só com autorização explícita da pessoa. O calendário já funciona sem isso, com lembretes próprios e um endereço de assinatura |
+| Conta do Google ou da Microsoft, por OAuth | Gravar os eventos salvos direto no Google Agenda ou no Outlook | Opcional, por perfil e com autorização própria. A pessoa cadastra o aplicativo de login dela. Sem isso, o calendário funciona com lembretes próprios e um endereço de assinatura |
 
 ## Limitações reais
 

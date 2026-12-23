@@ -113,8 +113,8 @@ export function writeCalendar({ name, timeZone, entries, now, refreshHours }: Ca
 
 // ───────────────────────────── Links "Adicionar à agenda" ─────────────────────────────
 
-/** Os links prontos exigem um fim; sem ele, vale uma hora (e a descrição avisa). */
-const endOf = (e: IcsEntry) => (e.allDay ? nextDay(e.end ?? e.start) : (e.end ?? new Date(e.start.getTime() + 3_600_000)));
+/** Os links prontos e as APIs de calendário exigem um fim; sem ele, vale uma hora (e a descrição avisa). */
+export const endOf = (e: IcsEntry) => (e.allDay ? nextDay(e.end ?? e.start) : (e.end ?? new Date(e.start.getTime() + 3_600_000)));
 const DETAILS_MAX = 900;
 
 /** Abre a criação de um compromisso já preenchido no Google Agenda. */

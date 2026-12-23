@@ -328,6 +328,9 @@ model Profile {
   notices       ProfileNotices?
   noticeEmailOf NoticeSettings[]
 
+  oauthApps   OAuthApp[]
+  oauthGrants OAuthGrant[]
+
   @@index([userId])
 }
 
@@ -1845,6 +1848,97 @@ model CalendarFeed {
   readCount           Int       @default(0)
 
   profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+/// Aplicativo de login que a pessoa cadastrou no Google ou na Microsoft para um perfil. Sem linha, vale o da
+/// instalação (GOOGLE_CLIENT_ID e MICROSOFT_CLIENT_ID), se houver.
+model OAuthApp {
+  id        String   @id @default(cuid())
+  profileId String
+  // google | microsoft
+  provider  String
+  clientId  String
+  // Contexto "OAuthApp:<profileId>:<provider>"
+  secretEnc String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, provider])
+}
+
+/// Autorização dada pela pessoa no Google ou na Microsoft, para um perfil e um uso só.
+model OAuthGrant {
+  id              String    @id @default(cuid())
+  profileId       String
+  provider        String
+  // calendar
+  purpose         String
+  // Aplicativo que recebeu a autorização: com outro, ela não vale mais
+  clientId        String
+  scope           String
+  // Contextos "OAuthGrant:<profileId>:<provider>:<purpose>:refresh" e ":access"
+  refreshTokenEnc String
+  accessTokenEnc  String?
+  accessExpiresAt DateTime?
+  // ok | expired (a pessoa precisa conectar de novo)
+  status          String    @default("ok")
+  lastError       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  profile  Profile       @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  calendar CalendarSync?
+
+  @@unique([profileId, provider, purpose])
+}
+
+/// Calendário que o Farol criou na conta da pessoa e onde grava os eventos salvos do perfil.
+model CalendarSync {
+  grantId             String    @id
+  // Identificador do calendário no Google ou no Outlook; nulo até ele ser criado
+  calendarId          String?
+  // A pessoa apagou o calendário por lá: nada mais é gravado até ela pedir
+  goneAt              DateTime?
+  // Inclui entrevistas, tarefas e lembretes de candidaturas
+  includeApplications Boolean   @default(false)
+  // Leva os lembretes do Farol para o aplicativo avisar também
+  reminders           Boolean   @default(true)
+  // Impressão do que já foi conferido: igual à atual, não há nada a gravar
+  fingerprint         String?
+  nextSyncAt          DateTime  @default(now())
+  leaseUntil          DateTime?
+  failures            Int       @default(0)
+  lastError           String?
+  lastSyncAt          DateTime?
+  createdAt           DateTime  @default(now())
+
+  grant   OAuthGrant      @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  entries CalendarEntry[]
+
+  @@index([nextSyncAt])
+}
+
+/// Um compromisso gravado no calendário da pessoa. A linha nasce antes do pedido: se a resposta se perder no
+/// caminho, a próxima vez reconhece o que já foi criado, em vez de repetir.
+model CalendarEntry {
+  syncId     String
+  // O mesmo identificador do arquivo .ics
+  uid        String
+  // Número escolhido pelo Farol na criação (id do Google, transactionId da Microsoft)
+  key        String
+  // Identificador do compromisso por lá; nulo até a confirmação
+  externalId String?
+  // pending | ok | refused (o serviço recusou este conteúdo) | removed (a pessoa apagou por lá)
+  state      String   @default("pending")
+  // Impressão do conteúdo gravado ou recusado
+  hash       String?
+  endsAt     DateTime
+
+  sync CalendarSync @relation(fields: [syncId], references: [grantId], onDelete: Cascade)
+
+  @@id([syncId, uid])
 }
 
 /// Agenda que um perfil acompanha: cidade do Luma ou grupo do Meetup (dados públicos, lidos uma vez

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Secret, TOTP } from "otpauth";
 import { prisma } from "@/lib/db";
-import { encryptedBufferKeyId, resetKeyCache } from "@/lib/crypto";
+import { encryptedBufferKeyId, encryptField, resetKeyCache } from "@/lib/crypto";
 import { resetEnvCache } from "@/lib/env";
 import { beginTotpEnrollment, confirmTotpEnrollment, loginUser, verifySecondFactor } from "@/modules/auth/service";
 import { sessionIdFromToken } from "@/modules/auth/session-store";
@@ -20,10 +20,14 @@ import { deliverDue } from "@/modules/notifications/deliver";
 import { addDevice, subscriptionSchema } from "@/modules/notifications/push/service";
 import { notify } from "@/modules/notifications/service";
 import { confirmChat, connectBot } from "@/modules/notifications/telegram/service";
+import { saveOAuthApp } from "@/modules/oauth/apps";
+import { oauthTokenContext } from "@/modules/oauth/crypto-context";
+import { accessToken } from "@/modules/oauth/tokens";
 import { reencryptWithCurrentKey } from "@/modules/platform/key-rotation";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { updatePersonal } from "@/modules/profiles/profile-service";
 import { fakeGoogle, googleFetch, SCRIPT_URL } from "../apps-script";
+import { accountsFetch, fakeGoogleAccount, GOOGLE_APP } from "../fake-calendars";
 import { BOT_TOKEN, channelsFetch, fakeBot, fakeDevice } from "../fake-channels";
 import { makeJob, openLimits, setupPerson } from "./applications-fixture";
 import { icsFixture } from "./events-fixture";
@@ -126,6 +130,25 @@ describe("rotação da MASTER_KEY", () => {
     expect(device.received.map((r) => r.title)).toEqual(["Antes", "Depois"]);
     expect(device.headers[0]!.get("authorization")).toBe(device.headers[1]!.get("authorization"));
     expect(bot.sent.at(-1)!.text).toContain("Depois");
+  });
+
+  it("recriptografa o aplicativo de login e as autorizações das contas, que continuam valendo", async () => {
+    const userId = await makeUser("ana@example.com");
+    const { id: profileId } = await makeProfile(userId);
+    const account = fakeGoogleAccount();
+    account.refresh.add("renova-1");
+    vi.stubGlobal("fetch", accountsFetch({ google: account }));
+    await saveOAuthApp(userId, profileId, "google", GOOGLE_APP, META);
+    const key = { profileId, provider: "google", purpose: "calendar" };
+    const token = (value: string, kind: "refresh" | "access") => encryptField(value, oauthTokenContext(key, kind));
+    await prisma.oAuthGrant.create({ data: { ...key, clientId: GOOGLE_APP.clientId, scope: "x", refreshTokenEnc: token("renova-1", "refresh"), accessTokenEnc: token("acesso-1", "access"), accessExpiresAt: new Date(Date.now() + 3_600_000) } });
+
+    useKeys(NEW_KEY, ORIGINAL_KEY);
+    expect((await reencryptWithCurrentKey({ dryRun: false })).fields).toEqual({ total: 3, pending: 3, reencrypted: 3 });
+    useKeys(NEW_KEY);
+    const grant = await prisma.oAuthGrant.findFirstOrThrow();
+    expect(await accessToken(grant)).toBe("acesso-1");
+    expect(account.access.has(await accessToken(grant, { renew: true }))).toBe(true);
   });
 
   it("recriptografa o endereço das agendas .ics, que continuam sendo lidas", async () => {

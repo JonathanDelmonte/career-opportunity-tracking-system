@@ -109,6 +109,13 @@ export type AuditAction =
   | "calendar.feed.create"
   | "calendar.feed.update"
   | "calendar.feed.revoke"
+  | `consent.calendar_${"google" | "microsoft"}.${"grant" | "revoke"}`
+  | "oauth.app.save"
+  | "oauth.app.remove"
+  | "calendar.sync.connect"
+  | "calendar.sync.update"
+  | "calendar.sync.recreate"
+  | "calendar.sync.disconnect"
   | "market.weights.update"
   | "market.occupation.update"
   | "market.report.create"
@@ -266,6 +273,16 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "calendar.feed.create": "Endereço do calendário gerado",
   "calendar.feed.update": "Conteúdo do calendário assinado alterado",
   "calendar.feed.revoke": "Endereço do calendário desativado",
+  "consent.calendar_google.grant": "Gravação no Google Agenda autorizada",
+  "consent.calendar_google.revoke": "Autorização do Google Agenda revogada",
+  "consent.calendar_microsoft.grant": "Gravação no Outlook autorizada",
+  "consent.calendar_microsoft.revoke": "Autorização do Outlook revogada",
+  "oauth.app.save": "Aplicativo de login cadastrado",
+  "oauth.app.remove": "Aplicativo de login removido",
+  "calendar.sync.connect": "Agenda conectada",
+  "calendar.sync.update": "O que vai para a agenda alterado",
+  "calendar.sync.recreate": "Calendário criado de novo na agenda",
+  "calendar.sync.disconnect": "Agenda desconectada",
   "market.weights.update": "Pesos do ranking de países alterados",
   "market.occupation.update": "Profissão das comparações alterada",
   "market.report.create": "Relatório de mercado criado",
@@ -310,6 +327,8 @@ export const ENTITY_LABELS: Record<string, string> = {
   event: "evento",
   eventAgenda: "agenda de eventos",
   calendarFeed: "calendário",
+  calendarSync: "agenda conectada",
+  oauthApp: "aplicativo de login",
   marketReport: "relatório de mercado",
   pushDevice: "aparelho",
   telegramLink: "Telegram",

@@ -7,6 +7,7 @@ import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { notify } from "@/modules/notifications/service";
 import { storage } from "@/modules/documents/storage";
 import { deletePrivateFeeds } from "@/modules/events/private-feeds";
+import { giveBackAll } from "@/modules/oauth/tokens";
 import { defaultResumeConfig } from "@/modules/resumes/config";
 import { MAIN_RESUME_TITLE } from "@/modules/resumes/naming";
 import { assertProfileOwner } from "./access";
@@ -184,6 +185,7 @@ export async function deleteProfile(userId: string, profileId: string, meta: Req
     }
   }
   await deletePrivateFeeds({ id: profileId });
+  await giveBackAll({ profileId });
   await prisma.profile.delete({ where: { id: profileId } });
   await audit({
     action: "profile.delete",

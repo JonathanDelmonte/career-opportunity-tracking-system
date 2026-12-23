@@ -5,6 +5,7 @@ import { Ban, Trash2 } from "lucide-react";
 import { deleteAccountAction } from "@/modules/account/actions";
 import { revokeEmailAlertsAction } from "@/modules/alerts/actions";
 import { revokeApplicationConsentAction } from "@/modules/applications/settings-actions";
+import { disconnectCalendarAction } from "@/modules/calendars/actions";
 import { disconnectChannelAction } from "@/modules/notifications/settings-actions";
 import { revokeAutomatedSearchAction } from "@/modules/operations/actions";
 import { Field, Input } from "@/components/ui/field";
@@ -17,9 +18,11 @@ const REVOKE = {
   browser_extension: { action: revokeApplicationConsentAction, confirm: "Confirmar: desconecta os navegadores" },
   email_sending: { action: revokeApplicationConsentAction, confirm: "Confirmar: cancela os e-mails na fila" },
   automation: { action: revokeApplicationConsentAction, confirm: "Confirmar: desliga o modo automático" },
-  notice_push: { action: disconnectChannelAction, confirm: "Confirmar: tira todos os aparelhos", channel: "push" },
-  notice_email: { action: disconnectChannelAction, confirm: "Confirmar: só os avisos param", channel: "email" },
-  notice_telegram: { action: disconnectChannelAction, confirm: "Confirmar: apaga o token e a conversa", channel: "telegram" },
+  notice_push: { action: disconnectChannelAction, confirm: "Confirmar: tira todos os aparelhos", field: ["channel", "push"] },
+  notice_email: { action: disconnectChannelAction, confirm: "Confirmar: só os avisos param", field: ["channel", "email"] },
+  notice_telegram: { action: disconnectChannelAction, confirm: "Confirmar: apaga o token e a conversa", field: ["channel", "telegram"] },
+  calendar_google: { action: disconnectCalendarAction, confirm: "Confirmar: desconecta o Google Agenda", field: ["provider", "google"] },
+  calendar_microsoft: { action: disconnectCalendarAction, confirm: "Confirmar: desconecta o Outlook", field: ["provider", "microsoft"] },
 } as const;
 
 export type RevocableConsent = keyof typeof REVOKE;
@@ -27,11 +30,12 @@ export type RevocableConsent = keyof typeof REVOKE;
 /** Revoga um consentimento, de um perfil ou da conta, e desfaz na hora o que dependia dele. */
 export function RevokeConsentForm({ kind, profileId }: { kind: RevocableConsent; profileId: string | null }) {
   const consent = REVOKE[kind];
+  const [name, value] = "field" in consent ? consent.field : ["kind", kind];
   const [state, action] = useActionState(consent.action, undefined);
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       {profileId ? <input type="hidden" name="_profileId" value={profileId} /> : null}
-      {"channel" in consent ? <input type="hidden" name="channel" value={consent.channel} /> : <input type="hidden" name="kind" value={kind} />}
+      <input type="hidden" name={name} value={value} />
       <ConfirmSubmit confirmLabel={consent.confirm} icon={<Ban aria-hidden />}>
         Revogar
       </ConfirmSubmit>

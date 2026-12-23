@@ -43,7 +43,7 @@ export const NOTICE_KINDS = {
   event_change: { type: "event", group: "events", label: "Mudança num evento salvo", help: "Cancelamento, adiamento ou troca de data, horário ou lugar.", defaults: ALL, hours: 48 },
   new_events: { type: "event", group: "events", label: "Eventos novos", defaults: ["email"], hours: 72 },
   security: { type: "security", group: "account", label: "Segurança da conta", help: "Entrada nova, troca de senha e verificação em duas etapas.", defaults: ALL, urgent: true, account: true, hours: 48 },
-  connection: { type: "system", group: "account", label: "Conexão com problema", help: "Um aparelho, um canal ou uma chave que parou e precisa de você.", defaults: ALL, account: true, hours: 72 },
+  connection: { type: "system", group: "account", label: "Conexão com problema", help: "Um aparelho, um canal, uma agenda ou uma chave que parou e precisa de você.", defaults: ALL, account: true, hours: 72 },
   ai_limit: { type: "ai", group: "account", label: "Limite de IA atingido", defaults: ["email"], account: true, hours: 48 },
 } as const satisfies Record<string, NoticeKindInfo>;
 

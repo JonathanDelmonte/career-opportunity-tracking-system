@@ -133,9 +133,18 @@ O período é um texto que ordena corretamente: `2025`, `2026-Q3`, `2026-11` ou 
 
 `SearchOperation.notifyOutside` diz se os avisos de uma operação também saem do Farol.
 
+### Agendas conectadas (Fase 7)
+
+| Modelo | Conteúdo | Observações |
+| --- | --- | --- |
+| `OAuthApp` | Aplicativo de login que a pessoa cadastrou no Google ou na Microsoft: identificador e segredo criptografado | Único por `[profileId, provider]`. Sem linha, vale o da instalação, se houver |
+| `OAuthGrant` | Autorização dada pela pessoa: aplicativo que a recebeu, permissão, tokens criptografados, validade e situação | Único por `[profileId, provider, purpose]`. Cada autorização serve a um uso só; hoje, o calendário |
+| `CalendarSync` | Calendário criado pelo Farol na conta, opções (lembretes e candidaturas), impressão do que já foi conferido, próxima gravação, falhas e se a pessoa o apagou | Um por autorização, com exclusão em cascata |
+| `CalendarEntry` | Compromisso gravado: identificador do `.ics`, o do serviço, situação (à espera, gravado, recusado ou apagado pela pessoa) e impressão do conteúdo | Chave `[syncId, uid]`. Nasce antes do pedido, para uma resposta perdida não virar um compromisso repetido |
+
 ### Unicidade e índices
 
-- Únicos: `User.email`, `Nationality[profileId, countryCode]`, `Skill[profileId, name]`, `LanguageSkill[profileId, language]`, `ResumeVersion[resumeId, number]`, `Document.storageKey`, `Opportunity[source, externalId]`, `OpportunityMatch[profileId, opportunityId]`, `SourceCredential[userId, source]`, `AiCredential[userId, provider]`, `EmailAlertInbox.profileId`, `EmailAlertInbox.tokenHash`, `Application.matchId`, `ApplicationAnswer[applicationId, key]`, `ApplicationFile[profileId, sourceKey]`, `ApplicationFile.storageKey`, `ExtensionConnection.tokenHash`, `Event[source, externalId]`, `EventMatch[profileId, eventId]`, `SavedEvent[profileId, eventId]`, `EventAgenda[profileId, feedKey]`, `EventWebPage[profileId, url]`, `CalendarFeed.profileId`, `CalendarFeed.tokenHash`, `Notification[userId, dedupeKey]`, `PushDevice.endpointHash` e `NoticeDelivery[notificationId, channel]`.
+- Únicos: `User.email`, `Nationality[profileId, countryCode]`, `Skill[profileId, name]`, `LanguageSkill[profileId, language]`, `ResumeVersion[resumeId, number]`, `Document.storageKey`, `Opportunity[source, externalId]`, `OpportunityMatch[profileId, opportunityId]`, `SourceCredential[userId, source]`, `AiCredential[userId, provider]`, `EmailAlertInbox.profileId`, `EmailAlertInbox.tokenHash`, `Application.matchId`, `ApplicationAnswer[applicationId, key]`, `ApplicationFile[profileId, sourceKey]`, `ApplicationFile.storageKey`, `ExtensionConnection.tokenHash`, `Event[source, externalId]`, `EventMatch[profileId, eventId]`, `SavedEvent[profileId, eventId]`, `EventAgenda[profileId, feedKey]`, `EventWebPage[profileId, url]`, `CalendarFeed.profileId`, `CalendarFeed.tokenHash`, `Notification[userId, dedupeKey]`, `PushDevice.endpointHash`, `NoticeDelivery[notificationId, channel]`, `OAuthApp[profileId, provider]` e `OAuthGrant[profileId, provider, purpose]`.
 - Índices por `profileId` em todas as coleções do perfil, por `userId` nas sessões e nos perfis, e índices compostos na auditoria (`[userId, createdAt]`, `[action, createdAt]`, `[subject, action, createdAt]` e `[ipAddress, action, createdAt]`). Eles sustentam o limite de tentativas de login e de códigos de convite errados, sem Redis.
 
 ## Entidades sugeridas e como foram tratadas
@@ -154,8 +163,8 @@ O período é um texto que ordena corretamente: `2025`, `2026-Q3`, `2026-11` ou 
 | Events, EventCategories, EventLocations, SavedEvents, CalendarReminders | Implementadas como `Event` (categorias e lugar são colunas), `SavedEvent` e `CalendarReminder` (Fase 5). Extras: `EventChange`, `EventMatch`, `EventAgenda`, `EventWebPage`, `CalendarSettings` e `CalendarFeed` |
 | AIProviders, AIUsage | Implementadas como `AiCredential`, `AiSettings`, `AiTask` e `AiCall` (Fase 3). Extras: `CoverLetter` e `AnswerBankEntry` |
 | Extras da Fase 6 | `MarketDataset`, `MarketObservation`, `MarketPreference` e `MarketReport`, para a inteligência de mercado, que não estava na lista de entidades sugeridas |
-| Integrations | Fontes de vagas: `SourceCredential` e `EmailAlertInbox` (Fase 2). Extensão do navegador e envio pelo Gmail: `ExtensionConnection` e `EmailSender` (Fase 4). Busca na web e calendários: `SourceCredential`, `EventAgenda` e `CalendarFeed` (Fase 5). Calendário e e-mail via OAuth: Fase 7 |
+| Integrations | Fontes de vagas: `SourceCredential` e `EmailAlertInbox` (Fase 2). Extensão do navegador e envio pelo Gmail: `ExtensionConnection` e `EmailSender` (Fase 4). Busca na web e calendários: `SourceCredential`, `EventAgenda` e `CalendarFeed` (Fase 5). Google Agenda e Outlook: `OAuthApp`, `OAuthGrant` e `CalendarSync` (Fase 7). Respostas por e-mail: próxima etapa da Fase 7 |
 
 ## Proposta para as próximas fases
 
-- **Calendários por OAuth e respostas por e-mail** entram nas próximas etapas da Fase 7.
+- **Respostas das empresas por e-mail** entram na próxima etapa da Fase 7.

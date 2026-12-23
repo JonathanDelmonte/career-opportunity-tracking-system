@@ -4,6 +4,7 @@ import { zonedParts } from "@/lib/timezone";
 import type { Prisma } from "@/generated/prisma/client";
 import type { SavedEventStatus } from "@/generated/prisma/enums";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
+import { syncCalendarsSoon } from "@/modules/calendars/soon";
 import { NotFoundError } from "@/modules/profiles/access";
 import { setCustomReminders, restoreDefaultReminders, syncReminders } from "./reminders";
 import type { ReminderRule } from "./reminder-plan";
@@ -54,6 +55,7 @@ export async function setSavedStatus(userId: string, profileId: string, eventId:
   });
   await prisma.eventMatch.updateMany({ where: { profileId, eventId: event.id }, data: { seenAt: now, dismissedAt: null } });
   await syncReminders(saved.id, { now });
+  syncCalendarsSoon(profileId);
   await audit({ action: existing ? "event.update" : "event.save", userId, profileId, entityType: "event", entityId: event.id, metadata: { status }, ...meta });
   return { savedId: saved.id, eventId: event.id, created: !existing };
 }
@@ -69,6 +71,7 @@ async function savedOf(profileId: string, eventId: string) {
 export async function unsaveEvent(userId: string, profileId: string, eventId: string, meta: RequestMeta): Promise<void> {
   const saved = await savedOf(profileId, eventId);
   await prisma.savedEvent.delete({ where: { id: saved.id } });
+  syncCalendarsSoon(profileId);
   await audit({ action: "event.unsave", userId, profileId, entityType: "event", entityId: saved.eventId, ...meta });
 }
 
@@ -85,6 +88,7 @@ export async function setEventReminders(userId: string, profileId: string, event
   const saved = await savedOf(profileId, eventId);
   if (rules) await setCustomReminders(saved.id, rules, await calendarPrefs(profileId), now);
   else await restoreDefaultReminders(saved.id, now);
+  syncCalendarsSoon(profileId);
   await audit({ action: "event.update", userId, profileId, entityType: "event", entityId: saved.eventId, metadata: { reminders: rules ? rules.length : "default" }, ...meta });
 }
 

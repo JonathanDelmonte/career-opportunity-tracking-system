@@ -124,8 +124,8 @@ Ver o [relatório da Fase 5](fase-5-relatorio.md).
 
 - testar com contas reais a busca na web, a leitura por IA e a assinatura no Google Agenda e no Outlook;
 - fontes de eventos nos 12 estados em que o Sebrae não publica, entre eles Minas Gerais;
-- lembretes por e-mail e no celular (Fase 7);
-- gravação direta no Google Agenda e no Outlook, por OAuth (Fase 7);
+- ~~lembretes por e-mail e no celular~~ (feitos na Fase 7);
+- ~~gravação direta no Google Agenda e no Outlook, por OAuth~~ (feita na Fase 7);
 - autorização do Sebrae, da Agenda Tech Brasil e do developers.events, se o Farol virar um produto pago.
 
 ## Fase 6 — Inteligência de mercado ✅

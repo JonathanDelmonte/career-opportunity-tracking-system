@@ -7,6 +7,8 @@ import { countryName } from "@/lib/countries";
 import { languageName } from "@/lib/languages";
 import { formatDayTime, sameDay, toLocalInput, zonedParts } from "@/lib/timezone";
 import { requireUser } from "@/modules/auth/dal";
+import { CALENDARS } from "@/modules/calendars/catalog";
+import { calendarStatuses } from "@/modules/calendars/service";
 import { categoryLabel, cleanCategories } from "@/modules/events/categories";
 import { changeLabel, changeSentence, type ChangeKind, type EventChangeData } from "@/modules/events/diff";
 import { googleCalendarLink, outlookCalendarLink } from "@/modules/events/ical/write";
@@ -18,6 +20,7 @@ import { ruleLabel } from "@/modules/events/reminder-plan";
 import { eventDetail, hasBegun, markEventSeen, type EventDetail } from "@/modules/events/saved";
 import { calendarPrefs, profileTimeZone } from "@/modules/events/settings";
 import { eventAsEntry } from "@/modules/events/subscription";
+import { OAUTH_PROVIDERS } from "@/modules/oauth/catalog";
 import { listProfiles, NotFoundError, resolveActiveProfileId } from "@/modules/profiles/access";
 import { buttonClass } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -77,7 +80,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   if (e.id !== eventId) redirect(`/eventos/${e.id}${registrado ? `?registrado=${encodeURIComponent(registrado)}` : ""}`);
   await markEventSeen(profile.id, e.id, now);
 
-  const [timeZone, prefs, entry] = await Promise.all([profileTimeZone(profile.id), calendarPrefs(profile.id), eventAsEntry(profile.id, e.id, now)]);
+  const [timeZone, prefs, entry, calendars] = await Promise.all([profileTimeZone(profile.id), calendarPrefs(profile.id), eventAsEntry(profile.id, e.id, now), calendarStatuses(profile.id)]);
+  // Agendas em que o Farol já grava os eventos salvos: o link delas criaria um segundo compromisso.
+  const direct = OAUTH_PROVIDERS.filter((p) => calendars[p] === "ok" || calendars[p] === "failing");
   const when = whenLabel(e, timeZone, now);
   const zone = when.time && when.timeZone && when.timeZone !== timeZone ? ` (${zoneLabel(when.timeZone)})` : "";
   const over = e.lastsUntil <= now;
@@ -241,23 +246,34 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             )}
           </Panel>
           {over ? null : (
-            <Panel title="Adicionar a outro calendário" description="Leva uma cópia deste evento. Para o Google Agenda ou o Outlook acompanharem as mudanças, use o endereço de assinatura.">
+            <Panel
+              title="Adicionar a outro calendário"
+              description={
+                direct.length
+                  ? `${saved ? "Este evento já vai sozinho" : "Se você salvar, este evento vai sozinho"} para o ${direct.map((p) => CALENDARS[p].label).join(" e o ")}. Aqui, você leva uma cópia para outro lugar.`
+                  : "Leva uma cópia deste evento. Para acompanhar as mudanças, grave direto na sua agenda ou use o endereço de assinatura."
+              }
+            >
               <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap gap-2">
-                  <a href={googleCalendarLink(entry)} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass("secondary", "sm")}>
-                    <CalendarPlus aria-hidden /> Google Agenda
-                  </a>
-                  <a href={outlookCalendarLink(entry)} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass("secondary", "sm")}>
-                    <CalendarPlus aria-hidden /> Outlook
-                  </a>
+                  {direct.includes("google") ? null : (
+                    <a href={googleCalendarLink(entry)} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass("secondary", "sm")}>
+                      <CalendarPlus aria-hidden /> Google Agenda
+                    </a>
+                  )}
+                  {direct.includes("microsoft") ? null : (
+                    <a href={outlookCalendarLink(entry)} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass("secondary", "sm")}>
+                      <CalendarPlus aria-hidden /> Outlook
+                    </a>
+                  )}
                   <DownloadLink href={`/api/v1/eventos/exportar?perfil=${profile.id}&evento=${e.id}`} className={buttonClass("secondary", "sm")}>
                     Arquivo .ics
                   </DownloadLink>
                 </div>
                 <p className="text-[13px] leading-relaxed text-fg-subtle">
-                  O link do Outlook pede que você já esteja com a sua conta Microsoft aberta no navegador.{" "}
+                  {direct.includes("microsoft") ? null : "O link do Outlook pede que você já esteja com a sua conta Microsoft aberta no navegador. "}
                   <Link href="/eventos/calendario/configurar" className="text-accent hover:underline">
-                    Endereço de assinatura
+                    Gravar direto ou assinar
                   </Link>
                 </p>
               </div>

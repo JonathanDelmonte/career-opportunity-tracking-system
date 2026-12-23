@@ -7,6 +7,7 @@ import { verifyPassword } from "@/modules/auth/password";
 import { exportEvents } from "@/modules/events/export";
 import { deletePrivateFeeds } from "@/modules/events/private-feeds";
 import { storage } from "@/modules/documents/storage";
+import { giveBackAll } from "@/modules/oauth/tokens";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 
 export const ACCOUNT_DELETE_CONFIRMATION = "EXCLUIR";
@@ -35,7 +36,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       orderBy: { createdAt: "asc" },
       select: { id: true, kind: true, name: true, mimeType: true, sizeBytes: true, sha256: true, notes: true, createdAt: true },
     });
-    const [operations, opportunities, alertInbox, analyses, coverLetters, answers, applicationData, eventData, marketPreference, marketReports, noticeChoices] = await Promise.all([
+    const [operations, opportunities, alertInbox, analyses, coverLetters, answers, applicationData, eventData, marketPreference, marketReports, noticeChoices, oauthApps, externalAccounts] = await Promise.all([
       prisma.searchOperation.findMany({
         where: { profileId: id },
         orderBy: { createdAt: "asc" },
@@ -62,12 +63,27 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       prisma.marketPreference.findUnique({ where: { profileId: id }, omit: { profileId: true } }),
       prisma.marketReport.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
       prisma.profileNotices.findUnique({ where: { profileId: id }, select: { choices: true, updatedAt: true } }),
+      // Contas do Google e da Microsoft: o estado de cada uma, sem a chave secreta nem os tokens.
+      prisma.oAuthApp.findMany({ where: { profileId: id }, orderBy: { provider: "asc" }, select: { provider: true, clientId: true, createdAt: true, updatedAt: true } }),
+      prisma.oAuthGrant.findMany({
+        where: { profileId: id },
+        orderBy: { createdAt: "asc" },
+        select: {
+          provider: true,
+          purpose: true,
+          scope: true,
+          status: true,
+          lastError: true,
+          createdAt: true,
+          calendar: { select: { includeApplications: true, reminders: true, goneAt: true, lastSyncAt: true, lastError: true, createdAt: true, entries: { orderBy: { endsAt: "asc" }, select: { uid: true, state: true, endsAt: true } } } },
+        },
+      }),
     ]);
     const { personal, ...rest } = aggregate;
     const cleanPersonal = personal
       ? Object.fromEntries(Object.entries(personal).filter(([k]) => !k.endsWith("Enc")))
       : null;
-    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers, ...applicationData, ...eventData, marketPreference, marketReports, noticeChoices });
+    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers, ...applicationData, ...eventData, marketPreference, marketReports, noticeChoices, oauthApps, externalAccounts });
   }
   const [sourceCredentials, aiCredentials, aiSettings, aiTasks, aiCalls, consents, notifications, noticeSettings, noticeDevices, telegram, auditLog] = await Promise.all([
     // Só o estado das chaves de API: o segredo criptografado nunca sai do banco.
@@ -99,7 +115,7 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
     format: "farol-export/1",
     exportedAt: new Date().toISOString(),
     notice:
-      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e dos provedores de IA, tokens dos alertas por e-mail e da extensão, o segredo do envio pelo Gmail, os endereços da assinatura do calendário e das agendas .ics, os endereços dos aparelhos que recebem avisos e o token e a conversa do Telegram não são exportados. Os arquivos devem ser baixados um a um em Documentos e em cada candidatura.",
+      "Exportação gerada a pedido do titular. Senha, segredo do autenticador, códigos de recuperação, chaves de API das fontes e dos provedores de IA, tokens dos alertas por e-mail e da extensão, o segredo do envio pelo Gmail, os endereços da assinatura do calendário e das agendas .ics, os endereços dos aparelhos que recebem avisos, o token e a conversa do Telegram e as chaves e autorizações das contas do Google e da Microsoft não são exportados. Os arquivos devem ser baixados um a um em Documentos e em cada candidatura.",
     account: {
       id: user.id,
       email: user.email,
@@ -128,8 +144,8 @@ export type DeleteAccountResult = { ok: true } | { ok: false; error: string; fie
  * Exclusão definitiva da conta (LGPD art. 18, VI): remove perfis, currículos, documentos e candidaturas
  * (inclusive os arquivos criptografados), operações de busca, vagas encontradas e vagas de canais
  * privados, eventos salvos e privados, agendas, a assinatura do calendário, relatórios de mercado, chaves
- * de API, conexões da extensão e do Gmail, alertas por e-mail, aparelhos e bot dos avisos, sessões,
- * notificações, consentimentos e o histórico de auditoria do titular.
+ * de API, conexões da extensão e do Gmail, autorizações do Google e da Microsoft, alertas por e-mail,
+ * aparelhos e bot dos avisos, sessões, notificações, consentimentos e o histórico de auditoria do titular.
  * Fica apenas um registro anônimo de que uma conta foi excluída.
  */
 export async function deleteAccount(userId: string, password: string, confirmation: string, _meta: RequestMeta): Promise<DeleteAccountResult> {
@@ -144,6 +160,7 @@ export async function deleteAccount(userId: string, password: string, confirmati
   ]);
   const profiles = await prisma.profile.count({ where: { userId } });
   await deletePrivateFeeds({ userId });
+  await giveBackAll({ profile: { userId } });
   await prisma.$transaction([prisma.auditLog.deleteMany({ where: { userId } }), prisma.user.delete({ where: { id: userId } })]);
   for (const f of [...docs, ...sent]) {
     await storage()

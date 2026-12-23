@@ -34,6 +34,14 @@ const schema = z.object({
   AI_OPENAI_BASE_URL: optionalText.pipe(z.string().url().optional()),
   AI_GROQ_BASE_URL: optionalText.pipe(z.string().url().optional()),
   AI_OPENROUTER_BASE_URL: optionalText.pipe(z.string().url().optional()),
+  // Aplicativos de login desta instalação, para gravar no Google Agenda e no Outlook. Sem eles, cada pessoa cadastra o seu na tela.
+  GOOGLE_CLIENT_ID: optionalText,
+  GOOGLE_CLIENT_SECRET: optionalText,
+  MICROSOFT_CLIENT_ID: optionalText,
+  MICROSOFT_CLIENT_SECRET: optionalText,
+  // Servidor de testes no lugar do Google e da Microsoft (login e calendário). Vazio = endereços oficiais.
+  GOOGLE_API_URL: optionalText.pipe(z.string().url().optional()),
+  MICROSOFT_API_URL: optionalText.pipe(z.string().url().optional()),
   // Outro serviço de entrega de avisos no navegador (UnifiedPush próprio ou servidor de testes), além dos conhecidos.
   PUSH_EXTRA_ORIGIN: optionalText.pipe(z.string().url().optional()),
   // Servidor próprio da API de bots do Telegram (ou de testes). Vazio = api.telegram.org.

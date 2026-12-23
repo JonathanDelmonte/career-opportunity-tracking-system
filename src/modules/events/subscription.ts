@@ -59,11 +59,12 @@ const EXPORT_SELECT = {
 const SAVED_SELECT = { status: true, updatedAt: true, reminders: { select: { kind: true, lead: true, remindAt: true } } } as const satisfies Prisma.SavedEventSelect;
 
 const context = async (profileId: string, now: Date): Promise<EntryContext> => ({ appUrl: env().APP_URL.replace(/\/$/, ""), timeZone: await profileTimeZone(profileId), now });
+const sinceOf = (now: Date) => new Date(now.getTime() - PAST_MS);
 
 /** Eventos salvos do perfil como compromissos: cada evento e, quando há, o fim das inscrições. */
-async function savedEntries(profileId: string, ctx: EntryContext): Promise<IcsEntry[]> {
+async function savedEntries(profileId: string, ctx: EntryContext, since: Date): Promise<IcsEntry[]> {
   const rows = await prisma.savedEvent.findMany({
-    where: { profileId, event: { lastsUntil: { gt: new Date(ctx.now.getTime() - PAST_MS) } } },
+    where: { profileId, event: { lastsUntil: { gt: since } } },
     select: { ...SAVED_SELECT, event: { select: EXPORT_SELECT } },
     orderBy: { event: { startsAt: "asc" } },
     take: ENTRIES_MAX,
@@ -71,14 +72,25 @@ async function savedEntries(profileId: string, ctx: EntryContext): Promise<IcsEn
   return rows.flatMap(({ event, ...saved }) => [eventEntry(event, saved, ctx), deadlineEntry(event, saved, ctx)].filter((e): e is IcsEntry => e !== null));
 }
 
-async function appointmentEntries(profileId: string, ctx: EntryContext): Promise<IcsEntry[]> {
+async function appointmentEntries(profileId: string, ctx: EntryContext, since: Date): Promise<IcsEntry[]> {
   const rows = await prisma.applicationReminder.findMany({
-    where: { application: { profileId }, doneAt: null, dueAt: { gt: new Date(ctx.now.getTime() - PAST_MS) } },
+    where: { application: { profileId }, doneAt: null, dueAt: { gt: since } },
     select: { id: true, kind: true, title: true, dueAt: true, remindAt: true, place: true, updatedAt: true, application: { select: { id: true, title: true, company: true } } },
     orderBy: { dueAt: "asc" },
     take: ENTRIES_MAX,
   });
   return rows.map((r) => appointmentEntry(r, ctx));
+}
+
+/**
+ * O que o calendário externo de um perfil mostra. `everyAlarm` traz também os lembretes que já passaram, para
+ * o conteúdo só mudar quando o compromisso mudar.
+ */
+export async function calendarEntries(profileId: string, opts: { includeApplications: boolean; now: Date; everyAlarm?: boolean }): Promise<{ timeZone: string; entries: IcsEntry[] }> {
+  const ctx = await context(profileId, opts.everyAlarm ? new Date(0) : opts.now);
+  const since = sinceOf(opts.now);
+  const [saved, appointments] = await Promise.all([savedEntries(profileId, ctx, since), opts.includeApplications ? appointmentEntries(profileId, ctx, since) : []]);
+  return { timeZone: ctx.timeZone, entries: [...saved, ...appointments] };
 }
 
 // ───────────────────────────── Arquivos para baixar ─────────────────────────────
@@ -108,7 +120,7 @@ export async function calendarFile(profileId: string, eventId: string | null, no
     return { name: entry.title, body: writeCalendar({ name: entry.title, timeZone: ctx.timeZone, entries: [entry], now }), count: 1 };
   }
   const { label } = await prisma.profile.findUniqueOrThrow({ where: { id: profileId }, select: { label: true } });
-  const entries = await savedEntries(profileId, ctx);
+  const entries = await savedEntries(profileId, ctx, sinceOf(now));
   const name = `Farol: eventos de ${label}`;
   return { name, body: writeCalendar({ name, timeZone: ctx.timeZone, entries, now }), count: entries.length };
 }
@@ -156,8 +168,7 @@ export async function readCalendarFeed(token: string, now = new Date()): Promise
   if (!feed) return unknown;
   const { profileId } = feed;
   if (!(await consumeUsage({ scope: `calendar:${feed.id}`, limit: READS_PER_DAY, userId: feed.profile.userId, now }))) return { ok: false, status: 429, error: "Leituras demais hoje. O calendário volta a responder amanhã." };
-  const ctx = await context(profileId, now);
-  const entries = [...(await savedEntries(profileId, ctx)), ...(feed.includeApplications ? await appointmentEntries(profileId, ctx) : [])];
+  const { timeZone, entries } = await calendarEntries(profileId, { includeApplications: feed.includeApplications, now });
   await prisma.calendarFeed.update({ where: { id: feed.id }, data: { lastReadAt: now, readCount: { increment: 1 } } });
-  return { ok: true, body: writeCalendar({ name: `Farol: ${feed.profile.label}`, timeZone: ctx.timeZone, entries, now, refreshHours: 6 }) };
+  return { ok: true, body: writeCalendar({ name: `Farol: ${feed.profile.label}`, timeZone, entries, now, refreshHours: 6 }) };
 }

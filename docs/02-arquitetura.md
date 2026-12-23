@@ -25,6 +25,7 @@ flowchart LR
   SV --> ME["Estatísticas públicas<br/>de mercado"]
   SV --> IA["Provedores de IA<br/>com a chave de cada conta"]
   SV -->|"pedido assinado"| GM["Apps Script de envio<br/>no Gmail da pessoa"]
+  SV -->|"OAuth, com o aplicativo<br/>de login da pessoa"| GA["Calendário do Farol<br/>no Google Agenda e no Outlook"]
   AU -->|"só o que a pessoa ligou"| AV["Celular e computador (Web Push),<br/>e-mail e Telegram"]
 ```
 
@@ -48,8 +49,8 @@ flowchart LR
 | `src/app/(app)` | Páginas privadas: visão geral, perfis, currículos (com a comparação da versão personalizada), cartas, banco de respostas, documentos, operações, oportunidades, candidaturas, eventos (busca, categorias, evento, cadastro, agendas e calendário), inteligência de mercado (demanda, países, profissões, relatórios e fontes) e configurações (com provedores e consumo de IA, limites de envio, extensão e Gmail) |
 | `src/app/(auth)` | Entrada, cadastro, verificação em duas etapas e consentimento |
 | `src/app/(public)` | Política de privacidade |
-| `src/app/api` | Exportação de currículo, download de documento, exportação da conta, verificação de saúde, rodada do agendador (`/api/v1/tarefas/busca`), recebimento de alertas por e-mail (`/api/v1/alertas/email`), extensão do navegador (`/api/v1/extensao/<ação>` e o pacote em `/api/v1/extensao/pacote`), arquivos das candidaturas, calendário assinado (`/api/v1/calendario/<código>.ics`), exportação de eventos (`/api/v1/eventos/exportar`) e relatórios de mercado em PDF e planilha (`/api/v1/market-reports/<id>/export`) |
-| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform` (rotação de chaves), `sources`, `search`, `operations`, `opportunities`, `alerts`, `ai`, `applications`, `events` e `market` |
+| `src/app/api` | Exportação de currículo, download de documento, exportação da conta, verificação de saúde, rodada do agendador (`/api/v1/tarefas/busca`), recebimento de alertas por e-mail (`/api/v1/alertas/email`), extensão do navegador (`/api/v1/extensao/<ação>` e o pacote em `/api/v1/extensao/pacote`), arquivos das candidaturas, calendário assinado (`/api/v1/calendario/<código>.ics`), volta do login no Google e na Microsoft (`/api/v1/integracoes/<provedor>/retorno`), exportação de eventos (`/api/v1/eventos/exportar`) e relatórios de mercado em PDF e planilha (`/api/v1/market-reports/<id>/export`) |
+| `src/modules` | Domínio: `auth`, `account`, `audit`, `profiles`, `resumes`, `documents`, `eligibility`, `notifications`, `platform` (rotação de chaves e segredos da instalação), `sources`, `search`, `operations`, `opportunities`, `alerts`, `ai`, `applications`, `events`, `calendars`, `oauth` e `market` |
 | `src/components` | Componentes de interface reutilizáveis |
 | `src/lib` | Criptografia, banco, ambiente, logs, países, regiões, idiomas, datas, fusos, dados estruturados de páginas (`jsonld.ts`), regras do `robots.txt` (`robots.ts`) e leitura segura de páginas externas (`safe-fetch.ts`) |
 | `prisma` | Esquema e migrações |
@@ -73,7 +74,7 @@ flowchart LR
 | 10. Inteligência de mercado | `modules/market`, com o catálogo de fontes em `modules/market/datasets.ts` | Implementado (Fase 6) |
 | 11. Provedores de IA | `modules/ai` (adaptadores, rotas, fila, limite de gasto e consentimento) | Implementado (Fase 3) |
 | 12. Notificações | `modules/notifications` | Implementado: central interna (Fase 1) e avisos no celular, no e-mail e no Telegram (Fase 7) |
-| 13. Calendário | `modules/events` (`calendar.ts`, `reminders.ts`, `subscription.ts` e `ical/`) | Implementado (Fase 5) |
+| 13. Calendário | `modules/events` (`calendar.ts`, `reminders.ts`, `subscription.ts` e `ical/`) e `modules/calendars` (gravação no Google Agenda e no Outlook) | Implementado (fases 5 e 7) |
 | 14. Administração e auditoria | `modules/audit`, `modules/platform`, `scripts/` | Implementado |
 
 ## Fontes de vagas
@@ -111,8 +112,10 @@ flowchart TD
   O --> C1["4. Candidaturas: prazos, lembretes,<br/>vagas encerradas e modo automático"]
   C1 --> IA["5. Tarefas de IA: análises automáticas,<br/>documentos e novas tentativas"]
   IA --> C2["6. Candidaturas prontas para aprovar<br/>e e-mails aprovados"]
-  C2 --> ME["7. Estatísticas de mercado vencidas,<br/>com o tempo que sobrar"]
-  ME --> M["8. Manutenção, no máximo uma vez por hora"]
+  C2 --> CA["7. Agendas conectadas:<br/>Google Agenda e Outlook"]
+  CA --> AV["8. Avisos fora do Farol"]
+  AV --> ME["9. Estatísticas de mercado vencidas,<br/>com o tempo que sobrar"]
+  ME --> M["10. Manutenção, no máximo uma vez por hora"]
   B["Botão Buscar agora"] --> R["Execução de uma operação"]
   O --> R
   R --> FE["Avalia as vagas novas ou alteradas<br/>dos feeds que a operação usa"]
@@ -122,7 +125,7 @@ flowchart TD
   MA --> G["Grava OpportunityMatch<br/>e avisa das vagas novas"]
 ```
 
-- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, cuida dos eventos (até um minuto e meio), executa as operações automáticas vencidas, prepara candidaturas, processa as tarefas de IA, envia os e-mails aprovados, lê as estatísticas de mercado vencidas (até 75 segundos) e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
+- **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, cuida dos eventos (até um minuto e meio), executa as operações automáticas vencidas, prepara candidaturas, processa as tarefas de IA, envia os e-mails aprovados, grava nas agendas conectadas, manda os avisos para fora do Farol, lê as estatísticas de mercado vencidas (até 75 segundos) e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
 - **Reservas no banco:** feeds e operações são reservados com `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED)` e um prazo (`leaseUntil`). Duas rodadas ao mesmo tempo não repetem trabalho. Se uma execução cai no meio, o prazo vence e outra rodada retoma. Não há Redis nem fila externa ([ADR 0005](adr/0005-sem-redis-na-fase-1.md)).
 - **Execução de uma operação de vagas** (`src/modules/search/runner.ts`; as de eventos estão em [Eventos e calendário](#eventos-e-calendário)):
   - avalia só o que mudou nos feeds desde a última avaliação, com 10 minutos de margem para cobrir gravações simultâneas;
@@ -197,7 +200,7 @@ flowchart TD
   - termos de busca alternativos para uma operação (`terms.ts`);
   - leitura de um relatório de mercado (`modules/market/reports/reading-task.ts`), conferida por `reading.ts`.
 - **Verificador de fidelidade** (`verifier.ts` e `lexicon.ts`): todo texto gerado passa por ele, frase por frase. Saem as frases que citam tecnologia, certificação, número, nível de cargo ou idioma que o perfil não tem, ou que afirmam domínio de algo ainda em desenvolvimento. O que saiu aparece na tela, com o motivo.
-- **Na rodada do agendador:** a etapa 5 cria as análises automáticas e processa as tarefas que esperavam um provedor. A manutenção de hora em hora:
+- **Na rodada do agendador:** ela cria as análises automáticas e processa as tarefas que esperavam um provedor. A manutenção de hora em hora:
   - fecha chamadas e tarefas presas;
   - apaga tarefas encerradas há 90 dias;
   - apaga registros de chamadas com mais de 400 dias.
@@ -282,6 +285,7 @@ flowchart TD
 - **Lembretes** (`reminders.ts`, `reminder-plan.ts`): sete, três e um dia antes e no dia do evento, e três e um dia antes do fim das inscrições. A pessoa muda os padrões do perfil ou de um evento, em dias, minutos ou data marcada. Quando a data muda, os lembretes são refeitos. O aviso sai na rodada mais próxima da hora marcada.
 - **Mudanças** (`diff.ts`, `changes.ts`): a cada leitura, o Farol compara situação, data, horário, lugar e formato com o que tinha. O que mudou entra no histórico do evento e vira aviso para quem o salvou. Um evento que sai da lista da fonte é marcado como tal, com o texto "isso não quer dizer que foi cancelado".
 - **Outros aplicativos** (`subscription.ts`, `ical/`): arquivo `.ics`, links para o Google Agenda e o Outlook e um endereço privado de assinatura. O texto do calendário é escrito pelo próprio Farol; a leitura de calendários de terceiros usa a biblioteca `ical.js`.
+- **Gravação em agendas externas:** ver [Agendas conectadas](#agendas-conectadas).
 - **Manutenção:** apaga os eventos que ninguém salvou 60 dias depois de acontecerem, os públicos que sumiram da fonte ou que ninguém procura há 30 dias e as páginas da web depois de 14 dias. O que alguém salvou nunca é apagado.
 
 ## Inteligência de mercado
@@ -308,7 +312,7 @@ flowchart TD
 - **Catálogos:** `datasets.ts` descreve cada fonte (o que o Farol usa, licença, citação, intervalo e o que ela não mostra); `indicators.ts`, cada indicador e a unidade; `countries.ts`, os 53 países, com a moeda e os idiomas de trabalho; `occupations.ts`, as 14 profissões, com os códigos de cada classificação nacional; `technologies.ts`, as tecnologias reconhecidas nos anúncios.
 - **Conectores** (`connectors/`): cada um lê uma fonte e devolve observações no mesmo formato. Uma linha de `SourceFeed` por conjunto de dados (`market:<fonte>`) garante o intervalo mínimo em toda a instalação.
 - **Gravação** (`refresh.ts`): os números de uma fonte são trocados numa transação só. Se a resposta vier com menos linhas que o mínimo, ou com menos da metade da leitura anterior, a leitura falha e os números antigos continuam. Depois de uma falha, a nova tentativa espera de uma hora a um dia.
-- **Quando lê** (`tick.ts`): na etapa 7 da rodada do agendador. Quem abre o mercado antes da primeira rodada não espera: a página dispara a leitura depois de responder (`after()`) e se atualiza sozinha.
+- **Quando lê** (`tick.ts`): quase no fim da rodada do agendador, porque pode esperar pela seguinte. Quem abre o mercado antes da primeira rodada não espera: a página dispara a leitura depois de responder (`after()`) e se atualiza sozinha.
 - **Leitura dos números** (`facts.ts`): as séries são as mesmas para todos e mudam poucas vezes por semana, então cada consulta fica na memória do servidor até alguma fonte mudar. Isso poupa o tráfego do banco.
 - **Confiança** (`reliability.ts`): alta, média ou baixa, com o motivo. Parte do tipo de fonte e só desce.
 - **Ranking** (`ranking.ts`): função pura, sem banco nem rede. Recebe os números dos países, a situação do perfil e os pesos, e devolve a nota, as cinco partes e a explicação de cada uma. O salário que sobra usa `tax.ts`, com as tabelas da OCDE, do Eurostat e do Brasil.
@@ -316,6 +320,17 @@ flowchart TD
 - **Vagas do Farol** (`vacancies.ts`): conta, por regras, as tecnologias, os idiomas, o diploma, o nível, a modalidade e as empresas das vagas de tecnologia abertas. Guarda 104 semanas.
 - **Relatórios** (`reports/`): `build.ts` monta os quadros e as frases do resumo; `model.ts` define a estrutura guardada; `render-pdf.tsx` e `src/lib/csv.ts` geram os arquivos; `reading.ts` confere cada frase da IA.
 - **Outra área profissional** entra com as profissões dela e os códigos de cada país em `occupations.ts`. O modelo de dados e as telas não mudam.
+
+## Agendas conectadas
+
+O Farol grava os eventos salvos num calendário próprio, no Google Agenda ou no Outlook de quem conectou a conta ([ADR 0025](adr/0025-gravar-num-calendario-proprio-com-o-login-da-pessoa.md)). O login fica em `src/modules/oauth`, e a gravação, em `src/modules/calendars`.
+
+- **Login** (`oauth/flow.ts`): código de autorização com PKCE. A tentativa fica num cookie criptografado, preso à conta do Farol, e vale uma vez, por dez minutos. Na volta, a rota confere a sessão, o perfil e a permissão recebida.
+- **Aplicativo** (`oauth/apps.ts`): o que a pessoa cadastrou no perfil ou, sem ele, o da instalação (`GOOGLE_CLIENT_ID` e `MICROSOFT_CLIENT_ID`). Uma autorização só vale com o aplicativo que a recebeu.
+- **Tokens** (`oauth/tokens.ts`): renovados dois minutos antes de vencer. Uma recusa definitiva marca a conexão como vencida, sem tentar de novo.
+- **O que gravar** (`calendars/sync.ts`): a lista é a mesma do arquivo `.ics`. O banco calcula uma impressão do que está salvo; se for igual à da última vez, nada é pedido à agenda. Se mudou, só o que está diferente é criado, atualizado ou apagado.
+- **Sem repetir:** cada compromisso ganha uma linha em `CalendarEntry` antes do pedido, com um identificador escolhido pelo Farol. O Google recusa o mesmo identificador duas vezes, e a Microsoft reconhece o mesmo `transactionId`. Uma reserva por conexão impede duas gravações ao mesmo tempo.
+- **Quando roda:** depois da resposta (`after()`), quando a pessoa muda algo, e na rodada do agendador. Depois de uma falha, espera de 30 minutos a 12 horas. Na quinta seguida, a pessoa é avisada.
 
 ## Avisos
 

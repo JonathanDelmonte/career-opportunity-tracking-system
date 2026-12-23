@@ -1,6 +1,6 @@
 # 0018 — Calendário e lembretes próprios, com assinatura por endereço privado
 
-**Situação:** aceita · dezembro de 2026
+**Situação:** aceita · dezembro de 2026. Na Fase 7, a gravação direta por OAuth entrou como opção ([ADR 0025](0025-gravar-num-calendario-proprio-com-o-login-da-pessoa.md)), e os lembretes também saem do Farol ([ADR 0024](0024-avisos-por-canais-da-propria-pessoa.md))
 
 ## Contexto
 

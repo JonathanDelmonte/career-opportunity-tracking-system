@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BellRing, CalendarClock, CalendarDays, ChevronRight, CircleCheck, ExternalLink, Mail, MailCheck, Puzzle, TriangleAlert } from "lucide-react";
+import { BellRing, CalendarClock, CalendarDays, CalendarSync, ChevronRight, CircleCheck, ExternalLink, Mail, MailCheck, Puzzle, TriangleAlert } from "lucide-react";
 import { env } from "@/lib/env";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { pluralize } from "@/lib/utils";
 import { getEmailSender } from "@/modules/applications/email/service";
 import { listConnections } from "@/modules/applications/extension/connections";
 import { requireUser } from "@/modules/auth/dal";
+import { calendarPage, CALENDARS } from "@/modules/calendars/catalog";
+import { calendarStatuses } from "@/modules/calendars/service";
 import { listAgendas } from "@/modules/events/agendas";
 import { OPENAGENDA_PREFIX } from "@/modules/events/feeds";
 import { EVENT_SOURCE_INFO, type EventSourceInfo } from "@/modules/events/registry";
@@ -15,6 +17,7 @@ import { MARKET_DATASETS } from "@/modules/market/datasets";
 import { marketReading } from "@/modules/market/source-status";
 import { CHANNEL_LABELS, CHANNELS } from "@/modules/notifications/catalog";
 import { noticeState } from "@/modules/notifications/settings";
+import { OAUTH_PROVIDERS, type OAuthProvider } from "@/modules/oauth/catalog";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
 import { credentialStatus, keyedInfo, MAX_DAILY_LIMIT } from "@/modules/search/credentials";
 import { schedulerStatus } from "@/modules/search/scheduler";
@@ -24,6 +27,7 @@ import { SOURCE_INFO, type SourceInfo } from "@/modules/sources/registry";
 import { KEYED_SOURCES, QUERY_SOURCES } from "@/modules/sources/types";
 import { Badge } from "@/components/ui/badge";
 import { Notice, PageHeader, Panel } from "@/components/ui/layout";
+import { CalendarStatusBadge } from "@/components/settings/calendar-status-badge";
 import { SourceCredentialCard, type CredentialView } from "@/components/settings/source-credentials";
 
 export const metadata: Metadata = { title: "Integrações" };
@@ -60,8 +64,13 @@ const SHARED_QUOTA = QUERY_SOURCES.filter((s) => SOURCE_INFO[s].apiKey !== "requ
 
 const EVENT_KIND_LABELS: Record<EventSourceInfo["kind"], string> = { feed: "Lista pública", query: "Busca por tema e lugar", agenda: "Agenda", private: "Só do seu perfil" };
 
+/** O que muda entre as duas agendas, antes de a pessoa abrir a página. */
+const CALENDAR_DETAILS: Record<OAuthProvider, string> = {
+  google: "Grava os eventos salvos num calendário separado, na sua conta. O que muda no Farol muda lá em segundos.",
+  microsoft: "O mesmo, na conta da Microsoft. Para cadastrar o aplicativo de login, ela exige uma conta do Azure.",
+};
+
 const FUTURE = [
-  { name: "Google Agenda e Outlook com a sua conta", detail: "Criar e atualizar os compromissos direto na sua agenda, por OAuth. Hoje já funcionam a assinatura do calendário, os links prontos e o arquivo .ics.", phase: 7 },
   { name: "Caixa de e-mail", detail: "Leitura de respostas de candidaturas somente com autorização explícita, por OAuth, nunca com a sua senha.", phase: 7 },
 ];
 
@@ -87,9 +96,9 @@ export default async function IntegrationsPage() {
     noticeState(user.id),
   ]);
   const profile = profiles.find((p) => p.id === activeId);
-  const [browsers, sender, calendarFeed, agendas] = profile
-    ? await Promise.all([listConnections(profile.id), getEmailSender(profile.id), getCalendarFeed(profile.id), listAgendas(profile.id)])
-    : [[], null, null, []];
+  const [browsers, sender, calendarFeed, agendas, calendars] = profile
+    ? await Promise.all([listConnections(profile.id), getEmailSender(profile.id), getCalendarFeed(profile.id), listAgendas(profile.id), calendarStatuses(profile.id)])
+    : [[], null, null, [], {}];
   const cronReady = Boolean(env().CRON_SECRET);
   const now = new Date();
   const feeds = new Map(scheduler.feeds.map((f) => [f.key, f]));
@@ -145,11 +154,12 @@ export default async function IntegrationsPage() {
       detail: "Traz para o Farol as vagas dos alertas que o LinkedIn, a Gupy, o Indeed, a Catho e outros mandam para você.",
       status: null,
     },
+    ...OAUTH_PROVIDERS.map((p) => ({ href: calendarPage(p), icon: <CalendarSync />, title: CALENDARS[p].label, detail: CALENDAR_DETAILS[p], status: <CalendarStatusBadge status={calendars[p]} /> })),
     {
       href: "/eventos/calendario/configurar",
       icon: <CalendarDays />,
-      title: "Calendário no Google Agenda, no Outlook e no celular",
-      detail: "Um endereço privado que esses aplicativos assinam: os eventos salvos aparecem lá e acompanham as mudanças.",
+      title: "Assinatura do calendário",
+      detail: "Sem conectar conta: um endereço privado que o Google Agenda, o Outlook e o celular leem sozinhos, no ritmo de cada um.",
       status: calendarFeed ? <Badge tone="success">Endereço criado</Badge> : <Badge>Não criado</Badge>,
     },
     {

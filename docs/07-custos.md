@@ -64,6 +64,8 @@ Tudo numa máquina só: aplicação, PostgreSQL e arquivos em disco. O driver de
 
 - **Fontes de eventos:** gratuitas e sem chave.
 - **Calendário, lembretes e assinatura em outros aplicativos:** gratuitos.
+- **Gravação no Google Agenda:** gratuita. A API do Google Agenda [não gera cobrança](https://developers.google.com/workspace/calendar/api/guides/quota) no nível padrão, e o projeto no Google Cloud não pede cartão para isso.
+- **Gravação no Outlook:** o Farol não usa nenhum serviço pago, mas registrar o aplicativo [exige uma conta do Azure com assinatura ativa](https://learn.microsoft.com/pt-br/entra/identity-platform/quickstart-register-app).
 - **Busca na web (opcional):** a Tavily dá [1.000 créditos por mês](https://docs.tavily.com/documentation/api-credits), sem cartão, e cada busca gasta 1. O limite padrão do Farol é de 30 buscas por dia, o que cabe no mês gratuito. Uma operação que usa a web faz no máximo uma busca por dia.
 - **IA nas páginas da web (opcional):** até 5 páginas por busca. Com o Groq gratuito, nada. O custo de cada página com outros modelos está na tabela abaixo.
 - **Produto pago:** o [developers.events](https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br) não permite uso comercial, e o Sebrae e a Agenda Tech Brasil exigem autorização. Para vender o Farol, é preciso pedir essas autorizações ou desligar as três fontes (ver [06](06-fontes-e-integracoes.md#eventos-fase-5)).

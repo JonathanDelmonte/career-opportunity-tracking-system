@@ -12,6 +12,12 @@ interface PolicyVersion {
  */
 const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
   {
+    version: "2026-12-23.4",
+    changes: [
+      "Inclui a gravação dos eventos salvos num calendário do Farol dentro da sua conta do Google ou da Microsoft, desligada até você conectar a conta. A permissão do Google alcança só esse calendário; a da Microsoft alcança todos os seus, mas o Farol só lê e muda o dele.",
+    ],
+  },
+  {
     version: "2026-12-23.3",
     changes: [
       "Inclui os avisos fora do Farol, desligados até você ligar cada canal: nos seus aparelhos, pelo serviço de entrega do navegador (Google, Apple, Mozilla ou Microsoft), que não vê o texto; no e-mail da sua conta, pelo seu Gmail; e no Telegram, por um bot seu, sem criptografia de ponta a ponta.",

@@ -6,6 +6,7 @@ import { isTimeZone, parseTimeInput } from "@/lib/timezone";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { requestMeta } from "@/modules/audit/request-meta";
 import { requireUser } from "@/modules/auth/dal";
+import { syncCalendarsSoon } from "@/modules/calendars/soon";
 import { assertProfileOwner, NotFoundError } from "@/modules/profiles/access";
 import { followAgenda, refreshAgenda, unfollowAgenda } from "./agendas";
 import { syncProfileReminders } from "./reminders";
@@ -91,6 +92,7 @@ export async function saveCalendarPrefsAction(_prev: FormState, fd: FormData): P
     const { leadDays, deadlineLeadDays, timeZone, notifyChanges } = input;
     await saveCalendarPrefs(profile.id, { leadDays, deadlineLeadDays, remindAtMinutes, notifyChanges, timeZone });
     await syncProfileReminders(profile.id);
+    syncCalendarsSoon(profile.id);
     await audit({ action: "calendar.settings.update", userId, profileId: profile.id, metadata: { leadDays, deadlineLeadDays, notifyChanges }, ...meta });
     refresh();
     revalidatePath("/configuracoes/automacao");

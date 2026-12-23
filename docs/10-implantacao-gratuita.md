@@ -107,7 +107,8 @@ As fontes de eventos funcionam sem chave e sem variável de ambiente. O que dá 
 
 1. **Lembretes:** em **Eventos → Calendário → Lembretes e assinatura**, confira o fuso horário, os dias de antecedência e a hora dos avisos.
 2. **Google Agenda, Outlook ou celular:** na mesma tela, crie o endereço de assinatura e siga os passos do aplicativo. O endereço leva o domínio do Farol: se ele mudar, crie a assinatura de novo.
-3. **Busca na web:** crie uma chave gratuita em [app.tavily.com](https://app.tavily.com), sem cartão, e cadastre em **Configurações → Integrações**. Com a IA também ligada, o Farol lê os eventos nas páginas encontradas.
+3. **Gravação direta no Google Agenda:** para os eventos chegarem à agenda em segundos, abra **Configurações → Integrações → Google Agenda** e siga o passo a passo. Você cria um aplicativo de login na sua conta do Google, no modo pessoal, cola o identificador e o segredo e conecta. É gratuito e não muda nada na Vercel. O Outlook funciona do mesmo jeito, mas exige uma conta do Azure.
+4. **Busca na web:** crie uma chave gratuita em [app.tavily.com](https://app.tavily.com), sem cartão, e cadastre em **Configurações → Integrações**. Com a IA também ligada, o Farol lê os eventos nas páginas encontradas.
 
 Mais detalhes em [06 — Fontes e integrações](06-fontes-e-integracoes.md#eventos-fase-5).
 
@@ -229,7 +230,9 @@ Mantenha a aplicação e o banco na mesma região: cada página faz várias cons
 | A extensão mostra "Sem resposta do Farol" | Confira se o Farol abre no mesmo navegador. Se o endereço mudou, baixe o pacote de novo |
 | "O endereço não respondeu como o script do Farol" ao conectar o Gmail | Na implantação do script, "Quem pode acessar" precisa ser "Qualquer pessoa", e o endereço precisa terminar em `/exec`. Depois de mudar o script, crie uma nova implantação |
 | "Este Farol não está publicado na internet" ao assinar o calendário | A tela foi aberta num endereço local ou sem HTTPS. Use o Farol publicado |
-| O Google Agenda não mostra um evento salvo há pouco | O Google escolhe quando reler o endereço, e pode levar de 12 a 24 horas. O calendário e os lembretes do Farol mudam na hora |
+| O Google Agenda não mostra um evento salvo há pouco | Na assinatura por endereço, o Google escolhe quando reler, e pode levar de 12 a 24 horas. O calendário e os lembretes do Farol mudam na hora. Para a agenda mudar em segundos, conecte a conta em Configurações → Integrações |
+| "redirect_uri_mismatch" ao conectar o Google | O endereço de retorno do aplicativo está diferente do que a tela do Farol mostra. Copie de novo, sem mudar nada, e confira se `APP_URL` é o endereço publicado |
+| O Google recusa outra conta ao conectar | No modo pessoal, só a conta que criou o aplicativo consegue. Use a mesma conta ou crie um aplicativo na outra |
 | O script de alertas registra "O Farol recusou o envio" | O token foi trocado ou os alertas foram desativados. Gere o script de novo em Integrações → Alertas por e-mail |
 
 ## Fontes

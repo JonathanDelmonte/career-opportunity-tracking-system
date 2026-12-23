@@ -83,15 +83,19 @@ export default function PrivacyPolicyPage() {
             assuntos, canais e horários escolhidos e o resultado de cada envio.
           </li>
           <li>
+            <strong>Agendas conectadas:</strong> o aplicativo de login cadastrado pelo titular (identificação e chave secreta), a autorização dada pelo Google
+            ou pela Microsoft, as opções escolhidas e, de cada compromisso gravado, a identificação dele e a data em que termina.
+          </li>
+          <li>
             <strong>Consentimentos:</strong> aceite desta política, autorizações de responsáveis legais, autorizações por perfil (buscas automáticas de
-            vagas e de eventos, alertas por e-mail, uso de inteligência artificial, extensão do navegador, envio pelo Gmail e modo automático) e por canal de
-            aviso, com data e versão.
+            vagas e de eventos, alertas por e-mail, uso de inteligência artificial, extensão do navegador, envio pelo Gmail, modo automático e gravação no
+            Google Agenda e no Outlook) e por canal de aviso, com data e versão.
           </li>
         </ul>
         <p>
           E-mail de contato, telefone, endereço, contato do responsável, segredo do autenticador, chaves de API (das fontes de vagas, da busca na web e dos
           provedores de inteligência artificial), endereços de agendas .ics, respostas de formulários, e-mails de candidatura, segredo do script, endereços e chaves dos aparelhos que
-          recebem avisos, token e conversa do Telegram e todos os arquivos são criptografados com AES-256-GCM.
+          recebem avisos, token e conversa do Telegram, chave do aplicativo de login e autorizações das agendas conectadas e todos os arquivos são criptografados com AES-256-GCM.
         </p>
         <p>
           <strong>Dados sensíveis</strong> (raça ou cor, gênero e orientação sexual, deficiência, saúde, religião, opinião política, filiação sindical,
@@ -109,8 +113,8 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             Buscas automáticas, recebimento de alertas de vagas por e-mail, envio de dados profissionais a provedores de inteligência artificial,
-            preenchimento de formulários pela extensão do navegador, envio de candidaturas pelo Gmail e modo automático — somente com consentimento
-            específico e destacado, dado por perfil (art. 7º, I), que pode ser revogado a qualquer momento. Avisos no celular, por e-mail e no Telegram — com
+            preenchimento de formulários pela extensão do navegador, envio de candidaturas pelo Gmail, modo automático e gravação de eventos na conta do Google ou
+            da Microsoft — somente com consentimento específico e destacado, dado por perfil (art. 7º, I), que pode ser revogado a qualquer momento. Avisos no celular, por e-mail e no Telegram — com
             o mesmo consentimento, dado por canal. A leitura direta da caixa de e-mail ainda não
             existe; quando existir, terá consentimento próprio.
           </li>
@@ -168,6 +172,13 @@ export default function PrivacyPolicyPage() {
             “Adicionar ao Outlook” abrem o site escolhido com os dados do evento.
           </li>
           <li>
+            <strong>Google Agenda e Outlook conectados:</strong> se o titular conectar a conta, o Farol cria nela um calendário próprio e grava os eventos salvos do
+            perfil (título, datas, lugar, endereços oficiais, organização, preço, resumo e situação), os lembretes e, se o titular marcar essa opção, as
+            entrevistas e tarefas das candidaturas, com a vaga e a empresa. As observações nunca vão. A permissão pedida ao Google alcança só os calendários criados
+            pelo aplicativo. <strong>A da Microsoft alcança todos os calendários do titular</strong>, porque ela não oferece uma menor; o Farol só lê e muda o que ele
+            mesmo criou.
+          </li>
+          <li>
             <strong>Provedores de inteligência artificial</strong> (Anthropic, OpenAI, Groq e OpenRouter), com a chave de API do próprio titular e só
             depois da autorização do perfil: recebem os dados profissionais necessários para cada tarefa (competências, experiências, projetos,
             formação, certificações, idiomas, preferências e instruções permanentes), o país de residência, a indicação de menor de idade e o texto da
@@ -209,7 +220,7 @@ export default function PrivacyPolicyPage() {
           se baseia no consentimento específico do titular, dado por perfil e com essa informação em destaque (art. 33, VIII). Revogar a autorização
           interrompe na hora novos envios do perfil. O Google e as empresas que recebem candidaturas também podem tratar os dados fora do Brasil; nesses
           casos, a transferência acontece a pedido do titular, para enviar a candidatura que ele escolheu (art. 33, IX). O mesmo vale para os serviços que
-          entregam os avisos, com o consentimento de cada canal (art. 33, VIII).
+          entregam os avisos e para as agendas conectadas, com o consentimento de cada canal ou conta (art. 33, VIII).
         </p>
       </Section>
 
@@ -218,7 +229,7 @@ export default function PrivacyPolicyPage() {
           Os dados são mantidos enquanto a conta existir. Sessões expiram automaticamente. Perfis podem ser excluídos individualmente e a conta pode ser
           excluída a qualquer momento em Configurações → Privacidade e dados: a exclusão remove perfis, currículos, documentos (inclusive os arquivos),
           operações de busca, vagas encontradas, dados de inteligência artificial, candidaturas (inclusive as cópias do que foi enviado), conexões da
-          extensão e do Gmail, aparelhos e bot dos avisos, eventos salvos e cadastrados, agendas, a assinatura do calendário, relatórios de mercado, sessões, consentimentos,
+          extensão, do Gmail e das agendas, aparelhos e bot dos avisos, eventos salvos e cadastrados, agendas, a assinatura do calendário, relatórios de mercado, sessões, consentimentos,
           notificações e o histórico de auditoria. Fica apenas um registro anônimo de que uma exclusão ocorreu, sem dados pessoais. O que já foi enviado a uma empresa fica com ela, segundo a política dela.
         </p>
         <p>
@@ -237,6 +248,11 @@ export default function PrivacyPolicyPage() {
         <p>
           Desligar um canal de avisos apaga na hora os aparelhos, ou o token e a conversa do Telegram, e cancela o que ainda não saiu. Um aparelho que não recebe
           mais é tirado da lista sozinho.
+        </p>
+        <p>
+          Desconectar o Google Agenda ou o Outlook apaga na hora a autorização guardada no Farol e a devolve ao Google. A Microsoft não oferece essa devolução a
+          aplicativos: o titular pode retirar o acesso na página da própria conta. O calendário do Farol e o que já foi gravado ficam na conta do titular, a não
+          ser que ele peça, ao desconectar, para apagá-los.
         </p>
       </Section>
 
@@ -263,7 +279,8 @@ export default function PrivacyPolicyPage() {
 
       <Section title="9. Cookies">
         <p>
-          Apenas um cookie essencial de sessão é usado, para manter você conectado. Não há cookies de publicidade, de análise ou de terceiros.
+          Só há cookies essenciais: o de sessão, que mantém você conectado, e, ao conectar uma conta do Google ou da Microsoft, um temporário, de até dez minutos,
+          que confirma que a resposta é do pedido que você fez. Não há cookies de publicidade, de análise ou de terceiros.
         </p>
       </Section>
 

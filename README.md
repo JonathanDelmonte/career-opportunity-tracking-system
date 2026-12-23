@@ -22,7 +22,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 > - aprovação antes de cada envio, modo automático com os seus critérios, limites por dia, semana, fonte e operação, e registro exato do que foi enviado;
 > - acompanhamento em quadro, lista e números, com etapas, lembretes, entrevistas e histórico;
 > - eventos: busca por frase em português ou por filtros, em fontes abertas (confs.tech, developers.events, Agenda Tech Brasil, Sebrae, OpenAgenda e Luma), mais os links, os grupos do Meetup e os calendários que você acrescentar;
-> - calendário por mês, semana e dia, com lembretes, aviso de cancelamento e de mudança de data ou local, exportação `.ics` e assinatura no Google Agenda, no Outlook e no celular;
+> - calendário por mês, semana e dia, com lembretes, aviso de cancelamento e de mudança de data ou local, exportação `.ics`, gravação direta no Google Agenda e no Outlook de quem conectar a conta e assinatura por endereço privado em qualquer aplicativo;
 > - inteligência de mercado: ranking de 53 países para cada perfil, com salário depois do imposto e do custo de vida, demanda, concorrência, idioma e direito de trabalho;
 > - 14 profissões de tecnologia com salários, tendências, formação e tecnologias pedidas, condições para estrangeiros e relatórios em PDF e planilha. Todo número mostra a fonte, a data e a confiança;
 > - avisos no celular, no computador, no e-mail e no Telegram, por assunto, perfil e operação, com horário de silêncio e resumo diário.
@@ -33,7 +33,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 >
 > **Os números de mercado comparam países, não prometem um salário.** O valor comparável entre países vem de uma pesquisa voluntária, e as estatísticas oficiais de cada país têm datas e medidas diferentes. O que falta aparece como falta.
 >
-> A gravação direta no Google Agenda e no Outlook e o reconhecimento das respostas das empresas por e-mail estão em desenvolvimento. Nada é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md), da [Fase 4](docs/fase-4-relatorio.md), da [Fase 5](docs/fase-5-relatorio.md) e da [Fase 6](docs/fase-6-relatorio.md).
+> O reconhecimento das respostas das empresas por e-mail está em desenvolvimento. Nada é simulado na interface. Veja os relatórios da [Fase 1](docs/fase-1-relatorio.md), da [Fase 2](docs/fase-2-relatorio.md), da [Fase 3](docs/fase-3-relatorio.md), da [Fase 4](docs/fase-4-relatorio.md), da [Fase 5](docs/fase-5-relatorio.md) e da [Fase 6](docs/fase-6-relatorio.md).
 >
 > **Começar a IA sem gastar:** crie uma chave gratuita no Groq, sem cartão, e cadastre em Configurações › Provedores de IA. Depois dá para trocar só a chave.
 >
@@ -102,9 +102,9 @@ A verificação de saúde fica em `GET /api/health`. As buscas automáticas roda
 - Aceite da política de privacidade no primeiro acesso, autorização do responsável para perfis de menores, exportação e exclusão completa de dados. A política fica em `/privacidade`.
 - Buscas automáticas (de vagas e de eventos, cada uma com a sua autorização) e alertas por e-mail só com consentimento próprio, por perfil, revogável a qualquer momento. As fontes recebem só os critérios da busca, nunca dados do perfil.
 - Chaves de API das fontes criptografadas, token dos alertas guardado só como resumo SHA-256 e leitura de links com proteção contra SSRF.
-- Eventos salvos, observações e agendas ficam só no perfil. O endereço de assinatura do calendário é guardado como resumo SHA-256 e pode ser trocado ou desligado na hora. A busca na web, opcional, recebe só o texto da busca, mostrado antes na tela.
+- Eventos salvos, observações e agendas ficam só no perfil. O endereço de assinatura do calendário é guardado como resumo SHA-256 e pode ser trocado ou desligado na hora. A gravação no Google Agenda e no Outlook usa OAuth, só com autorização própria, e os tokens ficam criptografados. A busca na web, opcional, recebe só o texto da busca, mostrado antes na tela.
 - As fontes de mercado não recebem nada sobre a pessoa. A nota dos países é calculada no servidor do Farol com os idiomas, as nacionalidades, as autorizações de trabalho, a residência e a idade do perfil. Se a pessoa pedir a leitura de um relatório por IA, ela recebe só os quadros públicos.
-- Extensão do navegador, envio pelo Gmail e modo automático só com consentimento próprio de cada um, por perfil. O Farol nunca vê senhas de sites de vagas nem recebe acesso à conta do Google. Respostas sobre dados sensíveis não são preenchidas nem guardadas.
+- Extensão do navegador, envio pelo Gmail e modo automático só com consentimento próprio de cada um, por perfil. O Farol nunca vê senhas de sites de vagas nem lê a caixa de e-mail. Respostas sobre dados sensíveis não são preenchidas nem guardadas.
 - IA só com consentimento próprio por perfil. Ela recebe só dados profissionais: nunca nome, contato, endereço, documentos, data de nascimento ou nacionalidades. Chaves de IA criptografadas e nunca devolvidas ao navegador. Perguntas sensíveis de formulários nunca vão para a IA.
 
 Detalhes em [docs/04-seguranca-e-lgpd.md](docs/04-seguranca-e-lgpd.md).

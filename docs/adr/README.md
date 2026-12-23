@@ -28,3 +28,4 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0022](0022-relatorio-guarda-os-numeros-e-a-ia-so-escreve.md) | O relatório guarda os números do dia, e a IA só escreve o que o código confere | Aceita |
 | [0023](0023-cada-leitura-declara-o-que-cobriu.md) | Cada leitura declara que parte da fonte cobriu, e só nela uma vaga ausente é encerrada | Aceita |
 | [0024](0024-avisos-por-canais-da-propria-pessoa.md) | Os avisos saem do Farol por canais da própria pessoa: aparelhos, Gmail e bot do Telegram | Aceita |
+| [0025](0025-gravar-num-calendario-proprio-com-o-login-da-pessoa.md) | O Farol grava num calendário próprio, na conta da pessoa, com um aplicativo de login dela | Aceita |
