@@ -10,7 +10,7 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 > - regras de elegibilidade para menores de idade e para cidadania europeia;
 > - currículos editáveis com versões, exportação PDF/DOCX e importação de PDF/DOCX;
 > - documentos criptografados;
-> - operações de busca de vagas, executadas a cada 30 minutos e pelo botão Buscar agora, em fontes oficiais: Remotive, Arbeitnow, Himalayas, Remote OK, Jobicy, comunidades brasileiras no GitHub, o serviço público de empregos da Suécia, Adzuna, Jooble e os quadros de empresas-alvo no Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee e Personio;
+> - operações de busca de vagas por palavra-chave, área, contrato ou nível, com o seu objetivo e os países que ficam de fora. Rodam sozinhas, na frequência que você escolher, e pelo botão Buscar agora, em fontes oficiais: Remotive, Arbeitnow, Himalayas, Remote OK, Jobicy, comunidades brasileiras no GitHub, o serviço público de empregos da Suécia, Adzuna, Jooble e os quadros de empresas-alvo no Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee e Personio;
 > - vagas sem duplicatas entre fontes, com a elegibilidade de cada perfil (idade, cidadania, autorização de trabalho, idiomas) e a base legal;
 > - alertas de vagas que você já recebe por e-mail (LinkedIn, Gupy, Indeed...) e registro de vagas por link;
 > - visão geral, histórico de atividades e notificações;

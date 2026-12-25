@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import Link from "@/components/ui/link";
 import { createEventOperationAction, updateEventOperationAction } from "@/modules/operations/actions";
-import { AD_LANGUAGES, frequencyLabel, OPERATION_NAME_MAX } from "@/modules/operations/options";
+import { AD_LANGUAGES, OPERATION_NAME_MAX } from "@/modules/operations/options";
 import type { EventOperationValues } from "@/modules/operations/event-service";
 import { cn } from "@/lib/utils";
 import { PlacesPicker } from "@/components/events/places-picker";
@@ -12,7 +12,7 @@ import { Field, Input } from "@/components/ui/field";
 import { errorsFor, pickBool, pickList, pickValue } from "@/components/ui/form-controls";
 import { TagInput } from "@/components/ui/list-input";
 import { FormCard, SaveForm } from "@/components/ui/save-form";
-import { ExecutionCard, SourcePicker, type SourceChoice } from "./form-parts";
+import { ExecutionCard, FrequencyField, ObjectiveField, SourcePicker, type SourceChoice } from "./form-parts";
 
 interface Props {
   mode: "create" | "edit";
@@ -59,6 +59,7 @@ export function EventOperationForm({ mode, profileId, operationId, values, theme
             aria-describedby="name-msg"
           />
         </Field>
+        <ObjectiveField state={state} value={values.objective} placeholder="Ex.: conhecer empresas de tecnologia da região" hint="Opcional. O que você quer com esta busca." />
         <Field label="Assuntos" htmlFor="themes" group error={e("categories")} className={wide}>
           <MultiChoice id="themes" name="categories" label="Assuntos" options={themes} defaultValue={list("categories").filter((c) => themes.some((t) => t.value === c))} />
         </Field>
@@ -132,19 +133,10 @@ export function EventOperationForm({ mode, profileId, operationId, values, theme
         hasConsent={hasConsent}
         consentTerms={consentTerms}
         minorBlocked={minorBlocked}
-        autoLabel="Buscar sozinha"
         autoHelp="O agendador roda a operação na frequência escolhida e guarda os eventos novos, mesmo com o Farol fechado."
         notifyLabel="Avisar quando aparecerem eventos novos"
       >
-        <Field label="Com que frequência" htmlFor="intervalMinutes" group error={e("intervalMinutes")} className={wide}>
-          <ChoiceGroup
-            id="intervalMinutes"
-            name="intervalMinutes"
-            label="Com que frequência"
-            options={intervals.map((m) => ({ value: String(m), label: frequencyLabel(m) }))}
-            defaultValue={pickValue(state, "intervalMinutes", values.intervalMinutes)}
-          />
-        </Field>
+        <FrequencyField state={state} value={values.intervalMinutes} intervals={intervals} />
       </ExecutionCard>
     </SaveForm>
   );

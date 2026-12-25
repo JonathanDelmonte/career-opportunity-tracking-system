@@ -52,7 +52,7 @@ export default function PrivacyPolicyPage() {
             outros).
           </li>
           <li>
-            <strong>Vagas e buscas:</strong> operações de busca (palavras-chave, locais e filtros), vagas encontradas para cada perfil com a elegibilidade,
+            <strong>Vagas e buscas:</strong> operações de busca (objetivo, palavras-chave, áreas, locais e filtros), vagas encontradas para cada perfil com a elegibilidade,
             vagas registradas por link e as vagas extraídas dos alertas recebidos por e-mail (o restante do e-mail é descartado).
           </li>
           <li>
@@ -197,8 +197,9 @@ export default function PrivacyPolicyPage() {
             titular, ou um servidor que ele mesmo indicar, e só depois da autorização do perfil: recebem os dados profissionais necessários para cada tarefa (competências, experiências, projetos,
             formação, certificações, idiomas, preferências e instruções permanentes), o país de residência, a indicação de menor de idade e o texto da
             vaga ou da pergunta. Na importação, se o titular pedir a leitura com IA, recebem também o texto do currículo, do qual o Farol retira antes os
-            dados de identificação. Para ler uma página de eventos achada na web, recebem o texto público da página e o da busca, e para ler um relatório de
-            mercado, só os números das fontes públicas: nos dois casos, sem dados do perfil.{" "}
+            dados de identificação. Para sugerir termos de busca, recebem também o nome, o objetivo e os critérios da operação, sem o nome, os contatos, a idade, a cidade e o
+            estado que o titular tiver escrito neles. Para ler uma página de eventos achada na web, recebem o texto público da página e o da busca, e para ler um
+            relatório de mercado, só os números das fontes públicas: nos dois casos, sem dados do perfil.{" "}
             <strong>Nunca recebem</strong> nome, contato, endereço, documentos, data de nascimento, cidade, nacionalidades, dados do
             responsável, links pessoais nem arquivos. Cada provedor trata os dados segundo a própria política, indicada na tela de configuração. O
             OpenRouter e a Vercel repassam o pedido a outros provedores: pelo OpenRouter, o Farol só aceita os que não guardam nem usam o conteúdo para

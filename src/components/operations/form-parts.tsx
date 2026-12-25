@@ -4,10 +4,11 @@ import { useState, type ReactNode } from "react";
 import { KeyRound } from "lucide-react";
 import type { FormState } from "@/lib/forms";
 import { cn } from "@/lib/utils";
+import { frequencyLabel, OBJECTIVE_MAX } from "@/modules/operations/options";
 import { GuardianNotice } from "@/components/profiles/guardian-notice";
-import { Switch, chipClass } from "@/components/ui/choice";
-import { Checkbox } from "@/components/ui/field";
-import { errorsFor, pickBool } from "@/components/ui/form-controls";
+import { ChoiceGroup, Switch, chipClass } from "@/components/ui/choice";
+import { Checkbox, Field, Textarea } from "@/components/ui/field";
+import { errorsFor, pickBool, pickValue } from "@/components/ui/form-controls";
 import { FormCard } from "@/components/ui/save-form";
 
 /** Partes iguais nos formulários de operação de vagas e de eventos. */
@@ -58,6 +59,29 @@ export function SourcePicker({ name, options, defaultValue, keyed }: { name: str
   );
 }
 
+/** O que a pessoa quer com a busca, nas palavras dela. */
+export function ObjectiveField({ state, value, placeholder, hint }: { state: FormState; value: string; placeholder: string; hint: string }) {
+  return (
+    <Field label="Objetivo" htmlFor="objective" error={errorsFor(state, "objective")} hint={hint} className={wide}>
+      <Textarea id="objective" name="objective" rows={2} maxLength={OBJECTIVE_MAX} defaultValue={pickValue(state, "objective", value)} placeholder={placeholder} />
+    </Field>
+  );
+}
+
+export function FrequencyField({ state, value, intervals }: { state: FormState; value: number; intervals: readonly number[] }) {
+  return (
+    <Field label="Com que frequência" htmlFor="intervalMinutes" group error={errorsFor(state, "intervalMinutes")} className={wide}>
+      <ChoiceGroup
+        id="intervalMinutes"
+        name="intervalMinutes"
+        label="Com que frequência"
+        options={intervals.map((m) => ({ value: String(m), label: frequencyLabel(m) }))}
+        defaultValue={pickValue(state, "intervalMinutes", value)}
+      />
+    </Field>
+  );
+}
+
 /** Busca automática, avisos e, na primeira vez, a autorização do perfil. */
 export function ExecutionCard({
   state,
@@ -66,7 +90,6 @@ export function ExecutionCard({
   hasConsent,
   consentTerms,
   minorBlocked,
-  autoLabel,
   autoHelp,
   notifyLabel,
   children,
@@ -77,7 +100,6 @@ export function ExecutionCard({
   hasConsent: boolean;
   consentTerms: string;
   minorBlocked: boolean;
-  autoLabel: string;
   autoHelp: string;
   notifyLabel: string;
   /** Campos que só valem com a busca automática ligada. */
@@ -93,7 +115,7 @@ export function ExecutionCard({
           Em perfis de menor de idade, a busca automática só liga depois dela. Dá para executar a operação à mão.
         </GuardianNotice>
       ) : null}
-      <Switch name={minorBlocked ? undefined : "autoRun"} label={autoLabel} help={autoHelp} checked={autoRun} onChange={(on) => setAutoRun(on && !minorBlocked)} className={wide} />
+      <Switch name={minorBlocked ? undefined : "autoRun"} label="Buscar sozinha" help={autoHelp} checked={autoRun} onChange={(on) => setAutoRun(on && !minorBlocked)} className={wide} />
       {children ? <div className={autoRun ? "contents" : "hidden"}>{children}</div> : null}
       <Switch
         name="notify"

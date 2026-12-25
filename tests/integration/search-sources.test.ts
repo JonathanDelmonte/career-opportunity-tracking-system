@@ -3,14 +3,13 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { operationDraft, OperationError, createOperation } from "@/modules/operations/service";
-import { operationSchema } from "@/modules/operations/schemas";
 import { sourceDetail, unusedSources } from "@/modules/operations/options";
 import { updateOperation } from "@/modules/operations/service";
 import { ensureFeeds, refreshFeed } from "@/modules/search/feeds";
 import { runOperation } from "@/modules/search/runner";
 import { usageToday } from "@/modules/search/usage";
 import { GITHUB_COMMUNITIES } from "@/modules/sources/connectors/github";
-import { META, makeProfile, makeUser, resetDatabase } from "./helpers";
+import { jobOperation, META, makeProfile, makeUser, resetDatabase } from "./helpers";
 
 /** Fontes da Fase 7 no banco: o que cada leitura grava, o que ela encerra e o que ela não pode concluir. */
 
@@ -32,8 +31,7 @@ function answer(respond: (url: URL) => Answer): URL[] {
   return calls;
 }
 
-const input = (overrides: Record<string, unknown> = {}) =>
-  operationSchema.parse({ name: "Backend", keywords: ["back-end"], excludedKeywords: [], countries: [], cities: [], workModes: [], contractTypes: [], seniorities: [], languages: [], sources: ["github"], boards: [], autoRun: false, notify: true, maxAgeDays: null, salaryMin: null, salaryCurrency: null, salaryPeriod: null, searchDescription: false, ...overrides });
+const input = (over: Record<string, unknown> = {}) => jobOperation({ name: "Backend", keywords: ["back-end"], sources: ["github"], ...over });
 
 const issue = (repo: string, number: number, daysAgo: number, title = `[São Paulo] Pessoa Back-End ${number} @ Empresa ${number}`) => ({
   number,

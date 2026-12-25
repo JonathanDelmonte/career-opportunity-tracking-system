@@ -5,10 +5,9 @@ import { readEventSources, sebraeStatesFor, sourceStates } from "@/modules/event
 import { setSavedStatus } from "@/modules/events/saved";
 import { neededEventFeedKeys } from "@/modules/events/tick";
 import { createEventOperation } from "@/modules/operations/event-service";
-import { eventOperationSchema } from "@/modules/operations/event-schemas";
 import { SEBRAE_ROBOTS, sebraePage, sebraeSitemap } from "../fixtures/events/sebrae";
 import { eventNotices, later, NOW, setClock, stubSources } from "./events-fixture";
-import { makeProfile, makeUser, META, resetDatabase } from "./helpers";
+import { eventOperation, makeProfile, makeUser, META, resetDatabase } from "./helpers";
 
 /** Lojas estaduais do Sebrae: quais são lidas para cada busca e o que fica guardado entre as leituras. */
 const TZ = "America/Sao_Paulo";
@@ -67,10 +66,7 @@ describe("lojas de cada busca", () => {
   it("uma operação pede as lojas dos estados dela", async () => {
     const ana = await makeUser("ana@example.com");
     const profileId = (await makeProfile(ana, { label: "Perfil de teste" })).id;
-    const input = eventOperationSchema.parse({
-      name: "Empreendedorismo em São Paulo", categories: ["ENTREPRENEURSHIP"], keywords: [], excludedKeywords: [], places: [], cities: ["São Paulo, SP"], excludedCountries: [], formats: [], horizonDays: 60, freeOnly: false, languages: [],
-      sources: ["sebrae"], intervalMinutes: 720, autoRun: true, notify: true,
-    });
+    const input = eventOperation({ name: "Empreendedorismo em São Paulo", categories: ["ENTREPRENEURSHIP"], cities: ["São Paulo, SP"], horizonDays: 60, sources: ["sebrae"] });
     await createEventOperation(ana, profileId, input, { consent: true, meta: META });
     expect(await neededEventFeedKeys(new Date())).toEqual(["sebrae:sp"]);
   });

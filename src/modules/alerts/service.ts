@@ -4,6 +4,7 @@ import { randomToken, sha256Hex } from "@/lib/crypto";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { minorWithoutGuardian } from "@/modules/operations/consent";
 import { evaluationData, evaluatorFor } from "@/modules/opportunities/evaluations";
+import { POSTING_MATCH_SELECT } from "@/modules/search/matching";
 import { eligibilityContextFor } from "@/modules/search/profile-context";
 import { findByUrl, upsertPostings } from "@/modules/search/store";
 import { consumeUsage } from "@/modules/search/usage";
@@ -184,7 +185,7 @@ async function saveEmailMatches(profileId: string, opportunityIds: string[], now
 
   if (fresh.length) {
     const evaluate = evaluatorFor(await eligibilityContextFor(profileId));
-    const stored = await prisma.opportunity.findMany({ where: { id: { in: fresh } } });
+    const stored = await prisma.opportunity.findMany({ where: { id: { in: fresh } }, select: POSTING_MATCH_SELECT });
     await prisma.opportunityMatch.createMany({
       data: stored.map((o) => ({ profileId, opportunityId: o.id, operationIds: [], foundVia: ["email"], ...evaluationData(evaluate(o)), firstMatchedAt: now, lastMatchedAt: now })),
       skipDuplicates: true,

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { calculateAge } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { setAdapterForTests } from "@/modules/ai/adapters";
 import type { RequirementResult } from "@/modules/ai/analysis/scoring";
@@ -17,7 +18,6 @@ import type { LetterReport } from "@/modules/ai/tasks/letter";
 import type { TailoredReport } from "@/modules/ai/tasks/tailored";
 import type { TermsResult } from "@/modules/ai/tasks/terms";
 import { AiProviderError, type AdapterRequest, type AdapterResponse, type ProviderAdapter } from "@/modules/ai/types";
-import { operationSchema } from "@/modules/operations/schemas";
 import { createOperation } from "@/modules/operations/service";
 import { evaluationData, evaluatorFor } from "@/modules/opportunities/evaluations";
 import { saveCollectionItem } from "@/modules/profiles/collections-service";
@@ -26,7 +26,7 @@ import { createProfile, saveGuardian, updatePersonal } from "@/modules/profiles/
 import { createProfileSchema } from "@/modules/profiles/schemas";
 import { normalizeResumeConfig } from "@/modules/resumes/config";
 import { eligibilityContextFor } from "@/modules/search/profile-context";
-import { META, exportedAccount, makeUser, personalInput, resetDatabase } from "./helpers";
+import { jobOperation, META, exportedAccount, makeUser, personalInput, resetDatabase } from "./helpers";
 
 /**
  * Inteligência artificial de ponta a ponta no banco de testes. Os provedores são trocados por
@@ -600,31 +600,44 @@ describe("banco de respostas", () => {
 });
 
 describe("termos alternativos de busca", () => {
+  it("a IA lê o objetivo e os critérios da operação, sem os dados pessoais escritos neles", async () => {
+    const f = await setup();
+    const age = calculateAge(new Date("2000-05-10T00:00:00Z"));
+    const op = await createOperation(
+      f.userId,
+      f.profileId,
+      jobOperation({
+        name: "Estágio em Belo Horizonte",
+        objective: `Sou Ana Beatriz Teste, tenho ${age} anos e quero um primeiro estágio com uma equipe em Belo Horizonte/MG. Fale comigo em ana.contato@example.com.`,
+        areas: ["SOFTWARE"],
+        contractTypes: ["INTERNSHIP"],
+        excludedCountries: ["US"],
+      }),
+      { consent: false, meta: META },
+    );
+    const calls = stubProvider("groq", () => reply({ terms: [{ term: "Estágio em desenvolvimento", language: "pt", why: "Combina com o objetivo." }], exclude: [] }));
+    const task = await enqueueTask({ userId: f.userId, profileId: f.profileId, type: "SEARCH_TERMS", params: { operationId: op.id }, dedupe: op.id });
+    await run(task.id);
+    const sent = calls[0]!.prompt.split("<operacao>")[1]!.split("</operacao>")[0]!.trim().split("\n");
+    expect(sent).toEqual([
+      "Nome: Estágio em [lugar]",
+      "Objetivo, nas palavras da pessoa: Sou [nome], tenho [idade] e quero um primeiro estágio com uma equipe em [lugar]/[lugar]. Fale comigo em [e-mail].",
+      "Áreas: Software e sistemas",
+      "Termos atuais: (nenhum)",
+      "Termos excluídos: (nenhum)",
+      "Países: qualquer país, menos Estados Unidos",
+      "Idiomas dos anúncios: português e inglês",
+      "Níveis: qualquer",
+      "Contratos: Estágio",
+    ]);
+  });
+
   it("sem repetir os termos atuais e sem excluir o que a operação busca", async () => {
     const f = await setup();
     const op = await createOperation(
       f.userId,
       f.profileId,
-      operationSchema.parse({
-        name: "Front-end",
-        keywords: ["full stack", "desenvolvedor front-end"],
-        excludedKeywords: [],
-        searchDescription: false,
-        countries: [],
-        cities: [],
-        workModes: [],
-        contractTypes: [],
-        seniorities: [],
-        languages: [],
-        salaryMin: null,
-        salaryCurrency: null,
-        salaryPeriod: null,
-        maxAgeDays: null,
-        sources: ["remotive"],
-        boards: [],
-        autoRun: false,
-        notify: false,
-      }),
+      jobOperation({ name: "Front-end", keywords: ["full stack", "desenvolvedor front-end"], notify: false }),
       { consent: false, meta: META },
     );
     const calls = stubProvider("groq", () =>

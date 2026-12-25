@@ -6,14 +6,13 @@ import { deleteAccount } from "@/modules/account/service";
 import { ALERT_TOKEN_PREFIX, createAlertToken, EMAILS_PER_DAY, ingestAlertEmail, revokeEmailAlerts } from "@/modules/alerts/service";
 import { registerLink } from "@/modules/opportunities/link";
 import { getMatch, listMatches, parseFilters } from "@/modules/opportunities/service";
-import { operationSchema } from "@/modules/operations/schemas";
 import { createOperation } from "@/modules/operations/service";
 import { saveGuardian } from "@/modules/profiles/profile-service";
 import { saveCredential } from "@/modules/search/credentials";
 import { upsertPostings } from "@/modules/search/store";
 import { consumeUsage } from "@/modules/search/usage";
 import { normalizePosting } from "@/modules/sources/normalize";
-import { META, PASSWORD, exportedAccount, makeProfile, makeUser, resetDatabase } from "./helpers";
+import { jobOperation, META, PASSWORD, exportedAccount, makeProfile, makeUser, resetDatabase } from "./helpers";
 
 /**
  * Canais privados (alertas por e-mail e links registrados): o que chega por eles é só do perfil.
@@ -279,26 +278,7 @@ describe("exportação e exclusão (LGPD)", () => {
     await createOperation(
       ana,
       profile.id,
-      operationSchema.parse({
-        name: "Python",
-        keywords: ["python"],
-        excludedKeywords: [],
-        searchDescription: false,
-        countries: [],
-        cities: [],
-        workModes: [],
-        contractTypes: [],
-        seniorities: [],
-        languages: [],
-        salaryMin: null,
-        salaryCurrency: null,
-        salaryPeriod: null,
-        maxAgeDays: 30,
-        sources: ["remotive"],
-        boards: [],
-        autoRun: false,
-        notify: true,
-      }),
+      jobOperation({ name: "Python", keywords: ["python"], maxAgeDays: 30 }),
       { consent: false, meta: META },
     );
     await saveCredential(ana, "adzuna", { appId: "app-id-de-teste", appKey: "chave-secreta-de-teste-123" }, { dailyLimit: 100 });

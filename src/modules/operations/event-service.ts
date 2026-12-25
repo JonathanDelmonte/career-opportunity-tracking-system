@@ -47,6 +47,7 @@ export async function eventOperationDraft(profileId: string, view: EventView, no
   return {
     ...valuesFromCriteria({ ...criteria, horizonDays: horizonOf(criteria, now, timeZone) }),
     name: fromSearch ? criteriaTitle({ ...criteria, horizonDays: null, from: null, until: null }).slice(0, OPERATION_NAME_MAX) : "",
+    objective: "",
     sources: [...DEFAULT_EVENT_SOURCES] as string[],
     intervalMinutes: EVENT_INTERVAL_DEFAULT as number,
     autoRun: true,
@@ -76,6 +77,7 @@ export function eventOperationValues(op: SearchOperation): EventOperationValues 
   return {
     ...valuesFromCriteria(criteriaOfOperation(op)),
     name: op.name,
+    objective: op.objective ?? "",
     sources: op.sources,
     intervalMinutes: op.intervalMinutes ?? EVENT_INTERVAL_DEFAULT,
     autoRun: op.autoRun,
@@ -87,6 +89,7 @@ export function eventOperationValues(op: SearchOperation): EventOperationValues 
 function dataFrom(input: EventOperationInput) {
   return {
     name: input.name,
+    objective: input.objective,
     eventCategories: input.categories,
     keywords: input.keywords,
     excludedKeywords: input.excludedKeywords,

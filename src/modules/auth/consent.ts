@@ -12,6 +12,12 @@ interface PolicyVersion {
  */
 const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
   {
+    version: "2026-12-25",
+    changes: [
+      "Acrescenta o objetivo das operações de busca, um texto seu e opcional. Ele fica no perfil e não vai para nenhuma fonte de vagas ou de eventos. A IA só o lê, com os critérios da operação, quando você pede termos alternativos; antes, o Farol tira o nome, os contatos, a idade, a cidade e o estado que estiverem escritos nele.",
+    ],
+  },
+  {
     version: "2026-12-23.6",
     changes: [
       "Acrescenta provedores de IA que você pode cadastrar: Cloudflare Workers AI, Vercel AI Gateway e um servidor seu, como um modelo no seu computador. Os dados enviados e a autorização de cada perfil continuam os mesmos. Com o modelo no seu próprio computador, o conteúdo não vai para nenhuma empresa de IA.",

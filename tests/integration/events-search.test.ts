@@ -13,14 +13,13 @@ import { searchEvents, type EventSearchInput } from "@/modules/events/search";
 import { readWebPages, searchWeb, webPages, webScope } from "@/modules/events/web";
 import { webQuery } from "@/modules/events/web-query";
 import type { EventSearchSource } from "@/modules/events/types";
-import { eventOperationSchema } from "@/modules/operations/event-schemas";
 import { createEventOperation } from "@/modules/operations/event-service";
 import { credentialStatus, saveCredential } from "@/modules/search/credentials";
 import { runOperation } from "@/modules/search/runner";
 import { usageToday } from "@/modules/search/usage";
 import { at, eventNotices, later, NOW, saveEvent, setClock, stubSources } from "./events-fixture";
 import { pages, resetPages, visits } from "./fake-web";
-import { META, makeProfile, makeUser, resetDatabase } from "./helpers";
+import { eventOperation, META, makeProfile, makeUser, resetDatabase } from "./helpers";
 
 /** Descobrir eventos: consulta com filtros, leitura das fontes, operações e busca na web. */
 
@@ -257,10 +256,7 @@ describe("leitura das fontes", () => {
 
 describe("operações de eventos", () => {
   const input = (over: Record<string, unknown> = {}) =>
-    eventOperationSchema.parse({
-      name: "Tecnologia no Brasil", categories: ["TECHNOLOGY"], keywords: [], excludedKeywords: [], places: ["BR"], cities: [], excludedCountries: [], formats: [], horizonDays: 180, freeOnly: false, languages: [],
-      sources: ["confstech", "developers_events", "agendatech"], intervalMinutes: 720, autoRun: true, notify: true, ...over,
-    });
+    eventOperation({ name: "Tecnologia no Brasil", categories: ["TECHNOLOGY"], places: ["BR"], sources: ["confstech", "developers_events", "agendatech"], ...over });
   const create = (over: Record<string, unknown> = {}) => createEventOperation(ana.userId, ana.profileId, input(over), { consent: true, meta: META });
 
   it("cruza as fontes escolhidas com os critérios e avisa só do que é novo", async () => {
@@ -450,10 +446,7 @@ describe("busca na web com a chave da pessoa", () => {
     const op = await createEventOperation(
       ana.userId,
       ana.profileId,
-      eventOperationSchema.parse({
-        name: "Empreendedorismo em SP", categories: ["ENTREPRENEURSHIP"], keywords: [], excludedKeywords: [], places: [], cities: ["São Paulo, SP"], excludedCountries: [], formats: [], horizonDays: 60, freeOnly: false, languages: [],
-        sources: ["web"], intervalMinutes: 360, autoRun: true, notify: true,
-      }),
+      eventOperation({ name: "Empreendedorismo em SP", categories: ["ENTREPRENEURSHIP"], cities: ["São Paulo, SP"], horizonDays: 60, sources: ["web"], intervalMinutes: 360 }),
       { consent: true, meta: META },
     );
     const run = await runOperation(op.id, "SCHEDULE", { deadline: Date.now() + 60_000 });

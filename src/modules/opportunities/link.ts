@@ -4,6 +4,7 @@ import { sha256Hex } from "@/lib/crypto";
 import { logger } from "@/lib/logger";
 import { checkPublicUrl, safeFetchHtml, SafeFetchError } from "@/lib/safe-fetch";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
+import { POSTING_MATCH_SELECT } from "@/modules/search/matching";
 import { eligibilityContextFor } from "@/modules/search/profile-context";
 import { findByUrl, upsertPostings } from "@/modules/search/store";
 import { matchJobUrl } from "@/modules/alerts/parse";
@@ -139,7 +140,7 @@ async function saveLinkMatch(
     });
   } else {
     const evaluate = evaluatorFor(await eligibilityContextFor(profileId));
-    const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunityId } });
+    const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunityId }, select: POSTING_MATCH_SELECT });
     const now = new Date();
     matchId = (
       await prisma.opportunityMatch.create({

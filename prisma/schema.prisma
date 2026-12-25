@@ -871,6 +871,14 @@ model Opportunity {
   seniority         String?
   // Categoria legal usada na elegibilidade: EMPLOYMENT | INTERNSHIP | APPRENTICESHIP | TRAINEE | FREELANCE_PJ | VOLUNTEER
   category          String?
+  // Área profissional (AREA_LABELS em src/modules/sources/areas.ts). OTHER = não identificada; nulo = ainda não
+  // classificada: se as regras mudarem, basta uma migração voltar todas para nulo.
+  area              String?
+  // Palavras de cada parte, sem acento e entre espaços: é nelas que o banco procura. Na descrição, cada uma aparece uma vez.
+  titleWords        String        @default("")
+  tagWords          String        @default("")
+  placeWords        String        @default("")
+  descriptionWords  String        @default("")
   // Idioma em que a vaga foi escrita (ISO 639-1, detectado)
   language          String?
   // Idiomas exigidos explicitamente: "de:FLUENT", "en:NATIVE"
@@ -907,6 +915,7 @@ model Opportunity {
   @@index([dedupKey])
   @@index([canonicalId])
   @@index([closedAt, lastSeenAt])
+  @@index([area])
 }
 
 enum MatchStatus {
@@ -968,6 +977,8 @@ model SearchOperation {
   profileId         String
   kind              OperationKind   @default(JOBS)
   name              String
+  // O que a pessoa quer alcançar, nas palavras dela: a IA usa para sugerir termos
+  objective         String?
   status            OperationStatus @default(ACTIVE)
   // Execução automática pelo agendador (exige o consentimento "automated_search" do perfil)
   autoRun           Boolean         @default(true)
@@ -979,8 +990,11 @@ model SearchOperation {
   keywords          String[]        @default([])
   excludedKeywords  String[]        @default([])
   searchDescription Boolean         @default(false)
+  // Áreas profissionais (AREA_LABELS em src/modules/sources/areas.ts), só nas operações de vagas
+  areas             String[]        @default([])
   // Países (ISO); nas operações de eventos, também regiões (EU, EUROPE, LATAM...)
   countries         String[]        @default([])
+  // Países ou regiões
   excludedCountries String[]        @default([])
   cities            String[]        @default([])
   workModes         WorkMode[]      @default([])

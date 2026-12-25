@@ -146,6 +146,7 @@ describe("filtro das operações", () => {
     contractType: "CLT",
     seniority: "JUNIOR",
     category: "EMPLOYMENT",
+    area: "SOFTWARE",
     language: "pt",
     requiredLanguages: [],
     restrictions: [],
@@ -164,7 +165,9 @@ describe("filtro das operações", () => {
       keywords: ["python"],
       excludedKeywords: [],
       searchDescription: false,
+      areas: [],
       countries: [],
+      excludedCountries: [],
       cities: [],
       workModes: [],
       contractTypes: [],
@@ -194,6 +197,34 @@ describe("filtro das operações", () => {
     expect(matchPosting(remote, criteria({ countries: ["BR"] }), now)).toEqual({ matched: false, reason: "restrição de país da vaga remota" });
     expect(matchPosting({ ...remote, remoteScope: ["LATAM"] }, criteria({ countries: ["BR"] }), now).matched).toBe(true);
     expect(matchPosting({ ...remote, remoteScope: ["WORLDWIDE"] }, criteria({ countries: ["BR"], workModes: ["REMOTE"] }), now).matched).toBe(true);
+  });
+
+  it("países deixados de fora: só sai a vaga que não serve em nenhum outro lugar", () => {
+    const out = (over: Partial<PostingForMatch>, excludedCountries = ["US"]) => matchPosting(posting(over), criteria({ excludedCountries }), now);
+    expect(out({ countryCodes: ["US"] })).toEqual({ matched: false, reason: "país deixado de fora" });
+    expect(out({ countryCodes: ["US", "CA"] }).matched).toBe(true);
+    expect(out({ countryCodes: ["PT"] }, ["EUROPE"]).matched).toBe(false);
+    // Sem saber onde é, a vaga continua.
+    expect(out({ countryCodes: [] }).matched).toBe(true);
+    const remote = (remoteScope: string[], excluded?: string[]) => out({ workMode: "REMOTE", countryCodes: [], remoteScope }, excluded).matched;
+    expect(remote(["US"])).toBe(false);
+    expect(remote(["US", "LATAM"])).toBe(true);
+    expect(remote(["EU"], ["EUROPE"])).toBe(false);
+    expect(remote(["WORLDWIDE"])).toBe(true);
+    expect(remote([])).toBe(true);
+  });
+
+  it("área: a não identificada passa quando há palavras-chave; sem elas, o anúncio precisa dizer", () => {
+    const areas = (area: string | null, explicit = false) => matchPosting(posting({ area }), criteria({ keywords: [], areas: ["DATA", "SOFTWARE"] }), now, { explicit });
+    expect(areas("SOFTWARE")).toEqual({ matched: true });
+    expect(areas("SALES")).toEqual({ matched: false, reason: "área profissional" });
+    expect(areas("OTHER").matched).toBe(true);
+    expect(areas(null).matched).toBe(true);
+    expect(areas("OTHER", true)).toEqual({ matched: false, reason: "área profissional" });
+    const contract = (contractType: PostingForMatch["contractType"]) => matchPosting(posting({ contractType }), criteria({ keywords: [], contractTypes: ["APPRENTICESHIP"] }), now, { explicit: true });
+    expect(contract("APPRENTICESHIP").matched).toBe(true);
+    expect(contract(null)).toEqual({ matched: false, reason: "tipo de contrato" });
+    expect(matchPosting(posting({ seniority: null }), criteria({ keywords: [], seniorities: ["JUNIOR"] }), now, { explicit: true })).toEqual({ matched: false, reason: "senioridade" });
   });
 
   it("informação ausente não elimina, salvo modalidade quando só remoto foi pedido", () => {

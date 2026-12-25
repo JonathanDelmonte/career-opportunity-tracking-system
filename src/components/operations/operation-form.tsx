@@ -6,12 +6,14 @@ import { createOperationAction, updateOperationAction } from "@/modules/operatio
 import {
   AD_LANGUAGES,
   CURRENCY_OPTIONS,
+  JOB_INTERVALS,
   MAX_AGE_OPTIONS,
   OPERATION_NAME_MAX,
   SENIORITY_OPTIONS,
   SOURCE_OPTIONS,
 } from "@/modules/operations/options";
 import { CONTRACT_TYPE_LABELS, SALARY_PERIOD_LABELS, WORK_MODE_LABELS, options } from "@/modules/profiles/labels";
+import { AREA_OPTIONS } from "@/modules/sources/areas";
 import { BOARD_SYSTEMS_TEXT } from "@/modules/sources/registry";
 import { cn } from "@/lib/utils";
 import { ChoiceGroup, MultiChoice, Switch } from "@/components/ui/choice";
@@ -20,14 +22,17 @@ import { errorsFor, pickBool, pickList, pickValue } from "@/components/ui/form-c
 import { TagInput } from "@/components/ui/list-input";
 import { FormCard, SaveForm } from "@/components/ui/save-form";
 import { CountriesPicker } from "@/components/profiles/country-fields";
-import { ExecutionCard, SourcePicker } from "./form-parts";
+import { ExecutionCard, FrequencyField, ObjectiveField, SourcePicker } from "./form-parts";
 
 export interface OperationFormValues {
   name: string;
+  objective: string;
   keywords: string[];
   excludedKeywords: string[];
   searchDescription: boolean;
+  areas: string[];
   countries: string[];
+  excludedCountries: string[];
   cities: string[];
   workModes: string[];
   contractTypes: string[];
@@ -40,6 +45,7 @@ export interface OperationFormValues {
   sources: string[];
   /** Endereços dos quadros de empresas, como a pessoa os vê. */
   boards: string[];
+  intervalMinutes: number;
   autoRun: boolean;
   notify: boolean;
   notifyOutside: boolean;
@@ -74,7 +80,7 @@ export function OperationForm({ mode, profileId, operationId, values, hasConsent
     <SaveForm action={action} state={state} saveLabel={mode === "create" ? "Criar operação" : "Salvar"} idle={mode === "create" ? "Operação ainda não criada" : undefined}>
       {mode === "create" ? <input type="hidden" name="_profileId" value={profileId} /> : <input type="hidden" name="_operationId" value={operationId} />}
 
-      <FormCard title="O que buscar" description="Uma vaga entra quando o título (ou as etiquetas da vaga) tem todas as palavras de pelo menos uma das palavras-chave.">
+      <FormCard title="O que buscar" description="Uma vaga entra quando o título ou as etiquetas têm todas as palavras de pelo menos uma das palavras-chave. Sem nenhuma, só entram as vagas que dizem a área, o contrato e o nível que você marcar em Tipo de vaga.">
         <Field label="Nome da operação" htmlFor="name" required error={e("name")} className={wide}>
           <Input
             id="name"
@@ -86,6 +92,12 @@ export function OperationForm({ mode, profileId, operationId, values, hasConsent
             aria-describedby="name-msg"
           />
         </Field>
+        <ObjectiveField
+          state={state}
+          value={values.objective}
+          placeholder="Ex.: primeiro estágio na área de dados, para aprender com uma equipe"
+          hint="Opcional. O que você quer com esta busca, nas suas palavras. A IA só lê este texto quando você pede termos alternativos."
+        />
         <Field label="Palavras-chave" htmlFor="keywords" error={e("keywords")} hint="Aperte Enter a cada uma. Ex.: desenvolvedor front-end, react, estágio TI." className={wide}>
           <TagInput id="keywords" name="keywords" separator={"\n"} defaultValue={list("keywords")} placeholder="Ex.: desenvolvedor" invalid={Boolean(e("keywords"))} />
         </Field>
@@ -111,9 +123,15 @@ export function OperationForm({ mode, profileId, operationId, values, hasConsent
         <Field label="Modalidade" htmlFor="workModes" group hint="Vazio: todas." className={wide}>
           <MultiChoice id="workModes" name="workModes" label="Modalidade" options={WORK_MODES} defaultValue={list("workModes")} />
         </Field>
+        <Field label="Deixar de fora" htmlFor="excludedCountries" group error={e("excludedCountries")} hint="Vale mais que os países acima. Uma vaga que também serve em outro lugar continua." className={wide}>
+          <CountriesPicker id="excludedCountries" name="excludedCountries" title="Países a deixar de fora" defaultValue={list("excludedCountries")} />
+        </Field>
       </FormCard>
 
-      <FormCard title="Tipo de vaga" description="Quando o anúncio não informa o contrato, o nível ou o idioma, a vaga não é descartada por isso.">
+      <FormCard title="Tipo de vaga" description="Com palavras-chave, a vaga que não informa a área, o contrato, o nível ou o idioma não é descartada por isso.">
+        <Field label="Área" htmlFor="areas" group className={wide}>
+          <MultiChoice id="areas" name="areas" label="Área" options={AREA_OPTIONS} defaultValue={list("areas")} />
+        </Field>
         <Field label="Contrato" htmlFor="contractTypes" group className={wide}>
           <MultiChoice id="contractTypes" name="contractTypes" label="Contrato" options={options(CONTRACT_TYPE_LABELS)} defaultValue={list("contractTypes")} />
         </Field>
@@ -187,10 +205,11 @@ export function OperationForm({ mode, profileId, operationId, values, hasConsent
         hasConsent={hasConsent}
         consentTerms={consentTerms}
         minorBlocked={minorBlocked}
-        autoLabel="Buscar sozinha a cada 30 minutos"
-        autoHelp="O agendador roda a operação e guarda as vagas novas, mesmo com o Farol fechado."
+        autoHelp="O agendador roda a operação na frequência escolhida e guarda as vagas novas, mesmo com o Farol fechado."
         notifyLabel="Avisar quando aparecerem vagas novas"
-      />
+      >
+        <FrequencyField state={state} value={values.intervalMinutes} intervals={JOB_INTERVALS} />
+      </ExecutionCard>
     </SaveForm>
   );
 }

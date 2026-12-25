@@ -5,7 +5,7 @@ import { HORIZON_OPTIONS, isPlaceCode, narrowPlaces } from "@/modules/events/cri
 import { LIMITS } from "@/modules/events/params";
 import { EVENT_INTERVALS, EVENT_SEARCH_SOURCES } from "@/modules/events/types";
 import { AD_LANGUAGE_CODES } from "./options";
-import { enumList, operationName, terms } from "./schemas";
+import { enumList, oneOf, operationName, operationObjective, terms } from "./schemas";
 
 const FORMATS = ["ONSITE", "ONLINE", "HYBRID"] as const;
 
@@ -16,12 +16,10 @@ const places = (message: string) =>
     .refine((v) => v.every(isPlaceCode), message)
     .pipe(z.array(z.string()).max(LIMITS.places, `No máximo ${LIMITS.places} lugares`));
 
-/** Uma opção de uma lista de números; vazio quer dizer "sem escolha". */
-const oneOf = (options: readonly number[], message: string) => z.number({ error: message }).refine((n) => options.includes(n), message);
-
 export const eventOperationSchema = z
   .object({
     name: operationName,
+    objective: operationObjective,
     categories: enumList(EVENT_CATEGORIES as [EventCategory, ...EventCategory[]]),
     keywords: terms(LIMITS.keywords, "palavra-chave"),
     excludedKeywords: terms(LIMITS.excluded, "palavra excluída"),
@@ -52,6 +50,7 @@ export type EventOperationInput = z.output<typeof eventOperationSchema>;
 export function readEventOperationForm(fd: FormData) {
   return {
     name: str(fd, "name"),
+    objective: str(fd, "objective"),
     categories: strList(fd, "categories"),
     keywords: lines(fd, "keywords"),
     excludedKeywords: lines(fd, "excludedKeywords"),

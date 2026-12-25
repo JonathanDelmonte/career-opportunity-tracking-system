@@ -9,7 +9,7 @@ import {
   priceOf,
   supportsRefusalFallback,
 } from "@/modules/ai/catalog";
-import { makeRedactor, restoreMarkers } from "@/modules/ai/privacy";
+import { hideHome, makeRedactor, restoreMarkers } from "@/modules/ai/privacy";
 import { parseStructured, portableSchema } from "@/modules/ai/schema";
 import { sensitiveTopic } from "@/modules/ai/sensitive";
 import { AiProviderError } from "@/modules/ai/types";
@@ -78,9 +78,32 @@ describe("dados pessoais nunca saem nos textos livres", () => {
     expect(redact(text)).toBe(text);
   });
 
+  it("esconde a idade exata, sem confundir com tempo de trabalho", () => {
+    const born = (age: number) => new Date(Date.now() - (age * 365.25 + 40) * 86_400_000);
+    const teen = makeRedactor({ birthDate: born(16) });
+    expect(teen("Primeiro emprego para estudante de 16 anos")).toBe("Primeiro emprego para estudante de [idade]");
+    expect(teen("16 anos de idade, 16-year-old, idade: 16")).toBe("[idade], [idade], [idade]");
+    expect(teen("Turma de 2016, 16 projetos, 116 anos e 6 anos")).toBe("Turma de 2016, 16 projetos, 116 anos e 6 anos");
+    const adult = makeRedactor({ birthDate: born(30) });
+    expect(adult("Tenho 30 anos")).toBe("Tenho [idade]");
+    const career = "30 anos de mercado, há 30 anos na área, mais de 30 anos, 30 years of experience";
+    expect(adult(career)).toBe(career);
+  });
+
+  it("numa operação, esconde também a cidade e o estado da pessoa", () => {
+    const home = { city: "Juiz de Fora", state: "MG" };
+    expect(hideHome("Estágio em Juiz de Fora/MG ou remoto", home)).toBe("Estágio em [lugar]/[lugar] ou remoto");
+    expect(hideHome("Vagas em Minas Gerais", home)).toBe("Vagas em [lugar]");
+    // A sigla solta e a palavra parecida continuam.
+    expect(hideHome("GO Developer em Goiânia (GO)", { city: "Goiânia", state: "GO" })).toBe("GO Developer em [lugar] ([lugar])");
+    expect(hideHome("Estágio para estudantes", { city: "Belém", state: "PA" })).toBe("Estágio para estudantes");
+    expect(hideHome("Vagas em Portugal", null)).toBe("Vagas em Portugal");
+  });
+
   it("na volta, o nome é posto pelo código e os outros marcadores somem", () => {
     expect(restoreMarkers("Atenciosamente, [nome]", "Ana Beatriz")).toBe("Atenciosamente, Ana Beatriz");
     expect(restoreMarkers("Meu e-mail é [e-mail] .", null)).toBe("Meu e-mail é.");
+    expect(restoreMarkers("Estudante de [idade], com projetos", null)).toBe("Estudante, com projetos");
   });
 });
 

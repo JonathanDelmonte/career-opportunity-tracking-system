@@ -45,7 +45,7 @@ export function RunNow({ operationId, kind }: { operationId: string; kind: "JOBS
       <Pending />
       {state?.message ? (
         <div className="flex w-full flex-col gap-2 sm:max-w-md">
-          <FormMessage state={state} />
+          <FormMessage state={state} partial={result?.status === "PARTIAL"} />
           {result ? (
             <ul className="surface divide-y divide-line text-[13px]" aria-label="Resultado por fonte">
               {shown.map((s) => (

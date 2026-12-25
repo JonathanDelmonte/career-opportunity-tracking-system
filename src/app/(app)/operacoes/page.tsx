@@ -8,17 +8,23 @@ import { criteriaOfOperation, criteriaTitle, placeCodeLabel } from "@/modules/ev
 import { eventSourceLabel } from "@/modules/events/registry";
 import { frequencyLabel } from "@/modules/operations/options";
 import { listOperations } from "@/modules/operations/service";
-import { RUN_STATUS_LABELS, RUN_STATUS_TONES, sourceName } from "@/modules/opportunities/present";
+import { contractLabel, RUN_STATUS_LABELS, RUN_STATUS_TONES, seniorityLabel, sourceName } from "@/modules/opportunities/present";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
 import { intervalOf } from "@/modules/search/runner";
 import { lastRound } from "@/modules/search/scheduler";
+import { areaLabel } from "@/modules/sources/areas";
 import { parseBoardKey } from "@/modules/sources/boards";
+import type { SearchOperation } from "@/generated/prisma/client";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { FlagStack } from "@/components/ui/flag";
 import { EmptyState, Notice, PageHeader } from "@/components/ui/layout";
 
 export const metadata: Metadata = { title: "Operações" };
+
+/** O que uma operação de vagas procura, numa linha. */
+const jobSubject = (op: Pick<SearchOperation, "keywords" | "areas" | "contractTypes" | "seniorities">) =>
+  (op.keywords.length ? op.keywords : [...op.areas.map(areaLabel), ...op.contractTypes.map(contractLabel), ...op.seniorities.map(seniorityLabel)]).join(" · ") || "Todas as vagas dos quadros escolhidos";
 
 /** O agendador roda a cada 30 minutos; sem rodada há mais de 2 horas, algo está errado. */
 const STALE_TICK_MS = 2 * 60 * 60_000;
@@ -57,7 +63,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
       <PageHeader
         eyebrow={`Operações · ${profile.label}`}
         title="Operações de busca"
-        description="Cada operação guarda o que procurar e onde. As automáticas rodam sozinhas: as de vagas a cada 30 minutos, com o resultado em Oportunidades; as de eventos na frequência que você escolher, com o resultado em Eventos."
+        description="Cada operação guarda o que procurar e onde. As automáticas rodam sozinhas, na frequência que você escolher. As vagas aparecem em Oportunidades, e os eventos, em Eventos."
         actions={
           <ButtonLink href="/operacoes/nova" variant="accent">
             <Plus aria-hidden /> Nova operação
@@ -118,7 +124,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[15px] font-semibold text-fg">{op.name}</p>
                         <p className="mt-0.5 truncate text-[13px] text-fg-subtle">
-                          {events ? criteriaTitle({ ...criteriaOfOperation(op), cities: [], places: [] }) : op.keywords.length ? op.keywords.join(" · ") : "Todas as vagas dos quadros escolhidos"}
+                          {events ? criteriaTitle({ ...criteriaOfOperation(op), cities: [], places: [] }) : jobSubject(op)}
                         </p>
                       </div>
                       {op.status === "PAUSED" ? <Badge>Pausada</Badge> : op.autoRun ? <Badge tone="accent">{frequencyLabel(intervalOf(op))}</Badge> : <Badge>Só manual</Badge>}

@@ -196,8 +196,8 @@ const REGIONS = [
 
 const COLLAPSED = 12;
 
-/** Vários países de uma vez (mudança): busca, atalhos por região e etiquetas com bandeira. */
-export function CountriesPicker({ id, name, defaultValue = [], max = 60 }: { id: string; name: string; defaultValue?: readonly string[]; max?: number }) {
+/** Vários países de uma vez: busca, atalhos por região e etiquetas com bandeira. */
+export function CountriesPicker({ id, name, title = "Países de interesse", defaultValue = [], max = 60 }: { id: string; name: string; title?: string; defaultValue?: readonly string[]; max?: number }) {
   const [codes, setCodes] = useState<readonly string[]>(defaultValue);
   const [expanded, setExpanded] = useState(false);
   const options = useMemo(() => countryOptions(), []);
@@ -212,7 +212,7 @@ export function CountriesPicker({ id, name, defaultValue = [], max = 60 }: { id:
       ))}
       <SearchPicker
         id={id}
-        title="Países de interesse"
+        title={title}
         placeholder="Buscar países…"
         options={options}
         icon={flag}
@@ -223,7 +223,7 @@ export function CountriesPicker({ id, name, defaultValue = [], max = 60 }: { id:
         onPick={toggle}
         keepOpen
       />
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Adicionar uma região inteira">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`${title}: adicionar uma região inteira`}>
         {REGIONS.map(({ key, label }) => {
           const members = REGION_PRESETS[key]!.countries;
           const complete = members.every((c) => codes.includes(c));
@@ -250,7 +250,7 @@ export function CountriesPicker({ id, name, defaultValue = [], max = 60 }: { id:
         })}
       </div>
       {codes.length ? (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Países escolhidos">
+        <ul className="flex flex-wrap gap-1.5" aria-label={`${title}: escolhidos`}>
           {shown.map((code) => (
             <li key={code} className="inline-flex h-9 items-center gap-2 rounded-full border border-line-strong bg-ink-850 pl-1.5 pr-1 text-[13px] text-fg">
               <Flag code={code} size="sm" />

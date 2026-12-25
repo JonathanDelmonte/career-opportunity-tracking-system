@@ -28,7 +28,7 @@ export async function TermsPanel({
   return (
     <Panel
       title="Termos alternativos com IA"
-      description="A IA sugere outros nomes do mesmo cargo, nas línguas e nos países da operação, e palavras para excluir. Você escolhe o que entra."
+      description="A IA lê o objetivo e os critérios da operação e sugere outros nomes do cargo, nas línguas e nos países dela, e palavras para excluir. Você escolhe o que entra."
       actions={access.ok ? <SuggestTermsForm operationId={operation.id} again={Boolean(result)} disabled={isActive(task)} /> : undefined}
       className="mb-6"
     >

@@ -6,6 +6,7 @@ import type { Prisma, SearchOperation } from "@/generated/prisma/client";
 import type { ProfileEligibilityContext } from "@/modules/eligibility/posting";
 import { collectEvents } from "@/modules/events/runner";
 import { EVENT_INTERVAL_DEFAULT } from "@/modules/events/types";
+import { JOB_INTERVAL_DEFAULT } from "@/modules/operations/options";
 import type { WebState } from "@/modules/events/web";
 import { notify, type NoticeKind } from "@/modules/notifications/service";
 import { evaluationData, evaluatorFor, storeEvaluations, type Evaluation } from "@/modules/opportunities/evaluations";
@@ -16,18 +17,16 @@ import { isFeedSource, isQuerySource, SourceError, type NormalizedPosting, type 
 import { markCredential } from "./credentials";
 import { claimFeedIfDue, dueAfter, feedAfterFirstRead } from "./feed-state";
 import { ensureFeeds, refreshFeed } from "./feeds";
+import { classifyPending, postingWhere } from "./filter";
 import { matchPosting, POSTING_MATCH_SELECT, prepareCriteria, type PostingForMatch, type PreparedCriteria } from "./matching";
 import { eligibilityContextFor } from "./profile-context";
 import { planQueries } from "./query-sources";
 import { upsertPostings } from "./store";
 import { consumeUsage } from "./usage";
 
-/** Intervalo entre execuções automáticas de uma operação de vagas (o agendador roda a cada 30 minutos). */
-export const OPERATION_INTERVAL_MINUTES = 30;
-
 /** Minutos entre execuções automáticas: o escolhido na operação ou o padrão do tipo dela. */
 export function intervalOf(op: Pick<SearchOperation, "kind" | "intervalMinutes">): number {
-  return op.intervalMinutes ?? (op.kind === "EVENTS" ? EVENT_INTERVAL_DEFAULT : OPERATION_INTERVAL_MINUTES);
+  return op.intervalMinutes ?? (op.kind === "EVENTS" ? EVENT_INTERVAL_DEFAULT : JOB_INTERVAL_DEFAULT);
 }
 /** "Buscar agora" pode repetir uma fonte de consulta depois deste intervalo. */
 const MANUAL_QUERY_COOLDOWN_MINUTES = 15;
@@ -91,7 +90,9 @@ function criteriaOf(op: SearchOperation): { criteria: PreparedCriteria; print: s
     keywords: op.keywords,
     excludedKeywords: op.excludedKeywords,
     searchDescription: op.searchDescription,
+    areas: op.areas,
     countries: op.countries,
+    excludedCountries: op.excludedCountries,
     cities: op.cities,
     workModes: op.workModes,
     contractTypes: op.contractTypes,
@@ -121,6 +122,7 @@ function toMatchShape(p: NormalizedPosting, id: string, canonicalId: string | nu
     contractType: p.contractType,
     seniority: p.seniority,
     category: p.category,
+    area: p.area,
     language: p.language,
     requiredLanguages: p.requiredLanguages,
     restrictions: p.restrictions,
@@ -163,17 +165,18 @@ async function evaluateFeed(
   // operação não serve para isso: ela muda a cada rodada.
   const prev = state[key];
   const sameCriteria = prev?.criteria === print && prev.fullAt && opts.now.getTime() - Date.parse(prev.fullAt) < FULL_EVALUATION_MS;
-  const since = sameCriteria && !opts.manual && prev.evaluatedAt ? new Date(prev.evaluatedAt) : null;
-  const cutoff = op.maxAgeDays ? new Date(opts.now.getTime() - op.maxAgeDays * 86_400_000) : null;
-  const where: Prisma.OpportunityWhereInput = {
-    feedKey: key,
-    closedAt: null,
-    ...(since ? { updatedAt: { gt: new Date(since.getTime() - INCREMENTAL_OVERLAP_MS) } } : {}),
-    ...(cutoff ? { OR: [{ postedAt: null }, { postedAt: { gte: cutoff } }] } : {}),
-  };
-  const rows = await prisma.opportunity.findMany({ where, select: { ...POSTING_MATCH_SELECT, description: op.searchDescription } });
+  const since = sameCriteria && !opts.manual && prev.evaluatedAt ? new Date(Date.parse(prev.evaluatedAt) - INCREMENTAL_OVERLAP_MS) : null;
+  const scope: Prisma.OpportunityWhereInput = { feedKey: key, closedAt: null, ...(since ? { updatedAt: { gt: since } } : {}) };
+  // Sem palavras-chave, uma lista geral traz de tudo: só entra o que diz ser da área, do contrato ou do nível
+  // pedidos. O quadro de uma empresa que a pessoa escolheu acompanhar não passa por isso.
+  const explicit = !board && !criteria.keywordTokens.length;
+  const [rows, changed] = await Promise.all([
+    prisma.opportunity.findMany({ where: { AND: [scope, postingWhere(criteria, opts.now, { explicit })] }, select: { ...POSTING_MATCH_SELECT, descriptionWords: op.searchDescription } }),
+    since ? prisma.opportunity.count({ where: scope }) : null,
+  ]);
   const hits: Hit[] = [];
-  for (const row of rows) if (matchPosting(row, criteria, opts.now).matched) hits.push({ posting: row, via: board ? board.source : key });
+  for (const { descriptionWords, ...posting } of rows)
+    if (matchPosting({ ...posting, description: descriptionWords }, criteria, opts.now, { explicit }).matched) hits.push({ posting, via: board ? board.source : key });
 
   const evaluatedAt = opts.now.toISOString();
   state[key] = { ...prev, evaluatedAt, fullAt: since ? prev!.fullAt : evaluatedAt, criteria: print, lastStatus: "ok", lastRunAt: feed.lastSuccessAt.toISOString() };
@@ -184,7 +187,7 @@ async function evaluateFeed(
       ...base,
       status: feed.lastStatus === "partial" ? "partial" : "ok",
       fetched: feed.itemCount,
-      ...(since ? { evaluated: rows.length } : {}),
+      ...(changed !== null ? { evaluated: changed } : {}),
       matched: hits.length,
       message: [stale ? `Última leitura com erro; usando as vagas lidas em ${readAtText}.` : feed.lastStatus === "partial" ? feed.lastError : null, feed.note].filter(Boolean).join(" ") || undefined,
     },
@@ -378,6 +381,7 @@ interface CollectOptions {
 /** Vagas: avalia os feeds públicos que a operação usa, consulta as fontes de busca dentro das cotas e grava as compatíveis. */
 async function collectJobs(op: RunnableOperation, { manual, now, deadline, state, results }: CollectOptions): Promise<Collected> {
   const hits: Hit[] = [];
+  await classifyPending();
   const ctx = await eligibilityContextFor(op.profileId);
   const prepared = criteriaOf(op);
   const feeds = [...op.sources.filter(isFeedSource), ...op.boards];

@@ -21,7 +21,7 @@ interface SearchConsent {
 }
 
 const JOB_TERMS =
-  "Autorizo o Farol a executar automaticamente, a cada 30 minutos, as operações de busca ativas deste perfil: consultar as fontes escolhidas com as palavras-chave e os locais da operação (nenhum dado pessoal é enviado às fontes) e comparar as vagas com idade, país de residência, formação, cidadanias, autorizações de trabalho e idiomas do perfil, só dentro do Farol. Posso revogar quando quiser em Configurações › Privacidade, o que pausa as buscas automáticas do perfil.";
+  "Autorizo o Farol a executar automaticamente as operações de busca ativas deste perfil, na frequência que eu escolher em cada uma (no máximo a cada 30 minutos): consultar as fontes escolhidas com as palavras-chave e os locais da operação (nenhum dado pessoal é enviado às fontes) e comparar as vagas com idade, país de residência, formação, cidadanias, autorizações de trabalho e idiomas do perfil, só dentro do Farol. Posso revogar quando quiser em Configurações › Privacidade, o que pausa as buscas automáticas do perfil.";
 
 const EVENT_TERMS =
   "Autorizo o Farol a executar automaticamente as operações de eventos ativas deste perfil, na frequência que eu escolher em cada uma: consultar as fontes de eventos com os assuntos, as palavras, os lugares e o período da operação (nenhum dado pessoal é enviado às fontes), guardar o que combina e me avisar do que é novo. Nas operações em que eu marcar a busca na web, o texto da busca vai para a Tavily com a minha chave, gasta os meus créditos e, com a IA autorizada neste perfil, ela lê as páginas encontradas. Posso revogar quando quiser em Configurações › Privacidade, o que pausa as operações de eventos do perfil.";

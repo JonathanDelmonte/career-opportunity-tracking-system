@@ -7,6 +7,7 @@ import { searchHimalayas } from "@/modules/sources/connectors/himalayas";
 import { searchJobicy } from "@/modules/sources/connectors/jobicy";
 import { searchJobTech } from "@/modules/sources/connectors/jobtech";
 import { joobleHostCountry, searchJooble } from "@/modules/sources/connectors/jooble";
+import { expandScope } from "@/modules/sources/location";
 import { SOURCE_INFO } from "@/modules/sources/registry";
 import type { KeyedSource, QuerySource, RawPosting } from "@/modules/sources/types";
 import { loadCredential } from "./credentials";
@@ -67,6 +68,12 @@ const shared = (source: QuerySource) => ({ scope: `${source}:global`, limit: SOU
 const own = (source: KeyedSource, userId: string, limit: number) => ({ scope: `${source}:${userId}`, limit, credential: source });
 const noKey = (source: QuerySource, name: string): NoQuery => ({ status: "not_configured", message: `Cadastre a chave gratuita ${name} em Configurações › Integrações.` });
 
+/** Países da operação, sem os deixados de fora. Se ela aceita qualquer um, `any`. */
+function wantedCountries(op: SearchOperation, any: string[] = []): string[] {
+  const excluded = expandScope(op.excludedCountries);
+  return (op.countries.length ? op.countries : any).filter((country) => !excluded.has(country));
+}
+
 const PLANNERS: Record<QuerySource, (input: PlanInput) => Promise<QueryPlan | NoQuery>> = {
   himalayas: async ({ op, userId, cursor }) => {
     const cred = await loadCredential(userId, "himalayas");
@@ -81,14 +88,15 @@ const PLANNERS: Record<QuerySource, (input: PlanInput) => Promise<QueryPlan | No
   },
 
   jobtech: async ({ op, cursor }) => {
-    if (!op.countries.includes("SE")) return { status: "skipped", message: "Esta fonte só tem vagas na Suécia, que não está nos países desta operação." };
+    if (!wantedCountries(op).includes("SE")) return { status: "skipped", message: "Esta fonte só tem vagas na Suécia, que não está nos países desta operação." };
     return plan("jobtech", op.keywords, cursor, shared("jobtech"), (keyword) => ({ describe: keyword, run: () => searchJobTech({ keyword, maxDaysOld: op.maxAgeDays }) }));
   },
 
   adzuna: async ({ op, userId, eligibility, cursor }) => {
     const cred = await loadCredential(userId, "adzuna");
     if (!cred) return noKey("adzuna", "da Adzuna");
-    const wanted = op.countries.length ? op.countries : [eligibility.residence ?? "BR"];
+    const wanted = wantedCountries(op, [eligibility.residence ?? "BR"]);
+    if (!wanted.length) return { status: "skipped", message: "A Adzuna pesquisa um país por vez: escolha os países desta operação." };
     const countries = wanted.map(adzunaCountry).filter((c): c is string => c !== null);
     if (!countries.length) return { status: "skipped", message: `A Adzuna não atende ${wanted.map((c) => countryName(c)).join(", ")}.` };
     const combos = op.keywords.flatMap((keyword) => countries.map((country) => ({ keyword, country })));
@@ -103,7 +111,7 @@ const PLANNERS: Record<QuerySource, (input: PlanInput) => Promise<QueryPlan | No
     if (!cred) return noKey("jooble", "do Jooble");
     const host = cred.settings.host!;
     const hostCountry = joobleHostCountry(host);
-    if (hostCountry && op.countries.length && !op.countries.includes(hostCountry))
+    if (hostCountry && !wantedCountries(op, [hostCountry]).includes(hostCountry))
       return { status: "skipped", message: `Sua chave do Jooble é de ${host} (${countryName(hostCountry)}), país que esta operação não inclui.` };
     const locations = op.cities.length ? op.cities : [hostCountry ? countryName(hostCountry) : ""];
     const combos = op.keywords.flatMap((keyword) => locations.map((location) => ({ keyword, location })));

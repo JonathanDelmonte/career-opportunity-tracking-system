@@ -110,7 +110,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
             title={operations.length ? "Nenhuma vaga encontrada ainda" : "Nenhuma operação de busca ainda"}
             description={
               operations.length
-                ? "As operações automáticas rodam a cada 30 minutos. Para buscar agora, abra a operação e use “Buscar agora”. Você também pode registrar uma vaga por link."
+                ? "As operações automáticas rodam sozinhas, na frequência que você escolheu. Para buscar agora, abra a operação e use “Buscar agora”. Você também pode registrar uma vaga por link."
                 : "Crie uma operação com as palavras-chave e os países que interessam: o Farol consulta as fontes e traz as vagas para cá."
             }
             action={

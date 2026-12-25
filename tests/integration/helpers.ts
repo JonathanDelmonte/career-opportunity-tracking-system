@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db";
 import { jsonStream } from "@/lib/json-stream";
 import type { RequestMeta } from "@/modules/audit/audit";
 import { createAccount } from "@/modules/auth/service";
+import { eventOperationSchema } from "@/modules/operations/event-schemas";
+import { operationSchema } from "@/modules/operations/schemas";
 import { createProfile } from "@/modules/profiles/profile-service";
 import { createProfileSchema, personalSchema } from "@/modules/profiles/schemas";
 import { assertTestDatabaseUrl } from "../test-env";
@@ -46,6 +48,20 @@ export async function makeProfile(
   });
   return createProfile(userId, input, META);
 }
+
+/** Formulário de operação de vagas preenchido só com o nome e o que o teste pedir. */
+export const jobOperation = (over: Record<string, unknown> = {}) =>
+  operationSchema.parse({
+    name: "Busca", objective: "", keywords: [], excludedKeywords: [], searchDescription: false, areas: [], countries: [], excludedCountries: [], cities: [], workModes: [], contractTypes: [], seniorities: [], languages: [],
+    salaryMin: null, salaryCurrency: null, salaryPeriod: null, maxAgeDays: null, sources: ["remotive"], boards: [], intervalMinutes: 30, autoRun: false, notify: true, ...over,
+  });
+
+/** O mesmo, de eventos. */
+export const eventOperation = (over: Record<string, unknown> = {}) =>
+  eventOperationSchema.parse({
+    name: "Eventos", objective: "", categories: [], keywords: [], excludedKeywords: [], places: [], cities: [], excludedCountries: [], formats: [], horizonDays: 180, freeOnly: false, languages: [],
+    sources: ["agendatech"], intervalMinutes: 720, autoRun: true, notify: true, ...over,
+  });
 
 /** O arquivo que a pessoa baixa em "Exportar meus dados", já lido. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- o conteúdo é conferido campo a campo nos testes

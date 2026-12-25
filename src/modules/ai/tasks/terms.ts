@@ -5,10 +5,13 @@ import type { AiTask } from "@/generated/prisma/client";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { countryName } from "@/lib/countries";
 import { languageName } from "@/lib/languages";
+import { CONTRACT_TYPE_LABELS } from "@/modules/profiles/labels";
+import { areaLabel } from "@/modules/sources/areas";
 import { buildDigest } from "../digest";
 import { AiTaskError } from "../errors";
 import { runStructured } from "../gateway";
 import { normalizeText } from "../lexicon";
+import { hideHome } from "../privacy";
 import { systemPrompt, untrusted } from "../prompts";
 
 /**
@@ -60,16 +63,24 @@ export async function runSearchTerms(task: AiTask, ctx: { deadline: number }): P
   if (!op) throw new AiTaskError("A operação de busca não existe mais.");
   const profile = await loadProfileAggregate(task.userId, task.profileId);
   const digest = buildDigest(profile, { details: "short", preferences: true, instructionScopes: ["ALL", "SEARCH"], maxText: 160 });
-  const where = op.countries.length ? op.countries.map((c) => `${countryName(c)} (${c})`).join(", ") : "qualquer país (vagas remotas)";
+  const out = op.excludedCountries.map((c) => countryName(c)).join(", ");
+  const where = `${op.countries.length ? op.countries.map((c) => `${countryName(c)} (${c})`).join(", ") : "qualquer país"}${out ? `, menos ${out}` : ""}`;
   const languages = op.languages.length ? op.languages.map((l) => `${languageName(l)} (${l})`).join(", ") : "português e inglês";
+  // O que a própria pessoa escreveu passa pela mesma limpeza dos textos do perfil, e sem a cidade e o estado dela.
+  const own = (text: string) => hideHome(digest.redact(text), profile.personal);
   const operation = [
-    `Nome: ${op.name}`,
-    `Termos atuais: ${op.keywords.join(", ") || "(nenhum)"}`,
-    `Termos excluídos: ${op.excludedKeywords.join(", ") || "(nenhum)"}`,
+    `Nome: ${own(op.name)}`,
+    op.objective ? `Objetivo, nas palavras da pessoa: ${own(op.objective)}` : "",
+    `Áreas: ${op.areas.map(areaLabel).join(", ") || "qualquer"}`,
+    `Termos atuais: ${own(op.keywords.join(", ")) || "(nenhum)"}`,
+    `Termos excluídos: ${own(op.excludedKeywords.join(", ")) || "(nenhum)"}`,
     `Países: ${where}`,
     `Idiomas dos anúncios: ${languages}`,
     `Níveis: ${op.seniorities.join(", ") || "qualquer"}`,
-  ].join("\n");
+    `Contratos: ${op.contractTypes.map((c) => CONTRACT_TYPE_LABELS[c]).join(", ") || "qualquer"}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
   const prompt = [
     digest.text,
     "",

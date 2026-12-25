@@ -1,12 +1,14 @@
 import type { ContractType, SalaryPeriod, WorkMode } from "@/generated/prisma/enums";
+import { UNKNOWN_AREA } from "@/modules/sources/areas";
 import { expandScope } from "@/modules/sources/location";
 import { monthlyValue } from "@/modules/sources/salary";
 import { normalizeText } from "@/modules/sources/text";
 
 /**
- * Filtro das operações. Regra geral: informação ausente na vaga não elimina a vaga
+ * Filtro das buscas de vagas. Regra geral: informação ausente na vaga não elimina a vaga
  * (ex.: contrato não informado), exceto local e modalidade quando a pessoa restringiu países ou
- * pediu só trabalho remoto — aí "não identificado" não passa, para não encher a lista de ruído.
+ * pediu só trabalho remoto: aí "não identificado" não passa, para não encher a lista de ruído.
+ * Quem muda uma regra aqui muda também `postingWhere` (filter.ts), a tradução delas para o banco.
  */
 
 /** Campos da vaga usados no filtro e na elegibilidade (sem a descrição, salvo quando necessária). */
@@ -25,6 +27,7 @@ export interface PostingForMatch {
   contractType: ContractType | null;
   seniority: string | null;
   category: string | null;
+  area: string | null;
   language: string | null;
   requiredLanguages: string[];
   restrictions: string[];
@@ -52,6 +55,7 @@ export const POSTING_MATCH_SELECT = {
   contractType: true,
   seniority: true,
   category: true,
+  area: true,
   language: true,
   requiredLanguages: true,
   restrictions: true,
@@ -69,7 +73,10 @@ export interface SearchCriteria {
   keywords: string[];
   excludedKeywords: string[];
   searchDescription: boolean;
+  areas: string[];
   countries: string[];
+  /** Países ou regiões onde a pessoa não quer trabalhar. */
+  excludedCountries: string[];
   cities: string[];
   workModes: WorkMode[];
   contractTypes: ContractType[];
@@ -86,16 +93,20 @@ export interface PreparedCriteria extends SearchCriteria {
   excludedTokens: string[][];
   cityKeys: string[];
   countrySet: Set<string>;
+  excludedSet: Set<string>;
 }
 
 export function prepareCriteria(c: SearchCriteria): PreparedCriteria {
+  const excludedSet = expandScope(c.excludedCountries);
   const tokens = (list: string[]) => list.map((k) => normalizeText(k).split(" ").filter(Boolean)).filter((t) => t.length > 0);
   return {
     ...c,
     keywordTokens: tokens(c.keywords),
     excludedTokens: tokens(c.excludedKeywords),
     cityKeys: c.cities.map(normalizeText).filter(Boolean),
-    countrySet: new Set(c.countries),
+    // "Europa" com o Reino Unido deixado de fora: vale a exclusão.
+    countrySet: new Set(c.countries.filter((country) => !excludedSet.has(country))),
+    excludedSet,
   };
 }
 
@@ -106,10 +117,15 @@ function hasAllWords(text: string, words: string[]): boolean {
 
 export type MatchOutcome = { matched: true } | { matched: false; reason: string };
 
+export interface MatchOptions {
+  /** Busca sem palavras-chave: o anúncio precisa dizer a área, o contrato e o nível pedidos; "não informado" não passa. */
+  explicit?: boolean;
+}
+
 const NO = (reason: string): MatchOutcome => ({ matched: false, reason });
 
-/** A vaga atende aos critérios da operação? */
-export function matchPosting(p: PostingForMatch, c: PreparedCriteria, now = new Date()): MatchOutcome {
+/** A vaga atende aos critérios da busca? */
+export function matchPosting(p: PostingForMatch, c: PreparedCriteria, now = new Date(), { explicit = false }: MatchOptions = {}): MatchOutcome {
   if (p.closedAt) return NO("encerrada");
   if (p.expiresAt && p.expiresAt < now) return NO("expirada");
 
@@ -143,13 +159,21 @@ export function matchPosting(p: PostingForMatch, c: PreparedCriteria, now = new 
     }
   }
 
+  if (c.excludedSet.size) {
+    // Remota: de onde a empresa aceita quem trabalhe; presencial: onde fica. Sem saber o lugar, a vaga passa.
+    const places = p.workMode !== "REMOTE" ? p.countryCodes : p.remoteScope.includes("WORLDWIDE") ? [] : [...expandScope(p.remoteScope)];
+    if (places.length && places.every((country) => c.excludedSet.has(country))) return NO("país deixado de fora");
+  }
+
   if (c.cityKeys.length && p.workMode !== "REMOTE") {
     const where = normalizeText(p.locationText ?? "");
     if (!c.cityKeys.some((city) => hasAllWords(where, city.split(" ")))) return NO("cidade");
   }
 
-  if (c.contractTypes.length && p.contractType && !c.contractTypes.includes(p.contractType)) return NO("tipo de contrato");
-  if (c.seniorities.length && p.seniority && !c.seniorities.includes(p.seniority)) return NO("senioridade");
+  const unfit = (value: string | null, wanted: readonly string[]) => wanted.length > 0 && (value ? !wanted.includes(value) : explicit);
+  if (unfit(p.area === UNKNOWN_AREA ? null : p.area, c.areas)) return NO("área profissional");
+  if (unfit(p.contractType, c.contractTypes)) return NO("tipo de contrato");
+  if (unfit(p.seniority, c.seniorities)) return NO("senioridade");
   if (c.languages.length && p.language && !c.languages.includes(p.language)) return NO("idioma do anúncio");
 
   if (c.maxAgeDays && p.postedAt && p.postedAt.getTime() < now.getTime() - c.maxAgeDays * 86_400_000) return NO("publicada há muito tempo");

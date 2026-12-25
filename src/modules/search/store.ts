@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { utcTimestamp } from "@/lib/sql";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Coverage, NormalizedPosting } from "@/modules/sources/types";
+import { postingWords } from "./filter";
 
 /**
  * Gravação das vagas (dados públicos) em Opportunity, uma linha por fonte + id externo.
@@ -42,6 +43,8 @@ function toData(p: NormalizedPosting, ownerProfileId: string | null, now: Date) 
     employmentText: p.employmentText,
     seniority: p.seniority,
     category: p.category,
+    area: p.area,
+    ...postingWords(p),
     language: p.language,
     requiredLanguages: p.requiredLanguages,
     restrictions: p.restrictions,

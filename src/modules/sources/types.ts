@@ -107,6 +107,8 @@ export interface NormalizedPosting {
   employmentText: string | null;
   seniority: string | null;
   category: string;
+  /** Área profissional (areas.ts). */
+  area: string;
   language: string | null;
   requiredLanguages: string[];
   restrictions: string[];

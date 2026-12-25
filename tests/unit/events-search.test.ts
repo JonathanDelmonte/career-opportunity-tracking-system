@@ -295,7 +295,7 @@ describe("robots.txt", () => {
 });
 
 describe("operação de eventos", () => {
-  const valid = { name: "Empreendedorismo em SP", categories: ["ENTREPRENEURSHIP"], keywords: [], excludedKeywords: [], places: [], cities: ["São Paulo, SP"], excludedCountries: [], formats: [], horizonDays: 60, freeOnly: false, languages: [], sources: ["confstech", "openagenda"], intervalMinutes: 720, autoRun: true, notify: true };
+  const valid = { name: "Empreendedorismo em SP", objective: "", categories: ["ENTREPRENEURSHIP"], keywords: [], excludedKeywords: [], places: [], cities: ["São Paulo, SP"], excludedCountries: [], formats: [], horizonDays: 60, freeOnly: false, languages: [], sources: ["confstech", "openagenda"], intervalMinutes: 720, autoRun: true, notify: true };
   const messages = (over: object) => {
     const r = eventOperationSchema.safeParse({ ...valid, ...over });
     return r.success ? [] : r.error.issues.map((i) => i.message);

@@ -10,14 +10,13 @@ import { getNotification, notify } from "@/modules/notifications/service";
 import { hasAutomatedSearchConsent, revokeAutomatedSearch } from "@/modules/operations/consent";
 import { eventOperationSchema } from "@/modules/operations/event-schemas";
 import { createEventOperation, eventOperationDraft, eventOperationValues, updateEventOperation } from "@/modules/operations/event-service";
-import { operationSchema } from "@/modules/operations/schemas";
 import { createOperation, deleteOperation, duplicateOperation, listOperations, runOperationNow, setOperationStatus, updateOperation } from "@/modules/operations/service";
 import { NotFoundError } from "@/modules/profiles/access";
 import { deleteProfile, saveGuardian } from "@/modules/profiles/profile-service";
 import { feedReadings, runTick } from "@/modules/search/scheduler";
 import { at, eventNotices, icsFixture, later, NOW, saveEvent, setClock, stubSources, type Call } from "./events-fixture";
 import { pages, resetPages, visits } from "./fake-web";
-import { META, makeProfile, makeUser, resetDatabase } from "./helpers";
+import { eventOperation, jobOperation, META, makeProfile, makeUser, resetDatabase } from "./helpers";
 import { restMarket } from "./market-fixture";
 
 /** O que acontece sem ninguém na tela: rodadas do agendador, lembretes, limpeza e operações de eventos. */
@@ -40,11 +39,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const input = (over: Record<string, unknown> = {}) =>
-  eventOperationSchema.parse({
-    name: "Tecnologia no Brasil", categories: ["TECHNOLOGY"], keywords: [], excludedKeywords: [], places: ["BR"], cities: [], excludedCountries: [], formats: [], horizonDays: 180, freeOnly: false, languages: [],
-    sources: ["agendatech"], intervalMinutes: 720, autoRun: true, notify: true, ...over,
-  });
+const input = (over: Record<string, unknown> = {}) => eventOperation({ name: "Tecnologia no Brasil", categories: ["TECHNOLOGY"], places: ["BR"], ...over });
 const create = (over: Record<string, unknown> = {}, consent = true) => createEventOperation(ana.userId, ana.profileId, input(over), { consent, meta: META });
 const save = (eventId: string, status: "SAVED" | "REGISTERED" = "SAVED") => setSavedStatus(ana.userId, ana.profileId, eventId, status, META, NOW);
 const tick = () => eventsTick({ deadline: Date.now() + 120_000 });
@@ -54,7 +49,7 @@ describe("operações de eventos", () => {
     await createOperation(
       ana.userId,
       ana.profileId,
-      operationSchema.parse({ name: "Vagas", keywords: ["python"], excludedKeywords: [], countries: [], cities: [], workModes: [], contractTypes: [], seniorities: [], languages: [], salaryMin: null, salaryCurrency: "BRL", salaryPeriod: "MONTH", maxAgeDays: null, searchDescription: false, sources: ["remotive"], boards: [], autoRun: true, notify: true }),
+      jobOperation({ name: "Vagas", keywords: ["python"], autoRun: true }),
       { consent: true, meta: META },
     );
     await expect(create({}, false)).rejects.toMatchObject({ field: "consent" });

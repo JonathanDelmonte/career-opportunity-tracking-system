@@ -5,12 +5,18 @@ import { SEARCHABLE_SOURCES, type SearchableSource } from "@/modules/sources/typ
 /** Opções do formulário de operação (usadas no cliente e na validação do servidor). */
 
 export const OPERATION_NAME_MAX = 80;
+export const OBJECTIVE_MAX = 500;
 export const KEYWORDS_MAX = 15;
 export const EXCLUDED_MAX = 20;
 export const CITIES_MAX = 10;
 export const BOARDS_MAX = 30;
+export const COUNTRIES_MAX = 60;
 /** Operações por perfil: cada uma custa execuções do agendador e consultas às fontes. */
 export const OPERATIONS_PER_PROFILE_MAX = 12;
+
+/** De quanto em quanto tempo uma operação de vagas pode rodar, em minutos. A primeira é o ritmo do agendador, e a padrão. */
+export const JOB_INTERVALS = [30, 120, 360, 720, 1440] as const;
+export const JOB_INTERVAL_DEFAULT = JOB_INTERVALS[0];
 
 /** "A cada 30 min", "A cada 12 h", "Uma vez por dia". */
 export function frequencyLabel(minutes: number): string {

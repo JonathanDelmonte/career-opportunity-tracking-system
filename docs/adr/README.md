@@ -32,3 +32,4 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0026](0026-o-farol-nao-recebe-acesso-a-caixa-do-gmail.md) | O Farol reconhece respostas por e-mail, sem receber acesso ao Gmail e sem mudar nada sozinho | Aceita |
 | [0027](0027-provedores-novos-e-modelo-local.md) | A IA ganha provedores com cota gratuita e aceita um modelo no computador da pessoa | Aceita |
 | [0028](0028-ler-so-o-que-mudou-e-so-o-que-aparece.md) | As buscas leem do banco só o que mudou, e as telas só o que mostram | Aceita |
+| [0029](0029-a-vaga-guarda-a-area-e-as-palavras.md) | A vaga guarda a área e as palavras, e o banco faz o filtro | Aceita |

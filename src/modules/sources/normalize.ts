@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
+import { isCountryCode } from "@/lib/countries";
 import { detectCategory, detectContract, detectLanguage, detectRequiredLanguages, detectRestrictions, detectSeniority, detectVisaSponsorship } from "./classify";
+import { detectArea } from "./detect-area";
 import { parseLocation, scopeOf } from "./location";
 import { parseSalaryText } from "./salary";
 import { htmlToText, normalizeText, oneLine, safeUrl, tidyText, truncate } from "./text";
@@ -36,6 +38,7 @@ export function dedupKeyFor(p: { source: string; externalId: string; company: st
   return createHash("sha256").update(basis).digest("hex").slice(0, 32);
 }
 
+/** Impressão do anúncio. A área fica de fora: ela sai do título e das etiquetas, que já estão aqui. */
 function hashContent(p: Omit<NormalizedPosting, "contentHash">): string {
   const relevant = [
     p.url, p.sourceUrl, p.title, p.company, p.locationText, p.countryCodes.join(","), p.remoteScope.join(","), p.workMode,
@@ -63,7 +66,7 @@ export function normalizePosting(source: SourceKey, raw: RawPosting, opts: { fee
   // Título "(Remote)" / "– Remoto" também indica a modalidade.
   if (!workMode) workMode = parseLocation(title).workMode === "REMOTE" ? "REMOTE" : null;
 
-  const countryCodes = [...new Set([...(raw.countryCodes ?? []), ...loc.countryCodes])].filter((c) => /^[A-Z]{2}$/.test(c)).sort();
+  const countryCodes = [...new Set([...(raw.countryCodes ?? []), ...loc.countryCodes])].filter((c) => /^[A-Z]{2}$/.test(c) && isCountryCode(c)).sort();
   let remoteScope: string[] = [];
   if (workMode === "REMOTE") {
     remoteScope = restriction ? scopeOf(restriction) : scopeOf({ ...loc, countryCodes });
@@ -101,6 +104,7 @@ export function normalizePosting(source: SourceKey, raw: RawPosting, opts: { fee
     employmentText,
     seniority,
     category,
+    area: detectArea(title, tags),
     language,
     requiredLanguages,
     restrictions,

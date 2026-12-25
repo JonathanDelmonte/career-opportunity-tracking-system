@@ -102,7 +102,7 @@ async function exportProfile(userId: string, profileId: string): Promise<JsonObj
         prisma.opportunityMatch.findMany({
           where: { id: { in: ids } },
           omit: { profileId: true, eligibilityKey: true },
-          include: { opportunity: { omit: { ownerProfileId: true, dedupKey: true, contentHash: true, canonicalId: true, feedKey: true, createdAt: true, updatedAt: true } } },
+          include: { opportunity: { omit: { ownerProfileId: true, dedupKey: true, contentHash: true, canonicalId: true, feedKey: true, titleWords: true, tagWords: true, placeWords: true, descriptionWords: true, createdAt: true, updatedAt: true } } },
         }),
       200,
     ),

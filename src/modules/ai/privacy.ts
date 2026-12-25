@@ -5,6 +5,9 @@
  * textos. Na volta, os marcadores nunca chegam ao documento: o nome é posto pelo código.
  */
 
+import { findBrazilState } from "@/lib/brazil";
+import { calculateAge } from "@/lib/dates";
+
 export interface PersonIdentifiers {
   fullName?: string | null;
   preferredName?: string | null;
@@ -38,6 +41,16 @@ function datePatterns(d: Date): RegExp[] {
   return [new RegExp(`(?<!\\d)${dd}[/.-]${mm}[/.-]${yyyy}(?!\\d)`, "g"), new RegExp(`(?<!\\d)${yyyy}-${mm}-${dd}(?!\\d)`, "g")];
 }
 
+/** "16 anos", "16 years old", "idade: 16". No texto de um adulto, "30 anos de mercado" e "há 30 anos" são tempo de trabalho, e ficam. */
+function agePatterns(age: number): RegExp[] {
+  const [since, during] = age < 18 ? ["", ""] : ["(?<!(?:há|ha|por|durante|últimos|mais de)\\s+)", "(?!\\s+(?:ou\\s+mais|d[eioa]s?|n[oa]s?|e[mn]|in)(?![\\p{L}]))"];
+  return [
+    new RegExp(`(?<![\\d.,])${since}${age}\\s*(?:anos|años|anni|ans|jahre)(?:\\s+(?:de\\s+(?:idade|edad)|di\\s+età|alt))?(?![\\p{L}])${during}`, "giu"),
+    new RegExp(`(?<![\\d.,])${age}(?:[\\s-]*(?:years?|yrs?)[\\s-]*old|\\s*y/?o)(?![\\p{L}])`, "giu"),
+    new RegExp(`(?<![\\p{L}])(?:idade|age)\\s*(?:de|:|=)?\\s*${age}(?![\\d%])`, "giu"),
+  ];
+}
+
 export type Redactor = (text: string) => string;
 
 export function makeRedactor(id: PersonIdentifiers): Redactor {
@@ -52,7 +65,10 @@ export function makeRedactor(id: PersonIdentifiers): Redactor {
     const bare = url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/+$/, "");
     if (bare.length >= 6) replacements.push([new RegExp(`(?:https?:\\/\\/)?(?:www\\.)?${escapeRegExp(bare)}\\/?`, "gi"), "[link]"]);
   }
-  if (id.birthDate) for (const re of datePatterns(id.birthDate)) replacements.push([re, "[data]"]);
+  if (id.birthDate) {
+    for (const re of datePatterns(id.birthDate)) replacements.push([re, "[data]"]);
+    for (const re of agePatterns(calculateAge(id.birthDate))) replacements.push([re, "[idade]"]);
+  }
   const phoneDigits = id.phone?.replace(/\D/g, "") ?? "";
 
   return (text: string) => {
@@ -68,9 +84,18 @@ export function makeRedactor(id: PersonIdentifiers): Redactor {
   };
 }
 
+/** Cidade e estado da pessoa, que a IA também nunca recebe, quando estão no nome, no objetivo ou nas palavras de uma operação. */
+export function hideHome(text: string, home: { city?: string | null; state?: string | null } | null): string {
+  const state = findBrazilState(home?.state);
+  let out = text;
+  for (const name of [home?.city, state?.name ?? home?.state]) if (name && name.trim().length >= 3) out = out.replace(wordPattern(name), "[lugar]");
+  // A sigla só depois de vírgula, barra, traço ou parêntese: solta, "GO" e "PR" querem dizer outras coisas.
+  return state ? out.replace(new RegExp(`(?<=[,/(–-]\\s*)${state.code}(?![\\p{L}\\p{N}])`, "gu"), "[lugar]") : out;
+}
+
 /** Tira da resposta qualquer marcador que tenha escapado (e põe o nome onde a carta pedir). */
 export function restoreMarkers(text: string, name: string | null): string {
-  let out = text.replace(/\[nome\]/gi, name ?? "");
-  out = out.replace(/\[(?:e-mail|telefone|endereço|documento|link|data|contato)\]/gi, "");
+  let out = text.replace(/\[nome\]/gi, name ?? "").replace(/(?:\s+(?:de|com|aos))?\s*\[idade\]/gi, "");
+  out = out.replace(/\[(?:e-mail|telefone|endereço|documento|link|data|contato|lugar)\]/gi, "");
   return out.replace(/[ \t]{2,}/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim();
 }

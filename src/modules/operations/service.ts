@@ -3,7 +3,9 @@ import { prisma } from "@/lib/db";
 import { utcTimestamp } from "@/lib/sql";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { NotFoundError } from "@/modules/profiles/access";
+import { isArea } from "@/modules/sources/areas";
 import { parseBoardInput, parseBoardKey, verifyBoard } from "@/modules/sources/boards";
+import { detectArea } from "@/modules/sources/detect-area";
 import { BOARD_SYSTEMS_TEXT } from "@/modules/sources/registry";
 import { SourceError } from "@/modules/sources/types";
 import { ensureFeeds } from "@/modules/search/feeds";
@@ -11,7 +13,7 @@ import { runOperation, type RunSummary, type SourceRunResult } from "@/modules/s
 import type { Prisma, SearchOperation } from "@/generated/prisma/client";
 import type { OperationKind } from "@/generated/prisma/enums";
 import { grantAutomatedSearch, hasAutomatedSearchConsent, minorWithoutGuardian } from "./consent";
-import { DEFAULT_SOURCES, OPERATIONS_PER_PROFILE_MAX } from "./options";
+import { DEFAULT_SOURCES, JOB_INTERVAL_DEFAULT, OPERATIONS_PER_PROFILE_MAX } from "./options";
 import type { OperationInput } from "./schemas";
 
 export class OperationError extends Error {
@@ -120,10 +122,14 @@ export async function operationDraft(profileId: string, opts: { country?: string
   const sources = [...DEFAULT_SOURCES, ...(countries.includes("SE") ? ["jobtech"] : []), ...(["adzuna", "jooble"] as const).filter((s) => keyed.has(s))];
   return {
     name: prefs?.desiredRoles[0] ? `Vagas de ${prefs.desiredRoles[0]}` : "",
+    objective: "",
     keywords: prefs?.desiredRoles.slice(0, 5) ?? [],
     excludedKeywords: [],
     searchDescription: false,
+    // Com os cargos já nas palavras-chave, a área só tiraria vagas.
+    areas: prefs?.desiredRoles.length ? [] : [...new Set((prefs?.desiredAreas ?? []).map((area) => detectArea(area)).filter(isArea))],
     countries,
+    excludedCountries: [],
     cities: [],
     workModes: prefs?.workModes ?? [],
     contractTypes: prefs?.contractTypes ?? [],
@@ -135,6 +141,7 @@ export async function operationDraft(profileId: string, opts: { country?: string
     maxAgeDays: 30,
     sources,
     boards: [],
+    intervalMinutes: JOB_INTERVAL_DEFAULT,
     autoRun: true,
     notify: true,
     notifyOutside: true,
@@ -144,10 +151,13 @@ export async function operationDraft(profileId: string, opts: { country?: string
 export function operationValues(op: SearchOperation, boardLabels: Record<string, string> = {}) {
   return {
     name: op.name,
+    objective: op.objective ?? "",
     keywords: op.keywords,
     excludedKeywords: op.excludedKeywords,
     searchDescription: op.searchDescription,
+    areas: op.areas,
     countries: op.countries,
+    excludedCountries: op.excludedCountries,
     cities: op.cities,
     workModes: op.workModes,
     contractTypes: op.contractTypes,
@@ -160,6 +170,7 @@ export function operationValues(op: SearchOperation, boardLabels: Record<string,
     sources: op.sources,
     boards: op.boards,
     boardLabels,
+    intervalMinutes: op.intervalMinutes ?? JOB_INTERVAL_DEFAULT,
     autoRun: op.autoRun,
     notify: op.notify,
     notifyOutside: op.notifyOutside,
@@ -230,10 +241,13 @@ export async function autoRunConsent(userId: string, profileId: string, autoRun:
 function dataFrom(input: OperationInput, boards: string[]) {
   return {
     name: input.name,
+    objective: input.objective,
     keywords: input.keywords,
     excludedKeywords: input.excludedKeywords,
     searchDescription: input.searchDescription,
+    areas: input.areas,
     countries: input.countries,
+    excludedCountries: input.excludedCountries,
     cities: input.cities,
     workModes: input.workModes,
     contractTypes: input.contractTypes,
@@ -245,6 +259,7 @@ function dataFrom(input: OperationInput, boards: string[]) {
     maxAgeDays: input.maxAgeDays,
     sources: input.sources,
     boards,
+    intervalMinutes: input.intervalMinutes,
     autoRun: input.autoRun,
     notify: input.notify,
     notifyOutside: input.notifyOutside,
@@ -311,9 +326,11 @@ export async function duplicateOperation(userId: string, operationId: string, me
       autoRun: op.autoRun,
       notify: op.notify,
       notifyOutside: op.notifyOutside,
+      objective: op.objective,
       keywords: op.keywords,
       excludedKeywords: op.excludedKeywords,
       searchDescription: op.searchDescription,
+      areas: op.areas,
       countries: op.countries,
       cities: op.cities,
       workModes: op.workModes,

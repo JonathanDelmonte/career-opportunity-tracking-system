@@ -29,6 +29,7 @@ import {
 import { NotFoundError } from "@/modules/profiles/access";
 import { credentialStatus } from "@/modules/search/credentials";
 import { intervalOf } from "@/modules/search/runner";
+import { areaLabel } from "@/modules/sources/areas";
 import { boardUrl, parseBoardKey } from "@/modules/sources/boards";
 import { SOURCE_INFO } from "@/modules/sources/registry";
 import type { SearchOperation } from "@/generated/prisma/client";
@@ -53,10 +54,12 @@ interface Row {
 
 function jobCriteria(op: SearchOperation): Row[] {
   return [
-    { label: "Palavras-chave", value: op.keywords.length ? op.keywords.join(", ") : "Nenhuma (todas as vagas dos quadros)" },
+    { label: "Palavras-chave", value: op.keywords.length ? op.keywords.join(", ") : op.sources.length ? "Nenhuma: entram as vagas que dizem o que está marcado abaixo" : "Nenhuma: todas as vagas dos quadros" },
     ...(op.excludedKeywords.length ? [{ label: "Ignorar no título", value: op.excludedKeywords.join(", ") }] : []),
-    { label: "Busca na descrição", value: op.searchDescription ? "Sim" : "Não, só título e etiquetas" },
+    ...(op.keywords.length ? [{ label: "Busca na descrição", value: op.searchDescription ? "Sim" : "Não, só título e etiquetas" }] : []),
+    ...(op.areas.length ? [{ label: "Área", value: op.areas.map(areaLabel).join(", ") }] : []),
     { label: "Países", value: op.countries.length ? op.countries.map((c) => countryName(c)).join(", ") : "Qualquer país" },
+    ...(op.excludedCountries.length ? [{ label: "Fora da busca", value: op.excludedCountries.map((c) => countryName(c)).join(", ") }] : []),
     ...(op.cities.length ? [{ label: "Cidades", value: op.cities.join(", ") }] : []),
     { label: "Modalidade", value: op.workModes.length ? op.workModes.map((m) => workModeLabel(m)).join(", ") : "Todas" },
     ...(op.contractTypes.length ? [{ label: "Contrato", value: op.contractTypes.map((c) => contractLabel(c)).join(", ") }] : []),
@@ -104,6 +107,7 @@ export default async function OperationPage({ params, searchParams }: { params: 
 
   const events = op.kind === "EVENTS";
   const criteria = [
+    ...(op.objective ? [{ label: "Objetivo", value: op.objective }] : []),
     ...(events ? eventCriteria(op) : jobCriteria(op)),
     { label: "Execução", value: op.status === "PAUSED" ? "Pausada" : op.autoRun ? `Automática, ${intervalLabel(intervalOf(op))}` : "Só quando você pedir" },
     { label: "Avisos", value: op.notify ? `Nas execuções automáticas${op.notifyOutside ? "" : ", só dentro do Farol"}` : "Não" },

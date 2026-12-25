@@ -33,8 +33,8 @@ export function SubmitButton({
   );
 }
 
-/** Mensagem de retorno de um formulário (sucesso/erro), anunciada a leitores de tela. */
-export function FormMessage({ state, className }: { state: FormState; className?: string }) {
+/** Mensagem de retorno de um formulário, anunciada a leitores de tela. `partial`: deu certo só em parte. */
+export function FormMessage({ state, partial, className }: { state: FormState; partial?: boolean; className?: string }) {
   if (!state?.message) return <div role="status" aria-live="polite" className="sr-only" />;
   return (
     <div
@@ -43,11 +43,11 @@ export function FormMessage({ state, className }: { state: FormState; className?
       key={state.nonce}
       className={cn(
         "flex items-start gap-2 rounded-lg border px-3 py-2 text-[13px] animate-fade-in",
-        state.ok ? "border-success/25 bg-success/[0.06] text-success" : "border-danger/25 bg-danger/[0.06] text-danger",
+        !state.ok ? "border-danger/25 bg-danger/[0.06] text-danger" : partial ? "border-warning/25 bg-warning/[0.06] text-warning" : "border-success/25 bg-success/[0.06] text-success",
         className,
       )}
     >
-      {state.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden /> : <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />}
+      {state.ok && !partial ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden /> : <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />}
       <span>{state.message}</span>
     </div>
   );

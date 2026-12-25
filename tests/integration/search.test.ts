@@ -3,7 +3,6 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { hasAutomatedSearchConsent, revokeAutomatedSearch } from "@/modules/operations/consent";
-import { operationSchema } from "@/modules/operations/schemas";
 import { runSummary, sourceDetail } from "@/modules/operations/options";
 import { createOperation, deleteOperation, listOperations, listRuns, OperationError, runOperationNow, setOperationStatus, sourceHistory, successText, updateOperation } from "@/modules/operations/service";
 import { listMatches, opportunitySummary, parseFilters } from "@/modules/opportunities/service";
@@ -15,7 +14,7 @@ import { usageToday } from "@/modules/search/usage";
 import { USER_AGENT } from "@/modules/sources/http";
 import { normalizePosting } from "@/modules/sources/normalize";
 import type { NormalizedPosting, RawPosting, SourceKey } from "@/modules/sources/types";
-import { META, makeProfile, makeUser, resetDatabase } from "./helpers";
+import { jobOperation, META, makeProfile, makeUser, resetDatabase } from "./helpers";
 import { restMarket } from "./market-fixture";
 
 /**
@@ -54,29 +53,7 @@ function stubSources(opts: { delayMs?: number } = {}): Call[] {
 
 const callsTo = (calls: Call[], prefix: string) => calls.filter((c) => c.url.startsWith(prefix)).length;
 
-function operationInput(overrides: Record<string, unknown> = {}) {
-  return operationSchema.parse({
-    name: "Full stack remoto",
-    keywords: ["full stack"],
-    excludedKeywords: [],
-    searchDescription: false,
-    countries: [],
-    cities: [],
-    workModes: [],
-    contractTypes: [],
-    seniorities: [],
-    languages: [],
-    salaryMin: null,
-    salaryCurrency: null,
-    salaryPeriod: null,
-    maxAgeDays: null,
-    sources: ["remotive", "arbeitnow"],
-    boards: [],
-    autoRun: false,
-    notify: true,
-    ...overrides,
-  });
-}
+const operationInput = (over: Record<string, unknown> = {}) => jobOperation({ name: "Full stack remoto", keywords: ["full stack"], sources: ["remotive", "arbeitnow"], ...over });
 
 async function matchesOf(profileId: string) {
   return prisma.opportunityMatch.findMany({
