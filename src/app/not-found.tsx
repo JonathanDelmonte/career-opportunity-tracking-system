@@ -15,7 +15,7 @@ export default async function NotFound() {
       title="Esta página não existe"
       description="Confira o endereço ou volte para o início."
       action={
-        <ButtonLink href="/" prefetch={false} variant="accent">
+        <ButtonLink href="/" variant="accent">
           Ir para o início
         </ButtonLink>
       }

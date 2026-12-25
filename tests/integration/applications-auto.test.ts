@@ -89,7 +89,7 @@ describe("escolher", () => {
     const good = await makeJob(p.profileId, { title: "Boa vaga", aiScore: 90 });
     await makeJob(p.profileId, { title: "Nota baixa", aiScore: 60 });
     await makeJob(p.profileId, { title: "Sem análise", aiScore: null });
-    await makeJob(p.profileId, { title: "Sem elegibilidade", aiScore: 95, eligibilityStatus: "NOT_ELIGIBLE" });
+    await makeJob(p.profileId, { title: "Sem elegibilidade", aiScore: 95, company: "Empresa Delta", remoteScope: ["US"] });
     await makeJob(p.profileId, { title: "Bloqueada", aiScore: 95, company: "Empresa Ruim S.A." });
     await makeJob(p.profileId, { title: "Ignorada", aiScore: 95, status: "DISCARDED" });
     await makeJob(p.profileId, { title: "No LinkedIn", aiScore: 95, url: "https://www.linkedin.com/jobs/view/4099999998/", source: "email", company: "Empresa Gama" });
@@ -111,6 +111,17 @@ describe("escolher", () => {
     expect(await prisma.notification.findFirstOrThrow({ where: { type: "application" } })).toMatchObject({ title: "Candidatura pronta para aprovar", link: `/candidaturas/${app!.id}` });
     // A rodada seguinte não repete a vaga.
     expect(await run()).toMatchObject({ prepared: 0 });
+  });
+
+  it("usa a elegibilidade com os dados atuais do perfil, sem ninguém ter aberto a lista", async () => {
+    await withAi(p);
+    await turnOn();
+    // Só para quem pode trabalhar nos EUA: uma cidadania nova muda a resposta.
+    await makeJob(p.profileId, { aiScore: 95, remoteScope: ["US"] });
+    expect(await run()).toMatchObject({ prepared: 0 });
+    await prisma.nationality.create({ data: { profileId: p.profileId, countryCode: "US" } });
+    await prisma.personalInformation.update({ where: { profileId: p.profileId }, data: { countryOfResidence: "US" } });
+    expect(await run()).toMatchObject({ prepared: 1 });
   });
 
   it("respeita o máximo por dia e por operação", async () => {
@@ -273,7 +284,8 @@ describe("e-mail sem confirmação", () => {
     await saveGuardian(teen.userId, teen.profileId, { guardianName: "Responsável Teste", guardianContact: null, consent: true }, META);
     await openLimits(teen.profileId);
     await withAi(teen);
-    await saveAutomation(teen.userId, teen.profileId, input({}, { sendEmail: true }), { consent: true }, META);
+    // Aos 17 anos toda vaga tem condições a cumprir: sem aceitá-las, nenhuma seria escolhida.
+    await saveAutomation(teen.userId, teen.profileId, input({ includeConditional: true }, { sendEmail: true }), { consent: true }, META);
     await ready(teen);
     await run();
     const app = await prisma.application.findFirstOrThrow({ where: { profileId: teen.profileId } });

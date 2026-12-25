@@ -7,6 +7,7 @@ import type { RequestMeta } from "@/modules/audit/audit";
 import { aiAccess } from "@/modules/ai/consent";
 import { enqueueTask } from "@/modules/ai/queue";
 import { notify } from "@/modules/notifications/service";
+import { refreshStaleMatches } from "@/modules/opportunities/evaluations";
 import { matchPosting, POSTING_MATCH_SELECT, prepareCriteria, type PostingForMatch } from "@/modules/search/matching";
 import { companyKey, titleKey } from "@/modules/sources/normalize";
 import { containsPhrase, normalizeText } from "@/modules/sources/text";
@@ -60,6 +61,7 @@ const CANDIDATE_SELECT = { aiScore: true, eligibilityStatus: true, opportunity: 
  */
 export async function ruleProblem(userId: string, app: { id: string; profileId: string }, now = new Date()): Promise<string | null> {
   if (!(await unattendedAllowed(userId, app.profileId, now))) return UNATTENDED_OFF;
+  await refreshStaleMatches(userId, app.profileId);
   const [{ criteria }, row] = await Promise.all([
     applicationSettings(app.profileId),
     prisma.application.findUnique({ where: { id: app.id }, select: { match: { select: CANDIDATE_SELECT } } }),
@@ -101,6 +103,7 @@ async function prepareForProfile(userId: string, profileId: string, opts: { now:
   const count = (ids: readonly string[]) => ids.forEach((op) => perOperation.set(op, (perOperation.get(op) ?? 0) + 1));
   today.forEach((a) => count(a.operationIds));
 
+  await refreshStaleMatches(userId, profileId);
   const [matches, before] = await Promise.all([
     prisma.opportunityMatch.findMany({
       where: {

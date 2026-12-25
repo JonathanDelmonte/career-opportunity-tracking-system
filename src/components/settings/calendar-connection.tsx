@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CalendarPlus, CalendarX2, CircleCheck, ExternalLink, Loader2, PowerOff, RefreshCw, TriangleAlert } from "lucide-react";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { pluralize } from "@/lib/utils";

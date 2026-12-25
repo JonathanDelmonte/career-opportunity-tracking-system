@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Eye, EyeOff } from "lucide-react";
 import { acceptPrivacyAction, loginAction, signupAction, verifySecondFactorAction } from "@/modules/auth/actions";
 import { PASSWORD_HINT } from "@/modules/auth/policy";

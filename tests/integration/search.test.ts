@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { hasAutomatedSearchConsent, revokeAutomatedSearch } from "@/modules/operations/consent";
 import { operationSchema } from "@/modules/operations/schemas";
-import { createOperation, deleteOperation, OperationError, runOperationNow, setOperationStatus } from "@/modules/operations/service";
+import { runSummary, sourceDetail } from "@/modules/operations/options";
+import { createOperation, deleteOperation, listOperations, listRuns, OperationError, runOperationNow, setOperationStatus, sourceHistory, successText, updateOperation } from "@/modules/operations/service";
 import { listMatches, opportunitySummary, parseFilters } from "@/modules/opportunities/service";
 import { saveGuardian } from "@/modules/profiles/profile-service";
 import { runOperation } from "@/modules/search/runner";
@@ -442,6 +443,95 @@ describe("execução das operações", () => {
   });
 });
 
+describe("avaliação parcial nas rodadas automáticas", () => {
+  const HOUR = 60 * 60_000;
+  /** Vagas da Remotive gravadas no relógio do teste, para "mudou depois da última busca" valer. */
+  const posting = (n: number, over: Partial<RawPosting> = {}) =>
+    normalizePosting("remotive", { externalId: `nova-${n}`, url: `https://example.com/nova-${n}`, sourceUrl: null, title: `Full Stack ${n}`, company: `Empresa ${n}`, locationText: "Worldwide", workMode: "REMOTE", description: "Vaga de teste.", ...over }, { feedKey: "remotive" })!;
+  const write = async (at: Date, ...list: NormalizedPosting[]) => {
+    await upsertPostings(list, { now: at });
+    await prisma.opportunity.updateMany({ where: { externalId: { in: list.map((p) => p.externalId) } }, data: { updatedAt: at } });
+  };
+  const evaluated = (r: { sources: { source: string; evaluated?: number }[] }) => r.sources.map((s) => s.evaluated);
+
+  /** Operação já executada uma vez, com as gravações das fontes datadas de antes dela. */
+  async function started() {
+    stubSources();
+    const ana = await makeUser("ana@example.com");
+    const profile = await makeProfile(ana);
+    const op = await createOperation(ana, profile.id, operationInput({ autoRun: true }), { consent: true, meta: META });
+    const t0 = new Date();
+    const run = (minutes: number, trigger: "SCHEDULE" | "MANUAL" = "SCHEDULE") => runOperation(op.id, trigger, { now: new Date(t0.getTime() + minutes * 60_000) });
+    const first = await run(0);
+    expect(evaluated(first)).toEqual([undefined, undefined]);
+    expect(first).toMatchObject({ matched: 3, created: 3 });
+    await prisma.opportunity.updateMany({ data: { updatedAt: new Date(t0.getTime() - HOUR) } });
+    // As listas só vencem horas depois: as rodadas seguintes usam o que já foi lido.
+    await prisma.sourceFeed.updateMany({ data: { nextFetchAt: new Date(t0.getTime() + 72 * HOUR) } });
+    return { ana, profile, op, t0, run };
+  }
+
+  it("olha só o que entrou, mudou ou voltou nas fontes, e o total da operação continua certo", async () => {
+    const { ana, profile, op, t0, run } = await started();
+    const at = (minutes: number) => new Date(t0.getTime() + minutes * 60_000);
+
+    const quiet = await run(30);
+    expect(quiet).toMatchObject({ status: "SUCCESS", matched: 0, created: 0 });
+    expect(evaluated(quiet)).toEqual([0, 0]);
+    expect(sourceDetail("JOBS", quiet.sources[0]!)).toBe("3 lidas · sem mudança desde a última busca");
+    expect((await listOperations(ana, profile.id))[0]).toMatchObject({ found: 3, newMatches: 3, lastRun: { status: "SUCCESS", created: 0 } });
+
+    await write(at(45), posting(1), posting(2, { title: "Pessoa Contadora" }));
+    const fresh = await run(60);
+    expect(fresh).toMatchObject({ matched: 1, created: 1 });
+    expect(evaluated(fresh)).toEqual([2, 0]);
+    expect(sourceDetail("JOBS", { ...fresh.sources[0]!, fetched: 5 })).toBe("5 lidas · 2 com mudança · 1 compatível · 1 nova");
+    expect((await listRuns(op.id)).map((r) => runSummary("JOBS", r))).toEqual(["1 vaga nova", "Nenhuma vaga nova", "3 vagas compatíveis, 3 novas"]);
+
+    // O anúncio mudou e agora combina; o que saiu do ar e voltou é visto de novo.
+    await prisma.opportunity.updateMany({ where: { externalId: "nova-1" }, data: { closedAt: at(70) } });
+    await write(at(80), posting(1), posting(2, { title: "Full Stack Pleno" }));
+    const changed = await run(90);
+    expect(changed).toMatchObject({ matched: 2, created: 1 });
+    expect(evaluated(changed)).toEqual([2, 0]);
+    expect((await listOperations(ana, profile.id))[0]).toMatchObject({ found: 5, newMatches: 5 });
+
+    // Descartada sai da conta da operação, como sai da lista dela.
+    await prisma.opportunityMatch.updateMany({ where: { opportunity: { externalId: "nova-1" } }, data: { status: "DISCARDED" } });
+    expect((await listOperations(ana, profile.id))[0]).toMatchObject({ found: 4, newMatches: 4 });
+    const bruno = await makeUser("bruno@example.com");
+    expect(await listOperations(bruno, profile.id)).toEqual([]);
+  });
+
+  it("reavalia a fonte inteira com critérios novos, em “Buscar agora” e uma vez por dia", async () => {
+    const { ana, op, run } = await started();
+    const edit = (over: Record<string, unknown>) => updateOperation(ana, op.id, operationInput({ autoRun: true, ...over }), { consent: false, meta: META });
+
+    // Nome e avisos não mudam o que combina.
+    await edit({ name: "Outro nome", notify: false });
+    expect(evaluated(await run(30))).toEqual([0, 0]);
+
+    await edit({ keywords: ["full stack", "rails"], excludedKeywords: ["tech lead"] });
+    const edited = await run(60);
+    expect(evaluated(edited)).toEqual([undefined, undefined]);
+    expect(edited.matched).toBe(2);
+    expect(evaluated(await run(90))).toEqual([0, 0]);
+
+    expect(evaluated(await run(100, "MANUAL"))).toEqual([undefined, undefined]);
+    expect(evaluated(await run(130))).toEqual([0, 0]);
+    // 24 horas depois da última avaliação completa, a do "Buscar agora".
+    expect(evaluated(await run(100 + 23.5 * 60))).toEqual([0, 0]);
+    expect(evaluated(await run(100 + 24 * 60))).toEqual([undefined, undefined]);
+
+    // Fonte incluída depois: inteira só para ela.
+    await edit({ keywords: ["full stack", "rails"], excludedKeywords: ["tech lead"], sources: ["arbeitnow"] });
+    await prisma.searchOperation.update({ where: { id: op.id }, data: { sourceState: {} } });
+    expect(evaluated(await run(100 + 24 * 60 + 30))).toEqual([undefined]);
+    await edit({ keywords: ["full stack", "rails"], excludedKeywords: ["tech lead"] });
+    expect(evaluated(await run(100 + 24 * 60 + 60))).toEqual([undefined, 0]);
+  });
+});
+
 describe("agendador", () => {
   it("duas rodadas simultâneas não executam a mesma operação nem leem o mesmo feed duas vezes", async () => {
     const calls = stubSources({ delayMs: 300 });
@@ -477,6 +567,33 @@ describe("agendador", () => {
     const tick = await runTick();
     expect(tick.operations).toHaveLength(0);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("histórico das fontes", () => {
+  it("conta em quantas buscas a fonte respondeu, sem as que não chegaram a consultá-la nem as de outra conta", async () => {
+    const [ana, caio] = [await makeUser("ana@example.com"), await makeUser("caio@example.com")];
+    const run = async (userId: string, entries: [string, string, number?, string?][], at: string) => {
+      const profileId = (await prisma.profile.findFirst({ where: { userId }, select: { id: true } }))?.id ?? (await makeProfile(userId)).id;
+      const op = (await prisma.searchOperation.findFirst({ where: { profileId } })) ?? (await createOperation(userId, profileId, operationInput(), { consent: false, meta: META }));
+      await prisma.searchRun.create({ data: { operationId: op.id, profileId, trigger: "SCHEDULE", status: "SUCCESS", startedAt: new Date(at), sources: entries.map(([source, status, fetched = 0, message]) => ({ source, label: source, status, fetched, matched: 0, created: 0, message })) } });
+    };
+    await run(ana, [["remotive", "ok", 12], ["himalayas", "ok", 40], ["workable:acme", "ok", 3], ["adzuna", "not_configured"]], "2026-12-20T10:00:00Z");
+    await run(ana, [["remotive", "partial", 9], ["himalayas", "up_to_date"], ["workable:outra", "error", 0, "Página não encontrada."]], "2026-12-20T11:00:00Z");
+    await run(ana, [["remotive", "error", 0, "Fora do ar."], ["himalayas", "rate_limited", 0, "Limite atingido."], ["jobicy", "timed_out"]], "2026-12-20T12:00:00Z");
+    await run(caio, [["remotive", "ok", 5]], "2026-12-20T13:00:00Z");
+
+    const history = await sourceHistory(ana);
+    expect([...history.keys()].sort()).toEqual(["himalayas", "remotive", "workable"]);
+    expect(history.get("remotive")).toMatchObject({ ok: 2, total: 3, lastAt: new Date("2026-12-20T12:00:00Z"), last: { status: "error", message: "Fora do ar." } });
+    expect(history.get("himalayas")).toMatchObject({ ok: 1, total: 2, last: { status: "rate_limited" } });
+    expect(history.get("workable")).toMatchObject({ ok: 1, total: 2 });
+    expect([successText(history.get("remotive")!), successText({ ok: 3, total: 3 }), successText({ ok: 0, total: 1 }), successText({ ok: 0, total: 4 })]).toEqual([
+      "respondeu em 2 das suas 3 últimas buscas (66%)",
+      "respondeu nas suas 3 últimas buscas",
+      "não respondeu na sua última busca",
+      "não respondeu nas suas 4 últimas buscas",
+    ]);
   });
 });
 

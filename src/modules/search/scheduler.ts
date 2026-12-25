@@ -266,19 +266,18 @@ export async function runTick(opts: { budgetMs?: number } = {}): Promise<TickSum
   return summary;
 }
 
-/** Situação do agendador para a tela de Integrações (última rodada, feeds e operações em espera). */
-export async function schedulerStatus() {
-  const [control, feeds] = await Promise.all([
-    prisma.sourceFeed.findMany({ where: { key: { in: [MAINTENANCE_KEY, HEARTBEAT_KEY] } } }),
+/** A última rodada do agendador e se ela deixou operações para a seguinte. */
+export async function lastRound(): Promise<{ at: Date | null; backlog: boolean }> {
+  const row = await prisma.sourceFeed.findUnique({ where: { key: HEARTBEAT_KEY }, select: { lastAttemptAt: true, lastStatus: true } });
+  return { at: row?.lastAttemptAt ?? null, backlog: row?.lastStatus === "backlog" };
+}
+
+/** A última leitura de cada fonte de vagas e de eventos, para a tela de Integrações. */
+export async function feedReadings() {
+  return prisma.sourceFeed.findMany({
     // Pela fonte: num filtro de texto, o "_" das linhas de controle seria um curinga do SQL. As de mercado têm tela própria.
-    prisma.sourceFeed.findMany({ where: { source: { notIn: ["system", "market"] } }, orderBy: { key: "asc" } }),
-  ]);
-  const heartbeat = control.find((c) => c.key === HEARTBEAT_KEY);
-  return {
-    lastTickAt: heartbeat?.lastAttemptAt ?? null,
-    lastTickFinishedAt: heartbeat?.lastSuccessAt ?? null,
-    backlog: heartbeat?.lastStatus === "backlog",
-    lastMaintenanceAt: control.find((c) => c.key === MAINTENANCE_KEY)?.lastAttemptAt ?? null,
-    feeds,
-  };
+    where: { source: { notIn: ["system", "market"] } },
+    orderBy: { key: "asc" },
+    select: { key: true, label: true, lastSuccessAt: true, lastStatus: true, lastError: true, note: true, itemCount: true },
+  });
 }

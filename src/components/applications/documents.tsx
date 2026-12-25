@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { FileText, Loader2, Mail, SquarePen } from "lucide-react";
 import { setDocumentsAction } from "@/modules/applications/actions";
 import { buttonClass } from "@/components/ui/button";

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowRight, Circle, CircleAlert, FileDown, Plus, Upload, UsersRound } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatRelative } from "@/lib/dates";

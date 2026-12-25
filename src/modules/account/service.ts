@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { JsonList, JsonObject, jsonRows } from "@/lib/json-stream";
 import { logger } from "@/lib/logger";
 import { exportApplications } from "@/modules/applications/export";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
@@ -16,102 +17,15 @@ export const ACCOUNT_DELETE_CONFIRMATION = "EXCLUIR";
  * Exportação completa dos dados da conta (LGPD art. 18, II e V — acesso e portabilidade).
  * Dados criptografados são exportados já descriptografados, pois pertencem ao titular.
  * Arquivos enviados não entram no JSON (são listados com hash); cada um pode ser baixado em Documentos.
+ * O documento é escrito aos poucos (`jsonStream`): cada lista só é lida do banco quando chega a vez dela.
  */
-export async function exportAccountData(userId: string, meta: RequestMeta) {
-  const user = await prisma.user.findUniqueOrThrow({
-    where: { id: userId },
-    select: { id: true, email: true, name: true, role: true, createdAt: true, lastLoginAt: true, totpEnabledAt: true },
-  });
-  const profileIds = await prisma.profile.findMany({ where: { userId }, select: { id: true }, orderBy: { createdAt: "asc" } });
-  const profiles = [];
-  for (const { id } of profileIds) {
-    const aggregate = await loadProfileAggregate(userId, id);
-    const resumes = await prisma.resume.findMany({
-      where: { profileId: id },
-      orderBy: { createdAt: "asc" },
-      include: { versions: { orderBy: { number: "asc" }, select: { number: true, label: true, origin: true, createdAt: true, content: true } } },
-    });
-    const documents = await prisma.document.findMany({
-      where: { profileId: id },
-      orderBy: { createdAt: "asc" },
-      select: { id: true, kind: true, name: true, mimeType: true, sizeBytes: true, sha256: true, notes: true, createdAt: true },
-    });
-    const [operations, opportunities, alertInbox, analyses, coverLetters, answers, applicationData, eventData, marketPreference, marketReports, noticeChoices, oauthApps, externalAccounts] = await Promise.all([
-      prisma.searchOperation.findMany({
-        where: { profileId: id },
-        orderBy: { createdAt: "asc" },
-        omit: { leaseUntil: true, sourceState: true },
-        include: { runs: { orderBy: { startedAt: "desc" }, take: 500, omit: { operationId: true, profileId: true } } },
-      }),
-      prisma.opportunityMatch.findMany({
-        where: { profileId: id },
-        orderBy: { firstMatchedAt: "asc" },
-        omit: { profileId: true, eligibilityKey: true },
-        include: {
-          opportunity: {
-            omit: { ownerProfileId: true, dedupKey: true, contentHash: true, canonicalId: true, feedKey: true, createdAt: true, updatedAt: true },
-          },
-        },
-      }),
-      // Sem o token (o banco só tem a impressão SHA-256 dele, que também fica de fora).
-      prisma.emailAlertInbox.findUnique({ where: { profileId: id }, omit: { id: true, profileId: true, tokenHash: true } }),
-      prisma.matchAnalysis.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true, inputKey: true } }),
-      prisma.coverLetter.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
-      prisma.answerBankEntry.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
-      exportApplications(userId, id),
-      exportEvents(id),
-      prisma.marketPreference.findUnique({ where: { profileId: id }, omit: { profileId: true } }),
-      prisma.marketReport.findMany({ where: { profileId: id }, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
-      prisma.profileNotices.findUnique({ where: { profileId: id }, select: { choices: true, updatedAt: true } }),
-      // Contas do Google e da Microsoft: o estado de cada uma, sem a chave secreta nem os tokens.
-      prisma.oAuthApp.findMany({ where: { profileId: id }, orderBy: { provider: "asc" }, select: { provider: true, clientId: true, createdAt: true, updatedAt: true } }),
-      prisma.oAuthGrant.findMany({
-        where: { profileId: id },
-        orderBy: { createdAt: "asc" },
-        select: {
-          provider: true,
-          purpose: true,
-          scope: true,
-          status: true,
-          lastError: true,
-          createdAt: true,
-          calendar: { select: { includeApplications: true, reminders: true, goneAt: true, lastSyncAt: true, lastError: true, createdAt: true, entries: { orderBy: { endsAt: "asc" }, select: { uid: true, state: true, endsAt: true } } } },
-        },
-      }),
-    ]);
-    const { personal, ...rest } = aggregate;
-    const cleanPersonal = personal
-      ? Object.fromEntries(Object.entries(personal).filter(([k]) => !k.endsWith("Enc")))
-      : null;
-    profiles.push({ ...rest, personal: cleanPersonal, resumes, documents, operations, opportunities, alertInbox, analyses, coverLetters, answers, ...applicationData, ...eventData, marketPreference, marketReports, noticeChoices, oauthApps, externalAccounts });
-  }
-  const [sourceCredentials, aiCredentials, aiSettings, aiTasks, aiCalls, consents, notifications, noticeSettings, noticeDevices, telegram, auditLog] = await Promise.all([
-    // Só o estado das chaves de API: o segredo criptografado nunca sai do banco.
-    prisma.sourceCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, omit: { id: true, userId: true, secretEnc: true } }),
-    prisma.aiCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, omit: { id: true, userId: true, secretEnc: true } }),
-    prisma.aiSettings.findUnique({ where: { userId }, omit: { userId: true } }),
-    prisma.aiTask.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, take: 5_000, omit: { userId: true, leaseUntil: true } }),
-    prisma.aiCall.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, take: 20_000, omit: { userId: true, reservedMicroUsd: true } }),
-    prisma.consent.findMany({ where: { userId }, orderBy: { grantedAt: "asc" } }),
-    prisma.notification.findMany({
-      where: { userId },
-      orderBy: { createdAt: "asc" },
-      omit: { userId: true, dedupeKey: true },
-      include: { deliveries: { select: { channel: true, digest: true, status: true, error: true, sentAt: true } } },
-    }),
-    prisma.noticeSettings.findUnique({ where: { userId }, omit: { userId: true } }),
-    // Sem o endereço e as chaves de entrega: com eles, outra pessoa mandaria avisos para o aparelho.
-    prisma.pushDevice.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, select: { label: true, service: true, createdAt: true, lastSentAt: true, lastError: true } }),
-    prisma.telegramLink.findUnique({ where: { userId }, select: { botUsername: true, status: true, createdAt: true, lastSentAt: true, lastError: true } }),
-    prisma.auditLog.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      take: 5_000,
-      select: { action: true, profileId: true, entityType: true, entityId: true, metadata: true, ipAddress: true, userAgent: true, createdAt: true },
-    }),
+export async function exportAccountData(userId: string, meta: RequestMeta): Promise<JsonObject> {
+  const [user, profiles] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, name: true, role: true, createdAt: true, lastLoginAt: true, totpEnabledAt: true } }),
+    prisma.profile.findMany({ where: { userId }, select: { id: true }, orderBy: { createdAt: "asc" } }),
   ]);
   await audit({ action: "account.export", userId, ...meta });
-  return {
+  return new JsonObject({
     format: "farol-export/1",
     exportedAt: new Date().toISOString(),
     notice:
@@ -125,17 +39,100 @@ export async function exportAccountData(userId: string, meta: RequestMeta) {
       lastLoginAt: user.lastLoginAt,
       twoFactorEnabled: Boolean(user.totpEnabledAt),
     },
-    sourceCredentials,
-    aiCredentials,
-    aiSettings,
-    aiTasks,
-    aiCalls,
-    consents,
-    profiles,
-    notifications,
-    notices: { settings: noticeSettings, devices: noticeDevices, telegram },
-    auditLog,
-  };
+    // Só o estado das chaves de API: o segredo criptografado nunca sai do banco.
+    sourceCredentials: () => prisma.sourceCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, omit: { id: true, userId: true, secretEnc: true } }),
+    aiCredentials: () => prisma.aiCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, omit: { id: true, userId: true, secretEnc: true } }),
+    aiSettings: () => prisma.aiSettings.findUnique({ where: { userId }, omit: { userId: true } }),
+    aiTasks: jsonRows(
+      () => prisma.aiTask.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, take: 5_000, select: { id: true } }),
+      (ids) => prisma.aiTask.findMany({ where: { id: { in: ids } }, omit: { userId: true, leaseUntil: true } }),
+      200,
+    ),
+    aiCalls: () => prisma.aiCall.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, take: 20_000, omit: { userId: true, reservedMicroUsd: true } }),
+    consents: () => prisma.consent.findMany({ where: { userId }, orderBy: { grantedAt: "asc" } }),
+    profiles: new JsonList(async function* () {
+      for (const { id } of profiles) yield [await exportProfile(userId, id)];
+    }),
+    notifications: () =>
+      prisma.notification.findMany({
+        where: { userId },
+        orderBy: { createdAt: "asc" },
+        omit: { userId: true, dedupeKey: true },
+        include: { deliveries: { select: { channel: true, digest: true, status: true, error: true, sentAt: true } } },
+      }),
+    notices: new JsonObject({
+      settings: () => prisma.noticeSettings.findUnique({ where: { userId }, omit: { userId: true } }),
+      // Sem o endereço e as chaves de entrega: com eles, outra pessoa mandaria avisos para o aparelho.
+      devices: () => prisma.pushDevice.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, select: { label: true, service: true, createdAt: true, lastSentAt: true, lastError: true } }),
+      telegram: () => prisma.telegramLink.findUnique({ where: { userId }, select: { botUsername: true, status: true, createdAt: true, lastSentAt: true, lastError: true } }),
+    }),
+    auditLog: () =>
+      prisma.auditLog.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        take: 5_000,
+        select: { action: true, profileId: true, entityType: true, entityId: true, metadata: true, ipAddress: true, userAgent: true, createdAt: true },
+      }),
+  });
+}
+
+async function exportProfile(userId: string, profileId: string): Promise<JsonObject> {
+  const { personal, ...rest } = await loadProfileAggregate(userId, profileId);
+  const where = { profileId };
+  return new JsonObject({
+    ...rest,
+    personal: personal && Object.fromEntries(Object.entries(personal).filter(([k]) => !k.endsWith("Enc"))),
+    resumes: () =>
+      prisma.resume.findMany({
+        where,
+        orderBy: { createdAt: "asc" },
+        include: { versions: { orderBy: { number: "asc" }, select: { number: true, label: true, origin: true, createdAt: true, content: true } } },
+      }),
+    documents: () => prisma.document.findMany({ where, orderBy: { createdAt: "asc" }, select: { id: true, kind: true, name: true, mimeType: true, sizeBytes: true, sha256: true, notes: true, createdAt: true } }),
+    operations: () =>
+      prisma.searchOperation.findMany({
+        where,
+        orderBy: { createdAt: "asc" },
+        omit: { leaseUntil: true, sourceState: true },
+        include: { runs: { orderBy: { startedAt: "desc" }, take: 500, omit: { operationId: true, profileId: true } } },
+      }),
+    opportunities: jsonRows(
+      () => prisma.opportunityMatch.findMany({ where, orderBy: { firstMatchedAt: "asc" }, select: { id: true } }),
+      (ids) =>
+        prisma.opportunityMatch.findMany({
+          where: { id: { in: ids } },
+          omit: { profileId: true, eligibilityKey: true },
+          include: { opportunity: { omit: { ownerProfileId: true, dedupKey: true, contentHash: true, canonicalId: true, feedKey: true, createdAt: true, updatedAt: true } } },
+        }),
+      200,
+    ),
+    // Sem o token (o banco só tem a impressão SHA-256 dele, que também fica de fora).
+    alertInbox: () => prisma.emailAlertInbox.findUnique({ where, omit: { id: true, profileId: true, tokenHash: true } }),
+    analyses: () => prisma.matchAnalysis.findMany({ where, orderBy: { createdAt: "asc" }, omit: { profileId: true, inputKey: true } }),
+    coverLetters: () => prisma.coverLetter.findMany({ where, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
+    answers: () => prisma.answerBankEntry.findMany({ where, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
+    ...exportApplications(userId, profileId),
+    ...exportEvents(profileId),
+    marketPreference: () => prisma.marketPreference.findUnique({ where, omit: { profileId: true } }),
+    marketReports: () => prisma.marketReport.findMany({ where, orderBy: { createdAt: "asc" }, omit: { profileId: true } }),
+    noticeChoices: () => prisma.profileNotices.findUnique({ where, select: { choices: true, updatedAt: true } }),
+    // Contas do Google e da Microsoft: o estado de cada uma, sem a chave secreta nem os tokens.
+    oauthApps: () => prisma.oAuthApp.findMany({ where, orderBy: { provider: "asc" }, select: { provider: true, clientId: true, createdAt: true, updatedAt: true } }),
+    externalAccounts: () =>
+      prisma.oAuthGrant.findMany({
+        where,
+        orderBy: { createdAt: "asc" },
+        select: {
+          provider: true,
+          purpose: true,
+          scope: true,
+          status: true,
+          lastError: true,
+          createdAt: true,
+          calendar: { select: { includeApplications: true, reminders: true, goneAt: true, lastSyncAt: true, lastError: true, createdAt: true, entries: { orderBy: { endsAt: "asc" }, select: { uid: true, state: true, endsAt: true } } } },
+        },
+      }),
+  });
 }
 
 export type DeleteAccountResult = { ok: true } | { ok: false; error: string; field?: "password" | "confirmation" };

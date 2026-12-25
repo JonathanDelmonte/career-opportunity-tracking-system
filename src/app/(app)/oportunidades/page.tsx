@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Briefcase, ChevronLeft, ChevronRight, ExternalLink, Mail, Radar, Search } from "lucide-react";
 import { formatRelative } from "@/lib/dates";
 import { cn } from "@/lib/utils";

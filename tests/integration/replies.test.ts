@@ -4,7 +4,7 @@ import { GET as volta } from "@/app/api/v1/integracoes/[provedor]/retorno/route"
 import { POST as recebe } from "@/app/api/v1/respostas/route";
 import { GET as busca } from "@/app/api/v1/respostas/busca/route";
 import { prisma } from "@/lib/db";
-import { deleteAccount, exportAccountData } from "@/modules/account/service";
+import { deleteAccount } from "@/modules/account/service";
 import { createApplication, changeStage, getApplication } from "@/modules/applications/service";
 import type { Stage } from "@/modules/applications/stages";
 import { acceptPrivacyPolicy } from "@/modules/auth/consent";
@@ -19,7 +19,7 @@ import { accountsFetch, fakeMicrosoftAccount, MICROSOFT_APP, type FakeAccount, t
 import { fakeGmail, type FakeMessage } from "../gmail-script";
 import { makeJob, setupPerson, type Person } from "./applications-fixture";
 import { NOW, setClock } from "./events-fixture";
-import { META, PASSWORD, makeUser, resetDatabase } from "./helpers";
+import { META, PASSWORD, exportedAccount, makeUser, resetDatabase } from "./helpers";
 
 /** Respostas das empresas: o script do Gmail, o Outlook e a conferência pela pessoa. */
 
@@ -540,7 +540,7 @@ describe("dados da pessoa", () => {
     await post(token, { mensagens: [raw("a1"), raw("a2", { assunto: "Recebemos a sua candidatura", texto: RECEIPT })] });
     const [first] = await pending();
     await dismissReply(p.userId, first!.id, META);
-    const data = await exportAccountData(p.userId, META);
+    const data = await exportedAccount(p.userId);
     expect(data.profiles[0]).toMatchObject({
       companyReplies: [{ candidatura: id, tipo: "Confirmação de recebimento", conteudo: { fromAddress: "rh@acme.com" } }],
       replyMailboxes: [{ provider: "google", checked: 2, recognized: 2 }],

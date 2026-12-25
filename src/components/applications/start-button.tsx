@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowRight, Send } from "lucide-react";
 import { startApplicationAction } from "@/modules/applications/actions";
 import { STAGE_LABELS, type Stage } from "@/modules/applications/stages";

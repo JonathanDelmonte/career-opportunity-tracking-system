@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowUpRight, ChevronLeft, Eye, FileDown, History, SlidersHorizontal } from "lucide-react";
 import { updateResumeAction } from "@/modules/resumes/actions";
 import { normalizeResumeConfig, type ResumeConfig, type ResumeTemplateKey } from "@/modules/resumes/config";

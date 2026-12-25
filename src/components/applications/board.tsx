@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useRef, useState, type DragEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowUpRight, CheckCheck, Sparkles } from "lucide-react";
 import type { CardView } from "@/modules/applications/card";
 import { BOARD_COLUMNS, columnOf, STAGE_LABELS, STAGE_TONES, type BoardColumn, type Stage } from "@/modules/applications/stages";

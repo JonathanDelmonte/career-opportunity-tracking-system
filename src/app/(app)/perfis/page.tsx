@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronRight, Plus, UsersRound } from "lucide-react";
 import { requireUser } from "@/modules/auth/dal";
 import { loadProfileAggregate } from "@/modules/profiles/aggregate";

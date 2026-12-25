@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/dates";
@@ -79,7 +79,12 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
   const where = { userId: user.id, createdAt: { gte: start, lt: end } };
 
   const [calls, groups, byTask, providers] = await Promise.all([
-    prisma.aiCall.findMany({ where, orderBy: { createdAt: "desc" }, take: PAGE, include: { profile: { select: { label: true } } } }),
+    prisma.aiCall.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: PAGE,
+      select: { id: true, task: true, provider: true, model: true, servedModels: true, status: true, errorKind: true, inputTokens: true, outputTokens: true, costMicroUsd: true, free: true, latencyMs: true, createdAt: true, profile: { select: { label: true } } },
+    }),
     prisma.aiCall.groupBy({
       by: ["provider", "model", "status"],
       where,

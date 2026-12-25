@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Gauge, Info, Sparkles } from "lucide-react";
 import { env } from "@/lib/env";
 import { formatDate } from "@/lib/dates";

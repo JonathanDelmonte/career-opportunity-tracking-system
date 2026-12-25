@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { BellRing, CalendarDays, CalendarSync, ChevronRight, CircleCheck, ExternalLink, Mail, MailCheck, MailSearch, Puzzle, TriangleAlert } from "lucide-react";
 import { env } from "@/lib/env";
 import { formatDateTime, formatRelative } from "@/lib/dates";
@@ -22,7 +22,8 @@ import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access"
 import { REPLIES_PAGE } from "@/modules/replies/catalog";
 import { mailboxViews } from "@/modules/replies/mailboxes";
 import { credentialStatus, keyedInfo, MAX_DAILY_LIMIT } from "@/modules/search/credentials";
-import { schedulerStatus } from "@/modules/search/scheduler";
+import { sourceHistory, successText } from "@/modules/operations/service";
+import { feedReadings, lastRound } from "@/modules/search/scheduler";
 import { usageToday } from "@/modules/search/usage";
 import { parseBoardKey } from "@/modules/sources/boards";
 import { SOURCE_INFO, type SourceInfo } from "@/modules/sources/registry";
@@ -82,10 +83,24 @@ function interval(minutes: number | null) {
   return minutes >= 60 ? `a cada ${minutes / 60} h` : `a cada ${minutes} min`;
 }
 
+/** O que se sabe da fonte: última leitura, quantidade, em quantas buscas ela respondeu e o erro atual. */
+function SourceReading({ parts, error }: { parts: (string | null | undefined)[]; error?: string | null }) {
+  const text = parts.filter(Boolean).join(" · ");
+  if (!text && !error) return null;
+  return (
+    <p className="text-xs text-fg-subtle first-letter:uppercase">
+      {text}
+      {error ? <span className="text-warning">{text ? " · " : ""}{error}</span> : null}
+    </p>
+  );
+}
+
 export default async function IntegrationsPage() {
   const user = await requireUser();
-  const [scheduler, credentials, usage, shared, profiles, activeId, market, notices] = await Promise.all([
-    schedulerStatus(),
+  const [round, readings, history, credentials, usage, shared, profiles, activeId, market, notices] = await Promise.all([
+    lastRound(),
+    feedReadings(),
+    sourceHistory(user.id),
     credentialStatus(user.id),
     Promise.all(KEYED_SOURCES.map((s) => usageToday(`${s}:${user.id}`))),
     Promise.all(SHARED_QUOTA.map((s) => usageToday(`${s}:global`))),
@@ -100,8 +115,8 @@ export default async function IntegrationsPage() {
     : [[], null, null, [], {}, {}];
   const cronReady = Boolean(env().CRON_SECRET);
   const now = new Date();
-  const feeds = new Map(scheduler.feeds.map((f) => [f.key, f]));
-  const boards = scheduler.feeds.filter((f) => parseBoardKey(f.key));
+  const feeds = new Map(readings.map((f) => [f.key, f]));
+  const boards = readings.filter((f) => parseBoardKey(f.key));
 
   const views: CredentialView[] = KEYED_SOURCES.map((source, i) => {
     const c = credentials[source];
@@ -184,7 +199,7 @@ export default async function IntegrationsPage() {
       const mine = agendas.filter((a) => a.kind === key);
       return { text: mine.length ? `${mine.length} ${mine.length === 1 ? "acompanhada" : "acompanhadas"} por ${profile?.label}` : "Nenhuma acompanhada neste perfil", error: null };
     }
-    const rows = scheduler.feeds.filter((f) => f.key === key || f.key.startsWith(key === "openagenda" ? OPENAGENDA_PREFIX : `${key}:`));
+    const rows = readings.filter((f) => f.key === key || f.key.startsWith(key === "openagenda" ? OPENAGENDA_PREFIX : `${key}:`));
     const last = rows.filter((f) => f.lastSuccessAt).sort((a, b) => b.lastSuccessAt!.getTime() - a.lastSuccessAt!.getTime())[0];
     const failed = rows.length > 0 && rows.every((f) => f.lastStatus !== null && f.lastStatus !== "ok") ? rows[0]!.lastError : null;
     if (!last) return { text: "Ainda não lida", error: failed };
@@ -233,10 +248,10 @@ export default async function IntegrationsPage() {
                 <CircleCheck className="size-4 text-success" aria-hidden /> Agendador configurado nesta instalação.
               </p>
               <p>
-                {scheduler.lastTickAt ? (
+                {round.at ? (
                   <>
-                    Última rodada: <span className="text-fg">{formatDateTime(scheduler.lastTickAt)}</span> ({formatRelative(scheduler.lastTickAt, now)}).
-                    {scheduler.backlog ? " Ficaram operações para a próxima rodada (tempo esgotado)." : ""}
+                    Última rodada: <span className="text-fg">{formatDateTime(round.at)}</span> ({formatRelative(round.at, now)}).
+                    {round.backlog ? " Ficaram operações para a próxima rodada (tempo esgotado)." : ""}
                   </>
                 ) : (
                   "Nenhuma rodada registrada ainda. Em produção, a Vercel chama o agendador a cada 30 minutos (vercel.json → schedules)."
@@ -267,6 +282,7 @@ export default async function IntegrationsPage() {
           <ul className="divide-y divide-line">
             {publicSources.map((s) => {
               const feed = feeds.get(s.key);
+              const past = history.get(s.key);
               const keyed = (KEYED_SOURCES as readonly string[]).includes(s.key);
               const configured = Boolean(credentials[s.key]);
               const sharedIndex = configured ? -1 : (SHARED_QUOTA as readonly string[]).indexOf(s.key);
@@ -295,18 +311,20 @@ export default async function IntegrationsPage() {
                     ) : null}
                   </div>
                   <p className="text-[13px] leading-snug text-fg-muted">{s.coverage}</p>
-                  <p className="text-xs leading-snug text-fg-subtle">
+                  <p className="text-xs leading-snug text-fg-subtle first-letter:uppercase">
                     {interval(s.intervalMinutes)}
                     {s.dailyLimit ? ` · até ${s.dailyLimit} ${s.kind === "feed" ? "leituras" : "consultas"} por dia${s.kind === "query" ? (configured ? " (sua chave)" : " (instalação)") : ""}` : ""}
                     {sharedIndex >= 0 ? ` · ${shared[sharedIndex]} ${shared[sharedIndex] === 1 ? "usada" : "usadas"} hoje` : ""} · {s.terms}
                   </p>
-                  {feed ? (
-                    <p className="text-xs text-fg-subtle">
-                      {feed.lastSuccessAt ? `Última leitura ${formatRelative(feed.lastSuccessAt, now)} · ${feed.itemCount} vagas` : "Ainda não lida"}
-                      {feed.note ? ` · ${feed.note}` : ""}
-                      {feed.lastStatus && feed.lastStatus !== "ok" && feed.lastError ? <span className="text-warning"> · {feed.lastError}</span> : null}
-                    </p>
-                  ) : null}
+                  <SourceReading
+                    parts={[
+                      feed ? (feed.lastSuccessAt ? `Última leitura ${formatRelative(feed.lastSuccessAt, now)} · ${pluralize(feed.itemCount, "vaga", "vagas")}` : "Ainda não lida") : null,
+                      feed?.note,
+                      s.kind === "query" && past ? `Última consulta ${formatRelative(past.lastAt, now)} · ${pluralize(past.last.fetched, "vaga recebida", "vagas recebidas")}` : null,
+                      past ? successText(past) : null,
+                    ]}
+                    error={feed ? (feed.lastStatus !== "ok" ? feed.lastError : null) : past && past.last.status !== "ok" && past.last.status !== "partial" ? past.last.message : null}
+                  />
                 </li>
               );
             })}
@@ -338,6 +356,7 @@ export default async function IntegrationsPage() {
               .filter((s) => s.kind !== "private")
               .map((s) => {
                 const reading = eventReading(s.key);
+                const past = history.get(s.key);
                 return (
                   <li key={s.key} className="flex flex-col gap-1.5 px-5 py-4">
                     <div className="flex flex-wrap items-center gap-2">
@@ -351,16 +370,11 @@ export default async function IntegrationsPage() {
                       ) : null}
                     </div>
                     <p className="text-[13px] leading-snug text-fg-muted">{s.coverage}</p>
-                    <p className="text-xs leading-snug text-fg-subtle">
+                    <p className="text-xs leading-snug text-fg-subtle first-letter:uppercase">
                       {s.key === "web" ? "" : `${interval(s.intervalMinutes)} · `}
                       {s.terms}
                     </p>
-                    {reading.text ? (
-                      <p className="text-xs text-fg-subtle">
-                        {reading.text}
-                        {reading.error ? <span className="text-warning"> · {reading.error}</span> : null}
-                      </p>
-                    ) : null}
+                    <SourceReading parts={[reading.text, past ? successText(past) : null]} error={reading.error} />
                   </li>
                 );
               })}

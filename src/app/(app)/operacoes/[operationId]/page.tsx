@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, History, KeyRound } from "lucide-react";
 import { countryName } from "@/lib/countries";
@@ -14,7 +14,7 @@ import { profileTimeZone } from "@/modules/events/settings";
 import { isEventSource } from "@/modules/events/types";
 import { webPages } from "@/modules/events/web";
 import { webQuery } from "@/modules/events/web-query";
-import { frequencyLabel, sourceDetail, unusedSources } from "@/modules/operations/options";
+import { frequencyLabel, runSummary, sourceDetail, unusedSources } from "@/modules/operations/options";
 import { boardLabels, getOwnedOperation, listRuns } from "@/modules/operations/service";
 import {
   contractLabel,
@@ -110,7 +110,6 @@ export default async function OperationPage({ params, searchParams }: { params: 
   ];
   const pages = events && op.sources.includes("web") ? await webPages(op.profileId, { operationId: op.id }, now) : [];
   const query = events && op.sources.includes("web") ? webQuery(criteriaOfOperation(op), { timeZone: await profileTimeZone(op.profileId), now }) : null;
-  const [one, many, fresh, freshes] = events ? ["evento encontrado", "eventos encontrados", "novo", "novos"] : ["vaga compatível", "vagas compatíveis", "nova", "novas"];
   const resultsHref = events ? `/eventos?operacao=${op.id}` : `/oportunidades?operacao=${op.id}&aba=all`;
 
   const sourceRows = [
@@ -229,9 +228,7 @@ export default async function OperationPage({ params, searchParams }: { params: 
               summary={
                 <span className="flex flex-wrap items-center gap-2">
                   <Badge tone={RUN_STATUS_TONES[run.status]}>{RUN_STATUS_LABELS[run.status]}</Badge>
-                  <span>
-                    {run.matched} {run.matched === 1 ? one : many}, {run.created} {run.created === 1 ? fresh : freshes}
-                  </span>
+                  <span>{runSummary(op.kind, run)}</span>
                 </span>
               }
             >

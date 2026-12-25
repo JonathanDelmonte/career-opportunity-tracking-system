@@ -1,12 +1,14 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import type { Prisma, SearchOperation } from "@/generated/prisma/client";
-import { evaluatePostingEligibility, evaluationKey, type ProfileEligibilityContext } from "@/modules/eligibility/posting";
+import type { ProfileEligibilityContext } from "@/modules/eligibility/posting";
 import { collectEvents } from "@/modules/events/runner";
 import { EVENT_INTERVAL_DEFAULT } from "@/modules/events/types";
 import type { WebState } from "@/modules/events/web";
 import { notify, type NoticeKind } from "@/modules/notifications/service";
+import { evaluationData, evaluatorFor, storeEvaluations, type Evaluation } from "@/modules/opportunities/evaluations";
 import { parseBoardKey } from "@/modules/sources/boards";
 import { normalizePosting } from "@/modules/sources/normalize";
 import { SOURCE_INFO, sourceLabel } from "@/modules/sources/registry";
@@ -34,6 +36,8 @@ const MANUAL_QUERY_COOLDOWN_MINUTES = 15;
  * Cobre vagas gravadas por outra execução no mesmo instante (o updatedAt é anterior ao commit).
  */
 const INCREMENTAL_OVERLAP_MS = 10 * 60_000;
+/** Pelo menos uma vez por dia a fonte inteira é reavaliada: o filtro do Farol pode ter mudado numa versão nova. */
+const FULL_EVALUATION_MS = 24 * 60 * 60_000;
 /** Quanto esperar por outra execução que está lendo um feed pela primeira vez. */
 const FIRST_READ_WAIT_MS = 25_000;
 
@@ -49,6 +53,8 @@ export interface SourceRunResult {
   label: string;
   status: SourceRunStatus;
   fetched: number;
+  /** Só quando a rodada olhou apenas as vagas novas ou alteradas da fonte: quantas foram. */
+  evaluated?: number;
   matched: number;
   created: number;
   message?: string;
@@ -64,6 +70,9 @@ export interface RunSummary {
 
 interface SourceState extends WebState {
   evaluatedAt?: string;
+  /** Última avaliação da fonte inteira e com quais critérios (impressão deles). */
+  fullAt?: string;
+  criteria?: string;
   cursor?: number;
   /** A fonte pediu para só ser consultada de novo depois disto. */
   waitUntil?: string;
@@ -76,9 +85,9 @@ interface Hit {
   via: string;
 }
 
-/** Critérios da operação no formato do filtro. */
-export function criteriaOf(op: SearchOperation): PreparedCriteria {
-  return prepareCriteria({
+/** Critérios da operação no formato do filtro, com a impressão que diz se mudaram desde a última avaliação. */
+function criteriaOf(op: SearchOperation): { criteria: PreparedCriteria; print: string } {
+  const input = {
     keywords: op.keywords,
     excludedKeywords: op.excludedKeywords,
     searchDescription: op.searchDescription,
@@ -92,7 +101,8 @@ export function criteriaOf(op: SearchOperation): PreparedCriteria {
     salaryCurrency: op.salaryCurrency,
     salaryPeriod: op.salaryPeriod,
     maxAgeDays: op.maxAgeDays,
-  });
+  };
+  return { criteria: prepareCriteria(input), print: createHash("sha256").update(JSON.stringify(input)).digest("hex").slice(0, 16) };
 }
 
 function toMatchShape(p: NormalizedPosting, id: string, canonicalId: string | null): PostingForMatch {
@@ -130,7 +140,7 @@ function toMatchShape(p: NormalizedPosting, id: string, canonicalId: string | nu
 async function evaluateFeed(
   key: string,
   op: SearchOperation,
-  criteria: PreparedCriteria,
+  { criteria, print }: ReturnType<typeof criteriaOf>,
   state: StateMap,
   opts: { manual: boolean; now: Date; deadline: number },
 ): Promise<{ result: SourceRunResult; hits: Hit[] }> {
@@ -148,23 +158,25 @@ async function evaluateFeed(
     return { result: { ...base, status, message: feed?.lastError ?? "A fonte ainda não pôde ser lida." }, hits: [] };
   }
 
+  // As rodadas automáticas avaliam só o que entrou ou mudou desde a última vez. A fonte inteira é reavaliada
+  // quando os critérios mudaram, quando a pessoa pediu "Buscar agora" e uma vez por dia. A data da própria
+  // operação não serve para isso: ela muda a cada rodada.
   const prev = state[key];
-  const since = prev?.evaluatedAt ? new Date(prev.evaluatedAt) : null;
-  // Avaliação incremental: só o que entrou ou mudou desde a última vez — a não ser que a operação
-  // tenha sido editada depois disso ou que a pessoa tenha pedido "Buscar agora".
-  const incremental = since && !opts.manual && op.updatedAt <= since;
+  const sameCriteria = prev?.criteria === print && prev.fullAt && opts.now.getTime() - Date.parse(prev.fullAt) < FULL_EVALUATION_MS;
+  const since = sameCriteria && !opts.manual && prev.evaluatedAt ? new Date(prev.evaluatedAt) : null;
   const cutoff = op.maxAgeDays ? new Date(opts.now.getTime() - op.maxAgeDays * 86_400_000) : null;
   const where: Prisma.OpportunityWhereInput = {
     feedKey: key,
     closedAt: null,
-    ...(incremental ? { updatedAt: { gt: new Date(since.getTime() - INCREMENTAL_OVERLAP_MS) } } : {}),
+    ...(since ? { updatedAt: { gt: new Date(since.getTime() - INCREMENTAL_OVERLAP_MS) } } : {}),
     ...(cutoff ? { OR: [{ postedAt: null }, { postedAt: { gte: cutoff } }] } : {}),
   };
   const rows = await prisma.opportunity.findMany({ where, select: { ...POSTING_MATCH_SELECT, description: op.searchDescription } });
   const hits: Hit[] = [];
   for (const row of rows) if (matchPosting(row, criteria, opts.now).matched) hits.push({ posting: row, via: board ? board.source : key });
 
-  state[key] = { ...prev, evaluatedAt: opts.now.toISOString(), lastStatus: "ok", lastRunAt: feed.lastSuccessAt.toISOString() };
+  const evaluatedAt = opts.now.toISOString();
+  state[key] = { ...prev, evaluatedAt, fullAt: since ? prev!.fullAt : evaluatedAt, criteria: print, lastStatus: "ok", lastRunAt: feed.lastSuccessAt.toISOString() };
   const stale = feed.lastStatus !== "ok" && feed.lastStatus !== "partial";
   const readAtText = feed.lastSuccessAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
   return {
@@ -172,6 +184,7 @@ async function evaluateFeed(
       ...base,
       status: feed.lastStatus === "partial" ? "partial" : "ok",
       fetched: feed.itemCount,
+      ...(since ? { evaluated: rows.length } : {}),
       matched: hits.length,
       message: [stale ? `Última leitura com erro; usando as vagas lidas em ${readAtText}.` : feed.lastStatus === "partial" ? feed.lastError : null, feed.note].filter(Boolean).join(" ") || undefined,
     },
@@ -304,48 +317,35 @@ async function saveMatches(op: SearchOperation, hits: Hit[], ctx: ProfileEligibi
     ),
   );
 
+  const evaluate = evaluatorFor(ctx);
   const fresh = ids.filter((id) => !existing.has(id));
   if (fresh.length)
     await prisma.opportunityMatch.createMany({
       data: fresh.map((id) => {
         const { posting, via } = byCanonical.get(id)!;
-        const eligibility = evaluatePostingEligibility(posting, ctx);
-        return {
-          profileId: op.profileId,
-          opportunityId: id,
-          operationIds: [op.id],
-          foundVia: [...via],
-          eligibilityStatus: eligibility.status,
-          eligibility: eligibility as unknown as Prisma.InputJsonValue,
-          eligibilityKey: evaluationKey(ctx, posting),
-          firstMatchedAt: now,
-          lastMatchedAt: now,
-        };
+        return { profileId: op.profileId, opportunityId: id, operationIds: [op.id], foundVia: [...via], ...evaluationData(evaluate(posting)), firstMatchedAt: now, lastMatchedAt: now };
       }),
       skipDuplicates: true,
     });
 
-  const touch: string[] = [];
+  // As já conhecidas: elegibilidade vencida refeita e a ligação com esta operação e com a fonte, em poucos comandos.
+  const stale: { id: string; evaluation: Evaluation }[] = [];
+  const links = new Map<string, { operationIds: string[]; foundVia: string[]; ids: string[] }>();
   for (const [id, m] of existing) {
     const { posting, via } = byCanonical.get(id)!;
-    const ops = m.operationIds.includes(op.id) ? m.operationIds : [...m.operationIds, op.id];
-    const vias = [...new Set([...m.foundVia, ...via])];
-    const key = evaluationKey(ctx, posting);
-    const stale = m.eligibilityKey !== key;
-    if (ops.length !== m.operationIds.length || vias.length !== m.foundVia.length || stale) {
-      const eligibility = stale ? evaluatePostingEligibility(posting, ctx) : null;
-      await prisma.opportunityMatch.update({
-        where: { id: m.id },
-        data: {
-          operationIds: ops,
-          foundVia: vias,
-          lastMatchedAt: now,
-          ...(eligibility ? { eligibilityStatus: eligibility.status, eligibility: eligibility as unknown as Prisma.InputJsonValue, eligibilityKey: key } : {}),
-        },
-      });
-    } else touch.push(m.id);
+    const evaluation = evaluate(posting);
+    if (m.eligibilityKey !== evaluation.eligibilityKey) stale.push({ id: m.id, evaluation });
+    const operationIds = m.operationIds.includes(op.id) ? m.operationIds : [...m.operationIds, op.id];
+    const foundVia = [...new Set([...m.foundVia, ...via])];
+    if (operationIds === m.operationIds && foundVia.length === m.foundVia.length) continue;
+    const key = JSON.stringify([operationIds, foundVia]);
+    const link = links.get(key) ?? { operationIds, foundVia, ids: [] };
+    link.ids.push(m.id);
+    links.set(key, link);
   }
-  if (touch.length) await prisma.opportunityMatch.updateMany({ where: { id: { in: touch } }, data: { lastMatchedAt: now } });
+  await storeEvaluations(stale);
+  for (const { ids: linked, ...data } of links.values()) await prisma.opportunityMatch.updateMany({ where: { id: { in: linked } }, data });
+  if (existing.size) await prisma.opportunityMatch.updateMany({ where: { id: { in: [...existing.values()].map((m) => m.id) } }, data: { lastMatchedAt: now } });
   return { created: fresh, matched: ids.length };
 }
 
@@ -379,7 +379,7 @@ interface CollectOptions {
 async function collectJobs(op: RunnableOperation, { manual, now, deadline, state, results }: CollectOptions): Promise<Collected> {
   const hits: Hit[] = [];
   const ctx = await eligibilityContextFor(op.profileId);
-  const criteria = criteriaOf(op);
+  const prepared = criteriaOf(op);
   const feeds = [...op.sources.filter(isFeedSource), ...op.boards];
   const queries = op.sources.filter(isQuerySource);
 
@@ -389,7 +389,7 @@ async function collectJobs(op: RunnableOperation, { manual, now, deadline, state
       continue;
     }
     try {
-      const r = await evaluateFeed(key, op, criteria, state, { manual, now, deadline });
+      const r = await evaluateFeed(key, op, prepared, state, { manual, now, deadline });
       results.push(r.result);
       hits.push(...r.hits);
     } catch (err) {
@@ -403,7 +403,7 @@ async function collectJobs(op: RunnableOperation, { manual, now, deadline, state
       continue;
     }
     try {
-      const r = await runQuerySource(source, op, criteria, state, ctx, { manual, now, deadline });
+      const r = await runQuerySource(source, op, prepared.criteria, state, ctx, { manual, now, deadline });
       results.push(r.result);
       hits.push(...r.hits);
     } catch (err) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Award, File, FileUser, FolderPlus, GraduationCap, IdCard, Images, Loader2, MailOpen, PencilLine, ShieldAlert, Sparkles } from "lucide-react";
 import type { DocumentKind } from "@/generated/prisma/client";
 import { updateDocumentAction, uploadDocumentAction } from "@/modules/documents/actions";

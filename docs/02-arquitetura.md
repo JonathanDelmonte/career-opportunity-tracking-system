@@ -100,7 +100,7 @@ Cada fonte tem um conector em `src/modules/sources/connectors`. O conector só l
 - **`Opportunity`** guarda a vaga pública uma única vez, para todas as contas. As vagas de canais privados levam `ownerProfileId` e só existem para aquele perfil ([ADR 0011](adr/0011-vagas-globais-e-resultados-por-perfil.md)).
 - **`OpportunityMatch`** liga uma vaga a um perfil. Guarda a situação (nova, salva, descartada), as operações e os canais que a encontraram e o resultado da elegibilidade.
 - **Elegibilidade por vaga** (`src/modules/eligibility/posting.ts`): compara a vaga com a idade, a residência, as cidadanias, as autorizações de trabalho, os idiomas e a formação do perfil, com as regras de [05 — Elegibilidade](05-elegibilidade.md). O resultado aparece como **Sem impedimento**, **Com condições**, **Impedimento** ou **A confirmar** (quando o anúncio ou o perfil não trazem informação suficiente), sempre com os motivos e a base legal.
-- **Recalcular quando algo muda:** cada resultado guarda uma chave (`evaluationKey`) feita do perfil, dos campos da vaga que pesam na elegibilidade e da versão das regras. Se qualquer um deles mudar, a elegibilidade é recalculada na próxima leitura.
+- **Recalcular quando algo muda:** cada resultado guarda uma chave (`evaluationKey`) feita do perfil, dos campos da vaga que pesam na elegibilidade e da versão das regras. Se qualquer um deles mudar, a elegibilidade é recalculada na próxima leitura, só para as vagas que ela usa e num comando só (`src/modules/opportunities/evaluations.ts`).
 
 ## Busca e agendador
 
@@ -129,7 +129,7 @@ flowchart TD
 - **Rodada** (`src/modules/search/scheduler.ts`): a Vercel chama `/api/v1/tarefas/busca` a cada 30 minutos, com `Authorization: Bearer <CRON_SECRET>` ([ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)). A rodada lê os feeds vencidos, cuida dos eventos (até um minuto e meio), executa as operações automáticas vencidas, prepara candidaturas, processa as tarefas de IA, envia os e-mails aprovados, grava nas agendas conectadas, lê as respostas das empresas no Outlook, manda os avisos para fora do Farol, lê as estatísticas de mercado vencidas (até 75 segundos) e, de hora em hora, faz a manutenção. Ela tem um orçamento de tempo de 4 minutos e deixa para a rodada seguinte o que não couber.
 - **Reservas no banco:** feeds e operações são reservados com `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED)` e um prazo (`leaseUntil`). Duas rodadas ao mesmo tempo não repetem trabalho. Se uma execução cai no meio, o prazo vence e outra rodada retoma. Não há Redis nem fila externa ([ADR 0005](adr/0005-sem-redis-na-fase-1.md)).
 - **Execução de uma operação de vagas** (`src/modules/search/runner.ts`; as de eventos estão em [Eventos e calendário](#eventos-e-calendário)):
-  - avalia só o que mudou nos feeds desde a última avaliação, com 10 minutos de margem para cobrir gravações simultâneas;
+  - avalia só o que mudou nos feeds desde a última avaliação, com 10 minutos de margem para cobrir gravações simultâneas. Se os critérios da operação mudaram, ou uma vez por dia, reavalia a fonte inteira ([ADR 0028](adr/0028-ler-so-o-que-mudou-e-so-o-que-aparece.md));
   - se outra execução está lendo um feed pela primeira vez, espera até 25 segundos por ela;
   - consulta as fontes de busca em rodízio de palavras-chave e países, com no máximo 3 ou 4 consultas por fonte em cada execução;
   - aplica os filtros da operação (`matching.ts`) e a elegibilidade, grava os resultados e cria uma notificação com o número de vagas novas.
@@ -376,6 +376,30 @@ O módulo fica em `src/modules/notifications`. Todo aviso nasce dentro do Farol 
 - **E-mail** (`email.ts`): vai para o e-mail da conta, pelo script de envio de candidaturas de um dos perfis.
 - **Vigias** (`watch.ts`): na rodada do agendador, avisam de fonte sem resposta há mais de um dia e de chave de API recusada, e montam o relatório diário das buscas, para quem ligou.
 - **Aplicativo instalável:** `src/app/manifest.ts` e os ícones deixam instalar o Farol na tela inicial. Não há cache: sem internet, ele não abre.
+
+## Desempenho
+
+Na hospedagem gratuita, os limites do mês (dados lidos do banco e chamadas ao servidor) acabam antes da paciência de quem usa. Por isso, o Farol conta consultas e bytes, além de segundos ([ADR 0028](adr/0028-ler-so-o-que-mudou-e-so-o-que-aparece.md)).
+
+Medido num banco de teste com 10 mil vagas, 3 mil resultados de um perfil, 170 candidaturas, 45 currículos e 1.600 eventos:
+
+| O quê | Antes | Depois |
+| --- | --- | --- |
+| Rodada automática com três operações de vagas | 6,5 MB lidos do banco | 78 KB |
+| Buscas automáticas dessas três operações, por mês | cerca de 9 GB lidos do banco | cerca de 0,3 GB |
+| Painel, primeira visita | 77 pedidos, 448 KB | 14 pedidos, 342 KB |
+| Painel, visitas seguintes | 78 pedidos, 99 KB | 14 pedidos, 16 KB |
+| Tela de currículos | 70 pedidos, 1,3 MB | 23 pedidos, 235 KB |
+| Tela de operações | 244 KB lidos do banco | 33 KB |
+| Tela de eventos | 190 KB lidos do banco | 20 KB |
+| Lista de vagas logo depois de mudar o perfil | 12,4 s | 0,3 s |
+| Exportação da conta, com 34 MB | começa depois de 3 s, numa resposta só | começa em 0,1 s, em partes |
+
+- **Listas:** cada uma pede só as colunas que mostra e as linhas da página atual. Contagens e agrupamentos ficam com o banco.
+- **Arquivos grandes:** `src/lib/json-stream.ts` escreve o documento enquanto lê o banco em páginas, sem guardar tudo na memória.
+- **Navegação:** `src/components/ui/link.tsx` não pré-carrega telas. Enquanto a próxima não chega, uma barra fina aparece no topo.
+- **Currículo na tela:** usa um recorte da fonte do PDF, com cerca de 40 KB por estilo, em vez de 600 a 800.
+- **Cache no servidor:** só os números de mercado, que são iguais para todos. Dados pessoais são sempre lidos na hora.
 
 ## Observabilidade
 

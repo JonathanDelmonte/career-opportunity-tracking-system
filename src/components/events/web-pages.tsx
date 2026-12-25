@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CalendarCheck2, ExternalLink, Loader2 } from "lucide-react";
 import type { WebPageView } from "@/modules/events/web";
 import { TaskRefresher } from "@/components/ai/task-refresher";

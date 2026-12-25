@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CircleAlert, Clock, ExternalLink, Hourglass, ListOrdered, Mail, MessageCircleQuestion, Puzzle, ShieldAlert } from "lucide-react";
 import { atSite, type PlatformInfo } from "@/modules/applications/channel";
 import type { EmailDraft } from "@/modules/applications/service";

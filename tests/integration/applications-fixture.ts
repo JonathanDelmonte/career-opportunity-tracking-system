@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/db";
 import { grantApplicationConsent } from "@/modules/applications/consent";
+import { evaluationData, evaluatorFor } from "@/modules/opportunities/evaluations";
 import { createProfile, updatePersonal } from "@/modules/profiles/profile-service";
 import { createProfileSchema } from "@/modules/profiles/schemas";
 import { saveCollectionItem } from "@/modules/profiles/collections-service";
 import type { CollectionKind } from "@/modules/profiles/fields";
+import { eligibilityContextFor } from "@/modules/search/profile-context";
 import { META, makeUser, personalInput } from "./helpers";
 
 /** Conta, perfil completo e fictício, currículo principal e vagas para os testes de candidaturas. */
@@ -64,7 +66,8 @@ export interface JobInput {
   description?: string | null;
   language?: string;
   aiScore?: number | null;
-  eligibilityStatus?: string;
+  /** Quem pode se candidatar a uma vaga remota: ["US"] deixa de fora quem mora no Brasil. */
+  remoteScope?: string[];
   operationIds?: string[];
   countryCodes?: string[];
   workMode?: "ONSITE" | "HYBRID" | "REMOTE" | null;
@@ -84,6 +87,7 @@ export async function makeJob(profileId: string, over: JobInput = {}) {
       company: over.company === undefined ? "Empresa Beta" : over.company,
       locationText: "Remoto (Brasil)",
       countryCodes: over.countryCodes ?? ["BR"],
+      remoteScope: over.remoteScope ?? ["BR"],
       workMode: over.workMode === undefined ? "REMOTE" : over.workMode,
       contractType: "CLT",
       category: "JOB",
@@ -99,7 +103,7 @@ export async function makeJob(profileId: string, over: JobInput = {}) {
     data: {
       profileId,
       opportunityId: opportunity.id,
-      eligibilityStatus: over.eligibilityStatus ?? "ELIGIBLE",
+      ...evaluationData(evaluatorFor(await eligibilityContextFor(profileId))(opportunity)),
       aiScore: over.aiScore === undefined ? 80 : over.aiScore,
       operationIds: over.operationIds ?? [],
       status: over.status ?? "NEW",

@@ -97,7 +97,7 @@ Uma **rodada** do agendador lê os feeds vencidos, cuida dos eventos (listas, ag
 - **Em servidor próprio:** agende o mesmo comando no `cron` do sistema, a cada 30 minutos.
 - **Outros agendadores:** GitHub Actions e cron-job.org podem chamar o endereço com o mesmo segredo (ver [10 — Implantação gratuita](10-implantacao-gratuita.md#outros-agendadores)).
 
-**Como saber se está funcionando:** em Configurações › Integrações, o painel **Busca automática** mostra a última rodada e avisa quando ficaram operações para a rodada seguinte. Na lista de fontes, cada feed mostra a última leitura, o número de vagas ou de eventos e o último erro. Cada operação mostra o histórico das execuções, com o resultado de cada fonte.
+**Como saber se está funcionando:** em Configurações › Integrações, o painel **Busca automática** mostra a última rodada e avisa quando ficaram operações para a rodada seguinte. Na lista de fontes, cada feed mostra a última leitura, o número de vagas ou de eventos e o último erro. Cada operação mostra o histórico das execuções, com o resultado de cada fonte. Na mesma tela, cada fonte mostra a última leitura, quantas vagas trouxe, em quantas das últimas buscas respondeu e o erro atual, se houver.
 
 **Cotas das fontes:** a Remotive permite no máximo 4 leituras por dia para a instalação inteira. Adzuna, Jooble e Himalayas têm tetos diários por conta, ajustáveis em Configurações › Integrações. Jobicy e JobTech têm um teto diário para a instalação inteira (ver [06 — Fontes e integrações](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fases-2-e-7)). Quando uma cota acaba, a fonte aparece como "Limite atingido" até a virada do dia em UTC. Se a própria fonte pedir para esperar, o Farol espera até a hora que ela disser.
 

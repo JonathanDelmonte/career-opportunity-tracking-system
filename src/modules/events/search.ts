@@ -7,8 +7,6 @@ import { parseCityFilter } from "./places";
 /** Consulta dos eventos guardados: lista paginada, repetições recolhidas e o que ficou de fora. */
 
 export const PAGE_SIZE = 25;
-/** Quantos eventos a lista examina para juntar repetições. Os seguintes ficam para um filtro mais estreito. */
-const SCAN_MAX = 3000;
 
 export const EVENT_LIST_SELECT = {
   id: true,
@@ -51,33 +49,69 @@ export interface EventListItem extends EventListRow {
   otherDates: number;
 }
 
-const LIGHT_SELECT = { id: true, startsAt: true, seriesKey: true, dedupKey: true, urlKey: true, cityKey: true, format: true, ownerProfileId: true } as const satisfies Prisma.EventSelect;
-type LightRow = Prisma.EventGetPayload<{ select: typeof LIGHT_SELECT }>;
+interface KeyRow {
+  id: string;
+  seriesKey: string | null;
+  dedupKey: string;
+  urlKey: string | null;
+  cityKey: string | null;
+  ownerProfileId: string | null;
+}
+const KEYS = { id: true, seriesKey: true, dedupKey: true, urlKey: true, cityKey: true, ownerProfileId: true } as const satisfies Prisma.EventSelect;
 
-/**
- * Junta o que é o mesmo encontro: as datas de uma série e o evento que a pessoa registrou por conta própria
- * e que também está numa fonte pública (fica o público, que é conferido sozinho).
- */
-export function collapse(rows: Omit<LightRow, "format">[]): { id: string; otherDates: number }[] {
-  const publicDedup = new Set(rows.filter((r) => !r.ownerProfileId).map((r) => r.dedupKey));
-  const publicUrls = new Map(rows.filter((r) => !r.ownerProfileId && r.urlKey).map((r) => [r.urlKey!, r]));
-  const bySeries = new Map<string, { id: string; otherDates: number }>();
-  const out: { id: string; otherDates: number }[] = [];
-  for (const row of rows) {
-    if (row.ownerProfileId) {
-      const twin = row.urlKey ? publicUrls.get(row.urlKey) : undefined;
-      if (publicDedup.has(row.dedupKey) || (twin && (!twin.cityKey || !row.cityKey || twin.cityKey === row.cityKey))) continue;
-    }
-    const series = row.seriesKey ? bySeries.get(row.seriesKey) : undefined;
-    if (series) {
-      series.otherDates++;
-      continue;
-    }
-    const item = { id: row.id, otherDates: 0 };
-    if (row.seriesKey) bySeries.set(row.seriesKey, item);
-    out.push(item);
-  }
-  return out;
+/** Dos eventos que a pessoa registrou, os que também estão numa fonte pública da mesma lista: fica o público, que é conferido sozinho. */
+function publishedTwins(rows: KeyRow[]): Set<string> {
+  const publics = rows.filter((r) => !r.ownerProfileId);
+  const same = new Set(publics.map((r) => r.dedupKey));
+  const urls = new Map(publics.filter((r) => r.urlKey).map((r) => [r.urlKey!, r]));
+  return new Set(
+    rows
+      .filter((r) => {
+        if (!r.ownerProfileId) return false;
+        const twin = r.urlKey ? urls.get(r.urlKey) : undefined;
+        return same.has(r.dedupKey) || (twin && (!twin.cityKey || !r.cityKey || twin.cityKey === r.cityKey));
+      })
+      .map((r) => r.id),
+  );
+}
+
+/** Junta o que é o mesmo encontro: fica a primeira data de cada série e o evento público no lugar do registrado pela pessoa. */
+export function collapse<T extends KeyRow>(rows: T[]): T[] {
+  const twins = publishedTwins(rows);
+  const series = new Set<string>();
+  return rows.filter((r) => !twins.has(r.id) && (!r.seriesKey || (!series.has(r.seriesKey) && series.add(r.seriesKey))));
+}
+
+/** Uma lista como a pessoa vê, com as mesmas regras de `collapse`, contada pelo banco: ela pode ter milhares de eventos. */
+interface Listing {
+  where: Prisma.EventWhereInput;
+  total: number;
+  /** Datas a mais de cada série. */
+  more: Map<string, number>;
+}
+
+async function listing(base: Prisma.EventWhereInput, profileId: string): Promise<Listing> {
+  const own = await prisma.event.findMany({ where: { AND: [base, { ownerProfileId: profileId }] }, select: KEYS });
+  const publics = own.length
+    ? await prisma.event.findMany({ where: { AND: [base, { ownerProfileId: null, OR: [{ dedupKey: { in: own.map((e) => e.dedupKey) } }, { urlKey: { in: own.flatMap((e) => e.urlKey ?? []) } }] }] }, select: KEYS })
+    : [];
+  const twins = publishedTwins([...own, ...publics]);
+  const where = twins.size ? { AND: [base, { id: { notIn: [...twins] } }] } : base;
+  const [rows, repeated] = await Promise.all([
+    prisma.event.count({ where }),
+    prisma.event.groupBy({ by: ["seriesKey"], where, _count: { _all: true }, having: { seriesKey: { _count: { gt: 1 } } } }),
+  ]);
+  const more = new Map(repeated.map((s) => [s.seriesKey!, s._count._all - 1]));
+  return { where, more, total: rows - extraDates(more) };
+}
+
+const extraDates = (more: Listing["more"]) => [...more.values()].reduce((a, b) => a + b, 0);
+
+async function pageOf({ where, more }: Listing, page: number): Promise<{ id: string; otherDates: number }[]> {
+  const rows = await prisma.event.findMany({ where, select: { id: true, seriesKey: true }, orderBy: [{ startsAt: "asc" }, { id: "asc" }], take: page * PAGE_SIZE + extraDates(more) });
+  const series = new Set<string>();
+  const first = rows.filter((r) => !r.seriesKey || (!series.has(r.seriesKey) && series.add(r.seriesKey)));
+  return first.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((r) => ({ id: r.id, otherDates: (r.seriesKey && more.get(r.seriesKey)) || 0 }));
 }
 
 export interface EventSearchInput {
@@ -97,8 +131,6 @@ export interface EventSearchResult {
   total: number;
   page: number;
   pages: number;
-  /** Só parte dos eventos foi examinada. */
-  truncated: boolean;
   /** Eventos que ficaram de fora por falta de informação ou por escolha da pessoa, com contagem. */
   hidden: { uncategorized: number; unknownPrice: number; dismissed: number };
   /** Buscas vizinhas que trazem mais eventos que esta. */
@@ -177,13 +209,10 @@ function relaxations(c: EventCriteria, few: boolean): Omit<NearbySearch, "count"
 export async function searchEvents(profileId: string, input: EventSearchInput, opts: { timeZone: string; now: Date }): Promise<EventSearchResult> {
   const ctx: WhereContext = { profileId, timeZone: opts.timeZone, now: opts.now };
   const dismissed: Prisma.EventWhereInput = { matches: { some: { profileId, dismissedAt: { not: null } } } };
-  const where: Prisma.EventWhereInput = { AND: [whereOf(input, ctx), input.dismissed ? dismissed : { NOT: dismissed }] };
-  const scan = (w: Prisma.EventWhereInput) => prisma.event.findMany({ where: w, select: LIGHT_SELECT, orderBy: [{ startsAt: "asc" }, { id: "asc" }], take: SCAN_MAX });
-  const rows = await scan(where);
-  const groups = collapse(rows);
-  const pages = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
+  const list = await listing({ AND: [whereOf(input, ctx), input.dismissed ? dismissed : { NOT: dismissed }] }, profileId);
+  const pages = Math.max(1, Math.ceil(list.total / PAGE_SIZE));
   const page = Math.min(input.page ?? 1, pages);
-  const slice = groups.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const slice = await pageOf(list, page);
   const found = new Map((await loadItems(profileId, slice.map((g) => g.id))).map((e) => [e.id, e]));
   const items = slice.flatMap((g) => {
     const e = found.get(g.id);
@@ -193,32 +222,32 @@ export async function searchEvents(profileId: string, input: EventSearchInput, o
   const { criteria } = input;
   const scoped = Boolean(input.agenda || input.operationId);
   const noTheme = !criteria.categories.length && !criteria.keywords.length;
-  const around = scoped || input.dismissed ? [] : relaxations(criteria, groups.length < FEW);
+  const around = scoped || input.dismissed ? [] : relaxations(criteria, list.total < FEW);
   const [uncategorized, unknownPrice, dismissedCount, ...counts] = await Promise.all([
     !scoped && noTheme && !input.uncategorized ? prisma.event.count({ where: { AND: [eventWhere(criteria, { ...ctx, uncategorized: true }), { categories: { isEmpty: true }, ownerProfileId: null }] } }) : 0,
     !scoped && criteria.freeOnly ? prisma.event.count({ where: withoutFree(criteria, ctx) }) : 0,
     input.dismissed ? 0 : prisma.event.count({ where: { AND: [whereOf(input, ctx), dismissed] } }),
     ...around.map(async ({ kind, change }) => {
-      const found = await scan({ AND: [eventWhere({ ...criteria, ...change }, { ...ctx, uncategorized: input.uncategorized }), { NOT: dismissed }] });
+      const where = { AND: [eventWhere({ ...criteria, ...change }, { ...ctx, uncategorized: input.uncategorized }), { NOT: dismissed }] } satisfies Prisma.EventWhereInput;
       // "Online" traz também os híbridos, que já podiam estar na lista: só vale se houver algum só online.
-      return kind === "online" && !found.some((r) => r.format === "ONLINE") ? 0 : collapse(found).length;
+      if (kind === "online" && !(await prisma.event.findFirst({ where: { AND: [where, { format: "ONLINE" }] }, select: { id: true } }))) return 0;
+      return (await listing(where, profileId)).total;
     }),
   ]);
   // Cada passo de lugar só interessa se trouxer mais que o anterior.
-  let most = groups.length;
+  let most = list.total;
   const nearby = around.flatMap((n, i): NearbySearch[] => {
     const count = counts[i]!;
-    if (n.kind !== "place") return count > (n.kind === "online" ? 0 : groups.length) ? [{ ...n, count }] : [];
+    if (n.kind !== "place") return count > (n.kind === "online" ? 0 : list.total) ? [{ ...n, count }] : [];
     if (count <= most) return [];
     most = count;
     return [{ ...n, count }];
   });
   return {
     items,
-    total: groups.length,
+    total: list.total,
     page,
     pages,
-    truncated: rows.length === SCAN_MAX,
     hidden: { uncategorized, unknownPrice, dismissed: dismissedCount },
     nearby,
   };

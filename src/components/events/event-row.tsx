@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { categoryLabel, shortCategories } from "@/modules/events/categories";
 import { placeLabel } from "@/modules/events/places";
 import { countdown, FORMAT_LABELS, priceLabel, shownDays, weekdayLabel, whenLabel, zoneLabel } from "@/modules/events/present";

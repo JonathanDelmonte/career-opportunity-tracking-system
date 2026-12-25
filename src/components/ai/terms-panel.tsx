@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { languageName } from "@/lib/languages";
 import { aiAccess } from "@/modules/ai/consent";
 import { normalizeText } from "@/modules/ai/lexicon";

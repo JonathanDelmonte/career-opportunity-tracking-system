@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState, type FormEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CheckCheck, ClipboardPaste, ExternalLink, Loader2, MailOpen, MailQuestion, ShieldAlert, Trash2 } from "lucide-react";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { toLocalInput } from "@/lib/timezone";

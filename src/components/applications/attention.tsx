@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CirclePause, ListOrdered, Mail, TriangleAlert } from "lucide-react";
 import { formatDayTime } from "@/lib/timezone";
 import type { sendingAttention } from "@/modules/applications/attention";

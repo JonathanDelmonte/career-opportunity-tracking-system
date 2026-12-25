@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { BellRing, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import { requireUser } from "@/modules/auth/dal";
 import { calendarPage } from "@/modules/events/calendar";
@@ -75,16 +75,16 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         <section className="surface overflow-hidden" aria-label={window.title}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2.5 sm:px-4">
             <div className="flex items-center">
-              <Link href={calendarHref(mode, window.previous)} prefetch={false} aria-label="Anterior" className={step}>
+              <Link href={calendarHref(mode, window.previous)} aria-label="Anterior" className={step}>
                 <ChevronLeft className="size-5" aria-hidden />
               </Link>
-              <Link href={calendarHref(mode, window.next)} prefetch={false} aria-label="Próximo" className={step}>
+              <Link href={calendarHref(mode, window.next)} aria-label="Próximo" className={step}>
                 <ChevronRight className="size-5" aria-hidden />
               </Link>
             </div>
             <h2 className="min-w-0 flex-1 text-[15px] font-semibold text-fg first-letter:uppercase">{window.title}</h2>
             {isToday ? null : (
-              <Link href={calendarHref(mode)} prefetch={false} className={buttonClass("ghost", "sm")}>
+              <Link href={calendarHref(mode)} className={buttonClass("ghost", "sm")}>
                 Hoje
               </Link>
             )}

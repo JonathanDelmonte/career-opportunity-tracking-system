@@ -321,28 +321,26 @@ export interface AnswerView {
   note: string | null;
 }
 
-export async function getApplication(userId: string, applicationId: string) {
-  const app = await prisma.application.findFirst({
-    where: { id: applicationId, profile: { userId } },
+const DETAIL_INCLUDE = {
+  profile: { select: { id: true, label: true } },
+  match: { select: { id: true, aiScore: true, aiRecommendation: true, eligibilityStatus: true, eligibility: true, opportunity: { select: { closedAt: true, expiresAt: true, countryCodes: true, workMode: true } } } },
+  resume: { select: { id: true, title: true, kind: true, language: true, updatedAt: true } },
+  coverLetter: { select: { id: true, title: true, language: true, body: true, updatedAt: true } },
+  answers: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
+  reminders: { orderBy: [{ doneAt: { sort: "asc", nulls: "first" } }, { dueAt: "asc" }] },
+  events: { orderBy: { createdAt: "desc" }, take: 200 },
+  submissions: {
+    orderBy: { createdAt: "desc" },
     include: {
-      profile: { select: { id: true, label: true } },
-      match: { select: { id: true, aiScore: true, aiRecommendation: true, eligibilityStatus: true, eligibility: true, opportunity: { select: { closedAt: true, expiresAt: true, countryCodes: true, workMode: true } } } },
-      resume: { select: { id: true, title: true, kind: true, language: true, updatedAt: true } },
-      coverLetter: { select: { id: true, title: true, language: true, body: true, updatedAt: true } },
-      answers: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
-      reminders: { orderBy: [{ doneAt: { sort: "asc", nulls: "first" } }, { dueAt: "asc" }] },
-      events: { orderBy: { createdAt: "desc" }, take: 200 },
-      submissions: {
-        orderBy: { createdAt: "desc" },
-        include: {
-          resumeFile: { select: { id: true, name: true, sizeBytes: true } },
-          letterFile: { select: { id: true, name: true, sizeBytes: true } },
-          screenshotFile: { select: { id: true, name: true, sizeBytes: true } },
-        },
-      },
+      resumeFile: { select: { id: true, name: true, sizeBytes: true } },
+      letterFile: { select: { id: true, name: true, sizeBytes: true } },
+      screenshotFile: { select: { id: true, name: true, sizeBytes: true } },
     },
-  });
-  if (!app) throw new NotFoundError("Candidatura não encontrada");
+  },
+} satisfies Prisma.ApplicationInclude;
+
+/** Candidatura completa, com o que é criptografado no banco já legível. */
+function toDetail(app: Prisma.ApplicationGetPayload<{ include: typeof DETAIL_INCLUDE }>) {
   return {
     ...app,
     match: app.match ? { ...app.match, eligibility: app.match.eligibility as PostingEligibility | null } : null,
@@ -367,7 +365,18 @@ export async function getApplication(userId: string, applicationId: string) {
   };
 }
 
-export type ApplicationDetail = Awaited<ReturnType<typeof getApplication>>;
+export type ApplicationDetail = ReturnType<typeof toDetail>;
+
+export async function getApplication(userId: string, applicationId: string): Promise<ApplicationDetail> {
+  const [app] = await getApplications(userId, [applicationId]);
+  if (!app) throw new NotFoundError("Candidatura não encontrada");
+  return app;
+}
+
+/** Várias de uma vez (exportação da conta). As que não são desta conta ficam de fora. */
+export async function getApplications(userId: string, ids: string[]): Promise<ApplicationDetail[]> {
+  return (await prisma.application.findMany({ where: { id: { in: ids }, profile: { userId } }, include: DETAIL_INCLUDE })).map(toDetail);
+}
 
 export interface ApplicationFilters {
   q: string | null;
@@ -396,50 +405,56 @@ const LIST_MAX = 400;
 /** Candidaturas do perfil para o painel e a lista, com o que cada cartão mostra. */
 export async function listApplications(userId: string, profileId: string, filters: ApplicationFilters) {
   const stages = filters.group === "open" ? PREPARING : filters.group === "progress" ? IN_PROGRESS : filters.group === "finished" ? FINISHED : null;
-  const rows = await prisma.application.findMany({
-    where: {
-      profileId,
-      profile: { userId },
-      ...(stages ? { stage: { in: [...stages] } } : {}),
-      ...(filters.source ? { source: filters.source } : {}),
-      ...(filters.operationId ? { operationIds: { has: filters.operationId } } : {}),
-      ...(filters.q ? { OR: [{ title: { contains: filters.q, mode: "insensitive" } }, { company: { contains: filters.q, mode: "insensitive" } }] } : {}),
-    },
-    orderBy: [{ stageChangedAt: "desc" }, { id: "asc" }],
-    take: LIST_MAX,
-    select: {
-      id: true,
-      title: true,
-      company: true,
-      locationText: true,
-      source: true,
-      stage: true,
-      stageChangedAt: true,
-      origin: true,
-      channel: true,
-      platform: true,
-      jobUrl: true,
-      applyUrl: true,
-      sentAt: true,
-      matchId: true,
-      resume: { select: { id: true, title: true } },
-      coverLetterId: true,
-      match: { select: { aiScore: true, eligibilityStatus: true } },
-      reminders: { where: { doneAt: null }, orderBy: { dueAt: "asc" }, take: 1, select: { kind: true, title: true, dueAt: true } },
-      submissions: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, method: true, notBefore: true, error: true } },
-      answers: { where: { status: { in: ["PERSON", "REVIEW"] } }, select: { status: true, required: true } },
-    },
-  });
-  return rows.map(({ reminders, submissions, answers, match, ...r }) => ({
+  const where = {
+    profileId,
+    profile: { userId },
+    ...(stages ? { stage: { in: [...stages] } } : {}),
+    ...(filters.source ? { source: filters.source } : {}),
+    ...(filters.operationId ? { operationIds: { has: filters.operationId } } : {}),
+    ...(filters.q ? { OR: [{ title: { contains: filters.q, mode: "insensitive" } }, { company: { contains: filters.q, mode: "insensitive" } }] } : {}),
+  } satisfies Prisma.ApplicationWhereInput;
+  const [rows, answers] = await Promise.all([
+    prisma.application.findMany({
+      where,
+      orderBy: [{ stageChangedAt: "desc" }, { id: "asc" }],
+      take: LIST_MAX,
+      select: {
+        id: true,
+        title: true,
+        company: true,
+        locationText: true,
+        source: true,
+        stage: true,
+        origin: true,
+        channel: true,
+        platform: true,
+        jobUrl: true,
+        applyUrl: true,
+        sentAt: true,
+        resume: { select: { title: true } },
+        coverLetterId: true,
+        match: { select: { aiScore: true } },
+        reminders: { where: { doneAt: null }, orderBy: { dueAt: "asc" }, take: 1, select: { kind: true, title: true, dueAt: true } },
+        submissions: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, method: true, notBefore: true } },
+      },
+    }),
+    // As respostas que faltam só interessam antes do envio.
+    prisma.applicationAnswer.groupBy({
+      by: ["applicationId", "status"],
+      where: { application: { AND: [where, { stage: { in: [...PREPARING] } }] }, OR: [{ status: "PERSON", required: true }, { status: "REVIEW" }] },
+      _count: { _all: true },
+    }),
+  ]);
+  const pending = new Map(answers.map((a) => [`${a.applicationId}:${a.status}`, a._count._all]));
+  return rows.map(({ reminders, submissions, match, ...r }) => ({
     ...r,
     aiScore: match?.aiScore ?? null,
-    eligibilityStatus: match?.eligibilityStatus ?? null,
     nextReminder: reminders[0] ?? null,
     submission: submissions[0] ?? null,
     /** Obrigatórias sem resposta. */
-    openQuestions: answers.filter((a) => a.status === "PERSON" && a.required).length,
+    openQuestions: pending.get(`${r.id}:PERSON`) ?? 0,
     /** Preenchidas, à espera de conferência. */
-    toReview: answers.filter((a) => a.status === "REVIEW").length,
+    toReview: pending.get(`${r.id}:REVIEW`) ?? 0,
   }));
 }
 

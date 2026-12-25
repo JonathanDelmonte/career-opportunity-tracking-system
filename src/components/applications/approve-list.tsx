@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CheckCheck, FileText, Mail, MessageSquareText, Send } from "lucide-react";
 import { approveApplicationsAction } from "@/modules/applications/actions";
 import type { CardView } from "@/modules/applications/card";

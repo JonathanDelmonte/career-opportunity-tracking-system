@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Loader2, Radar } from "lucide-react";
 import { runOperationNowAction } from "@/modules/operations/actions";
 import { sourceDetail } from "@/modules/operations/options";

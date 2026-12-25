@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CheckCircle2, Mail } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatRelative } from "@/lib/dates";
@@ -18,21 +18,17 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
   const user = await requireUser();
   const [sp, activeId] = await Promise.all([searchParams, resolveActiveProfileId(user.id, user.activeProfileId)]);
   const profile = activeId ? await prisma.profile.findFirst({ where: { id: activeId, userId: user.id }, select: { id: true, label: true } }) : null;
-  const letters = profile
-    ? await prisma.coverLetter.findMany({
-        where: { profileId: profile.id },
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          title: true,
-          language: true,
-          body: true,
-          generatedBody: true,
-          createdAt: true,
-          match: { select: { id: true, opportunity: { select: { title: true, company: true } } } },
-        },
-      })
-    : [];
+  const [letters, changed] = profile
+    ? await Promise.all([
+        prisma.coverLetter.findMany({
+          where: { profileId: profile.id },
+          orderBy: { createdAt: "desc" },
+          select: { id: true, title: true, language: true, createdAt: true, match: { select: { opportunity: { select: { title: true, company: true } } } } },
+        }),
+        prisma.coverLetter.findMany({ where: { profileId: profile.id, generatedBody: { not: "" }, NOT: { generatedBody: { equals: prisma.coverLetter.fields.body } } }, select: { id: true } }),
+      ])
+    : [[], []];
+  const edited = new Set(changed.map((l) => l.id));
 
   return (
     <>
@@ -64,7 +60,7 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
                 <Link href={`/cartas/${l.id}`} className="flex flex-col gap-1 px-5 py-3 hover:bg-white/[0.02]">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-sm text-fg">{l.title}</span>
-                    {l.generatedBody && l.generatedBody !== l.body ? <Badge>Editada</Badge> : null}
+                    {edited.has(l.id) ? <Badge>Editada</Badge> : null}
                   </span>
                   <span className="text-xs text-fg-subtle">
                     {LOCALE_LABEL.get(l.language) ?? l.language} · {formatRelative(l.createdAt)}

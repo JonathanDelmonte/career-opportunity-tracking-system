@@ -4,13 +4,12 @@ import { sha256Hex } from "@/lib/crypto";
 import { logger } from "@/lib/logger";
 import { checkPublicUrl, safeFetchHtml, SafeFetchError } from "@/lib/safe-fetch";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
-import { evaluatePostingEligibility, evaluationKey } from "@/modules/eligibility/posting";
 import { eligibilityContextFor } from "@/modules/search/profile-context";
 import { findByUrl, upsertPostings } from "@/modules/search/store";
 import { matchJobUrl } from "@/modules/alerts/parse";
 import { normalizePosting } from "@/modules/sources/normalize";
 import { stripTracking } from "@/modules/sources/text";
-import type { Prisma } from "@/generated/prisma/client";
+import { evaluationData, evaluatorFor } from "./evaluations";
 import { extractJobPosting, type PagePosting } from "./jsonld";
 import { noFetchSite } from "./no-fetch";
 
@@ -139,9 +138,8 @@ async function saveLinkMatch(
       },
     });
   } else {
-    const ctx = await eligibilityContextFor(profileId);
+    const evaluate = evaluatorFor(await eligibilityContextFor(profileId));
     const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunityId } });
-    const eligibility = evaluatePostingEligibility(stored, ctx);
     const now = new Date();
     matchId = (
       await prisma.opportunityMatch.create({
@@ -153,9 +151,7 @@ async function saveLinkMatch(
           seenAt: now,
           foundVia: ["link"],
           operationIds: [],
-          eligibilityStatus: eligibility.status,
-          eligibility: eligibility as unknown as Prisma.InputJsonValue,
-          eligibilityKey: evaluationKey(ctx, stored),
+          ...evaluationData(evaluate(stored)),
           firstMatchedAt: now,
           lastMatchedAt: now,
         },

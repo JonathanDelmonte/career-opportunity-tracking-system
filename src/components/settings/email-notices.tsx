@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CircleCheck, MailCheck, TriangleAlert } from "lucide-react";
 import { connectEmailNoticesAction } from "@/modules/notifications/settings-actions";
 import { ButtonLink } from "@/components/ui/button";

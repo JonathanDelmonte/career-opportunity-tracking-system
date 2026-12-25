@@ -108,6 +108,17 @@
     background-image: radial-gradient(60rem 18rem at 20% -6rem, rgb(58 214 232 / 0.06), transparent 70%),
       radial-gradient(50rem 16rem at 90% -8rem, rgb(91 140 255 / 0.05), transparent 70%);
   }
+  /* Acesa enquanto a próxima tela não chega (src/components/ui/link.tsx). Espera um instante para não piscar nas rápidas. */
+  .nav-progress {
+    @apply pointer-events-none fixed inset-x-0 top-0 z-[70] h-0.5 origin-left bg-accent;
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  :root[data-navigating] .nav-progress {
+    transform: scaleX(0.9);
+    opacity: 1;
+    transition: transform 6s cubic-bezier(0.1, 0.8, 0.2, 1) 150ms, opacity 0s 150ms;
+  }
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: var(--color-ink-600) transparent;

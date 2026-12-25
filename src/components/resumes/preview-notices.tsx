@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { AtSign, ChevronDown, Languages } from "lucide-react";
 import type { ResumeModel } from "@/modules/resumes/model";
 import { resumeLanguageName } from "@/modules/resumes/naming";

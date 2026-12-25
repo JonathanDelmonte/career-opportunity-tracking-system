@@ -51,7 +51,7 @@ Tudo numa máquina só: aplicação, PostgreSQL e arquivos em disco. O driver de
 
 **Recomendação para agora:** o cenário A, para uso pessoal, com Neon em vez de Supabase, porque o Supabase pausa o projeto após uma semana sem uso. O mesmo código migra para B ou C quando o Farol virar produto.
 
-**Transferência de dados:** o plano gratuito da Neon inclui 5 GB de transferência por mês. Com os arquivos no banco, cada download de documento conta nesse total, o que não pesa no uso pessoal.
+**Transferência de dados:** o plano gratuito da Neon inclui 5 GB de transferência por mês, somando tudo o que sai do banco: telas, buscas, downloads e backups. O que mais pesa são as buscas automáticas. Três operações de vagas a cada 30 minutos leem cerca de 0,3 GB por mês, porque cada rodada avalia só as vagas que mudaram ([ADR 0028](adr/0028-ler-so-o-que-mudou-e-so-o-que-aparece.md)). Com os arquivos no banco, cada documento baixado também conta.
 
 ## Candidaturas
 

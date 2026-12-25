@@ -1,7 +1,7 @@
 import { access } from "node:fs/promises";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
-import { deleteAccount, exportAccountData } from "@/modules/account/service";
+import { deleteAccount } from "@/modules/account/service";
 import { loginUser } from "@/modules/auth/service";
 import { storeDocument } from "@/modules/documents/service";
 import { followAgenda } from "@/modules/events/agendas";
@@ -10,7 +10,7 @@ import { createCalendarFeed } from "@/modules/events/subscription";
 import { updatePersonal } from "@/modules/profiles/profile-service";
 import { icsFixture, saveEvent } from "./events-fixture";
 import { pages, resetPages } from "./fake-web";
-import { META, PASSWORD, makeProfile, makeUser, personalInput, resetDatabase, storedFilePath } from "./helpers";
+import { META, PASSWORD, exportedAccount, makeProfile, makeUser, personalInput, resetDatabase, storedFilePath } from "./helpers";
 
 vi.mock("@/lib/safe-fetch", async (importOriginal) => (await import("./fake-web")).fakeSafeFetch(await importOriginal()));
 
@@ -44,7 +44,7 @@ describe("exportação de dados (LGPD)", () => {
     const profile = await makeProfile(ana);
     await updatePersonal(ana, profile.id, personalInput(), META);
 
-    const data = await exportAccountData(ana, META);
+    const data = await exportedAccount(ana);
     expect(data.format).toBe("farol-export/1");
     expect(data.account.email).toBe("ana@example.com");
     expect(data.profiles).toHaveLength(1);
@@ -65,10 +65,10 @@ describe("eventos na conta (LGPD)", () => {
     const ana = await makeUser("ana@example.com");
     const profile = await makeProfile(ana);
     const { token } = await withEvents(ana, profile.id);
-    const [exported] = (await exportAccountData(ana, META)).profiles;
+    const [exported] = (await exportedAccount(ana)).profiles;
     expect(exported?.savedEvents).toMatchObject([{ status: "INTERESTED", notes: "Levar notebook", event: { title: "Encontro público", source: "luma" } }]);
     expect(exported?.savedEvents[0]?.reminders.length).toBeGreaterThan(0);
-    expect(exported?.privateEvents.map((e) => e.title)).toContain("Reunião da turma");
+    expect(exported?.privateEvents.map((e: { title: string }) => e.title)).toContain("Reunião da turma");
     expect(exported?.eventAgendas).toMatchObject([{ kind: "ics", label: "Agenda da comunidade", urlHint: "exemplo.org" }]);
     expect(exported?.calendarFeed).toMatchObject({ includeApplications: false });
     const json = JSON.stringify(exported);

@@ -115,31 +115,32 @@ export async function getResumeForUser(userId: string, resumeId: string) {
   return resume;
 }
 
+/** Currículos por perfil: os da pessoa, com o que a miniatura precisa, e os que a IA gerou para vagas (um por candidatura). */
 export async function listResumesForUser(userId: string) {
-  return prisma.profile.findMany({
-    where: { userId },
-    orderBy: [{ relation: "asc" }, { createdAt: "asc" }],
-    select: {
-      id: true,
-      label: true,
-      accentColor: true,
-      primaryLanguage: true,
-      personal: { select: { fullName: true } },
-      resumes: {
-        orderBy: [{ kind: "asc" }, { updatedAt: "desc" }],
-        select: {
-          id: true,
-          title: true,
-          kind: true,
-          language: true,
-          template: true,
-          targetArea: true,
-          config: true,
-          updatedAt: true,
+  const [profiles, tailored] = await Promise.all([
+    prisma.profile.findMany({
+      where: { userId },
+      orderBy: [{ relation: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        label: true,
+        accentColor: true,
+        primaryLanguage: true,
+        personal: { select: { fullName: true } },
+        resumes: {
+          where: { kind: { not: "TAILORED" } },
+          orderBy: [{ kind: "asc" }, { updatedAt: "desc" }],
+          select: { id: true, title: true, kind: true, language: true, template: true, targetArea: true, config: true, updatedAt: true },
         },
       },
-    },
-  });
+    }),
+    prisma.resume.findMany({
+      where: { kind: "TAILORED", profile: { userId } },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, profileId: true, title: true, language: true, updatedAt: true, matchId: true },
+    }),
+  ]);
+  return profiles.map((p) => ({ ...p, tailored: tailored.filter((r) => r.profileId === p.id) }));
 }
 
 /** Modelo atual de um currículo (dados vivos do perfil + configuração salva). */

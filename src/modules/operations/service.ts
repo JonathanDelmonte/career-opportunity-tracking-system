@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { utcTimestamp } from "@/lib/sql";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { NotFoundError } from "@/modules/profiles/access";
 import { parseBoardInput, parseBoardKey, verifyBoard } from "@/modules/sources/boards";
@@ -39,36 +40,72 @@ export async function getOwnedOperation(userId: string, operationId: string) {
   return op;
 }
 
+/**
+ * Operações do perfil com a última execução e as contagens. `found` são as vagas que a lista da operação mostra
+ * (as rodadas automáticas olham só o que mudou, então o número de uma execução não diz o total) ou os eventos da
+ * última execução, que olha todos.
+ */
 export async function listOperations(userId: string, profileId: string) {
-  const ops = await prisma.searchOperation.findMany({
-    where: { profileId, profile: { userId } },
-    orderBy: [{ status: "asc" }, { createdAt: "asc" }],
-    include: { runs: { orderBy: { startedAt: "desc" }, take: 1 } },
-  });
-  // Vagas e eventos novos (ainda não vistos) por operação.
-  const idsOf = (kind: OperationKind) => ops.filter((o) => o.kind === kind).map((o) => o.id);
-  const [jobs, events] = [idsOf("JOBS"), idsOf("EVENTS")];
-  const fresh = (
-    await Promise.all([
-      jobs.length
-        ? prisma.opportunityMatch.findMany({ where: { profileId, status: "NEW", seenAt: null, operationIds: { hasSome: jobs } }, select: { operationIds: true } })
-        : [],
-      events.length
-        ? prisma.eventMatch.findMany({
-            where: { profileId, seenAt: null, dismissedAt: null, operationIds: { hasSome: events }, event: { lastsUntil: { gt: new Date() } } },
-            select: { operationIds: true },
-          })
-        : [],
-    ])
-  ).flat();
-  const newCount = new Map<string, number>();
-  for (const m of fresh) for (const id of m.operationIds) newCount.set(id, (newCount.get(id) ?? 0) + 1);
-  return ops.map((op) => ({ ...op, lastRun: op.runs[0] ?? null, newMatches: newCount.get(op.id) ?? 0 }));
+  const [ops, jobs, events] = await Promise.all([
+    prisma.searchOperation.findMany({
+      where: { profileId, profile: { userId } },
+      orderBy: [{ status: "asc" }, { createdAt: "asc" }],
+      omit: { sourceState: true },
+      include: { runs: { orderBy: { startedAt: "desc" }, take: 1, select: { status: true, startedAt: true, matched: true, created: true } } },
+    }),
+    prisma.$queryRaw<{ id: string; found: number; unseen: number }[]>`
+      SELECT op AS "id", count(*)::int AS "found", (count(*) FILTER (WHERE m."status" = 'NEW' AND m."seenAt" IS NULL))::int AS "unseen"
+      FROM "OpportunityMatch" m JOIN "Profile" p ON p."id" = m."profileId" AND p."userId" = ${userId}, unnest(m."operationIds") AS op
+      WHERE m."profileId" = ${profileId} AND m."status" <> 'DISCARDED'
+      GROUP BY op`,
+    prisma.$queryRaw<{ id: string; unseen: number }[]>`
+      SELECT op AS "id", count(*)::int AS "unseen"
+      FROM "EventMatch" m JOIN "Profile" p ON p."id" = m."profileId" AND p."userId" = ${userId} JOIN "Event" e ON e."id" = m."eventId", unnest(m."operationIds") AS op
+      WHERE m."profileId" = ${profileId} AND m."seenAt" IS NULL AND m."dismissedAt" IS NULL AND e."lastsUntil" > ${utcTimestamp(new Date())}
+      GROUP BY op`,
+  ]);
+  const jobCount = new Map(jobs.map((r) => [r.id, r]));
+  const eventCount = new Map(events.map((r) => [r.id, r.unseen]));
+  return ops.map(({ runs: [lastRun = null], ...op }) => ({
+    ...op,
+    lastRun,
+    found: (op.kind === "EVENTS" ? lastRun?.matched : jobCount.get(op.id)?.found) ?? 0,
+    newMatches: (op.kind === "EVENTS" ? eventCount.get(op.id) : jobCount.get(op.id)?.unseen) ?? 0,
+  }));
 }
 
 export async function listRuns(operationId: string, take = 30) {
   const runs = await prisma.searchRun.findMany({ where: { operationId }, orderBy: { startedAt: "desc" }, take });
   return runs.map((r) => ({ ...r, sources: (Array.isArray(r.sources) ? r.sources : []) as unknown as SourceRunResult[] }));
+}
+
+export interface SourceHistory {
+  /** Buscas em que a fonte respondeu, de quantas em que ela foi consultada. */
+  ok: number;
+  total: number;
+  lastAt: Date;
+  last: SourceRunResult;
+}
+
+/**
+ * Como cada fonte se saiu nas buscas recentes da conta (o histórico guarda as 30 últimas de cada operação).
+ * Só conta quando ela chegou a ser consultada: sem chave, sem palavras ou sem tempo não é falha da fonte.
+ */
+export async function sourceHistory(userId: string): Promise<Map<string, SourceHistory>> {
+  const rows = await prisma.$queryRaw<(SourceHistory & { source: string })[]>`
+    SELECT split_part(s->>'source', ':', 1) AS "source", (count(*) FILTER (WHERE s->>'status' IN ('ok', 'partial')))::int AS "ok", count(*)::int AS "total",
+      max(r."startedAt") AS "lastAt", (array_agg(s ORDER BY r."startedAt" DESC))[1] AS "last"
+    FROM "SearchRun" r JOIN "Profile" p ON p."id" = r."profileId" AND p."userId" = ${userId}, jsonb_array_elements(r."sources") AS s
+    WHERE s->>'status' IN ('ok', 'partial', 'error', 'rate_limited')
+    GROUP BY 1`;
+  return new Map(rows.map(({ source, ...r }) => [source, r]));
+}
+
+/** "Respondeu em 28 das suas 30 últimas buscas (93%)". */
+export function successText({ ok, total }: Pick<SourceHistory, "ok" | "total">): string {
+  if (total === 1) return ok ? "respondeu na sua última busca" : "não respondeu na sua última busca";
+  if (!ok) return `não respondeu nas suas ${total} últimas buscas`;
+  return ok === total ? `respondeu nas suas ${total} últimas buscas` : `respondeu em ${ok} das suas ${total} últimas buscas (${Math.floor((100 * ok) / total)}%)`;
 }
 
 /** Rascunho de operação nova a partir das preferências do perfil (cargos, modalidade, contrato, países). */
@@ -239,7 +276,7 @@ export async function updateOperation(userId: string, operationId: string, input
   const { keys, labels } = await resolveBoards(input.boards, current.boards);
   await saveBoardFeeds(keys, labels);
   if (grant) await grantAutomatedSearch(userId, current.profileId, opts.meta);
-  // Critérios mudaram: a próxima rodada reavalia tudo (o runner compara updatedAt com a última avaliação).
+  // Com critérios novos, a próxima execução reavalia as fontes inteiras (o runner guarda a impressão dos critérios).
   const op = await prisma.searchOperation.update({
     where: { id: current.id },
     data: { ...dataFrom(input, keys), nextRunAt: current.status === "ACTIVE" ? new Date() : current.nextRunAt },

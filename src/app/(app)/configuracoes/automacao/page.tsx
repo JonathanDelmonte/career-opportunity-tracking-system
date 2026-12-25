@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CircleAlert, CirclePause, SlidersHorizontal } from "lucide-react";
 import { formatDateTime } from "@/lib/dates";
 import { toTimeInput } from "@/lib/timezone";

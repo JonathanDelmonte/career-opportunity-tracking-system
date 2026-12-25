@@ -2,7 +2,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { resetEnvCache } from "@/lib/env";
-import { exportAccountData } from "@/modules/account/service";
 import { untilUtcMidnight } from "@/modules/ai/adapters/cloudflare";
 import { neuronsOf, type AiProvider } from "@/modules/ai/catalog";
 import { aiAccess, grantAiConsent } from "@/modules/ai/consent";
@@ -15,7 +14,7 @@ import { aiProviderPageData } from "@/modules/ai/views";
 import { runTick } from "@/modules/search/scheduler";
 import { FAKE_ACCOUNT, FAKE_KEYS, fakeAiEnv, startFakeAi, type FakeAi } from "../fake-ai";
 import { makeJob, setupPerson } from "./applications-fixture";
-import { META, resetDatabase } from "./helpers";
+import { META, exportedAccount, resetDatabase } from "./helpers";
 
 /**
  * Cadastro e uso dos provedores de IA pelas ações da tela, falando por HTTP com provedores de mentira
@@ -338,7 +337,7 @@ describe("agendador, exportação e formato", () => {
     await save("cloudflare", FIELDS.cloudflare);
     await server();
     await saveProviderOrderAction(["compatible", "cloudflare"]);
-    const exported = JSON.stringify(await exportAccountData(userId, META));
+    const exported = JSON.stringify(await exportedAccount(userId));
     expect(exported).toContain(FAKE_ACCOUNT);
     expect(exported).toContain('"providerOrder":["compatible","cloudflare"]');
     expect(exported).not.toContain(FAKE_KEYS.cloudflare);

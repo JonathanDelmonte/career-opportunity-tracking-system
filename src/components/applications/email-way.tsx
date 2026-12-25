@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CheckCheck, ExternalLink, Mail, Paperclip, RotateCcw } from "lucide-react";
 import { approveApplicationsAction, resetEmailDraftAction, saveEmailDraftAction } from "@/modules/applications/actions";
 import { cleanDraft, gmailComposeUrl } from "@/modules/applications/email/compose";

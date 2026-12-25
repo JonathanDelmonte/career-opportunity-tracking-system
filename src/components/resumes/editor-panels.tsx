@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { PencilLine, Undo2 } from "lucide-react";
 import {
   CONTACT_FIELDS,

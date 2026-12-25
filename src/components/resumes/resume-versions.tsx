@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Bookmark, Download, Eye, FileDown, History, RotateCcw, Trash2 } from "lucide-react";
 import { deleteVersionAction, restoreVersionAction, snapshotResumeAction } from "@/modules/resumes/actions";
 import { exportUrl } from "@/modules/resumes/export-url";

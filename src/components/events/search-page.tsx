@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CalendarDays, CalendarSearch, ChevronLeft, ChevronRight, ExternalLink, Radar, Rss, SlidersHorizontal, X } from "lucide-react";
 import { calculateAge } from "@/lib/dates";
 import { prisma } from "@/lib/db";
@@ -288,7 +288,6 @@ export async function EventSearchPage({ params, fixedCategory = null, descriptio
             <section aria-label="Eventos encontrados" className="surface overflow-hidden">
               <p className="border-b border-line px-4 py-3 text-[13px] text-fg-subtle sm:px-5">
                 <span className="num font-medium text-fg">{plural(result.total, "evento", "eventos")}</span>, do mais próximo ao mais distante
-                {result.truncated ? ". São muitos: use os filtros para ver os que vêm depois" : ""}
               </p>
               {byMonth(result.items, timeZone, now).map((g) => (
                 <Fragment key={g.title}>

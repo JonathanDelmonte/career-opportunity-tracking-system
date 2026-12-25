@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import type { AiTask, AiTaskType, Prisma } from "@/generated/prisma/client";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
+import { refreshStaleMatches } from "@/modules/opportunities/evaluations";
 import type { AiTaskKind } from "./catalog";
 import { aiAccess } from "./consent";
 import { AiAccessError, AiTaskError } from "./errors";
@@ -234,6 +235,7 @@ export async function enqueueAutoAnalyses(now = new Date()): Promise<number> {
       if (room <= 0) break;
       const access = await aiAccess(account.userId, p.id);
       if (!access.ok) continue;
+      await refreshStaleMatches(account.userId, p.id);
       const matches = await prisma.opportunityMatch.findMany({
         where: {
           profileId: p.id,

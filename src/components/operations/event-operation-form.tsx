@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { createEventOperationAction, updateEventOperationAction } from "@/modules/operations/actions";
 import { AD_LANGUAGES, frequencyLabel, OPERATION_NAME_MAX } from "@/modules/operations/options";
 import type { EventOperationValues } from "@/modules/operations/event-service";

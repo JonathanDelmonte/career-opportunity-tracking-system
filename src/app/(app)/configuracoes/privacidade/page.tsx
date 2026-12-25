@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Download, FileLock2, ShieldAlert } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/dates";

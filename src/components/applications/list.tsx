@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowUpRight, Sparkles } from "lucide-react";
 import type { CardView } from "@/modules/applications/card";
 import { STAGE_LABELS, STAGE_TONES } from "@/modules/applications/stages";

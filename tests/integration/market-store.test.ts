@@ -7,7 +7,7 @@ import { ensureMarketFeeds, feedKey, refreshDataset, storeReading, toRows } from
 import { datasetStatuses, marketReading } from "@/modules/market/source-status";
 import { dueDatasets, marketMaintenance, marketTick } from "@/modules/market/tick";
 import type { DatasetReading, Observation } from "@/modules/market/types";
-import { schedulerStatus } from "@/modules/search/scheduler";
+import { feedReadings } from "@/modules/search/scheduler";
 import { USER_AGENT } from "@/modules/sources/http";
 import { makeProfile, makeUser, resetDatabase } from "./helpers";
 import { NOW, setClock, WEEK } from "./market-fixture";
@@ -168,7 +168,7 @@ describe("rodada do agendador", () => {
     // Nada venceu: a rodada seguinte não lê nada. As telas de fontes de vagas não mostram estas linhas.
     expect(await marketTick({ deadline: Date.now() + 120_000 })).toEqual({ read: 0, failed: 0 });
     expect(await dueDatasets()).toBe(0);
-    expect((await schedulerStatus()).feeds).toEqual([]);
+    expect(await feedReadings()).toEqual([]);
   });
 
   it("sem tempo para terminar, não começa nenhuma leitura", async () => {

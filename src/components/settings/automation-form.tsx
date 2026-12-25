@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { saveAutomationAction } from "@/modules/applications/settings-actions";
 import type { AutoCriteria } from "@/modules/applications/settings";
 import { AD_LANGUAGES, CURRENCY_OPTIONS, SENIORITY_OPTIONS } from "@/modules/operations/options";

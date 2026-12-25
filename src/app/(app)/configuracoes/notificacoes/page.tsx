@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowLeft, BellOff, Mail, MessageCircle, Smartphone } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { toTimeInput } from "@/lib/timezone";

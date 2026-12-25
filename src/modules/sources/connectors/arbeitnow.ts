@@ -48,10 +48,10 @@ export function parseArbeitnow(json: unknown): { postings: RawPosting[]; hasNext
 }
 
 /**
- * Lê as páginas mais recentes. Para quando encontra uma vaga já conhecida (`isKnown`),
+ * Lê as páginas mais recentes. Para na primeira que traz alguma vaga já conhecida (`anyKnown`),
  * pois as seguintes já foram lidas antes.
  */
-export async function fetchArbeitnow(isKnown: (externalId: string) => boolean): Promise<{ postings: RawPosting[]; pages: number }> {
+export async function fetchArbeitnow(anyKnown: (externalIds: string[]) => Promise<boolean>): Promise<{ postings: RawPosting[]; pages: number }> {
   const all: RawPosting[] = [];
   let pages = 0;
   for (let page = 1; page <= ARBEITNOW_MAX_PAGES; page++) {
@@ -59,7 +59,7 @@ export async function fetchArbeitnow(isKnown: (externalId: string) => boolean): 
     const { postings, hasNext } = parseArbeitnow(json);
     pages++;
     all.push(...postings);
-    if (!hasNext || postings.length === 0 || postings.some((p) => isKnown(p.externalId))) break;
+    if (!hasNext || postings.length === 0 || (await anyKnown(postings.map((p) => p.externalId)))) break;
   }
   return { postings: all, pages };
 }

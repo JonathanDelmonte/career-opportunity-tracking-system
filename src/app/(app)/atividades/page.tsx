@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Activity } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { DEFAULT_TIME_ZONE } from "@/lib/dates";

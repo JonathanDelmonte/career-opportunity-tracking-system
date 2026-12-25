@@ -20,9 +20,13 @@ export function frequencyLabel(minutes: number): string {
 }
 
 const COUNT_WORDS = {
-  EVENTS: { fetched: ["lido", "lidos"], matched: ["combina", "combinam"], created: ["novo", "novos"] },
-  JOBS: { fetched: ["lida", "lidas"], matched: ["compatível", "compatíveis"], created: ["nova", "novas"] },
+  EVENTS: { fetched: ["lido", "lidos"], matched: ["combina", "combinam"], created: ["novo", "novos"], found: ["evento encontrado", "eventos encontrados"], none: "Nenhum evento novo", fresh: ["evento novo", "eventos novos"] },
+  JOBS: { fetched: ["lida", "lidas"], matched: ["compatível", "compatíveis"], created: ["nova", "novas"], found: ["vaga compatível", "vagas compatíveis"], none: "Nenhuma vaga nova", fresh: ["vaga nova", "vagas novas"] },
 } as const;
+
+type RunKind = keyof typeof COUNT_WORDS;
+
+const counted = (n: number, [one, many]: readonly [string, string]) => `${n.toLocaleString("pt-BR")} ${n === 1 ? one : many}`;
 
 interface SourceResult {
   status: string;
@@ -30,17 +34,29 @@ interface SourceResult {
   created: number;
   /** Quando vem, entra na conta: "120 lidos". */
   fetched?: number;
+  /** Quando vem, a rodada olhou só o que mudou na fonte: "3 com mudança". */
+  evaluated?: number;
   message?: string | null;
 }
 
 /** "120 lidos · 1 combina · 1 novo · Lida em 22/12". Uma fonte que não foi consultada mostra só o motivo. */
-export function sourceDetail(kind: keyof typeof COUNT_WORDS, s: SourceResult): string {
-  const count = (key: "fetched" | "matched" | "created") => {
-    const n = s[key];
-    return n === undefined ? "" : `${n.toLocaleString("pt-BR")} ${COUNT_WORDS[kind][key][n === 1 ? 0 : 1]}`;
-  };
+export function sourceDetail(kind: RunKind, s: SourceResult): string {
+  const words = COUNT_WORDS[kind];
   const consulted = s.matched > 0 || !s.message || ["ok", "partial", "up_to_date"].includes(s.status);
-  return [...(consulted ? [count("fetched"), count("matched"), count("created")] : []), s.message].filter(Boolean).join(" · ");
+  const parts = !consulted
+    ? []
+    : [
+        s.fetched !== undefined && counted(s.fetched, words.fetched),
+        ...(s.evaluated === 0 ? ["sem mudança desde a última busca"] : [s.evaluated && `${s.evaluated.toLocaleString("pt-BR")} com mudança`, counted(s.matched, words.matched), counted(s.created, words.created)]),
+      ];
+  return [...parts, s.message].filter(Boolean).join(" · ");
+}
+
+/** "128 vagas compatíveis, 3 novas". Quando a rodada olhou só o que mudou nas fontes, o total não diz nada: "3 vagas novas". */
+export function runSummary(kind: RunKind, run: { matched: number; created: number; sources: SourceResult[] }): string {
+  const words = COUNT_WORDS[kind];
+  if (run.sources.some((s) => s.evaluated !== undefined)) return run.created ? counted(run.created, words.fresh) : words.none;
+  return `${counted(run.matched, words.found)}, ${counted(run.created, words.created)}`;
 }
 
 export const SENIORITY_OPTIONS = SENIORITIES.map((value) => ({ value, label: SENIORITY_LABELS[value] }));

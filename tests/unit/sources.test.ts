@@ -189,7 +189,7 @@ describe("conectores com respostas gravadas", () => {
     const fetchMock = vi.fn(async () => Response.json(withNext));
     vi.stubGlobal("fetch", fetchMock);
     const known = new Set(parseArbeitnow(page).postings.map((p) => p.externalId));
-    const result = await fetchArbeitnow((id) => known.has(id));
+    const result = await fetchArbeitnow(async (ids) => ids.some((id) => known.has(id)));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(result.pages).toBe(1);
   });

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { FileText, KeyRound, Mail, MessageSquareText } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/dates";

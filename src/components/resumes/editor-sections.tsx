@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { SECTION_LABELS_PT, SECTION_TITLE_MAX, type ResumeConfig, type ResumeSection, type SkillGrouping } from "@/modules/resumes/config";
 import { dict } from "@/modules/resumes/i18n";

@@ -8,8 +8,23 @@ import { cn } from "@/lib/utils";
 
 export type ResumeTemplate = ResumeTemplateKey;
 
-// Mesma fonte do PDF (Carlito, métricas da Calibri), carregada só onde a pré-visualização aparece.
-const carlito = localFont({
+// Mesma fonte do PDF (Carlito, métricas da Calibri), carregada só onde a pré-visualização aparece. Primeiro o recorte
+// latino, com menos de 40 KB por estilo; a fonte inteira só é baixada quando o texto tem outras letras, como as gregas.
+const latin = localFont({
+  src: [
+    { path: "../../../assets/fonts/curriculo-web/Regular.woff2", weight: "400", style: "normal" },
+    { path: "../../../assets/fonts/curriculo-web/Bold.woff2", weight: "700", style: "normal" },
+    { path: "../../../assets/fonts/curriculo-web/Italic.woff2", weight: "400", style: "italic" },
+    { path: "../../../assets/fonts/curriculo-web/BoldItalic.woff2", weight: "700", style: "italic" },
+  ],
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-curriculo",
+  // A mesma lista do recorte (assets/fonts/curriculo-web/gerar.py).
+  declarations: [{ prop: "unicode-range", value: "U+20-7E, U+A0-17F, U+218-21B, U+2010-2015, U+2018-201E, U+2020-2022, U+2026, U+202F, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212" }],
+});
+const complete = localFont({
   src: [
     { path: "../../../assets/fonts/carlito/Carlito-Regular.ttf", weight: "400", style: "normal" },
     { path: "../../../assets/fonts/carlito/Carlito-Bold.ttf", weight: "700", style: "normal" },
@@ -18,6 +33,7 @@ const carlito = localFont({
   ],
   display: "swap",
   preload: false,
+  variable: "--font-curriculo-completa",
 });
 
 function Entries({ block, modern }: { block: Extract<ResumeBlock, { kind: "entries" }>; modern: boolean }) {
@@ -175,7 +191,7 @@ function ProfessionalDocument({ model }: { model: ResumeModel }) {
   return (
     <div
       lang={model.language}
-      className={cn(carlito.className, "mx-auto min-h-[1123px] w-[794px] bg-white px-[50.7px] py-[40px] text-[12.8px] leading-[1.3] shadow-[0_1px_2px_rgba(0,0,0,0.4),0_12px_40px_rgba(0,0,0,0.35)]")}
+      className={cn(latin.variable, complete.variable, "font-[family-name:var(--font-curriculo),var(--font-curriculo-completa)] mx-auto min-h-[1123px] w-[794px] bg-white px-[50.7px] py-[40px] text-[12.8px] leading-[1.3] shadow-[0_1px_2px_rgba(0,0,0,0.4),0_12px_40px_rgba(0,0,0,0.35)]")}
       style={{ color: PRO_THEME.body }}
     >
       <header>

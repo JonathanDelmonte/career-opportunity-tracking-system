@@ -2,14 +2,13 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { randomToken, sha256Hex } from "@/lib/crypto";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
-import { evaluatePostingEligibility, evaluationKey } from "@/modules/eligibility/posting";
 import { minorWithoutGuardian } from "@/modules/operations/consent";
+import { evaluationData, evaluatorFor } from "@/modules/opportunities/evaluations";
 import { eligibilityContextFor } from "@/modules/search/profile-context";
 import { findByUrl, upsertPostings } from "@/modules/search/store";
 import { consumeUsage } from "@/modules/search/usage";
 import { normalizePosting } from "@/modules/sources/normalize";
 import type { NormalizedPosting } from "@/modules/sources/types";
-import type { Prisma } from "@/generated/prisma/client";
 import { ALERT_SITES, extractAlertJobs } from "./parse";
 
 /**
@@ -184,23 +183,10 @@ async function saveEmailMatches(profileId: string, opportunityIds: string[], now
   const fresh = ids.filter((id) => !known.has(id));
 
   if (fresh.length) {
-    const ctx = await eligibilityContextFor(profileId);
+    const evaluate = evaluatorFor(await eligibilityContextFor(profileId));
     const stored = await prisma.opportunity.findMany({ where: { id: { in: fresh } } });
     await prisma.opportunityMatch.createMany({
-      data: stored.map((o) => {
-        const eligibility = evaluatePostingEligibility(o, ctx);
-        return {
-          profileId,
-          opportunityId: o.id,
-          operationIds: [],
-          foundVia: ["email"],
-          eligibilityStatus: eligibility.status,
-          eligibility: eligibility as unknown as Prisma.InputJsonValue,
-          eligibilityKey: evaluationKey(ctx, o),
-          firstMatchedAt: now,
-          lastMatchedAt: now,
-        };
-      }),
+      data: stored.map((o) => ({ profileId, opportunityId: o.id, operationIds: [], foundVia: ["email"], ...evaluationData(evaluate(o)), firstMatchedAt: now, lastMatchedAt: now })),
       skipDuplicates: true,
     });
   }

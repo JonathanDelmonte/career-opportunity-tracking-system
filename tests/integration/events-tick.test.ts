@@ -14,7 +14,7 @@ import { operationSchema } from "@/modules/operations/schemas";
 import { createOperation, deleteOperation, duplicateOperation, listOperations, runOperationNow, setOperationStatus, updateOperation } from "@/modules/operations/service";
 import { NotFoundError } from "@/modules/profiles/access";
 import { deleteProfile, saveGuardian } from "@/modules/profiles/profile-service";
-import { runTick, schedulerStatus } from "@/modules/search/scheduler";
+import { feedReadings, runTick } from "@/modules/search/scheduler";
 import { at, eventNotices, icsFixture, later, NOW, saveEvent, setClock, stubSources, type Call } from "./events-fixture";
 import { pages, resetPages, visits } from "./fake-web";
 import { META, makeProfile, makeUser, resetDatabase } from "./helpers";
@@ -132,7 +132,7 @@ describe("rodada do agendador", () => {
     expect(calls).toHaveLength(reads);
     expect((await eventNotices(ana.userId)).map((n) => [n.title, n.link])).toEqual([["É hoje: Encontro de amanhã", `/eventos/${near}`], ["2 novos eventos em “Tecnologia no Brasil”", `/eventos?operacao=${op.id}`]]);
     // A tela de integrações recebe a situação de cada fonte, sem as linhas de controle.
-    expect((await schedulerStatus()).feeds.map((f) => f.key)).toEqual(["agendatech"]);
+    expect((await feedReadings()).map((f) => f.key)).toEqual(["agendatech"]);
   });
 
   it("uma fonte fora do ar não impede as outras nem os lembretes", async () => {

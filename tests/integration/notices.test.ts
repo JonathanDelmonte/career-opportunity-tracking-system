@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
-import { deleteAccount, exportAccountData } from "@/modules/account/service";
+import { deleteAccount } from "@/modules/account/service";
 import { connectEmailSender, createEmailSender } from "@/modules/applications/email/service";
 import { grantNoticeConsent, hasNoticeConsent, revokeNoticeConsent } from "@/modules/notifications/consent";
 import { deliverDue } from "@/modules/notifications/deliver";
@@ -14,7 +14,7 @@ import { grantAutomatedSearch } from "@/modules/operations/consent";
 import { saveCredential, markCredential } from "@/modules/search/credentials";
 import { fakeGoogle, googleFetch, SCRIPT_URL, type FakeGoogle } from "../apps-script";
 import { BOT_TOKEN, channelsFetch, fakeBot, fakeDevice, type FakeBot } from "../fake-channels";
-import { META, PASSWORD, makeProfile, makeUser, resetDatabase } from "./helpers";
+import { META, PASSWORD, exportedAccount, makeProfile, makeUser, resetDatabase } from "./helpers";
 
 /** Avisos fora do Farol, com aparelhos, bot e conta do Google de mentira. */
 
@@ -396,12 +396,12 @@ describe("autorização", () => {
     await saveNoticeSettings(userId, { ...RULES, discreet: true }, META);
     await notify(jobs({ dedupeKey: "interno" }));
     await deliver();
-    const data = await exportAccountData(userId, META);
+    const data = await exportedAccount(userId);
     expect(data.notices).toMatchObject({ settings: { discreet: true }, devices: [{ label: "Chrome no Android", service: "fcm.googleapis.com" }], telegram: { botUsername: "avisos_da_ana_bot", status: "ok" } });
     expect(data.profiles[0]!.noticeChoices).toMatchObject({ choices: { interview: ["push"] } });
-    expect(data.notifications.find((n) => n.kind === "new_jobs")!.deliveries).toEqual([
-      { channel: "push", digest: false, status: "SENT", error: null, sentAt: expect.any(Date) },
-      { channel: "telegram", digest: false, status: "SENT", error: null, sentAt: expect.any(Date) },
+    expect(data.notifications.find((n: { kind: string }) => n.kind === "new_jobs").deliveries).toEqual([
+      { channel: "push", digest: false, status: "SENT", error: null, sentAt: expect.any(String) },
+      { channel: "telegram", digest: false, status: "SENT", error: null, sentAt: expect.any(String) },
     ]);
     const text = JSON.stringify(data);
     for (const secret of [device.subscription.endpoint, device.subscription.auth, BOT_TOKEN, "AAExemplo", '"777"', "subscriptionEnc", "tokenEnc", "chatEnc", "endpointHash", "dedupeKey"]) expect(text, secret).not.toContain(secret);
@@ -463,8 +463,8 @@ describe("avisos automáticos", () => {
     expect(await noticeSearchReports(new Date(at.getTime() - 5 * 60_000))).toBe(0);
     expect(await noticeSearchReports(at)).toBe(1);
     expect(await noticeSearchReports(new Date(at.getTime() + 5 * 60_000))).toBe(0);
-    const [n] = await listNotifications(userId);
+    const n = await prisma.notification.findFirstOrThrow({ where: { userId } });
     expect(n).toMatchObject({ kind: "search_report", title: "Buscas do dia: 1 vaga nova", link: "/operacoes" });
-    expect(n!.body).toBe("“Estágio”: 1 vaga nova. Fontes com problema: Jobicy.");
+    expect(n.body).toBe("“Estágio”: 1 vaga nova. Fontes com problema: Jobicy.");
   });
 });

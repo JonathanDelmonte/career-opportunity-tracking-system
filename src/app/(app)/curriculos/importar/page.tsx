@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronLeft, FileText } from "lucide-react";
 import { aiAccess } from "@/modules/ai/consent";
 import { aiConsentViews } from "@/modules/ai/views";

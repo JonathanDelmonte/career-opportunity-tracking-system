@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { notFound, redirect } from "next/navigation";
 import { CalendarClock, CalendarPlus, CalendarX2, ChevronLeft, ExternalLink, Info, TriangleAlert } from "lucide-react";
 import { calculateAge, formatDateTime, formatDay, formatRelative } from "@/lib/dates";

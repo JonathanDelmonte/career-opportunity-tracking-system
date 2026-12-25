@@ -3,26 +3,35 @@ import { prisma } from "@/lib/db";
 import { calculateAge } from "@/lib/dates";
 import { contextKey, type LanguageLevelCode, type ProfileEligibilityContext } from "@/modules/eligibility/posting";
 import { deriveWorkRights } from "@/modules/eligibility/work-rights";
+import type { Prisma } from "@/generated/prisma/client";
 
 const HIGHER_LEVELS = new Set(["TECNOLOGO", "GRADUACAO", "POS_GRADUACAO", "MESTRADO", "DOUTORADO"]);
 const SECONDARY_DONE = new Set(["MEDIO", "TECNICO", ...HIGHER_LEVELS]);
+
+const PROFILE_SELECT = {
+  primaryLanguage: true,
+  personal: { select: { birthDate: true, countryOfResidence: true } },
+  educations: { select: { level: true, status: true } },
+  nationalities: { select: { countryCode: true } },
+  workAuthorizations: { select: { countryCode: true, basis: true, validUntil: true, restrictions: true } },
+  languages: { select: { language: true, level: true } },
+} as const satisfies Prisma.ProfileSelect;
 
 /**
  * Entradas da elegibilidade a partir dos dados reais do perfil (sem descriptografar dados pessoais:
  * só data de nascimento, país de residência, formação, cidadanias, autorizações e idiomas).
  */
 export async function eligibilityContextFor(profileId: string): Promise<ProfileEligibilityContext> {
-  const profile = await prisma.profile.findUniqueOrThrow({
-    where: { id: profileId },
-    select: {
-      primaryLanguage: true,
-      personal: { select: { birthDate: true, countryOfResidence: true } },
-      educations: { select: { level: true, status: true } },
-      nationalities: { select: { countryCode: true } },
-      workAuthorizations: { select: { countryCode: true, basis: true, validUntil: true, restrictions: true } },
-      languages: { select: { language: true, level: true } },
-    },
-  });
+  return toContext(await prisma.profile.findUniqueOrThrow({ where: { id: profileId }, select: PROFILE_SELECT }));
+}
+
+/** O mesmo, só para perfil desta conta: nulo quando não é. */
+export async function ownEligibilityContext(userId: string, profileId: string): Promise<ProfileEligibilityContext | null> {
+  const profile = await prisma.profile.findUnique({ where: { id: profileId, userId }, select: PROFILE_SELECT });
+  return profile && toContext(profile);
+}
+
+function toContext(profile: Prisma.ProfileGetPayload<{ select: typeof PROFILE_SELECT }>): ProfileEligibilityContext {
   const regular = profile.educations.filter((e) => e.level !== "CURSO_LIVRE" && e.level !== "OUTRO");
   const enrolled = regular.length ? regular.some((e) => e.status === "IN_PROGRESS") : null;
   const completedHighSchool = profile.educations.some(

@@ -36,12 +36,8 @@ const READERS: Record<FeedSource, () => Promise<FeedReading>> = {
     return { postings: await fetchRemotive(), covered: [{}] };
   },
   arbeitnow: async () => {
-    const recent = await prisma.opportunity.findMany({
-      where: { source: "arbeitnow", firstSeenAt: { gte: new Date(Date.now() - 14 * 86_400_000) } },
-      select: { externalId: true },
-    });
-    const known = new Set(recent.map((r) => r.externalId));
-    const { postings } = await fetchArbeitnow((id) => known.has(id));
+    const since = new Date(Date.now() - 14 * 86_400_000);
+    const { postings } = await fetchArbeitnow(async (ids) => (await prisma.opportunity.count({ where: { source: "arbeitnow", externalId: { in: ids }, firstSeenAt: { gte: since } } })) > 0);
     return { postings, covered: [] };
   },
   remoteok: async () => ({ postings: await fetchRemoteOk(), covered: [] }),

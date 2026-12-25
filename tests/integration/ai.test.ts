@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { exportAccountData } from "@/modules/account/service";
 import { setAdapterForTests } from "@/modules/ai/adapters";
 import type { RequirementResult } from "@/modules/ai/analysis/scoring";
 import { latestAnalysis } from "@/modules/ai/analysis/service";
@@ -20,12 +19,14 @@ import type { TermsResult } from "@/modules/ai/tasks/terms";
 import { AiProviderError, type AdapterRequest, type AdapterResponse, type ProviderAdapter } from "@/modules/ai/types";
 import { operationSchema } from "@/modules/operations/schemas";
 import { createOperation } from "@/modules/operations/service";
+import { evaluationData, evaluatorFor } from "@/modules/opportunities/evaluations";
 import { saveCollectionItem } from "@/modules/profiles/collections-service";
 import type { CollectionKind } from "@/modules/profiles/fields";
 import { createProfile, saveGuardian, updatePersonal } from "@/modules/profiles/profile-service";
 import { createProfileSchema } from "@/modules/profiles/schemas";
 import { normalizeResumeConfig } from "@/modules/resumes/config";
-import { META, makeUser, personalInput, resetDatabase } from "./helpers";
+import { eligibilityContextFor } from "@/modules/search/profile-context";
+import { META, exportedAccount, makeUser, personalInput, resetDatabase } from "./helpers";
 
 /**
  * Inteligência artificial de ponta a ponta no banco de testes. Os provedores são trocados por
@@ -142,7 +143,7 @@ async function setup(opts: { consent?: boolean; credential?: boolean; birthDate?
 }
 
 let counter = 0;
-async function makeMatch(profileId: string, over: { title?: string; description?: string; eligibilityStatus?: string; firstMatchedAt?: Date } = {}) {
+async function makeMatch(profileId: string, over: { title?: string; description?: string; remoteScope?: string[]; firstMatchedAt?: Date } = {}) {
   const n = ++counter;
   const o = await prisma.opportunity.create({
     data: {
@@ -153,6 +154,7 @@ async function makeMatch(profileId: string, over: { title?: string; description?
       company: "Empresa Beta",
       locationText: "Remoto (Brasil)",
       countryCodes: ["BR"],
+      remoteScope: over.remoteScope ?? ["BR"],
       workMode: "REMOTE",
       contractType: "INTERNSHIP",
       category: "INTERNSHIP",
@@ -164,7 +166,7 @@ async function makeMatch(profileId: string, over: { title?: string; description?
     },
   });
   return prisma.opportunityMatch.create({
-    data: { profileId, opportunityId: o.id, eligibilityStatus: over.eligibilityStatus ?? "ELIGIBLE", firstMatchedAt: over.firstMatchedAt ?? new Date() },
+    data: { profileId, opportunityId: o.id, ...evaluationData(evaluatorFor(await eligibilityContextFor(profileId))(o)), firstMatchedAt: over.firstMatchedAt ?? new Date() },
   });
 }
 
@@ -233,7 +235,7 @@ describe("acesso à IA", () => {
     const row = await prisma.aiCredential.findFirstOrThrow({ where: { userId: f.userId } });
     expect(row.secretEnc).not.toContain(GROQ_KEY);
     expect((await loadAiCredentials(f.userId))[0]!.apiKey).toBe(GROQ_KEY);
-    const exported = JSON.stringify(await exportAccountData(f.userId, META));
+    const exported = JSON.stringify(await exportedAccount(f.userId));
     expect(exported).not.toContain(GROQ_KEY);
     expect(exported).not.toContain(row.secretEnc);
     expect(exported).toContain('"provider":"groq"');
@@ -447,7 +449,7 @@ describe("fila, rotas e limites", () => {
   it("análise automática: só vagas novas sem impedimento, dentro do limite diário", async () => {
     const f = await setup();
     await saveAiSettings(f.userId, { autoAnalysis: true, autoAnalysisDailyMax: 2 });
-    await makeMatch(f.profileId, { eligibilityStatus: "INELIGIBLE" });
+    await makeMatch(f.profileId, { remoteScope: ["US"] });
     await makeMatch(f.profileId, { firstMatchedAt: new Date(Date.now() - 10 * 86_400_000) });
     const a = await makeMatch(f.profileId);
     const b = await makeMatch(f.profileId);

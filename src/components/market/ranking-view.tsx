@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowRight, ChevronDown, SlidersHorizontal } from "lucide-react";
 import type { MarketContext } from "@/modules/market/context";
 import { COMPONENT_KEYS, COMPONENTS, DEFAULT_WEIGHTS, MAX_WEIGHT, type RankedCountry } from "@/modules/market/ranking";

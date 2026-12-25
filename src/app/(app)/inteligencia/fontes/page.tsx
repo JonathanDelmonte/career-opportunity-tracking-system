@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronLeft, ExternalLink, TriangleAlert } from "lucide-react";
 import { formatDate, formatDay } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/dal";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowLeft, MailCheck, ShieldCheck } from "lucide-react";
 import { APPLICATION_CONSENTS, hasApplicationConsent, minorWithoutGuardian } from "@/modules/applications/consent";
 import { getEmailSender } from "@/modules/applications/email/service";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CheckCircle2, FileText, Upload } from "lucide-react";
 import { requireUser } from "@/modules/auth/dal";
 import { exportUrl } from "@/modules/resumes/export-url";
@@ -20,6 +20,7 @@ import { EmptyProfile } from "@/components/resumes/empty-profile";
 import { NewResume } from "@/components/resumes/new-resume";
 import { ResumeMenu } from "@/components/resumes/resume-menu";
 import { ResumeThumb } from "@/components/resumes/resume-thumb";
+import { TailoredList } from "@/components/resumes/tailored-list";
 
 export const metadata: Metadata = { title: "Currículos" };
 
@@ -93,7 +94,7 @@ export default async function ResumesPage({ searchParams }: { searchParams: Prom
                 <h2 id={`cv-${g.id}`} className="min-w-0 break-words text-base font-semibold tracking-tight text-fg">
                   {g.name}
                 </h2>
-                <span className="num shrink-0 text-[13px] text-fg-subtle">{pluralize(g.resumes.length, "currículo", "currículos")}</span>
+                <span className="num shrink-0 text-[13px] text-fg-subtle">{pluralize(g.resumes.length + g.tailored.length, "currículo", "currículos")}</span>
               </div>
               {g.resumes.every((r) => r.model.blocks.length === 0) ? <EmptyProfile profileId={g.id} className="mb-4" /> : null}
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-4">
@@ -136,6 +137,7 @@ export default async function ResumesPage({ searchParams }: { searchParams: Prom
                   <NewResume people={people} personId={g.id} tile />
                 </li>
               </ul>
+              <TailoredList resumes={g.tailored} />
             </section>
           ))}
         </div>

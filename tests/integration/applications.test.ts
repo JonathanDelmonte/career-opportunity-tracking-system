@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
-import { deleteAccount, exportAccountData } from "@/modules/account/service";
+import { deleteAccount } from "@/modules/account/service";
 import { answerQuestion, confirmAnswers, draftableKeys, loadOfficialQuestions, syncForm } from "@/modules/applications/answers";
 import { attachGenerated } from "@/modules/applications/attach";
 import { grantApplicationConsent, hasApplicationConsent, revokeApplicationConsent } from "@/modules/applications/consent";
@@ -29,7 +29,7 @@ import { deleteProfile } from "@/modules/profiles/profile-service";
 import { updateResume } from "@/modules/resumes/service";
 import greenhouse from "../fixtures/applications/greenhouse-questions.json";
 import { allow, makeJob, makeLetter, openLimits, setupPerson, type Person } from "./applications-fixture";
-import { META, PASSWORD, resetDatabase, storedFilePath } from "./helpers";
+import { META, PASSWORD, exportedAccount, resetDatabase, storedFilePath } from "./helpers";
 
 const DAY = 86_400_000;
 const filters = (over: Record<string, string> = {}) => parseApplicationFilters(over);
@@ -532,7 +532,7 @@ describe("dados da pessoa", () => {
     await answerQuestion(p.userId, app.id, { key: key!, values: ["Gosto do produto."], remember: false }, META);
     await prisma.extensionConnection.create({ data: { profileId: p.profileId, label: "Chrome", tokenHash: "segredo-do-token", tokenHint: "abcd" } });
     await markAlreadySent(p.userId, app.id, null, META);
-    const text = JSON.stringify(await exportAccountData(p.userId, META));
+    const text = JSON.stringify(await exportedAccount(p.userId));
     expect(text).toContain("Gosto do produto.");
     expect(text).toContain("Por que você quer esta vaga?");
     expect(text).not.toContain("segredo-do-token");

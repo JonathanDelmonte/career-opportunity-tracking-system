@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChartColumn, Columns3, List, Search, Send, SlidersHorizontal } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { toLocalInput } from "@/lib/timezone";

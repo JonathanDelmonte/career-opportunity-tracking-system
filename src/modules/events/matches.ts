@@ -73,7 +73,7 @@ export async function matchOperation(op: EventOperation, opts: { sources: string
       : [],
   );
   // Das várias datas de um encontro inédito, só a primeira é novidade.
-  const news = new Set(collapse(added).map((g) => g.id));
+  const news = new Set(collapse(added).map((r) => r.id));
   for (const r of added) if (r.seriesKey && seenSeries.has(r.seriesKey)) news.delete(r.id);
   if (added.length)
     await prisma.eventMatch.createMany({

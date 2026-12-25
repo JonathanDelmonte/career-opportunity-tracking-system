@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Check, FileText } from "lucide-react";
 import { pluralize } from "@/lib/utils";
 import type { ImportReviewData } from "@/modules/resumes/import/actions";

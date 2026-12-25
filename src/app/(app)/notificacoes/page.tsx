@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Bell, BellOff, BellRing, Briefcase, CalendarDays, Check, CheckCheck, Cpu, FileText, Info, Radar, Send, ShieldAlert, Unplug, UserRound } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDateTime, formatRelative } from "@/lib/dates";

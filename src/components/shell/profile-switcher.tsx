@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { activateProfileAction, followProfileAction } from "@/modules/profiles/actions";

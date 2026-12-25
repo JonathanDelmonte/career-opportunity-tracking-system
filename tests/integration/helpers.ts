@@ -1,5 +1,6 @@
 import path from "node:path";
 import { prisma } from "@/lib/db";
+import { jsonStream } from "@/lib/json-stream";
 import type { RequestMeta } from "@/modules/audit/audit";
 import { createAccount } from "@/modules/auth/service";
 import { createProfile } from "@/modules/profiles/profile-service";
@@ -44,6 +45,14 @@ export async function makeProfile(
     ...overrides,
   });
   return createProfile(userId, input, META);
+}
+
+/** O arquivo que a pessoa baixa em "Exportar meus dados", já lido. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- o conteúdo é conferido campo a campo nos testes
+export async function exportedAccount(userId: string): Promise<any> {
+  // Só aqui: a exportação puxa quase todos os módulos, e a maioria dos testes não precisa dela.
+  const { exportAccountData } = await import("@/modules/account/service");
+  return new Response(jsonStream(await exportAccountData(userId, META))).json();
 }
 
 /** Dados pessoais fictícios (telefone e e-mail de exemplo). */

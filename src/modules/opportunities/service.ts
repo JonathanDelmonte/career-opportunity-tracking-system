@@ -1,12 +1,13 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
-import { evaluatePostingEligibility, evaluationKey, evaluationPrefix, type PostingEligibility, type ProfileEligibilityContext } from "@/modules/eligibility/posting";
+import type { ProfileEligibilityContext } from "@/modules/eligibility/posting";
 import type { EligibilityStatus } from "@/modules/eligibility/minors";
 import { NotFoundError } from "@/modules/profiles/access";
 import { eligibilityContextFor } from "@/modules/search/profile-context";
 import { POSTING_MATCH_SELECT } from "@/modules/search/matching";
 import type { MatchStatus, Prisma } from "@/generated/prisma/client";
+import { evaluatorFor, refreshStaleMatches, storeEvaluations, type Evaluation } from "./evaluations";
 
 export const PAGE_SIZE = 30;
 
@@ -73,74 +74,12 @@ type CardPosting = Prisma.OpportunityGetPayload<{ select: typeof CARD_SELECT }>;
 /** Candidatura da vaga: o bastante para mostrar a etapa e o link. */
 const APPLICATION_SELECT = { id: true, stage: true } as const;
 
-/** Campos da vaga que a avaliação de elegibilidade usa. */
-const ELIGIBILITY_SELECT = {
-  category: true,
-  workMode: true,
-  countryCodes: true,
-  remoteScope: true,
-  language: true,
-  requiredLanguages: true,
-  restrictions: true,
-  visaSponsorship: true,
-} as const;
-
-const REFRESH_BATCH = 200;
-
-/**
- * Refaz a elegibilidade de todos os resultados do perfil avaliados com outro perfil (idade, cidadanias,
- * idiomas...) ou com outra versão das regras, e dos que perderam a chave porque a vaga mudou na fonte.
- * Roda antes de contar e filtrar: assim os números por elegibilidade, o filtro e o painel usam a
- * avaliação atual, e não só as vagas da página aberta. Devolve o contexto do perfil (null se não for da conta).
- */
-export async function refreshStaleMatches(userId: string, profileId: string): Promise<ProfileEligibilityContext | null> {
-  const owned = await prisma.profile.count({ where: { id: profileId, userId } });
-  if (!owned) return null;
-  const ctx = await eligibilityContextFor(profileId);
-  const prefix = evaluationPrefix(ctx);
-  for (;;) {
-    const rows = await prisma.opportunityMatch.findMany({
-      where: { profileId, OR: [{ eligibilityKey: null }, { NOT: { eligibilityKey: { startsWith: prefix } } }] },
-      select: { id: true, opportunity: { select: ELIGIBILITY_SELECT } },
-      take: REFRESH_BATCH,
-    });
-    if (!rows.length) break;
-    await prisma.$transaction(
-      rows.map((r) => {
-        const e = evaluatePostingEligibility(r.opportunity, ctx);
-        return prisma.opportunityMatch.update({
-          where: { id: r.id },
-          data: { eligibilityStatus: e.status, eligibility: e as unknown as Prisma.InputJsonValue, eligibilityKey: evaluationKey(ctx, r.opportunity) },
-        });
-      }),
-    );
-    if (rows.length < REFRESH_BATCH) break;
-  }
-  return ctx;
-}
-
 /** Refaz a elegibilidade das vagas mostradas cuja chave não confere (perfil, vaga ou regras mudaram). */
-async function refreshEligibility<T extends { id: string; eligibilityKey: string | null; eligibility: unknown; eligibilityStatus: string | null; opportunity: CardPosting }>(
-  rows: T[],
-  ctx: ProfileEligibilityContext,
-): Promise<T[]> {
-  const keys = new Map(rows.map((r) => [r.id, evaluationKey(ctx, r.opportunity)]));
-  const stale = rows.filter((r) => r.eligibilityKey !== keys.get(r.id));
-  if (!stale.length) return rows;
-  const updated = new Map<string, PostingEligibility>();
-  for (const r of stale) updated.set(r.id, evaluatePostingEligibility(r.opportunity, ctx));
-  await prisma.$transaction(
-    [...updated].map(([id, e]) =>
-      prisma.opportunityMatch.update({
-        where: { id },
-        data: { eligibilityStatus: e.status, eligibility: e as unknown as Prisma.InputJsonValue, eligibilityKey: keys.get(id)! },
-      }),
-    ),
-  );
-  return rows.map((r) => {
-    const e = updated.get(r.id);
-    return e ? { ...r, eligibility: e, eligibilityStatus: e.status, eligibilityKey: keys.get(r.id)! } : r;
-  });
+async function refreshShown<T extends { id: string; eligibilityKey: string | null; opportunity: CardPosting }>(rows: T[], ctx: ProfileEligibilityContext): Promise<(Omit<T, keyof Evaluation> & Evaluation)[]> {
+  const evaluate = evaluatorFor(ctx);
+  const checked = rows.map((row) => ({ row, id: row.id, evaluation: evaluate(row.opportunity) }));
+  await storeEvaluations(checked.filter((c) => c.row.eligibilityKey !== c.evaluation.eligibilityKey));
+  return checked.map((c) => ({ ...c.row, ...c.evaluation }));
 }
 
 export async function listMatches(userId: string, profileId: string, filters: OpportunityFilters) {
@@ -176,11 +115,11 @@ export async function listMatches(userId: string, profileId: string, filters: Op
     prisma.opportunityMatch.groupBy({ by: ["status"], where: base, _count: { _all: true } }),
     prisma.opportunityMatch.groupBy({ by: ["eligibilityStatus"], where: { ...base, status: { in: STATUS_BY_TAB[filters.tab] } }, _count: { _all: true } }),
   ]);
-  const fresh = ctx && rows.length ? await refreshEligibility(rows, ctx) : rows;
+  const fresh = ctx ? await refreshShown(rows, ctx) : [];
   const statusCount = Object.fromEntries(byStatus.map((g) => [g.status, g._count._all])) as Partial<Record<MatchStatus, number>>;
   const eligibilityCount = Object.fromEntries(byEligibility.map((g) => [g.eligibilityStatus ?? "UNKNOWN", g._count._all])) as Partial<Record<EligibilityStatus, number>>;
   return {
-    rows: fresh.map((r) => ({ ...r, eligibility: r.eligibility as PostingEligibility | null })),
+    rows: fresh,
     total,
     pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
     statusCount,
@@ -214,9 +153,9 @@ export async function getMatch(userId: string, matchId: string) {
       : Promise.resolve([]),
     eligibilityContextFor(profileId),
   ]);
-  const [fresh] = await refreshEligibility([match], ctx);
+  const [fresh] = await refreshShown([match], ctx);
   if (!match.seenAt) await prisma.opportunityMatch.update({ where: { id: match.id }, data: { seenAt: new Date() } });
-  return { ...fresh!, eligibility: fresh!.eligibility as PostingEligibility | null, duplicates, operations };
+  return { ...fresh!, duplicates, operations };
 }
 
 export async function setMatchStatus(userId: string, profileId: string, matchId: string, status: MatchStatus, meta: RequestMeta) {

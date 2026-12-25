@@ -112,7 +112,7 @@ export async function upsertPostings(postings: NormalizedPosting[], opts: { owne
     // próxima leitura dos resultados (lista, painel ou execução), com os dados novos.
     for (const part of chunks(changed, 25))
       await prisma.$transaction([
-        ...part.map((p) => prisma.opportunity.update({ where: { id: existing.get(p.externalId)!.id }, data: toData(p, existing.get(p.externalId)!.ownerProfileId ?? owner, now) })),
+        ...part.map((p) => prisma.opportunity.update({ where: { id: existing.get(p.externalId)!.id }, data: toData(p, existing.get(p.externalId)!.ownerProfileId ?? owner, now), select: { id: true } })),
         prisma.opportunityMatch.updateMany({ where: { opportunityId: { in: part.map((p) => existing.get(p.externalId)!.id) } }, data: { eligibilityKey: null } }),
       ]);
 

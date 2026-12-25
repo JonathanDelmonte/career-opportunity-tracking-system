@@ -96,6 +96,7 @@ export async function listNotifications(userId: string, opts: { unreadOnly?: boo
     where: { userId, ...(opts.unreadOnly ? { readAt: null } : {}) },
     orderBy: { createdAt: "desc" },
     take: opts.take ?? 50,
+    select: { id: true, profileId: true, type: true, title: true, body: true, link: true, readAt: true, createdAt: true },
   });
 }
 

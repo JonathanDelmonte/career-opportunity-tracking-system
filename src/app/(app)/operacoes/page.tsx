@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Briefcase, CalendarDays, Clock, Plus, Radar, TriangleAlert } from "lucide-react";
 import { env } from "@/lib/env";
 import { formatRelative } from "@/lib/dates";
@@ -11,7 +11,7 @@ import { listOperations } from "@/modules/operations/service";
 import { RUN_STATUS_LABELS, RUN_STATUS_TONES, sourceName } from "@/modules/opportunities/present";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
 import { intervalOf } from "@/modules/search/runner";
-import { schedulerStatus } from "@/modules/search/scheduler";
+import { lastRound } from "@/modules/search/scheduler";
 import { parseBoardKey } from "@/modules/sources/boards";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -46,10 +46,10 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
       </>
     );
 
-  const [operations, scheduler] = await Promise.all([listOperations(user.id, profile.id), schedulerStatus()]);
+  const [operations, round] = await Promise.all([listOperations(user.id, profile.id), lastRound()]);
   const cronReady = Boolean(env().CRON_SECRET);
   const now = new Date();
-  const tickStale = !scheduler.lastTickAt || now.getTime() - scheduler.lastTickAt.getTime() > STALE_TICK_MS;
+  const tickStale = !round.at || now.getTime() - round.at.getTime() > STALE_TICK_MS;
   const automatic = operations.filter((o) => o.status === "ACTIVE" && o.autoRun);
 
   return (
@@ -79,7 +79,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
           </Notice>
         ) : automatic.length && tickStale ? (
           <Notice tone="warning" icon={<Clock />} title="O agendador não roda há algum tempo">
-            {scheduler.lastTickAt ? `Última rodada ${formatRelative(scheduler.lastTickAt, now)}.` : "Nenhuma rodada registrada ainda."} Em produção, a Vercel chama o
+            {round.at ? `Última rodada ${formatRelative(round.at, now)}.` : "Nenhuma rodada registrada ainda."} Em produção, a Vercel chama o
             agendador a cada 30 minutos; confira em{" "}
             <Link href="/configuracoes/integracoes" className="text-accent hover:underline">
               Integrações
@@ -136,7 +136,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
                           <Badge tone={RUN_STATUS_TONES[op.lastRun.status]}>{RUN_STATUS_LABELS[op.lastRun.status]}</Badge>
                           <span>{formatRelative(op.lastRun.startedAt, now)}</span>
                           <span>
-                            {op.lastRun.matched} {op.lastRun.matched === 1 ? one : many}, {op.lastRun.created} {op.lastRun.created === 1 ? fresh : freshes}
+                            {op.found.toLocaleString("pt-BR")} {op.found === 1 ? one : many}, {op.lastRun.created} {op.lastRun.created === 1 ? fresh : freshes}
                           </span>
                         </>
                       ) : (

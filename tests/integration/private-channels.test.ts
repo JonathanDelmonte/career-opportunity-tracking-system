@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { POST } from "@/app/api/v1/alertas/email/route";
-import { deleteAccount, exportAccountData } from "@/modules/account/service";
+import { deleteAccount } from "@/modules/account/service";
 import { ALERT_TOKEN_PREFIX, createAlertToken, EMAILS_PER_DAY, ingestAlertEmail, revokeEmailAlerts } from "@/modules/alerts/service";
 import { registerLink } from "@/modules/opportunities/link";
 import { getMatch, listMatches, parseFilters } from "@/modules/opportunities/service";
@@ -13,7 +13,7 @@ import { saveCredential } from "@/modules/search/credentials";
 import { upsertPostings } from "@/modules/search/store";
 import { consumeUsage } from "@/modules/search/usage";
 import { normalizePosting } from "@/modules/sources/normalize";
-import { META, PASSWORD, makeProfile, makeUser, resetDatabase } from "./helpers";
+import { META, PASSWORD, exportedAccount, makeProfile, makeUser, resetDatabase } from "./helpers";
 
 /**
  * Canais privados (alertas por e-mail e links registrados): o que chega por eles é só do perfil.
@@ -303,7 +303,7 @@ describe("exportação e exclusão (LGPD)", () => {
     );
     await saveCredential(ana, "adzuna", { appId: "app-id-de-teste", appKey: "chave-secreta-de-teste-123" }, { dailyLimit: 100 });
 
-    const data = await exportAccountData(ana, META);
+    const data = await exportedAccount(ana);
     const [exported] = data.profiles;
     expect(exported!.operations).toHaveLength(1);
     expect(exported!.opportunities).toHaveLength(2);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CheckCheck, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { checkEventAction, confirmEventAction, deleteEventAction } from "@/modules/events/actions";
 import { buttonClass } from "@/components/ui/button";

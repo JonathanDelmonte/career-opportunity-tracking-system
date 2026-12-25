@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { formatNumber, formatPercent } from "@/modules/market/format";
 import { occupationBySlug, occupationInText } from "@/modules/market/occupations";
 import type { RequirementsView as Requirements, ShareRow } from "@/modules/market/views";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { formatCount, formatPercent } from "@/modules/market/format";
 import { POSTING_SECTORS, type PostingSector } from "@/modules/market/indicators";
 import { periodLabel } from "@/modules/market/periods";

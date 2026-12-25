@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET as volta } from "@/app/api/v1/integracoes/[provedor]/retorno/route";
 import { prisma } from "@/lib/db";
-import { deleteAccount, exportAccountData } from "@/modules/account/service";
+import { deleteAccount } from "@/modules/account/service";
 import { addReminder, setReminderDone } from "@/modules/applications/reminders";
 import { acceptPrivacyPolicy } from "@/modules/auth/consent";
 import { grantCalendarConsent, hasCalendarConsent } from "@/modules/calendars/consent";
@@ -16,7 +16,7 @@ import { deleteProfile } from "@/modules/profiles/profile-service";
 import { accountsFetch, fakeGoogleAccount, fakeMicrosoftAccount, GOOGLE_APP, MICROSOFT_APP, type FakeAccount } from "../fake-calendars";
 import { makeJob, setupPerson } from "./applications-fixture";
 import { at, NOW, saveEvent, setClock } from "./events-fixture";
-import { META, PASSWORD, makeProfile, makeUser, resetDatabase } from "./helpers";
+import { META, PASSWORD, exportedAccount, makeProfile, makeUser, resetDatabase } from "./helpers";
 import { createApplication } from "@/modules/applications/service";
 
 /** Gravação no Google Agenda e no Outlook, com contas de mentira. */
@@ -548,7 +548,7 @@ describe("desligar", () => {
   });
 
   it("a exportação mostra a conexão sem segredos, e a exclusão da conta devolve a autorização", async () => {
-    const data = await exportAccountData(userId, META);
+    const data = await exportedAccount(userId);
     expect(data.profiles[0]).toMatchObject({
       oauthApps: [{ provider: "google", clientId: GOOGLE_APP.clientId }],
       externalAccounts: [{ provider: "google", purpose: "calendar", status: "ok", calendar: { includeApplications: false, entries: [{ state: "ok" }] } }],

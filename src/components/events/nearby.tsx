@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CalendarSearch, ChevronRight } from "lucide-react";
 import { countriesOf, placeCodeLabel, type EventCriteria } from "@/modules/events/criteria";
 import type { EventView } from "@/modules/events/params";

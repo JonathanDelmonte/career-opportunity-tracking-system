@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { LogOut, Menu, X } from "lucide-react";
 import { logoutAction } from "@/modules/auth/actions";
@@ -34,12 +34,12 @@ function SidebarContent({
   profiles: SwitcherProfile[];
   activeProfileId: string | null;
   unread: number;
-  onNavigate?: () => void;
+  onNavigate?: (href: string) => void;
 }) {
   return (
     <div className="flex h-full flex-col">
       <div className="px-4 pt-4 pb-3">
-        <Link href="/painel" onClick={onNavigate} className="inline-flex rounded-md">
+        <Link href="/painel" onClick={() => onNavigate?.("/painel")} className="inline-flex rounded-md">
           <Logo />
         </Link>
       </div>
@@ -89,7 +89,7 @@ export function AppShell({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
-  // Fecha o menu móvel ao navegar (ajuste de estado durante a renderização, sem efeito em cascata).
+  // O menu móvel fecha quando a tela nova chega (ajuste de estado durante a renderização, sem efeito em cascata).
   const [menuPath, setMenuPath] = useState(pathname);
   if (menuPath !== pathname) {
     setMenuPath(pathname);
@@ -138,7 +138,8 @@ export function AppShell({
             >
               <X className="size-4" aria-hidden />
             </button>
-            <SidebarContent {...sidebar} onNavigate={() => setMobileOpen(false)} />
+            {/* Na tela que já está aberta não há o que esperar. */}
+            <SidebarContent {...sidebar} onNavigate={(href) => href === pathname && setMobileOpen(false)} />
           </div>
         </div>
       ) : null}

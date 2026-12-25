@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronRight, FileChartColumn, Globe2 } from "lucide-react";
 import { formatDateTime } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/dal";

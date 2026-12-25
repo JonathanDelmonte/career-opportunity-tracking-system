@@ -3,7 +3,7 @@ import { extractText, getDocumentProxy } from "unpdf";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as exportReport } from "@/app/api/v1/market-reports/[reportId]/export/route";
 import { prisma } from "@/lib/db";
-import { deleteAccount, exportAccountData } from "@/modules/account/service";
+import { deleteAccount } from "@/modules/account/service";
 import { setAdapterForTests } from "@/modules/ai/adapters";
 import { grantAiConsent } from "@/modules/ai/consent";
 import { saveAiCredential } from "@/modules/ai/credentials";
@@ -21,7 +21,7 @@ import type { RawReading } from "@/modules/market/reports/reading";
 import { createReport, deleteReport, findReport, listReports, ReportLimitError, REPORTS_MAX, reportInput, type ReportInput } from "@/modules/market/reports/service";
 import { NotFoundError } from "@/modules/profiles/access";
 import { deleteProfile } from "@/modules/profiles/profile-service";
-import { META, PASSWORD, makeProfile, makeUser, resetDatabase } from "./helpers";
+import { META, PASSWORD, exportedAccount, makeProfile, makeUser, resetDatabase } from "./helpers";
 import { DEV, fill, fillMarket, NOW, setClock } from "./market-fixture";
 
 /** Relatórios de mercado de ponta a ponta. O provedor de IA é falso: nenhuma API de verdade é chamada. */
@@ -298,7 +298,7 @@ describe("dados da conta (LGPD)", () => {
     await saveWeights(ana.profileId, { ...DEFAULT_WEIGHTS, language: 5 });
     await saveOccupation(ana.profileId, occupationBySlug("ciencia-de-dados")!);
     await create();
-    const [exported] = (await exportAccountData(ana.userId, META)).profiles;
+    const [exported] = (await exportedAccount(ana.userId)).profiles;
     expect(exported?.marketPreference).toMatchObject({ occupation: "ciencia-de-dados", weights: { ...DEFAULT_WEIGHTS, language: 5 } });
     expect(exported?.marketReports).toMatchObject([{ kind: "COUNTRIES", params: { countries: COUNTRIES.kind === "COUNTRIES" ? COUNTRIES.countries : [], occupation: DEV } }]);
 

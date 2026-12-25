@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
@@ -110,7 +110,7 @@ function activeHref(pathname: string): string | null {
   return matches.sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
-export function SidebarNav({ unread, onNavigate }: { unread: number; onNavigate?: () => void }) {
+export function SidebarNav({ unread, onNavigate }: { unread: number; onNavigate?: (href: string) => void }) {
   const current = activeHref(usePathname());
   return (
     <nav aria-label="Navegação principal" className="flex flex-col gap-5">
@@ -126,7 +126,7 @@ export function SidebarNav({ unread, onNavigate }: { unread: number; onNavigate?
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={onNavigate}
+                    onClick={() => onNavigate?.(item.href)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "group relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors",

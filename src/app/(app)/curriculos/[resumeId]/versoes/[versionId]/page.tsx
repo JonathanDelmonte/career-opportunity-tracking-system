@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, FileDown, RotateCcw } from "lucide-react";
 import { requireUser } from "@/modules/auth/dal";

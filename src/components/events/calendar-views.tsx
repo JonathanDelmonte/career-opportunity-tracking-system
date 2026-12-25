@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { calendarHref, ITEM_LABELS, longDay, type CalendarDay, type CalendarDayItem, type CalendarItemKind } from "@/modules/events/calendar-view";
 import { SAVED_STATUS_LABELS, STATUS_LABELS } from "@/modules/events/present";
 import { cn } from "@/lib/utils";
@@ -53,7 +53,6 @@ function CellItem({ item }: { item: CalendarDayItem }) {
   return (
     <Link
       href={item.href}
-      prefetch={false}
       title={[item.title, describe(item)].filter(Boolean).join(" · ")}
       className={cn("flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-[3px] text-xs leading-4 text-fg-muted hover:bg-white/[0.06] hover:text-fg", isMarked(item) && "bg-accent/[0.08] text-fg")}
     >
@@ -87,7 +86,6 @@ export function MonthGrid({ days }: { days: CalendarDay[] }) {
                 {/* No celular, o dia inteiro é o botão; no computador, só o número. */}
                 <Link
                   href={calendarHref("dia", d.iso)}
-                  prefetch={false}
                   aria-current={d.today ? "date" : undefined}
                   aria-label={`${longDay(d.iso)}, ${countLabel(d.items.length)}`}
                   className="flex h-full flex-col items-center gap-1 pt-1 hover:bg-white/[0.03] sm:m-1 sm:h-auto sm:w-7 sm:rounded-full sm:pt-0 sm:hover:bg-white/[0.08]"
@@ -108,7 +106,7 @@ export function MonthGrid({ days }: { days: CalendarDay[] }) {
                     ))}
                     {d.items.length > PER_CELL ? (
                       <li>
-                        <Link href={calendarHref("dia", d.iso)} prefetch={false} className="block rounded-md px-1.5 py-[3px] text-xs text-fg-subtle hover:bg-white/[0.06] hover:text-fg">
+                        <Link href={calendarHref("dia", d.iso)} className="block rounded-md px-1.5 py-[3px] text-xs text-fg-subtle hover:bg-white/[0.06] hover:text-fg">
                           mais {d.items.length - PER_CELL + 1}
                         </Link>
                       </li>
@@ -132,7 +130,6 @@ export function WeekGrid({ days }: { days: CalendarDay[] }) {
         <li key={d.iso} className="flex min-h-80 min-w-0 flex-col">
           <Link
             href={calendarHref("dia", d.iso)}
-            prefetch={false}
             aria-current={d.today ? "date" : undefined}
             aria-label={`${longDay(d.iso)}, ${countLabel(d.items.length)}`}
             className="flex flex-col items-center gap-1 border-b border-line py-2 hover:bg-white/[0.03]"
@@ -145,7 +142,7 @@ export function WeekGrid({ days }: { days: CalendarDay[] }) {
               const time = timeOf(i);
               return (
                 <li key={i.key}>
-                  <Link href={i.href} prefetch={false} className="flex flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-white/[0.06]">
+                  <Link href={i.href} className="flex flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-white/[0.06]">
                     <span className="flex items-center gap-1.5 text-[11px] leading-4 text-fg-subtle">
                       <Dot item={i} />
                       <span className="num truncate">{time ?? (i.part ? `dia ${i.part.index} de ${i.part.total}` : "dia todo")}</span>
