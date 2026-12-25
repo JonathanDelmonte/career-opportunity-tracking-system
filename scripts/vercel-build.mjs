@@ -1,8 +1,10 @@
 // Build na Vercel: confere a configuração, aplica as migrações do banco (só em produção) e
 // executa o build do Next.js. Usado pelo vercel.json ("buildCommand": "npm run vercel-build").
 import "dotenv/config"; // .env local, se existir (na Vercel não existe); nunca sobrescreve variáveis já definidas
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { setTimeout as wait } from "node:timers/promises";
+import { migrateDeploy, withConnectTimeout } from "./lib/migrate-deploy.mjs";
 
 const require = createRequire(import.meta.url);
 const target = process.env.VERCEL_ENV ?? "local";
@@ -37,7 +39,18 @@ if (target === "production") {
   // Migrações só em produção: as prévias (outros ramos) usam o mesmo banco por padrão e não
   // devem alterá-lo. A CLI usa DATABASE_URL_UNPOOLED (conexão direta) quando existir.
   console.log("[farol] Aplicando migrações do banco (prisma migrate deploy)...");
-  run("prisma/build/index.js", ["migrate", "deploy"]);
+  const env = { ...process.env, DATABASE_URL_UNPOOLED: withConnectTimeout(process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL) };
+  const applied = await migrateDeploy({
+    run: () => {
+      const r = spawnSync(process.execPath, [require.resolve("prisma/build/index.js"), "migrate", "deploy"], { encoding: "utf8", env });
+      process.stdout.write(r.stdout ?? "");
+      process.stderr.write(r.stderr ?? "");
+      return { status: r.status, output: `${r.stdout ?? ""}\n${r.stderr ?? ""}` };
+    },
+    wait,
+    log: (message) => console.log(`[farol] ${message}`),
+  });
+  if (!applied) fail("as migrações do banco não foram aplicadas. O motivo está logo acima.");
 } else {
   console.log(`[farol] Ambiente "${target}": migrações não são aplicadas neste build (só em produção).`);
 }

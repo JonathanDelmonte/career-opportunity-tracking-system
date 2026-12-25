@@ -50,7 +50,7 @@ A primeira conta cadastrada em `/cadastro` vira administradora. Em produção, i
 
 O passo a passo completo está em [10 — Implantação gratuita](10-implantacao-gratuita.md). Em resumo:
 
-- O `vercel.json` usa `npm run vercel-build`, que confere `DATABASE_URL`, `MASTER_KEY` e `INVITE_CODE`, aplica as migrações só nos deploys de produção e depois executa `next build`.
+- O `vercel.json` usa `npm run vercel-build`, que confere `DATABASE_URL`, `MASTER_KEY` e `INVITE_CODE`, aplica as migrações só nos deploys de produção e depois executa `next build`. Banco dormindo ou ocupado com outra migração não derruba o build: o script espera e tenta até quatro vezes.
 - Os arquivos ficam no banco (driver `database`), com até 4 MB por arquivo e 100 MB por conta.
 - As funções rodam em São Paulo (`gru1`). Mantenha o banco na mesma região.
 

@@ -6,7 +6,7 @@ O plano Hobby da Vercel é **só para uso pessoal e não comercial**. Para vende
 
 ## O que o projeto já faz sozinho
 
-- **Build:** o `vercel.json` manda usar `npm run vercel-build` ([scripts/vercel-build.mjs](../scripts/vercel-build.mjs)). Esse script confere `DATABASE_URL`, `MASTER_KEY` e `INVITE_CODE` e interrompe o build com uma mensagem clara se faltar algo. Em produção, ele aplica as migrações (`prisma migrate deploy`) antes do `next build`.
+- **Build:** o `vercel.json` manda usar `npm run vercel-build` ([scripts/vercel-build.mjs](../scripts/vercel-build.mjs)). Esse script confere `DATABASE_URL`, `MASTER_KEY` e `INVITE_CODE` e interrompe o build com uma mensagem clara se faltar algo. Em produção, ele aplica as migrações (`prisma migrate deploy`) antes do `next build`. O banco gratuito dorme quando fica parado: se ele demorar a acordar ou estiver ocupado com outra migração, o script tenta até quatro vezes. Erro na própria migração interrompe o build na hora.
 - **Conexões:** a aplicação usa `DATABASE_URL`, que passa pelo pooler da Neon. As migrações usam `DATABASE_URL_UNPOOLED`, a conexão direta, como o Prisma exige.
 - **Região:** as funções rodam em São Paulo (`gru1`), perto do banco se ele também estiver em São Paulo.
 - **Arquivos:** sem disco permanente, os arquivos vão para a tabela `StoredFile`. Cada arquivo é criptografado com AES-256-GCM antes de sair da aplicação, como no disco.
@@ -223,6 +223,8 @@ Mantenha a aplicação e o banco na mesma região: cada página faz várias cons
 | Build: "DATABASE_URL não está definido" | O banco ainda não foi conectado ao projeto. Siga o passo 3 e faça **Redeploy** |
 | Build: "MASTER_KEY ausente ou inválida" | Cadastre a chave (44 caracteres, base64) e faça **Redeploy** |
 | Build: "INVITE_CODE precisa ter pelo menos 12 caracteres" | Use um código mais longo e faça **Redeploy** |
+| Um X vermelho ao lado do commit no GitHub | A publicação falhou e a versão anterior continua no ar. Clique no X e em **Details** para abrir o registro na Vercel: o motivo está nas últimas linhas. Se for passageiro, **Redeploy** resolve |
+| Build: "P1001" ou "P1002" | O banco não respondeu nem na quarta tentativa. Veja no painel da Neon se o projeto está ativo e se a cota do mês não acabou, e faça **Redeploy** |
 | Tela "Cadastro aguardando configuração" | Não há `INVITE_CODE`. Cadastre o código e faça **Redeploy** |
 | "Código de convite inválido" | Confira maiúsculas, minúsculas e espaços. Depois de 10 tentativas erradas do mesmo endereço, aguarde 15 minutos |
 | "O arquivo tem X MB; o limite é 4 MB" | Comprima o PDF ou envie uma versão menor |
