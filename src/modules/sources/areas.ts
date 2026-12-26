@@ -1,3 +1,6 @@
+import { slugsFor } from "@/lib/search-params";
+import { normalizeText } from "./text";
+
 /** Áreas profissionais das vagas, na ordem dos formulários e filtros. */
 export const AREA_LABELS = {
   SOFTWARE: "Software e sistemas",
@@ -24,6 +27,8 @@ export type Area = keyof typeof AREA_LABELS;
 
 export const AREAS = Object.keys(AREA_LABELS) as [Area, ...Area[]];
 export const AREA_OPTIONS = AREAS.map((value) => ({ value, label: AREA_LABELS[value] }));
+/** Nos endereços: "Finanças e contabilidade" ↔ "financas". */
+export const AREA_SLUGS = slugsFor(Object.fromEntries(AREAS.map((area) => [area, normalizeText(AREA_LABELS[area]).split(" ")[0]!])) as Record<Area, string>);
 
 /** Guardado quando nem o título nem as etiquetas dizem a área. Diferente de nulo, que é "ainda não olhado". */
 export const UNKNOWN_AREA = "OTHER";

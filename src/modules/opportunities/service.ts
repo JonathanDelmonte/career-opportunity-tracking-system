@@ -7,52 +7,13 @@ import { NotFoundError } from "@/modules/profiles/access";
 import { eligibilityContextFor } from "@/modules/search/profile-context";
 import { POSTING_MATCH_SELECT } from "@/modules/search/matching";
 import type { MatchStatus, Prisma } from "@/generated/prisma/client";
+import { jobBreakdown, postingFilter, type JobBreakdown } from "./breakdown";
 import { evaluatorFor, refreshStaleMatches, storeEvaluations, type Evaluation } from "./evaluations";
+import { homeCountry, type OpportunityFilters, type OpportunityPage, type StatusTab } from "./filters";
 
 export const PAGE_SIZE = 30;
 
-export type StatusTab = "new" | "saved" | "discarded" | "all";
-export const STATUS_TABS: { value: StatusTab; label: string }[] = [
-  { value: "new", label: "Novas" },
-  { value: "saved", label: "Salvas" },
-  { value: "all", label: "Todas" },
-  { value: "discarded", label: "Descartadas" },
-];
-
-export interface OpportunityFilters {
-  tab: StatusTab;
-  eligibility: EligibilityStatus | null;
-  operationId: string | null;
-  source: string | null;
-  q: string | null;
-  /** "recent" (padrão) ou "score": maior nota da análise de IA primeiro (sem nota no fim). */
-  sort: "recent" | "score";
-  page: number;
-}
-
-const ELIGIBILITY = new Set(["ELIGIBLE", "CONDITIONAL", "UNKNOWN", "INELIGIBLE"]);
-
-/** Lê os filtros da URL, ignorando o que não for válido. */
-export function parseFilters(params: Record<string, string | string[] | undefined>): OpportunityFilters {
-  const one = (k: string) => {
-    const v = params[k];
-    return (Array.isArray(v) ? v[0] : v)?.trim() || null;
-  };
-  const tab = one("aba");
-  const eligibility = one("elegibilidade");
-  const page = Number(one("pagina") ?? "1");
-  return {
-    tab: tab === "saved" || tab === "discarded" || tab === "all" ? tab : "new",
-    eligibility: eligibility && ELIGIBILITY.has(eligibility) ? (eligibility as EligibilityStatus) : null,
-    operationId: one("operacao"),
-    source: one("fonte"),
-    q: one("q")?.slice(0, 80) ?? null,
-    sort: one("ordem") === "nota" ? "score" : "recent",
-    page: Number.isInteger(page) && page > 0 && page < 1000 ? page : 1,
-  };
-}
-
-const STATUS_BY_TAB: Record<StatusTab, MatchStatus[]> = {
+export const STATUS_BY_TAB: Record<StatusTab, MatchStatus[]> = {
   new: ["NEW"],
   saved: ["SAVED"],
   discarded: ["DISCARDED"],
@@ -83,38 +44,38 @@ async function refreshShown<T extends { id: string; eligibilityKey: string | nul
   return checked.map((c) => ({ ...c.row, ...c.evaluation }));
 }
 
-export async function listMatches(userId: string, profileId: string, filters: OpportunityFilters) {
+/** A lista com os filtros e as contagens de cada um. `at` é a página do menu, cujo filtro vale também para as abas. */
+export async function listMatches(userId: string, profileId: string, filters: OpportunityFilters, at: OpportunityPage | null = null) {
   // Primeiro a avaliação atual de todos os resultados; depois as contagens e o filtro por elegibilidade.
   const ctx = await refreshStaleMatches(userId, profileId);
-  const base: Prisma.OpportunityMatchWhereInput = { profileId, profile: { userId } };
+  const home = homeCountry(ctx?.residence ?? null);
+  const ofPage = at ? postingFilter(at.fixed, home) : {};
+  const base: Prisma.OpportunityMatchWhereInput = { profileId, profile: { userId }, opportunity: ofPage };
+  const inTab: Prisma.OpportunityMatchWhereInput = { ...base, status: { in: STATUS_BY_TAB[filters.tab] } };
   const where: Prisma.OpportunityMatchWhereInput = {
-    ...base,
-    status: { in: STATUS_BY_TAB[filters.tab] },
+    ...inTab,
     ...(filters.eligibility ? { eligibilityStatus: filters.eligibility } : {}),
     ...(filters.operationId ? { operationIds: { has: filters.operationId } } : {}),
     ...(filters.source ? { foundVia: { has: filters.source } } : {}),
-    ...(filters.q
-      ? {
-          opportunity: {
-            OR: [{ title: { contains: filters.q, mode: "insensitive" } }, { company: { contains: filters.q, mode: "insensitive" } }],
-          },
-        }
-      : {}),
+    opportunity: { AND: [ofPage, postingFilter(filters, home)] },
   };
-  const [rows, total, byStatus, byEligibility] = await Promise.all([
+  const total = await prisma.opportunityMatch.count({ where });
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(filters.page, pages);
+  const [rows, byStatus, byEligibility, breakdown] = await Promise.all([
     prisma.opportunityMatch.findMany({
       where,
       orderBy:
         filters.sort === "score"
           ? [{ aiScore: { sort: "desc", nulls: "last" } }, { firstMatchedAt: "desc" }, { id: "asc" }]
           : [{ firstMatchedAt: "desc" }, { id: "asc" }],
-      skip: (filters.page - 1) * PAGE_SIZE,
+      skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: { opportunity: { select: CARD_SELECT }, application: { select: APPLICATION_SELECT } },
     }),
-    prisma.opportunityMatch.count({ where }),
     prisma.opportunityMatch.groupBy({ by: ["status"], where: base, _count: { _all: true } }),
-    prisma.opportunityMatch.groupBy({ by: ["eligibilityStatus"], where: { ...base, status: { in: STATUS_BY_TAB[filters.tab] } }, _count: { _all: true } }),
+    prisma.opportunityMatch.groupBy({ by: ["eligibilityStatus"], where: inTab, _count: { _all: true } }),
+    jobBreakdown(inTab, home),
   ]);
   const fresh = ctx ? await refreshShown(rows, ctx) : [];
   const statusCount = Object.fromEntries(byStatus.map((g) => [g.status, g._count._all])) as Partial<Record<MatchStatus, number>>;
@@ -122,10 +83,22 @@ export async function listMatches(userId: string, profileId: string, filters: Op
   return {
     rows: fresh,
     total,
-    pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    page,
+    pages,
     statusCount,
     eligibilityCount,
+    /** As vagas da aba, por tipo, área e lugar. */
+    breakdown,
+    home,
   };
+}
+
+/** As vagas encontradas para o perfil, ou por uma operação dele, sem as descartadas. */
+export async function foundJobs(userId: string, profileId: string, operationId: string | null = null): Promise<JobBreakdown & { home: string }> {
+  const personal = await prisma.personalInformation.findFirst({ where: { profileId, profile: { userId } }, select: { countryOfResidence: true } });
+  const home = homeCountry(personal?.countryOfResidence ?? null);
+  const found = { profileId, profile: { userId }, status: { in: STATUS_BY_TAB.all }, ...(operationId ? { operationIds: { has: operationId } } : {}) };
+  return { ...(await jobBreakdown(found, home)), home };
 }
 
 /** Vaga encontrada para o perfil, com as outras fontes em que ela aparece. Marca como vista. */

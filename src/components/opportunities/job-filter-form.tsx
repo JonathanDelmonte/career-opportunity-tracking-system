@@ -1,7 +1,6 @@
-"use client";
-
 import { JOB_SEARCH_PATH } from "@/modules/job-search/params";
-import { fieldHeading, FilterForm, wideField } from "@/components/search/filter-form";
+import { FilterForm } from "@/components/search/filter-form";
+import { fieldHeading, wideField } from "@/components/search/form-classes";
 import { PlacesPicker } from "@/components/search/places-picker";
 import { ChoiceGroup, MultiChoice, Switch, type Choice } from "@/components/ui/choice";
 import { Field } from "@/components/ui/field";
@@ -36,7 +35,7 @@ interface Props {
 /** Filtros da pesquisa avulsa de vagas. */
 export function JobFilterForm({ values, areas, contracts, levels, modes, languages, ages }: Props) {
   return (
-    <FilterForm path={JOB_SEARCH_PATH}>
+    <FilterForm href={JOB_SEARCH_PATH}>
       <Field label="Com alguma destas palavras" htmlFor="f-words">
         <TagInput id="f-words" name="palavras" separator={"\n"} defaultValue={values.keywords} placeholder="Ex.: recepcionista" />
       </Field>

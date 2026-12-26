@@ -1,6 +1,7 @@
 "use client";
 
-import { fieldHeading, FilterForm, wideField } from "@/components/search/filter-form";
+import { FilterForm } from "@/components/search/filter-form";
+import { fieldHeading, wideField } from "@/components/search/form-classes";
 import { PlacesPicker } from "@/components/search/places-picker";
 import { ChoiceGroup, MultiChoice, Switch, type Choice } from "@/components/ui/choice";
 import { DateField } from "@/components/ui/date-field";
@@ -51,7 +52,7 @@ export function EventFilterForm({ values, themes, types, formats, languages, per
   };
 
   return (
-    <FilterForm path="/eventos" adjust={adjust}>
+    <FilterForm href="/eventos" adjust={adjust}>
       <input type="hidden" name="onde" value="mundo" />
       {keep.map((k) => (
         <input key={k.name} type="hidden" name={k.name} value={k.value} />

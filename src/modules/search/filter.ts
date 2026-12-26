@@ -65,7 +65,7 @@ export async function classifyPending(): Promise<number> {
 /** Igual a um dos valores. Sem o `not: null`, um campo vazio daria nulo no banco, e o contrário do filtro (`NOT`) também o deixaria de fora. */
 const among = <T extends string>(values: T[]) => ({ in: values, not: null });
 const hasWords = (field: WordField, words: readonly string[]): Where => ({ AND: words.map((w) => ({ [field]: { contains: ` ${w} ` } })) });
-const notRemote: Where = { OR: [{ workMode: null }, { workMode: { not: "REMOTE" } }] };
+export const notRemote: Where = { OR: [{ workMode: null }, { workMode: { not: "REMOTE" } }] };
 /** Regiões que têm algum dos países. "Qualquer país" tem todos. */
 const regionsWith = (countries: readonly string[]) =>
   REGIONS.filter((region) => {

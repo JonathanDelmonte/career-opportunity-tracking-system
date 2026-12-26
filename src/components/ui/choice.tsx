@@ -9,6 +9,8 @@ export interface Choice {
   label: string;
   description?: string;
   icon?: ReactNode;
+  /** Quantos itens a opção tem, ao lado do nome. */
+  count?: number;
 }
 
 export const chipClass = (selected: boolean) =>
@@ -189,6 +191,7 @@ export function MultiChoice({
           >
             {selected ? <Check className="size-3.5 text-accent" aria-hidden /> : o.icon}
             {o.label}
+            {o.count === undefined ? null : <span className="num text-xs font-normal text-fg-subtle">{o.count.toLocaleString("pt-BR")}</span>}
           </button>
         );
       })}

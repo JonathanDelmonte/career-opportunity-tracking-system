@@ -2,9 +2,8 @@ import { flag, many, one, pageNumber, slugsFor, withParams, type SearchParams } 
 import { isPlaceCode, STATE_CODE } from "@/modules/events/place-codes";
 import { AD_LANGUAGE_CODES, CITIES_MAX, COUNTRIES_MAX, EXCLUDED_MAX, KEYWORDS_MAX } from "@/modules/operations/options";
 import { CONTRACT_TYPES, WORK_MODES } from "@/modules/profiles/labels";
-import { AREA_LABELS, AREAS, type Area } from "@/modules/sources/areas";
+import { AREA_SLUGS, AREAS } from "@/modules/sources/areas";
 import { SENIORITIES, type Seniority } from "@/modules/sources/classify";
-import { normalizeText } from "@/modules/sources/text";
 import type { WorkMode } from "@/generated/prisma/enums";
 import { EMPTY_SEARCH, type ContractType, type JobSearch } from "./criteria";
 
@@ -22,8 +21,6 @@ export interface JobView {
 export const JOB_SEARCH_PATH = "/oportunidades/pesquisa";
 export const PHRASE_MAX = 300;
 
-/** "Finanças e contabilidade" → "financas". */
-const areaSlugs = slugsFor(Object.fromEntries(AREAS.map((area) => [area, normalizeText(AREA_LABELS[area]).split(" ")[0]!])) as Record<Area, string>);
 const contractSlugs = slugsFor<ContractType>({
   CLT: "clt",
   PJ: "pj",
@@ -39,7 +36,7 @@ const contractSlugs = slugsFor<ContractType>({
 const levelSlugs = slugsFor<Seniority>({ INTERN: "estagio", APPRENTICE: "aprendiz", TRAINEE: "trainee", JUNIOR: "junior", MID: "pleno", SENIOR: "senior", LEAD: "lideranca" });
 const modeSlugs = slugsFor<WorkMode>({ ONSITE: "presencial", HYBRID: "hibrido", REMOTE: "remoto" });
 /** Os valores que os campos do formulário enviam. */
-export const JOB_SLUGS = { area: areaSlugs.slug, contract: contractSlugs.slug, level: levelSlugs.slug, mode: modeSlugs.slug };
+export const JOB_SLUGS = { area: AREA_SLUGS.slug, contract: contractSlugs.slug, level: levelSlugs.slug, mode: modeSlugs.slug };
 
 export function parseJobParams(sp: SearchParams): JobView {
   /** Na ordem da lista do Farol, qualquer que seja a do endereço. */
@@ -54,7 +51,7 @@ export function parseJobParams(sp: SearchParams): JobView {
       keywords: many(sp, "palavras", KEYWORDS_MAX),
       excludedKeywords: many(sp, "sem", EXCLUDED_MAX),
       searchDescription: flag(sp, "descricao"),
-      areas: pick("area", AREAS, areaSlugs.fromSlug),
+      areas: pick("area", AREAS, AREA_SLUGS.fromSlug),
       countries: countries("pais"),
       excludedCountries: countries("fora"),
       cities: many(sp, "cidade", CITIES_MAX),
@@ -79,7 +76,7 @@ export function jobSearchHref(view: Partial<Omit<JobView, "criteria">> & { crite
   put("palavras", c.keywords);
   put("sem", c.excludedKeywords);
   if (c.searchDescription) params.set("descricao", "1");
-  put("area", AREAS.filter((a) => c.areas.includes(a)).map(areaSlugs.slug));
+  put("area", AREAS.filter((a) => c.areas.includes(a)).map(AREA_SLUGS.slug));
   put("tipo", c.contractTypes.map(contractSlugs.slug));
   put("nivel", SENIORITIES.filter((l) => c.seniorities.includes(l)).map(levelSlugs.slug));
   put("modo", c.workModes.map(modeSlugs.slug));

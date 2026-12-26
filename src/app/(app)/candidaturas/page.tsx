@@ -13,6 +13,7 @@ import { applicationSettings } from "@/modules/applications/settings";
 import { applicationStats } from "@/modules/applications/stats";
 import { expireLeases } from "@/modules/applications/submissions";
 import { sourceName } from "@/modules/opportunities/present";
+import { foundJobs } from "@/modules/opportunities/service";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
 import { pendingReplies, replyTargets } from "@/modules/replies/service";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
@@ -86,14 +87,15 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const view: View = params.ver === "numeros" ? "numeros" : params.ver === "lista" || filters.group !== "all" ? "lista" : "quadro";
   const now = new Date();
   await expireLeases(now, profile.id);
-  const [settings, stats, attention, sender, operations, sources, rows, waiting] = await Promise.all([
+  const [settings, stats, attention, sender, operations, sources, rows, jobs, waiting] = await Promise.all([
     applicationSettings(profile.id),
     applicationStats(user.id, profile.id, { operationId: filters.operationId, now }),
     sendingAttention(user.id, profile.id),
     getEmailSender(profile.id),
-    prisma.searchOperation.findMany({ where: { profileId: profile.id }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
+    prisma.searchOperation.findMany({ where: { profileId: profile.id, kind: "JOBS" }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
     prisma.application.findMany({ where: { profileId: profile.id }, distinct: ["source"], select: { source: true }, orderBy: { source: "asc" } }),
     view === "numeros" ? [] : listApplications(user.id, profile.id, filters),
+    view === "numeros" ? foundJobs(user.id, profile.id, filters.operationId) : null,
     pendingReplies(user.id, profile.id),
   ]);
   const targets = waiting.total ? await replyTargets(user.id, profile.id) : [];
@@ -101,7 +103,19 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const cards = rows.map((r) => cardView(r, context, sourceName(r.source)));
   const nowInput = toLocalInput(now, settings.timeZone);
   const filtered = [filters.q, filters.source, filters.operationId, filters.group !== "all"].filter(Boolean).length;
-  const empty = !sources.length;
+  const none = !sources.length;
+  const emptyState = (
+    <EmptyState
+      icon={<Send />}
+      title="Nenhuma candidatura ainda"
+      description="Abra uma vaga em Oportunidades e use “Candidatar-se”: o Farol junta o currículo, a carta e as respostas e mostra o que falta conferir."
+      action={
+        <ButtonLink href="/oportunidades" variant="accent">
+          Ver oportunidades
+        </ButtonLink>
+      }
+    />
+  );
 
   return (
     <>
@@ -127,21 +141,10 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         }
       />
 
-      {empty ? (
+      {none && !stats.found && !filters.operationId ? (
         <div className="flex flex-col gap-4">
           <Attention profileId={profile.id} data={attention} settings={settings} now={now} />
-          <div className="surface">
-            <EmptyState
-              icon={<Send />}
-              title="Nenhuma candidatura ainda"
-              description="Abra uma vaga em Oportunidades e use “Candidatar-se”: o Farol junta o currículo, a carta e as respostas e mostra o que falta conferir."
-              action={
-                <ButtonLink href="/oportunidades" variant="accent">
-                  Ver oportunidades
-                </ButtonLink>
-              }
-            />
-          </div>
+          <div className="surface">{emptyState}</div>
         </div>
       ) : (
         <div className="flex flex-col gap-4">
@@ -169,7 +172,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               </nav>
             }
           >
-            {view !== "numeros" || operations.length ? (
+            {(view === "numeros" ? operations.length : !none) ? (
               <form method="get" action="/candidaturas" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 {view !== "quadro" ? <input type="hidden" name="ver" value={view} /> : null}
                 {view !== "numeros" ? (
@@ -220,12 +223,10 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
             ) : null}
           </FilterBar>
 
-          {view === "numeros" ? (
-            <Numbers stats={stats} timeZone={settings.timeZone} />
+          {jobs ? (
+            <Numbers stats={stats} jobs={jobs} operationId={filters.operationId} timeZone={settings.timeZone} />
           ) : cards.length === 0 ? (
-            <div className="surface">
-              <EmptyState icon={<Search />} title="Nada aqui" description="Nenhuma candidatura com esses filtros." />
-            </div>
+            <div className="surface">{none ? emptyState : <EmptyState icon={<Search />} title="Nada aqui" description="Nenhuma candidatura com esses filtros." />}</div>
           ) : view === "lista" ? (
             <ApplicationsList cards={cards} nowInput={nowInput} />
           ) : (

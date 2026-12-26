@@ -1,9 +1,11 @@
+import type { ComponentProps } from "react";
 import { ChartColumn } from "lucide-react";
 import type { ApplicationStats } from "@/modules/applications/stats";
 import { addDays, zonedParts, zonedTimeToUtc } from "@/lib/timezone";
 import { sourceName } from "@/modules/opportunities/present";
 import { Bar } from "@/components/ui/bar";
 import { EmptyState, Panel } from "@/components/ui/layout";
+import { FoundJobs } from "@/components/opportunities/found-jobs";
 import { WeeklyChart, type WeekView } from "./charts";
 
 const day = (d: Date, timeZone: string, month = true) => new Intl.DateTimeFormat("pt-BR", { day: "numeric", ...(month ? { month: "short" } : {}), timeZone }).format(d);
@@ -20,8 +22,8 @@ function weekViews(stats: ApplicationStats, timeZone: string): WeekView[] {
 const th = "px-1.5 py-2 text-xs font-medium text-fg-subtle first:pl-5 last:pr-5 sm:px-3";
 const td = "px-1.5 py-2.5 first:pl-5 last:pr-5 sm:px-3";
 
-/** Números e gráficos das candidaturas do perfil (ou de uma operação). Só contagens reais. */
-export function Numbers({ stats, timeZone }: { stats: ApplicationStats; timeZone: string }) {
+/** Números e gráficos das vagas e das candidaturas do perfil (ou de uma operação). Só contagens reais. */
+export function Numbers({ stats, jobs, operationId, timeZone }: { stats: ApplicationStats; jobs: ComponentProps<typeof FoundJobs>["jobs"]; operationId: string | null; timeZone: string }) {
   const mostFound = Math.max(...stats.sources.map((s) => s.found), 1);
   const mostScored = Math.max(...stats.scores.map((s) => s.found), 1);
   return (
@@ -109,6 +111,8 @@ export function Numbers({ stats, timeZone }: { stats: ApplicationStats; timeZone
           )}
         </Panel>
       </div>
+
+      <FoundJobs jobs={jobs} operationId={operationId} />
     </div>
   );
 }
