@@ -1,11 +1,14 @@
 import "server-only";
+import { isCountryCode } from "@/lib/countries";
 import { prisma } from "@/lib/db";
 import { utcTimestamp } from "@/lib/sql";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
+import { searchTitle, type JobSearch } from "@/modules/job-search/criteria";
 import { NotFoundError } from "@/modules/profiles/access";
 import { isArea } from "@/modules/sources/areas";
 import { parseBoardInput, parseBoardKey, verifyBoard } from "@/modules/sources/boards";
 import { detectArea } from "@/modules/sources/detect-area";
+import { expandScope } from "@/modules/sources/location";
 import { BOARD_SYSTEMS_TEXT } from "@/modules/sources/registry";
 import { SourceError } from "@/modules/sources/types";
 import { ensureFeeds } from "@/modules/search/feeds";
@@ -13,7 +16,7 @@ import { runOperation, type RunSummary, type SourceRunResult } from "@/modules/s
 import type { Prisma, SearchOperation } from "@/generated/prisma/client";
 import type { OperationKind } from "@/generated/prisma/enums";
 import { grantAutomatedSearch, hasAutomatedSearchConsent, minorWithoutGuardian } from "./consent";
-import { DEFAULT_SOURCES, JOB_INTERVAL_DEFAULT, OPERATIONS_PER_PROFILE_MAX } from "./options";
+import { COUNTRIES_MAX, DEFAULT_SOURCES, JOB_INTERVAL_DEFAULT, OPERATION_NAME_MAX, OPERATIONS_PER_PROFILE_MAX } from "./options";
 import type { OperationInput } from "./schemas";
 
 export class OperationError extends Error {
@@ -110,15 +113,25 @@ export function successText({ ok, total }: Pick<SourceHistory, "ok" | "total">):
   return ok === total ? `respondeu nas suas ${total} últimas buscas` : `respondeu em ${ok} das suas ${total} últimas buscas (${Math.floor((100 * ok) / total)}%)`;
 }
 
-/** Rascunho de operação nova a partir das preferências do perfil (cargos, modalidade, contrato, países). */
-export async function operationDraft(profileId: string, opts: { country?: string | null } = {}) {
+/** Os filtros de uma pesquisa avulsa no formato de uma operação, que guarda países em vez de regiões. */
+function fromSearch(search: JobSearch) {
+  const isoCodes = (places: string[]) => [...expandScope(places)].filter(isCountryCode).slice(0, COUNTRIES_MAX);
+  return { ...search, name: searchTitle(search).slice(0, OPERATION_NAME_MAX), countries: isoCodes(search.countries), excludedCountries: isoCodes(search.excludedCountries) };
+}
+
+/**
+ * Rascunho de operação nova: os filtros da pesquisa aberta na tela ou, sem ela, as preferências do perfil (cargos,
+ * modalidade, contrato, países).
+ */
+export async function operationDraft(profileId: string, opts: { country?: string | null; search?: JobSearch | null } = {}) {
   const [prefs, personal, credentials] = await Promise.all([
     prisma.profilePreferences.findUnique({ where: { profileId } }),
     prisma.personalInformation.findUnique({ where: { profileId }, select: { countryOfResidence: true } }),
     prisma.profile.findUnique({ where: { id: profileId }, select: { owner: { select: { credentials: { select: { source: true } } } } } }),
   ]);
   const keyed = new Set(credentials?.owner.credentials.map((c) => c.source) ?? []);
-  const countries = opts.country ? [opts.country] : [...new Set([personal?.countryOfResidence, ...(prefs?.openToRelocation ? prefs.relocationCountries : [])].filter((c): c is string => Boolean(c)))];
+  const asked = opts.search ? fromSearch(opts.search) : null;
+  const countries = asked?.countries ?? (opts.country ? [opts.country] : [...new Set([personal?.countryOfResidence, ...(prefs?.openToRelocation ? prefs.relocationCountries : [])].filter((c): c is string => Boolean(c)))]);
   const sources = [...DEFAULT_SOURCES, ...(countries.includes("SE") ? ["jobtech"] : []), ...(["adzuna", "jooble"] as const).filter((s) => keyed.has(s))];
   return {
     name: prefs?.desiredRoles[0] ? `Vagas de ${prefs.desiredRoles[0]}` : "",
@@ -145,6 +158,7 @@ export async function operationDraft(profileId: string, opts: { country?: string
     autoRun: true,
     notify: true,
     notifyOutside: true,
+    ...asked,
   };
 }
 

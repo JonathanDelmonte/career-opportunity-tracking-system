@@ -6,7 +6,7 @@ import { createEventOperationAction, updateEventOperationAction } from "@/module
 import { AD_LANGUAGES, OPERATION_NAME_MAX } from "@/modules/operations/options";
 import type { EventOperationValues } from "@/modules/operations/event-service";
 import { cn } from "@/lib/utils";
-import { PlacesPicker } from "@/components/events/places-picker";
+import { PlacesPicker } from "@/components/search/places-picker";
 import { ChoiceGroup, MultiChoice, Switch, type Choice } from "@/components/ui/choice";
 import { Field, Input } from "@/components/ui/field";
 import { errorsFor, pickBool, pickList, pickValue } from "@/components/ui/form-controls";
@@ -85,7 +85,7 @@ export function EventOperationForm({ mode, profileId, operationId, values, theme
           <MultiChoice id="formats" name="formats" label="Modalidade" options={FORMATS} defaultValue={list("formats")} />
         </Field>
         <Field label="Deixar de fora" htmlFor="excludedCountries" group error={e("excludedCountries")} className={wide}>
-          <PlacesPicker id="excludedCountries" name="excludedCountries" title="Países a deixar de fora" countriesOnly defaultValue={list("excludedCountries")} />
+          <PlacesPicker id="excludedCountries" name="excludedCountries" title="Países a deixar de fora" kinds="countries" defaultValue={list("excludedCountries")} />
         </Field>
       </FormCard>
 

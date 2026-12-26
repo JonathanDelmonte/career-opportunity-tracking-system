@@ -28,26 +28,26 @@ export function PlacesPicker({
   title,
   defaultValue = [],
   max = 40,
-  countriesOnly = false,
+  kinds = "all",
 }: {
   id: string;
   name: string;
   title: string;
   defaultValue?: readonly string[];
   max?: number;
-  /** Só países, para a lista do que deixar de fora. */
-  countriesOnly?: boolean;
+  /** O que dá para escolher além dos países: regiões e estados do Brasil, só regiões ou nada. */
+  kinds?: "all" | "regions" | "countries";
 }) {
   const [codes, setCodes] = useState<readonly string[]>(defaultValue);
   const areas = useMemo<PickOption[]>(
     () =>
-      countriesOnly
+      kinds === "countries"
         ? []
         : [
             ...REGIONS.map((value) => ({ value, label: placeCodeLabel(value), hint: "região" })),
-            ...BRAZIL_STATES.map((s) => ({ value: `BR-${s.code}`, label: s.name, hint: `estado, ${s.code}` })),
+            ...(kinds === "all" ? BRAZIL_STATES.map((s) => ({ value: `BR-${s.code}`, label: s.name, hint: `estado, ${s.code}` })) : []),
           ],
-    [countriesOnly],
+    [kinds],
   );
   const options = useMemo(() => [...countryOptions(), ...areas], [areas]);
   const search = (query: string) => {
@@ -71,11 +71,11 @@ export function PlacesPicker({
       <SearchPicker
         id={id}
         title={title}
-        placeholder={countriesOnly ? "Buscar países…" : "Buscar país, estado ou região…"}
+        placeholder={{ all: "Buscar país, estado ou região…", regions: "Buscar país ou região…", countries: "Buscar países…" }[kinds]}
         options={options}
         icon={icon}
         search={search}
-        suggested={countriesOnly ? undefined : COMMON}
+        suggested={kinds === "countries" ? undefined : COMMON.filter((code) => kinds === "all" || !STATE_CODE.test(code))}
         allLabel="Todos os países"
         selected={codes}
         onPick={toggle}

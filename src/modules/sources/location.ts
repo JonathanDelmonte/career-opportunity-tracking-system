@@ -128,6 +128,9 @@ const CA_PROVINCES: Record<string, string> = {
   SK: "saskatchewan", YT: "yukon",
 };
 
+/** "IL" depois de uma cidade é tanto Illinois quanto Israel; "CA", Califórnia e Canadá. */
+export const isNorthAmericanState = (code: string): boolean => Object.hasOwn(US_STATES, code) || Object.hasOwn(CA_PROVINCES, code);
+
 const BR_STATES: Record<string, string> = {
   AC: "acre", AL: "alagoas", AP: "amapa", AM: "amazonas", BA: "bahia", CE: "ceara", DF: "distrito federal",
   ES: "espirito santo", GO: "goias", MA: "maranhao", MT: "mato grosso", MS: "mato grosso do sul", MG: "minas gerais",

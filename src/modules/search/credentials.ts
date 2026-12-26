@@ -6,6 +6,7 @@ import { JOOBLE_DEFAULT_HOST, isValidJoobleHost } from "@/modules/sources/connec
 import { EVENT_SOURCE_INFO } from "@/modules/events/registry";
 import { SOURCE_INFO } from "@/modules/sources/registry";
 import type { KeyedSource } from "@/modules/sources/types";
+import { releaseSource } from "./asked";
 import { credentialContext } from "./credential-context";
 
 /**
@@ -58,18 +59,20 @@ export function cleanSettings(source: KeyedSource, input: CredentialSettings): C
 export async function saveCredential<S extends KeyedSource>(userId: string, source: S, secret: SecretFor<S>, settings: CredentialSettings) {
   const secretEnc = encryptField(JSON.stringify(secret), credentialContext(userId, source));
   const clean = cleanSettings(source, settings);
-  return prisma.sourceCredential.upsert({
+  await prisma.sourceCredential.upsert({
     where: { userId_source: { userId, source } },
     create: { userId, source, secretEnc, settings: clean as object, lastStatus: null, lastError: null },
     update: { secretEnc, settings: clean as object, lastStatus: null, lastError: null, lastCheckedAt: null },
   });
+  await releaseSource(`${source}:${userId}`);
 }
 
 export async function updateCredentialSettings(userId: string, source: KeyedSource, settings: CredentialSettings) {
-  return prisma.sourceCredential.update({
+  await prisma.sourceCredential.update({
     where: { userId_source: { userId, source } },
     data: { settings: cleanSettings(source, settings) as object },
   });
+  await releaseSource(`${source}:${userId}`);
 }
 
 export async function deleteCredential(userId: string, source: KeyedSource): Promise<boolean> {

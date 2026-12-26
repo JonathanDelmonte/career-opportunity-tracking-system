@@ -1,4 +1,5 @@
 import { EU_MEMBERS, EEA_NON_EU, MERCOSUR_RESIDENCE, SWITZERLAND, countryName } from "@/lib/countries";
+import { inPlace, ofPlace } from "@/lib/place-text";
 import { LEGAL, type LegalRef } from "./legal";
 
 /**
@@ -85,7 +86,7 @@ export function deriveWorkRights(
       status: "FULL",
       basis: "CITIZENSHIP",
       viaNationality: code,
-      explanation: `Cidadania ${countryName(code)}: direito pleno de trabalho.`,
+      explanation: `Cidadania ${ofPlace(code)}: direito pleno de trabalho.`,
       formalities: [],
       legalBasis: [],
     });
@@ -115,7 +116,7 @@ export function deriveWorkRights(
         status: "FULL",
         basis: "EEA_AGREEMENT",
         viaNationality: euNationality,
-        explanation: `O Acordo EEE estende a livre circulação de trabalhadores a ${countryName(code)}.`,
+        explanation: `A livre circulação de trabalhadores da UE também vale ${inPlace(code)}, pelo Acordo EEE.`,
         formalities: ["Registro de residência conforme regras locais."],
         legalBasis: [LEGAL.ACORDO_EEE],
       });
@@ -139,7 +140,7 @@ export function deriveWorkRights(
         status: "CONDITIONAL",
         basis: "MERCOSUR_RESIDENCE",
         viaNationality: mercosurNationality,
-        explanation: `Pode solicitar residência temporária (2 anos) com direito a trabalhar em ${countryName(code)}.`,
+        explanation: `Pode solicitar residência temporária (2 anos) com direito a trabalhar ${inPlace(code)}.`,
         formalities: [
           "Requer pedido de residência no país de destino ou em consulado (documentos e antecedentes).",
           "O direito de trabalhar começa após a concessão da residência.",

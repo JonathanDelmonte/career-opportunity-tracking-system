@@ -14,6 +14,7 @@ import { noticeSilentScripts } from "@/modules/replies/mailboxes";
 import { readDueMailboxes, type RepliesTick } from "@/modules/replies/reader";
 import { cleanupReplies } from "@/modules/replies/service";
 import { BOARD_SOURCES, isFeedSource } from "@/modules/sources/types";
+import { ASKED_SOURCE, forgetOldQuestions } from "./asked";
 import { claimDueFeeds, dueAfter } from "./feed-state";
 import { ensureFeeds, refreshFeed, type FeedResult } from "./feeds";
 import { runOperation } from "./runner";
@@ -123,6 +124,7 @@ export async function maintenance(now = new Date()) {
   const boardFeeds = await prisma.sourceFeed.findMany({ where: { source: { in: [...BOARD_SOURCES] } }, select: { key: true } });
   const unused = boardFeeds.map((f) => f.key).filter((k) => !boardsInUse.has(k));
   if (unused.length) await prisma.sourceFeed.deleteMany({ where: { key: { in: unused } } });
+  await forgetOldQuestions(now);
   return { closedDeleted: closed.count, staleDeleted: stale.count, feedsRemoved: unused.length };
 }
 
@@ -276,7 +278,7 @@ export async function lastRound(): Promise<{ at: Date | null; backlog: boolean }
 export async function feedReadings() {
   return prisma.sourceFeed.findMany({
     // Pela fonte: num filtro de texto, o "_" das linhas de controle seria um curinga do SQL. As de mercado têm tela própria.
-    where: { source: { notIn: ["system", "market"] } },
+    where: { source: { notIn: ["system", "market", ASKED_SOURCE] } },
     orderBy: { key: "asc" },
     select: { key: true, label: true, lastSuccessAt: true, lastStatus: true, lastError: true, note: true, itemCount: true },
   });

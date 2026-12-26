@@ -2,15 +2,28 @@
 
 import { useActionState } from "react";
 import { Search } from "lucide-react";
-import { discoverEventsAction } from "@/modules/events/actions";
+import type { FormState } from "@/lib/forms";
 import { Input } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/form-controls";
 
-/** Busca por frase: "Workshops gratuitos de inteligência artificial na Europa". */
-export function DiscoverBox({ profileId, phrase }: { profileId: string; phrase: string }) {
-  const [state, action] = useActionState(discoverEventsAction, undefined);
+/** Busca por frase: "Workshops gratuitos de inteligência artificial na Europa", "Estágio em marketing em Curitiba". */
+export function PhraseBox({
+  action,
+  profileId,
+  phrase,
+  label,
+  placeholder,
+}: {
+  action: (prev: FormState, fd: FormData) => Promise<FormState>;
+  profileId: string;
+  phrase: string;
+  /** Nome do campo para leitores de tela. */
+  label: string;
+  placeholder: string;
+}) {
+  const [state, submit] = useActionState(action, undefined);
   return (
-    <form action={action} role="search" className="flex flex-col gap-2">
+    <form action={submit} role="search" className="flex flex-col gap-2">
       <input type="hidden" name="_profileId" value={profileId} />
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative min-w-0 flex-1">
@@ -24,8 +37,8 @@ export function DiscoverBox({ profileId, phrase }: { profileId: string; phrase: 
             autoComplete="off"
             maxLength={300}
             defaultValue={phrase}
-            aria-label="O que você procura"
-            placeholder="Ex.: workshops gratuitos de IA na Europa"
+            aria-label={label}
+            placeholder={placeholder}
             className="h-11 pl-10.5"
           />
         </div>

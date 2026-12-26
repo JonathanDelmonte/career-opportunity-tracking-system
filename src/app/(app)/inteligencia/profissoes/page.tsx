@@ -4,7 +4,7 @@ import { BookOpenCheck } from "lucide-react";
 import { requireUser } from "@/modules/auth/dal";
 import { formatCount, formatFact, formatNumber } from "@/modules/market/format";
 import { OCCUPATION_ORDERS, occupationList, type OccupationOrder, type OccupationRow } from "@/modules/market/occupation-views";
-import { one, type SearchParams } from "@/modules/market/params";
+import { one, type SearchParams } from "@/lib/search-params";
 import { marketReadiness } from "@/modules/market/readiness";
 import type { Fact } from "@/modules/market/types";
 import { Change, LinkTabs, SourceLine, TD, TH } from "@/components/market/parts";

@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { DEFAULT_TIME_ZONE } from "@/lib/dates";
+import { CONTRACT_TYPES, WORK_MODES } from "@/modules/profiles/labels";
 import { SENIORITIES } from "@/modules/sources/classify";
 import type { SearchCriteria } from "@/modules/search/matching";
 import type { ApplicationSettings } from "@/generated/prisma/client";
@@ -9,9 +10,6 @@ import type { Db } from "./events";
 import type { LimitSettings, SentRecord } from "./limits";
 
 /** Limites de envio e modo automático de um perfil. Sem linha no banco, valem os padrões do esquema. */
-
-const WORK_MODES = ["ONSITE", "HYBRID", "REMOTE"] as const;
-const CONTRACTS = ["CLT", "PJ", "INTERNSHIP", "APPRENTICESHIP", "TEMPORARY", "FREELANCE", "VOLUNTEER", "TRAINEE", "FIXED_TERM", "PERMANENT"] as const;
 
 /** Critérios do modo automático (seção 8.2 do pedido). Lista vazia = sem restrição. */
 export const autoCriteriaSchema = z.object({
@@ -21,7 +19,7 @@ export const autoCriteriaSchema = z.object({
   countries: z.array(z.string().length(2)).max(60).catch([]),
   cities: z.array(z.string().max(80)).max(30).catch([]),
   workModes: z.array(z.enum(WORK_MODES)).catch([]),
-  contractTypes: z.array(z.enum(CONTRACTS)).catch([]),
+  contractTypes: z.array(z.enum(CONTRACT_TYPES)).catch([]),
   seniorities: z.array(z.enum(SENIORITIES)).catch([]),
   languages: z.array(z.string().max(5)).max(20).catch([]),
   salaryMin: z.number().int().min(1).nullable().catch(null),

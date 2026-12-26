@@ -7,6 +7,7 @@ import { cleanJobUrl } from "@/modules/opportunities/link";
 import { noFetchSite } from "@/modules/opportunities/no-fetch";
 import { extractJobPosting } from "@/modules/opportunities/jsonld";
 import { matchPosting, prepareCriteria, type PostingForMatch, type SearchCriteria } from "@/modules/search/matching";
+import { jobPlaceLabel, readJobPlace } from "@/modules/search/places";
 
 // Perfis e vagas fictícios.
 
@@ -82,7 +83,7 @@ describe("elegibilidade por vaga", () => {
     const br = profile({ languages: { pt: "NATIVE", en: "C2" } });
     expect(evaluatePostingEligibility(job({ countryCodes: ["US"], language: "en" }), br).status).toBe("CONDITIONAL");
     expect(evaluatePostingEligibility(job({ countryCodes: ["US"], language: "en", visaSponsorship: false }), br).status).toBe("INELIGIBLE");
-    expect(evaluatePostingEligibility(job({ countryCodes: ["US"], language: "en", visaSponsorship: true }), br).checks[0]?.title).toBe("Exige visto para Estados Unidos");
+    expect(evaluatePostingEligibility(job({ countryCodes: ["US"], language: "en", visaSponsorship: true }), br).checks[0]?.title).toBe("Exige visto para os Estados Unidos");
   });
 
   it("remotas: qualquer país, área de residência, direito sem residência e área sem direito", () => {
@@ -197,6 +198,47 @@ describe("filtro das operações", () => {
     expect(matchPosting(remote, criteria({ countries: ["BR"] }), now)).toEqual({ matched: false, reason: "restrição de país da vaga remota" });
     expect(matchPosting({ ...remote, remoteScope: ["LATAM"] }, criteria({ countries: ["BR"] }), now).matched).toBe(true);
     expect(matchPosting({ ...remote, remoteScope: ["WORLDWIDE"] }, criteria({ countries: ["BR"], workModes: ["REMOTE"] }), now).matched).toBe(true);
+  });
+
+  it("uma região vale pelos países dela, menos os deixados de fora", () => {
+    const inEurope = (countryCodes: string[], excludedCountries: string[] = []) => matchPosting(posting({ countryCodes }), criteria({ countries: ["EUROPE"], excludedCountries }), now).matched;
+    expect(inEurope(["DE"])).toBe(true);
+    expect(inEurope(["BR"])).toBe(false);
+    expect(inEurope(["GB"], ["GB"])).toBe(false);
+    const remote = posting({ workMode: "REMOTE", countryCodes: [], remoteScope: ["EU"] });
+    expect(matchPosting(remote, criteria({ countries: ["EUROPE"] }), now).matched).toBe(true);
+    expect(matchPosting(remote, criteria({ countries: ["LATAM"] }), now).matched).toBe(false);
+  });
+
+  it("a cidade vale por todos os nomes dela; o estado, pela sigla, pelo nome e pela capital", () => {
+    const place = (label: string, locationText: string, countryCodes: string[] = [], countries: string[] = []) => matchPosting(posting({ locationText, countryCodes }), criteria({ cities: [label], countries }), now).matched;
+    expect(place("Londres", "London, UK", ["GB"])).toBe(true);
+    expect(place("Lisboa, Portugal", "Lisbon", ["PT"])).toBe(true);
+    expect(place("Munique", "Remote or München", ["DE"])).toBe(true);
+    expect(place("Belo Horizonte, MG", "Belo Horizonte", ["BR"])).toBe(true);
+    // Porto, a de Portugal, só quando a busca diz o país.
+    expect(place("Porto, Portugal", "Porto Alegre, RS", ["BR"])).toBe(false);
+    expect(place("Porto", "Porto Alegre, RS", ["BR"], ["PT", "BR"])).toBe(false);
+    expect(place("Porto", "Porto Alegre, RS", ["BR"])).toBe(true);
+    // Quatro estados têm uma Santa Luzia.
+    expect(place("Santa Luzia, MG", "Santa Luzia, PB", ["BR"])).toBe(false);
+    expect(place("Santa Luzia, MG", "Santa Luzia - Minas Gerais", ["BR"])).toBe(true);
+    expect(place("Minas Gerais", "Contagem/MG", ["BR"])).toBe(true);
+    expect(place("Minas Gerais", "Belo Horizonte", ["BR"])).toBe(true);
+    expect(place("Santa Catarina", "Greenville, SC", ["US"])).toBe(false);
+    expect(place("Estado de São Paulo", "Campinas - SP", ["BR"])).toBe(true);
+    expect(place("São Paulo", "Campinas - SP", ["BR"])).toBe(false);
+    // Uma cidade que o Farol não conhece vale pelo próprio nome, e as remotas não têm cidade.
+    expect(place("Vila Exemplo", "Vila Exemplo", [])).toBe(true);
+    expect(matchPosting(posting({ workMode: "REMOTE", locationText: "Remote" }), criteria({ cities: ["Curitiba"] }), now).matched).toBe(true);
+  });
+
+  it("o lugar é escrito de volta sem deixar dúvida", () => {
+    const label = (text: string) => jobPlaceLabel(readJobPlace(text)!);
+    expect(["bh", "sp", "estado do rio de janeiro", "London, UK", "porto", "Luxemburgo", "Santa Luzia", "Springfield, IL"].map(label)).toEqual([
+      "Belo Horizonte, MG", "Estado de São Paulo", "Estado do Rio de Janeiro", "Londres, Reino Unido", "Porto, Portugal", "Luxemburgo", "Santa Luzia, Brasil", "Springfield, IL",
+    ]);
+    expect(readJobPlace("  ")).toBeNull();
   });
 
   it("países deixados de fora: só sai a vaga que não serve em nenhum outro lugar", () => {

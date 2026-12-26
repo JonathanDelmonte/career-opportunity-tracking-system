@@ -11,7 +11,7 @@ import { SURVEY_MIN_ANSWERS } from "@/modules/market/datasets";
 import { countryView, type CountryOccupationRow } from "@/modules/market/country-view";
 import { formatCount, formatFact, formatNumber } from "@/modules/market/format";
 import { OCCUPATION_OPTIONS, occupationBySlug } from "@/modules/market/occupations";
-import { one, type SearchParams } from "@/modules/market/params";
+import { one, type SearchParams } from "@/lib/search-params";
 import { periodLabel } from "@/modules/market/periods";
 import { TRUST_LABELS } from "@/modules/market/reliability";
 import { readyTable } from "@/modules/market/tables";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { SearchParams } from "@/modules/events/params";
+import type { SearchParams } from "@/lib/search-params";
 import { EventSearchPage } from "@/components/events/search-page";
 
 export const metadata: Metadata = { title: "Descobrir eventos" };

@@ -117,8 +117,8 @@ export function OperationForm({ mode, profileId, operationId, values, hasConsent
         <Field label="Países" htmlFor="countries" group error={e("countries")} hint="Vazio: qualquer país." className={wide}>
           <CountriesPicker id="countries" name="countries" defaultValue={list("countries")} />
         </Field>
-        <Field label="Cidades" htmlFor="cities" error={e("cities")} className={wide}>
-          <TagInput id="cities" name="cities" separator={"\n"} defaultValue={list("cities")} placeholder="Ex.: São Paulo" />
+        <Field label="Cidades ou estados" htmlFor="cities" error={e("cities")} hint="Se houver outra cidade com o mesmo nome, escreva o estado: Santa Luzia, MG." className={wide}>
+          <TagInput id="cities" name="cities" separator={"\n"} commas={false} defaultValue={list("cities")} placeholder="Ex.: Juiz de Fora ou Minas Gerais" />
         </Field>
         <Field label="Modalidade" htmlFor="workModes" group hint="Vazio: todas." className={wide}>
           <MultiChoice id="workModes" name="workModes" label="Modalidade" options={WORK_MODES} defaultValue={list("workModes")} />

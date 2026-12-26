@@ -7,7 +7,8 @@ import { foreignerInfo, FOREIGNERS_CHECKED, formatFloor } from "@/modules/market
 import { countOf, formatChange, formatCount, formatFact, formatMoney, formatPercent } from "@/modules/market/format";
 import { buyingPower, priceLevel, sameBuyingPower } from "@/modules/market/money";
 import { OCCUPATIONS, occupationBySlug, occupationFromTitle, occupationInText } from "@/modules/market/occupations";
-import { comparedCountries, one } from "@/modules/market/params";
+import { one } from "@/lib/search-params";
+import { comparedCountries } from "@/modules/market/params";
 import { isoWeek, periodEnd, periodLabel, periodYear, yearBefore } from "@/modules/market/periods";
 import { trustOf, weakest } from "@/modules/market/reliability";
 import { citations, sourceRefs, sourceText, trustGroups } from "@/modules/market/sources";
@@ -59,7 +60,7 @@ describe("países", () => {
     expect(comparedCountries("pt,EU,br,PT,xx")).toEqual(["PT", EU, "BR"]);
     expect(comparedCountries("BR,PT,US,CA,GB,DE,FR,ES")).toHaveLength(6);
     expect(comparedCountries("")).toEqual(["BR", EU, "US", "CA", "GB"]);
-    expect(one({ ver: ["a", "b"], x: "1" }, "ver")).toBe("");
+    expect(one({ ver: ["a", "b"], x: "1" }, "ver")).toBe("a");
   });
 
   it("converte os códigos de três letras das fontes internacionais", () => {

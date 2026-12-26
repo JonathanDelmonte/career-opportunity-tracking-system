@@ -7,6 +7,7 @@ import { isTimeZone, parseTimeInput } from "@/lib/timezone";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { aiAccess } from "@/modules/ai/consent";
 import { AD_LANGUAGE_CODES, CURRENCY_CODES } from "@/modules/operations/options";
+import { CONTRACT_TYPES, WORK_MODES } from "@/modules/profiles/labels";
 import { SENIORITIES } from "@/modules/sources/classify";
 import type { Prisma } from "@/generated/prisma/client";
 import { GUARDIAN_MESSAGE, grantApplicationConsent, hasApplicationConsent, minorWithoutGuardian, UNATTENDED_OFF } from "./consent";
@@ -82,8 +83,6 @@ export async function resumeSending(userId: string, profileId: string, meta: Req
 
 // ───── Modo automático ─────
 
-const WORK_MODES = ["ONSITE", "HYBRID", "REMOTE"] as const;
-const CONTRACTS = ["CLT", "PJ", "INTERNSHIP", "APPRENTICESHIP", "TEMPORARY", "FREELANCE", "VOLUNTEER", "TRAINEE", "FIXED_TERM", "PERMANENT"] as const;
 
 const names = (max: number, label: string) =>
   z
@@ -110,7 +109,7 @@ export const automationSchema = z
         .pipe(z.array(z.string()).max(60, "No máximo 60 países")),
       cities: names(30, "cidade"),
       workModes: oneOf(WORK_MODES),
-      contractTypes: oneOf(CONTRACTS),
+      contractTypes: oneOf(CONTRACT_TYPES),
       seniorities: oneOf(SENIORITIES),
       languages: oneOf(AD_LANGUAGE_CODES),
       salaryMin: z.number({ error: "Informe um número" }).int().min(1, "Informe um valor maior que zero").max(10_000_000, "Valor alto demais").nullable(),

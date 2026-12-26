@@ -16,6 +16,11 @@ export function pluralize(n: number, singular: string, plural: string): string {
   return `${n.toLocaleString("pt-BR")} ${n === 1 ? singular : plural}`;
 }
 
+/** "a, b e c" ou, com "ou", "a, b ou c". */
+export function listText(items: readonly string[], joiner: "e" | "ou" = "e"): string {
+  return new Intl.ListFormat("pt-BR", { type: joiner === "ou" ? "disjunction" : "conjunction" }).format(items);
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;

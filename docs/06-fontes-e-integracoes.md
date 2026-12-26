@@ -52,6 +52,8 @@ Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`,
 
 **O que cada leitura cobre:** uma leitura diz ao Farol que parte da lista ela trouxe. Só nessa parte uma vaga que sumiu é dada como encerrada ([ADR 0023](adr/0023-cada-leitura-declara-o-que-cobriu.md)). Quando uma parte não responde, como uma das comunidades do GitHub, a fonte aparece como **Consultada em parte**, e a execução, como parcial.
 
+**Pesquisa avulsa:** em Oportunidades › **Pesquisar vagas**, a pessoa escreve o que procura ("estágio em marketing em Belo Horizonte") ou usa os filtros, sem criar uma operação ([ADR 0030](adr/0030-a-pesquisa-avulsa-pergunta-na-hora-e-conta-o-que-perguntou.md)). O Farol procura nas vagas que já tem e consulta na hora as fontes de busca, com até 75% da cota do dia de cada uma. A tela mostra com quantos termos cada fonte foi consultada, e **Consultar mais** faz as perguntas seguintes. Para o LinkedIn, o Indeed, a Gupy, o EURES e o Google, há atalhos com a mesma busca. O formato desses endereços vem de descrições de terceiros: não foi encontrada documentação dos próprios sites.
+
 ## Vagas: outras fontes viáveis (ainda não conectadas)
 
 | Fonte | Cobertura | Acesso | Observações |

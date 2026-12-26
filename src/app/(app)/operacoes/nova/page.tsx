@@ -5,7 +5,9 @@ import { Briefcase, CalendarDays, ChevronLeft } from "lucide-react";
 import { isCountryCode } from "@/lib/countries";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/modules/auth/dal";
-import { parseEventParams, type SearchParams } from "@/modules/events/params";
+import type { SearchParams } from "@/lib/search-params";
+import { parseEventParams } from "@/modules/events/params";
+import { parseJobParams } from "@/modules/job-search/params";
 import { hasAutomatedSearchConsent, minorWithoutGuardian, SEARCH_CONSENTS } from "@/modules/operations/consent";
 import { eventOperationDraft } from "@/modules/operations/event-service";
 import { operationDraft } from "@/modules/operations/service";
@@ -28,8 +30,9 @@ export default async function NewOperationPage({ searchParams }: { searchParams:
   if (!activeId) redirect("/operacoes");
   const profile = await assertProfileOwner(user.id, activeId);
   const kind = params.tipo === "eventos" ? "EVENTS" : "JOBS";
+  const search = kind === "JOBS" && params.origem === "pesquisa" ? parseJobParams(params).criteria : null;
   // Vindo da página de um país da inteligência de mercado.
-  const country = typeof params.pais === "string" && isCountryCode(params.pais.toUpperCase()) ? params.pais.toUpperCase() : null;
+  const country = !search && typeof params.pais === "string" && isCountryCode(params.pais.toUpperCase()) ? params.pais.toUpperCase() : null;
   const [hasConsent, minorBlocked, credentials] = await Promise.all([
     hasAutomatedSearchConsent(user.id, profile.id, kind),
     minorWithoutGuardian(profile.id),
@@ -47,7 +50,7 @@ export default async function NewOperationPage({ searchParams }: { searchParams:
       <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-fg">Nova operação</h1>
       <p className="mt-1.5 text-sm text-fg-muted">
         Para o perfil <span className="text-fg">{profile.label}</span>.{" "}
-        {events?.name ? "Os campos já vêm da busca que você fez; ajuste à vontade." : "Os campos já vêm das preferências do perfil; ajuste à vontade."}
+        {events?.name || search ? "Os campos já vêm da busca que você fez; ajuste à vontade." : "Os campos já vêm das preferências do perfil; ajuste à vontade."}
       </p>
       <nav aria-label="Tipo de operação" className="mb-6 mt-4 flex gap-1.5">
         {KINDS.map(({ value, href, label, icon: Icon }) => (
@@ -64,7 +67,7 @@ export default async function NewOperationPage({ searchParams }: { searchParams:
           </Link>
         ))}
       </nav>
-      {events ? <EventOperationForm {...common} {...EVENT_FORM_OPTIONS} values={events} /> : <OperationForm {...common} values={await operationDraft(profile.id, { country })} boardNames={[]} />}
+      {events ? <EventOperationForm {...common} {...EVENT_FORM_OPTIONS} values={events} /> : <OperationForm {...common} values={await operationDraft(profile.id, { country, search })} boardNames={[]} />}
     </div>
   );
 }

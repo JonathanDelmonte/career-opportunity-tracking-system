@@ -53,7 +53,7 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong>Vagas e buscas:</strong> operações de busca (objetivo, palavras-chave, áreas, locais e filtros), vagas encontradas para cada perfil com a elegibilidade,
-            vagas registradas por link e as vagas extraídas dos alertas recebidos por e-mail (o restante do e-mail é descartado).
+            vagas registradas por link e as vagas extraídas dos alertas recebidos por e-mail (o restante do e-mail é descartado). O Farol não guarda o texto das pesquisas avulsas.
           </li>
           <li>
             <strong>Eventos e calendário:</strong> eventos encontrados, salvos e cadastrados pelo titular, situação (interesse, inscrição, presença),
@@ -140,12 +140,18 @@ export default function PrivacyPolicyPage() {
       </Section>
 
       <Section title="5. Compartilhamento e transferência internacional">
-        <p>O Farol só envia dados a serviços externos nas integrações que o titular usa ou autoriza:</p>
+        <p>
+          O Farol funciona numa hospedagem e num banco de dados contratados por quem opera esta instalação. Eles guardam os dados em nome dela, com os campos
+          sensíveis e os arquivos já criptografados. A hospedagem também registra, por pouco tempo, os endereços abertos, e o de uma pesquisa de vagas ou de eventos
+          leva as palavras dela.
+        </p>
+        <p>Fora disso, o Farol só envia dados a serviços externos nas integrações que o titular usa ou autoriza:</p>
         <ul>
           <li>
             <strong>Fontes de vagas:</strong> da Remotive, da Arbeitnow, do Remote OK, das comunidades no GitHub e dos quadros oficiais de empresas, o Farol baixa a
             lista inteira, sem dizer o que procura. Himalayas, Jobicy, o serviço público de empregos da Suécia, Adzuna e Jooble recebem só os critérios da busca
-            (palavras-chave, países e cidades). Nenhum dado do perfil é enviado; a comparação com o perfil acontece dentro do Farol.
+            (palavras-chave, países e cidades), de uma operação ou de uma pesquisa avulsa. Nenhum dado do perfil é enviado; a comparação com o perfil acontece dentro do Farol.
+            Os atalhos para a mesma busca em outros sites, nas vagas e nos eventos, só levam as palavras e o lugar quando o titular clica neles.
           </li>
           <li>
             <strong>Fontes de eventos:</strong> das listas e agendas públicas (confs.tech, developers.events, Agenda Tech Brasil, lojas estaduais do Sebrae, Luma,

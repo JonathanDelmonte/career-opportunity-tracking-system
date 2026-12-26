@@ -12,6 +12,13 @@ interface PolicyVersion {
  */
 const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
   {
+    version: "2026-12-26",
+    changes: [
+      "Acrescenta a pesquisa avulsa de vagas. O Himalayas, o Jobicy, o serviço público de empregos da Suécia, a Adzuna e o Jooble recebem só as palavras e os lugares dela, como já recebiam os das operações, e nada do perfil. O Farol não guarda o texto da pesquisa: por dois dias, mantém uma impressão de cada consulta feita, que não mostra as palavras nem quem perguntou, para não repeti-la.",
+      "Passa a citar a hospedagem e o banco de dados onde o Farol funciona, e que a hospedagem registra por pouco tempo os endereços abertos. O de uma pesquisa, de vagas ou de eventos, leva as palavras dela.",
+    ],
+  },
+  {
     version: "2026-12-25",
     changes: [
       "Acrescenta o objetivo das operações de busca, um texto seu e opcional. Ele fica no perfil e não vai para nenhuma fonte de vagas ou de eventos. A IA só o lê, com os critérios da operação, quando você pede termos alternativos; antes, o Farol tira o nome, os contatos, a idade, a cidade e o estado que estiverem escritos nele.",

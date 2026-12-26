@@ -38,6 +38,19 @@ describe("busca escrita em português", () => {
     expect(filled("eventos em Santos, Campinas e Sorocaba").cities).toEqual(["Santos, SP", "Campinas, SP", "Sorocaba, SP"]);
   });
 
+  it("países deixados de fora; uma região inteira aparece entre o que não foi usado", () => {
+    expect(filled("eventos de IA na Europa, menos França e Reino Unido")).toEqual({ categories: ["AI"], places: ["EUROPE"], excludedCountries: ["FR", "GB"] });
+    expect(filled("congressos fora dos Estados Unidos").excludedCountries).toEqual(["US"]);
+    expect(ask("congressos de design fora da Europa")).toMatchObject({ criteria: { places: [], excludedCountries: [], keywords: [] }, ignored: ["fora da Europa"] });
+    // "menos" que não é de lugar continua sendo uma palavra excluída.
+    expect(filled("eventos de tecnologia menos blockchain").excludedKeywords).toEqual(["blockchain"]);
+  });
+
+  it("o nome do Rio de Janeiro não é o mês de janeiro", () => {
+    expect(filled("eventos de tecnologia no Rio de Janeiro")).toEqual({ categories: ["TECHNOLOGY"], cities: ["Rio de Janeiro, RJ"] });
+    expect(filled("eventos no Rio de Janeiro em janeiro")).toMatchObject({ cities: ["Rio de Janeiro, RJ"], from: "2027-01-01", until: "2027-01-31" });
+  });
+
   it("nomes ambíguos: Natal, Franca, França e Pará", () => {
     expect(filled("eventos em Natal").cities).toEqual(["Natal, RN"]);
     expect(filled("eventos de natal")).toEqual({ keywords: ["natal"] });

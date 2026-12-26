@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { categoryFromSlug, categoryLabel, type EventCategory } from "@/modules/events/categories";
-import type { SearchParams } from "@/modules/events/params";
+import type { SearchParams } from "@/lib/search-params";
 import { EventSearchPage } from "@/components/events/search-page";
 
 // A leitura das fontes e das páginas da web continua depois da resposta, dentro deste limite.

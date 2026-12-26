@@ -1,4 +1,5 @@
 import { EU_MEMBERS, MERCOSUR_RESIDENCE, countryName, isCountryCode } from "@/lib/countries";
+import * as text from "@/lib/place-text";
 import { EU, WORLD } from "./types";
 
 /**
@@ -105,32 +106,11 @@ export const COUNTRY_OPTIONS: { value: string; label: string }[] = [
   ...MARKET_COUNTRIES.map((c) => ({ value: c.code, label: placeName(c.code) })).sort((a, b) => a.label.localeCompare(b.label, "pt-BR")),
 ];
 
-const IN: Record<string, string> = {
-  BR: "no Brasil",
-  EU: "na União Europeia",
-  WW: "no mundo",
-  US: "nos Estados Unidos",
-  GB: "no Reino Unido",
-  CA: "no Canadá",
-  NL: "nos Países Baixos",
-  AE: "nos Emirados Árabes Unidos",
-  PT: "em Portugal",
-  IL: "em Israel",
-  SG: "em Singapura",
-  MT: "em Malta",
-  CY: "em Chipre",
-  CU: "em Cuba",
-  LU: "em Luxemburgo",
-};
-const MASCULINE = new Set(["JP", "MX", "CL", "UY", "PY", "PE"]);
-
 /** "na Alemanha", "no Japão", "em Portugal". */
-export function inPlace(code: string): string {
-  return IN[code] ?? `${MASCULINE.has(code) ? "no" : "na"} ${placeName(code)}`;
-}
+export const inPlace = (code: string): string => (code === WORLD ? "no mundo" : text.inPlace(code));
 
 /** "da Alemanha", "do Japão", "de Portugal". */
-export const ofPlace = (code: string): string => inPlace(code).replace(/^n(?=[ao]s? )/, "d").replace(/^em /, "de ");
+export const ofPlace = (code: string): string => (code === WORLD ? "do mundo" : text.ofPlace(code));
 
 /** Países com acordo de residência com o Brasil: o caminho é outro, sem empregador que patrocine o visto. */
 export const hasMercosurRoute = (code: string): boolean => MERCOSUR_RESIDENCE.includes(code);

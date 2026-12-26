@@ -1,18 +1,20 @@
 import { Fragment } from "react";
 import Link from "@/components/ui/link";
-import { CalendarDays, CalendarSearch, ChevronLeft, ChevronRight, ExternalLink, Radar, Rss, SlidersHorizontal, X } from "lucide-react";
+import { CalendarDays, CalendarSearch, Radar, Rss, SlidersHorizontal } from "lucide-react";
 import { calculateAge } from "@/lib/dates";
 import { prisma } from "@/lib/db";
+import type { SearchParams } from "@/lib/search-params";
 import { requireUser } from "@/modules/auth/dal";
+import { discoverEventsAction, refreshEventSourcesAction } from "@/modules/events/actions";
 import { CATEGORY_OPTIONS, categoryLabel, categorySlug, type EventCategory } from "@/modules/events/categories";
 import { DEFAULT_HORIZON, EMPTY_CRITERIA, HORIZON_OPTIONS, placeCodeLabel, type EventCriteria } from "@/modules/events/criteria";
 import { interpretQuery } from "@/modules/events/interpret";
 import { outboundSearches } from "@/modules/events/outbound";
-import { eventHref, FORMAT_PARAM, parseEventParams, withHomeCountry, type EventView, type SearchParams } from "@/modules/events/params";
+import { eventHref, FORMAT_PARAM, parseEventParams, withHomeCountry, type EventView } from "@/modules/events/params";
 import { FORMAT_LABELS, monthTitle, shownDays } from "@/modules/events/present";
 import { sourceStates } from "@/modules/events/refresh";
 import { EVENT_SOURCE_INFO } from "@/modules/events/registry";
-import { searchEvents, type EventListItem, type EventSearchResult } from "@/modules/events/search";
+import { searchEvents, type EventListItem } from "@/modules/events/search";
 import { profileHome, profileTimeZone } from "@/modules/events/settings";
 import { dayIso } from "@/modules/events/timing";
 import { DEFAULT_EVENT_SOURCES, isEventSource } from "@/modules/events/types";
@@ -25,14 +27,16 @@ import { zonedParts } from "@/lib/timezone";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui/layout";
-import { DiscoverBox } from "./discover-box";
+import { Pagination } from "@/components/ui/pagination";
+import { ActiveFilters, Examples, LeftOut, OutboundLinks } from "@/components/search/parts";
+import { PhraseBox } from "@/components/search/phrase-box";
+import { SourceStatus } from "@/components/search/source-status";
 import { EventListScope } from "./event-list";
 import { EventRow, type RowContext } from "./event-row";
 import { EventFilterForm } from "./filter-form";
 import { MarkEventsSeen } from "./mark-seen";
 import { Hints, NothingFound, plural } from "./nearby";
 import { RegisterEventLink } from "./register-event-link";
-import { SourceStatus } from "./source-status";
 import { WebPageList } from "./web-pages";
 import { WebSearchButton } from "./web-search-button";
 
@@ -48,7 +52,7 @@ const horizonLabel = (days: number) => (days === DEFAULT_HORIZON ? "1 ano" : day
 const br = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Filtros em vigor, cada um com a versão da busca sem ele. */
-function activeFilters(c: EventCriteria, fixed: FixedCategory | null): { key: string; label: string; without: EventCriteria }[] {
+function activeFilters(c: EventCriteria, fixed: FixedCategory | null): { label: string; without: EventCriteria }[] {
   const drop = <K extends "categories" | "keywords" | "excludedKeywords" | "cities" | "places" | "excludedCountries" | "formats" | "languages">(key: K, value: string) => ({ ...c, [key]: (c[key] as string[]).filter((x) => x !== value) });
   const words = c.keywords.length > 3 ? [{ label: `${c.keywords[0]} e termos parecidos`, without: { ...c, keywords: [] } }] : c.keywords.map((w) => ({ label: `“${w}”`, without: drop("keywords", w) }));
   const when =
@@ -68,7 +72,7 @@ function activeFilters(c: EventCriteria, fixed: FixedCategory | null): { key: st
     ...c.languages.map((x) => ({ label: `Em ${AD_LANGUAGES.find((l) => l.value === x)?.label.toLowerCase() ?? x}`, without: drop("languages", x) })),
     ...c.excludedCountries.map((x) => ({ label: `Fora: ${placeCodeLabel(x)}`, without: drop("excludedCountries", x) })),
     ...c.excludedKeywords.map((x) => ({ label: `Sem “${x}”`, without: drop("excludedKeywords", x) })),
-  ].map((f, i) => ({ ...f, key: `${i}-${f.label}` }));
+  ];
 }
 
 /** Eventos da página agrupados pelo mês em que começam; os que já começaram vêm antes. */
@@ -165,22 +169,9 @@ export async function EventSearchPage({ params, fixedCategory = null, descriptio
       />
 
       <div className="flex flex-col gap-4">
-        <DiscoverBox profileId={profile.id} phrase={view.phrase} />
-        {untouched ? (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-fg-subtle">
-            Experimente:
-            {EXAMPLES.map((phrase) => (
-              <Link
-                key={phrase}
-                href={eventHref({ criteria: interpretQuery(phrase, { now, timeZone, home: home.city }).criteria, phrase })}
-                className="rounded-full border border-line-strong px-3 py-1 text-fg-muted hover:border-white/25 hover:text-fg"
-              >
-                {phrase}
-              </Link>
-            ))}
-          </p>
-        ) : null}
-        {ignored.length ? <p className="text-[13px] text-fg-subtle">Ficou de fora da busca: {ignored.map((x) => `“${x}”`).join(", ")}.</p> : null}
+        <PhraseBox action={discoverEventsAction} profileId={profile.id} phrase={view.phrase} label="O que você procura" placeholder="Ex.: workshops gratuitos de IA na Europa" />
+        {untouched ? <Examples items={EXAMPLES.map((phrase) => ({ phrase, href: eventHref({ criteria: interpretQuery(phrase, { now, timeZone, home: home.city }).criteria, phrase }) }))} /> : null}
+        <LeftOut parts={ignored} />
 
         {scope ? (
           <Notice tone="accent" icon={scope.kind === "operation" ? <Radar /> : <Rss />}>
@@ -200,29 +191,7 @@ export async function EventSearchPage({ params, fixedCategory = null, descriptio
           </Notice>
         ) : null}
 
-        {filters.length ? (
-          <ul className="flex flex-wrap items-center gap-1.5" aria-label="Filtros em vigor">
-            {filters.map((f) => (
-              <li key={f.key}>
-                <Link
-                  href={withCriteria(f.without)}
-                  aria-label={`Tirar o filtro ${f.label}`}
-                  className="group inline-flex h-8 items-center gap-1.5 rounded-full border border-line-strong bg-ink-850 pl-3 pr-2 text-[13px] text-fg-muted hover:border-white/25 hover:text-fg"
-                >
-                  {f.label}
-                  <X className="size-3.5 text-fg-subtle group-hover:text-fg" aria-hidden />
-                </Link>
-              </li>
-            ))}
-            {filters.length > 1 ? (
-              <li>
-                <Link href={withCriteria({ ...EMPTY_CRITERIA, categories: fixed ? [fixed.code] : [] })} className="inline-flex h-8 items-center px-2 text-[13px] text-fg-subtle hover:text-fg">
-                  Limpar
-                </Link>
-              </li>
-            ) : null}
-          </ul>
-        ) : null}
+        <ActiveFilters filters={filters.map((f) => ({ label: f.label, href: withCriteria(f.without) }))} clearHref={withCriteria({ ...EMPTY_CRITERIA, categories: fixed ? [fixed.code] : [] })} />
 
         <Disclosure icon={<SlidersHorizontal />} title="Filtros" summary="Assunto, tipo, lugar, datas, preço, modalidade e idioma">
           <EventFilterForm
@@ -259,8 +228,8 @@ export async function EventSearchPage({ params, fixedCategory = null, descriptio
           ) : (
             <SourceStatus
               key={fullHref}
-              profileId={profile.id}
-              href={fullHref}
+              refresh={refreshEventSourcesAction.bind(null, profile.id, fullHref)}
+              arriving="os eventos novos entram na lista"
               due={states.some((s) => s.due)}
               reading={states.some((s) => s.reading)}
               sources={states.map((s) => {
@@ -309,7 +278,7 @@ export async function EventSearchPage({ params, fixedCategory = null, descriptio
           <NothingFound result={result} view={view} linkTo={linkTo} reading={states.some((s) => s.reading || s.status === "waiting")} />
         )}
 
-        <Pagination result={result} hrefOf={(page) => linkTo({ page, phrase: view.phrase, dismissed: view.dismissed })} />
+        <Pagination page={result.page} pages={result.pages} hrefOf={(page) => linkTo({ page, phrase: view.phrase, dismissed: view.dismissed })} />
 
         {view.dismissed || (!scoped && !result.items.length) ? null : <Hints result={result} view={view} linkTo={linkTo} />}
 
@@ -340,19 +309,7 @@ export async function EventSearchPage({ params, fixedCategory = null, descriptio
               )}
             </div>
             {pages.length ? <WebPageList profileId={profile.id} pages={pages} empty="" /> : null}
-            <div className="flex flex-col gap-2.5 px-5 py-4">
-              <h3 className="text-sm font-medium text-fg">A mesma busca em outros sites</h3>
-              <ul className="flex flex-wrap gap-2">
-                {outboundSearches(c).map((s) => (
-                  <li key={s.label}>
-                    <a href={s.href} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass("secondary", "sm")}>
-                      {s.label} <ExternalLink className="text-fg-subtle" aria-hidden />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-[13px] leading-relaxed text-fg-subtle">Achou um evento lá? Copie o endereço e use “Registrar por link”: ele entra no seu calendário, com os lembretes.</p>
-            </div>
+            <OutboundLinks items={outboundSearches(c)}>Achou um evento lá? Copie o endereço e use “Registrar por link”: ele entra no seu calendário, com os lembretes.</OutboundLinks>
           </Panel>
         )}
       </div>
@@ -371,29 +328,4 @@ async function loadScope(profileId: string, view: EventView): Promise<Scope | nu
   if (!view.agenda) return null;
   const agenda = await prisma.eventAgenda.findUnique({ where: { profileId_feedKey: { profileId, feedKey: view.agenda } }, select: { id: true, label: true } });
   return agenda ? { kind: "agenda", id: agenda.id, label: agenda.label, href: "/eventos/agendas" } : null;
-}
-
-function Pagination({ result, hrefOf }: { result: EventSearchResult; hrefOf: (page: number) => string }) {
-  if (result.pages < 2) return null;
-  return (
-    <nav aria-label="Páginas" className="flex items-center justify-between gap-3 text-[13px] text-fg-subtle">
-      {result.page > 1 ? (
-        <Link href={hrefOf(result.page - 1)} className={buttonClass("ghost", "sm")}>
-          <ChevronLeft aria-hidden /> Anteriores
-        </Link>
-      ) : (
-        <span />
-      )}
-      <span className="num">
-        Página {result.page} de {result.pages}
-      </span>
-      {result.page < result.pages ? (
-        <Link href={hrefOf(result.page + 1)} className={buttonClass("ghost", "sm")}>
-          Próximas <ChevronRight aria-hidden />
-        </Link>
-      ) : (
-        <span />
-      )}
-    </nav>
-  );
 }

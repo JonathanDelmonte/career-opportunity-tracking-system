@@ -106,6 +106,15 @@ export function isMajorCity(name: string): boolean {
   return world.has(n) || brazilAliases.has(n) || CAPITALS.has(n);
 }
 
+/** Capital de um estado brasileiro ("MG" → "belo horizonte"), pela chave normalizada. */
+export const capitalOf = (state: string): string => [...CAPITALS].find(([, code]) => code === state)?.[0] ?? "";
+
+/** Todos os nomes por que se conhece uma cidade de fora do Brasil, normalizados: "lisboa", "lisbon", "lisbonne". */
+export function worldCityNames(name: string, country: string): string[] {
+  const row = cities().world.get(normalizeText(name))?.find((r) => r.country === country);
+  return row ? [row.name.replace(/\s*\(.*\)$/, ""), ...row.aliases].map(normalizeText) : [];
+}
+
 /** Estados em que há um município com este nome (chave normalizada). */
 export const statesWithCity = (key: string): string[] => cities().brazil.get(key)?.states ?? [];
 

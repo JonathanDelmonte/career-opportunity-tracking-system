@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { bool, lines, optInt, optStr, str, strList } from "@/lib/forms";
 import { isCountryCode } from "@/lib/countries";
+import { CONTRACT_TYPES, WORK_MODES } from "@/modules/profiles/labels";
 import { AREAS } from "@/modules/sources/areas";
 import { SENIORITIES } from "@/modules/sources/classify";
 import { FEED_SOURCES, isFeedSource, SEARCHABLE_SOURCES } from "@/modules/sources/types";
@@ -20,9 +21,6 @@ import {
 } from "./options";
 
 const LIST_SOURCES = new Intl.ListFormat("pt-BR", { type: "disjunction" }).format(FEED_SOURCES.map((key) => SOURCE_OPTIONS.find((o) => o.value === key)!.label));
-
-const WORK_MODES = ["ONSITE", "HYBRID", "REMOTE"] as const;
-const CONTRACT_TYPES = ["CLT", "PJ", "INTERNSHIP", "APPRENTICESHIP", "TEMPORARY", "FREELANCE", "VOLUNTEER", "TRAINEE", "FIXED_TERM", "PERMANENT"] as const;
 
 /** Lista sem repetições (ignorando maiúsculas), mantendo a primeira grafia. */
 function uniqueText(list: string[]): string[] {

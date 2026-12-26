@@ -43,6 +43,7 @@ export const EXPERIENCE_TYPE_LABELS = {
 } as const;
 
 export const WORK_MODE_LABELS = { ONSITE: "Presencial", HYBRID: "Híbrido", REMOTE: "Remoto" } as const;
+export const WORK_MODES = Object.keys(WORK_MODE_LABELS) as ["ONSITE", "HYBRID", "REMOTE"];
 
 export const SKILL_CATEGORY_LABELS = {
   TECHNICAL: "Conhecimento técnico",
@@ -129,6 +130,8 @@ export const CONTRACT_TYPE_LABELS = {
   FIXED_TERM: "Prazo determinado (exterior)",
   PERMANENT: "Efetivo / permanente (exterior)",
 } as const;
+
+export const CONTRACT_TYPES = Object.keys(CONTRACT_TYPE_LABELS) as [keyof typeof CONTRACT_TYPE_LABELS, ...(keyof typeof CONTRACT_TYPE_LABELS)[]];
 
 export const SALARY_PERIOD_LABELS = { HOUR: "por hora", MONTH: "por mês", YEAR: "por ano" } as const;
 

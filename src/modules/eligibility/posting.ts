@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { countryName } from "@/lib/countries";
 import { languageName } from "@/lib/languages";
-import { expandScope, isRegion, REGION_LABELS } from "@/modules/sources/location";
+import { inPlace, inPlaces, thePlaces } from "@/lib/place-text";
+import { expandScope } from "@/modules/sources/location";
 import { LEGAL, type LegalRef } from "./legal";
 import { CATEGORY_LABELS, evaluateEligibility, OPPORTUNITY_CATEGORIES, type EligibilityStatus, type OpportunityCategory } from "./minors";
 import { workRightIn, type WorkRightsSummary } from "./work-rights";
@@ -55,7 +55,7 @@ export interface PostingEligibilityInput {
 }
 
 /** Versão das regras: mudar refaz as avaliações guardadas. */
-const RULES_VERSION = 2;
+const RULES_VERSION = 3;
 
 /**
  * Começo da chave de avaliação: perfil + versão das regras. Quando um dos dois muda, todas as
@@ -94,10 +94,6 @@ export interface PostingEligibility {
 
 const SEVERITY: Record<EligibilityStatus, number> = { INELIGIBLE: 3, CONDITIONAL: 2, UNKNOWN: 1, ELIGIBLE: 0 };
 
-function scopeLabel(scope: string[]): string {
-  return scope.map((c) => (isRegion(c) ? REGION_LABELS[c] : countryName(c))).join(", ");
-}
-
 function categoryOf(value: string | null): OpportunityCategory {
   return (OPPORTUNITY_CATEGORIES as readonly string[]).includes(value ?? "") ? (value as OpportunityCategory) : "EMPLOYMENT";
 }
@@ -127,7 +123,7 @@ export function evaluatePostingEligibility(p: PostingEligibilityInput, ctx: Prof
       checks.push({
         kind: "age",
         status: r.status,
-        title: `${CATEGORY_LABELS[category]} em ${countryName(legalCountry)}`,
+        title: `${CATEGORY_LABELS[category]} ${inPlace(legalCountry)}`,
         detail: [r.summary, ...r.conditions].join(" "),
         legalBasis: r.legalBasis,
       });
@@ -169,7 +165,7 @@ export function evaluatePostingEligibility(p: PostingEligibilityInput, ctx: Prof
                 kind: "restriction",
                 status: "CONDITIONAL",
                 title: "Exige carteira de motorista",
-                detail: `Confira a idade mínima para dirigir em ${countryName(legalCountry)}.`,
+                detail: `Confira a idade mínima para dirigir ${inPlace(legalCountry)}.`,
                 legalBasis: [],
               },
         );
@@ -185,23 +181,23 @@ export function evaluatePostingEligibility(p: PostingEligibilityInput, ctx: Prof
       checks.push({ kind: "location", status: "ELIGIBLE", title: "Remota, qualquer país", detail: "A vaga aceita candidatos de qualquer país.", legalBasis: [] });
     } else {
       const expanded = expandScope(scope);
-      const label = scopeLabel(scope);
+      const where = inPlaces(scope);
       const right = ctx.rights.rights.find((r) => r.status === "FULL" && expanded.has(r.countryCode));
       if (ctx.residence && expanded.has(ctx.residence))
-        checks.push({ kind: "location", status: "ELIGIBLE", title: `Aceita candidatos em ${label}`, detail: `Você mora em ${countryName(ctx.residence)}, dentro da área aceita pela vaga.`, legalBasis: [] });
+        checks.push({ kind: "location", status: "ELIGIBLE", title: `Aceita candidatos ${where}`, detail: `Você mora ${inPlace(ctx.residence)}, dentro da área aceita pela vaga.`, legalBasis: [] });
       else if (right)
         checks.push({
           kind: "location",
           status: "CONDITIONAL",
-          title: `Só aceita candidatos em ${label}`,
-          detail: `Você tem direito de trabalhar em ${countryName(right.countryCode)} (${right.explanation}) mas não mora lá: confirme se a empresa contrata quem mora fora ou se exige mudança.`,
+          title: `Só aceita candidatos ${where}`,
+          detail: `Você tem direito de trabalhar ${inPlace(right.countryCode)} (${right.explanation}) mas não mora lá: confirme se a empresa contrata quem mora fora ou se exige mudança.`,
           legalBasis: right.legalBasis,
         });
       else
         checks.push({
           kind: "location",
           status: "INELIGIBLE",
-          title: `Só aceita candidatos em ${label}`,
+          title: `Só aceita candidatos ${where}`,
           detail: "Restrição definida pela empresa; seu perfil não tem residência nem direito de trabalho nessa área.",
           legalBasis: [],
         });
@@ -212,23 +208,23 @@ export function evaluatePostingEligibility(p: PostingEligibilityInput, ctx: Prof
     const rights = p.countryCodes.map((c) => ({ c, r: workRightIn(ctx.rights, c) }));
     const full = rights.find((x) => x.r?.status === "FULL");
     const conditional = rights.find((x) => x.r?.status === "CONDITIONAL");
-    const where = p.countryCodes.map((c) => countryName(c)).join(", ");
+    const visa = `Exige visto para ${thePlaces(p.countryCodes)}`;
     if (full)
-      checks.push({ kind: "work_rights", status: "ELIGIBLE", title: `Pode trabalhar em ${countryName(full.c)}`, detail: full.r!.explanation, legalBasis: full.r!.legalBasis });
+      checks.push({ kind: "work_rights", status: "ELIGIBLE", title: `Pode trabalhar ${inPlace(full.c)}`, detail: full.r!.explanation, legalBasis: full.r!.legalBasis });
     else if (conditional)
       checks.push({
         kind: "work_rights",
         status: "CONDITIONAL",
-        title: `Trabalho em ${countryName(conditional.c)} com condições`,
+        title: `Trabalho ${inPlace(conditional.c)} com condições`,
         detail: [conditional.r!.explanation, ...conditional.r!.formalities].join(" "),
         legalBasis: conditional.r!.legalBasis,
       });
     else if (p.visaSponsorship === true)
-      checks.push({ kind: "work_rights", status: "CONDITIONAL", title: `Exige visto para ${where}`, detail: "Você não tem autorização de trabalho cadastrada para esse país, mas a vaga menciona patrocínio de visto.", legalBasis: [] });
+      checks.push({ kind: "work_rights", status: "CONDITIONAL", title: visa, detail: "Você não tem autorização de trabalho cadastrada para esse país, mas a vaga menciona patrocínio de visto.", legalBasis: [] });
     else if (p.visaSponsorship === false)
-      checks.push({ kind: "work_rights", status: "INELIGIBLE", title: `Exige autorização de trabalho em ${where}`, detail: "O anúncio pede autorização de trabalho prévia ou diz que não patrocina visto, e o perfil não tem direito de trabalho nesse país.", legalBasis: [] });
+      checks.push({ kind: "work_rights", status: "INELIGIBLE", title: `Exige autorização de trabalho ${inPlaces(p.countryCodes)}`, detail: "O anúncio pede autorização de trabalho prévia ou diz que não patrocina visto, e o perfil não tem direito de trabalho nesse país.", legalBasis: [] });
     else
-      checks.push({ kind: "work_rights", status: "CONDITIONAL", title: `Exige visto para ${where}`, detail: "Você não tem autorização de trabalho cadastrada para esse país, e o anúncio não diz se patrocina visto.", legalBasis: [] });
+      checks.push({ kind: "work_rights", status: "CONDITIONAL", title: visa, detail: "Você não tem autorização de trabalho cadastrada para esse país, e o anúncio não diz se patrocina visto.", legalBasis: [] });
   }
 
   // 4. Idioma (independente da cidadania)
@@ -266,6 +262,6 @@ export function evaluatePostingEligibility(p: PostingEligibilityInput, ctx: Prof
   const worst = checks.reduce<EligibilityStatus>((acc, c) => (SEVERITY[c.status] > SEVERITY[acc] ? c.status : acc), "ELIGIBLE");
   const main = checks.filter((c) => c.status === worst).find(Boolean);
   const summary =
-    worst === "ELIGIBLE" ? "Nenhum impedimento identificado." : worst === "UNKNOWN" ? `Falta informação: ${main?.title.toLowerCase()}.` : (main?.title ?? "");
+    worst === "ELIGIBLE" ? "Nenhum impedimento identificado." : worst === "UNKNOWN" ? `Falta informação: ${main?.title.replace(/^./, (x) => x.toLowerCase())}.` : (main?.title ?? "");
   return { status: worst, summary, checks: checks.sort((a, b) => SEVERITY[b.status] - SEVERITY[a.status]), needsGuardian };
 }

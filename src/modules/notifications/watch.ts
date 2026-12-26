@@ -6,6 +6,7 @@ import { pluralize } from "@/lib/utils";
 import { PROVIDER_INFO, isAiProvider } from "@/modules/ai/catalog";
 import { eventFeedKeysOf } from "@/modules/events/tick";
 import { EVENT_SOURCE_INFO } from "@/modules/events/registry";
+import { ASKED_SOURCE } from "@/modules/search/asked";
 import { parseBoardKey } from "@/modules/sources/boards";
 import { SOURCE_INFO, sourceLabel } from "@/modules/sources/registry";
 import { notify } from "./service";
@@ -26,7 +27,7 @@ export async function noticeSourcesDown(now = new Date()): Promise<number> {
   const dayAgo = new Date(now.getTime() - DAY_MS);
   const feeds = await prisma.sourceFeed.findMany({
     where: {
-      source: { notIn: ["system", "market"] },
+      source: { notIn: ["system", "market", ASKED_SOURCE] },
       consecutiveErrors: { gte: 3 },
       lastAttemptAt: { gt: new Date(now.getTime() - 3 * DAY_MS) },
       OR: [{ lastSuccessAt: { lt: dayAgo } }, { lastSuccessAt: null, createdAt: { lt: dayAgo } }],

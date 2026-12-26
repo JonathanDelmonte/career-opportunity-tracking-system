@@ -3,6 +3,7 @@ import { UNKNOWN_AREA } from "@/modules/sources/areas";
 import { expandScope } from "@/modules/sources/location";
 import { monthlyValue } from "@/modules/sources/salary";
 import { normalizeText } from "@/modules/sources/text";
+import { placeFilters, type PlaceFilter } from "./places";
 
 /**
  * Filtro das buscas de vagas. Regra geral: informação ausente na vaga não elimina a vaga
@@ -74,9 +75,11 @@ export interface SearchCriteria {
   excludedKeywords: string[];
   searchDescription: boolean;
   areas: string[];
+  /** Países ou regiões ("EUROPE"). */
   countries: string[];
   /** Países ou regiões onde a pessoa não quer trabalhar. */
   excludedCountries: string[];
+  /** Cidades ou estados do Brasil. Não valem para as remotas. */
   cities: string[];
   workModes: WorkMode[];
   contractTypes: ContractType[];
@@ -91,21 +94,22 @@ export interface SearchCriteria {
 export interface PreparedCriteria extends SearchCriteria {
   keywordTokens: string[][];
   excludedTokens: string[][];
-  cityKeys: string[];
+  places: PlaceFilter[];
   countrySet: Set<string>;
   excludedSet: Set<string>;
 }
 
 export function prepareCriteria(c: SearchCriteria): PreparedCriteria {
   const excludedSet = expandScope(c.excludedCountries);
+  // "Europa" com o Reino Unido deixado de fora: vale a exclusão.
+  const countrySet = new Set([...expandScope(c.countries)].filter((country) => !excludedSet.has(country)));
   const tokens = (list: string[]) => list.map((k) => normalizeText(k).split(" ").filter(Boolean)).filter((t) => t.length > 0);
   return {
     ...c,
     keywordTokens: tokens(c.keywords),
     excludedTokens: tokens(c.excludedKeywords),
-    cityKeys: c.cities.map(normalizeText).filter(Boolean),
-    // "Europa" com o Reino Unido deixado de fora: vale a exclusão.
-    countrySet: new Set(c.countries.filter((country) => !excludedSet.has(country))),
+    places: placeFilters(c.cities, countrySet),
+    countrySet,
     excludedSet,
   };
 }
@@ -165,9 +169,10 @@ export function matchPosting(p: PostingForMatch, c: PreparedCriteria, now = new 
     if (places.length && places.every((country) => c.excludedSet.has(country))) return NO("país deixado de fora");
   }
 
-  if (c.cityKeys.length && p.workMode !== "REMOTE") {
-    const where = normalizeText(p.locationText ?? "");
-    if (!c.cityKeys.some((city) => hasAllWords(where, city.split(" ")))) return NO("cidade");
+  if (c.places.length && p.workMode !== "REMOTE") {
+    const where = normalizeText(p.locationText);
+    const inside = ({ names, country }: PlaceFilter) => names.some((name) => hasAllWords(where, name)) && (!country || !p.countryCodes.length || p.countryCodes.includes(country));
+    if (!c.places.some(inside)) return NO("cidade");
   }
 
   const unfit = (value: string | null, wanted: readonly string[]) => wanted.length > 0 && (value ? !wanted.includes(value) : explicit);

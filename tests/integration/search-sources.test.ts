@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
+import { EMPTY_SEARCH, type JobSearch } from "@/modules/job-search/criteria";
+import { operationSchema } from "@/modules/operations/schemas";
 import { operationDraft, OperationError, createOperation } from "@/modules/operations/service";
 import { sourceDetail, unusedSources } from "@/modules/operations/options";
 import { updateOperation } from "@/modules/operations/service";
@@ -203,6 +205,24 @@ describe("telas das operações", () => {
     const profile = await makeProfile(ana);
     expect((await operationDraft(profile.id)).sources).toEqual(["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy", "github"]);
     expect((await operationDraft(profile.id, { country: "SE" })).sources).toContain("jobtech");
+  });
+
+  it("rascunho a partir de uma pesquisa avulsa: os filtros dela, com as regiões abertas em países", async () => {
+    const ana = await makeUser("ana@example.com");
+    const profile = await makeProfile(ana);
+    await prisma.profilePreferences.upsert({ where: { profileId: profile.id }, create: { profileId: profile.id, desiredRoles: ["Analista de dados"] }, update: { desiredRoles: ["Analista de dados"] } });
+    const draft = (over: Partial<JobSearch>) => operationDraft(profile.id, { search: { ...EMPTY_SEARCH, ...over } });
+
+    const europe = await draft({ areas: ["MARKETING"], contractTypes: ["INTERNSHIP"], countries: ["EUROPE", "BR"], excludedCountries: ["EU"], cities: ["Curitiba, PR"] });
+    // As preferências do perfil não entram: o que vale é o que está na tela.
+    expect(europe).toMatchObject({ name: "Estágio · Marketing e comunicação · Curitiba, PR, Europa e mais 1", keywords: [], areas: ["MARKETING"], contractTypes: ["INTERNSHIP"], cities: ["Curitiba, PR"], maxAgeDays: null });
+    expect(europe.countries).toEqual(expect.arrayContaining(["BR", "PT", "SE"]));
+    expect(europe.excludedCountries).toHaveLength(27);
+    expect(europe.sources).toContain("jobtech");
+    expect((await draft({ keywords: ["dados"], countries: ["EMEA", "AMERICAS", "APAC"] })).countries.length).toBeGreaterThan(100);
+
+    // O rascunho passa na conferência do formulário como veio.
+    expect(operationSchema.safeParse({ ...europe, objective: europe.objective ?? "" }).error?.issues).toBeUndefined();
   });
 
   it("fontes que a operação ainda não usa: só as que serviriam a ela", () => {

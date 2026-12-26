@@ -33,3 +33,4 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0027](0027-provedores-novos-e-modelo-local.md) | A IA ganha provedores com cota gratuita e aceita um modelo no computador da pessoa | Aceita |
 | [0028](0028-ler-so-o-que-mudou-e-so-o-que-aparece.md) | As buscas leem do banco só o que mudou, e as telas só o que mostram | Aceita |
 | [0029](0029-a-vaga-guarda-a-area-e-as-palavras.md) | A vaga guarda a área e as palavras, e o banco faz o filtro | Aceita |
+| [0030](0030-a-pesquisa-avulsa-pergunta-na-hora-e-conta-o-que-perguntou.md) | A pesquisa avulsa pergunta às fontes na hora e conta o que perguntou | Aceita |

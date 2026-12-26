@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { echoValues, fail, invalid, optStr, str, strList, success, type FormState } from "@/lib/forms";
 import { logger } from "@/lib/logger";
+import { paramsOf } from "@/lib/search-params";
 import { parseLocalInput } from "@/lib/timezone";
 import type { SavedEventStatus } from "@/generated/prisma/enums";
 import { AiAccessError, AiTaskError } from "@/modules/ai/errors";
@@ -16,7 +17,7 @@ import { prisma } from "@/lib/db";
 import { assertProfileOwner, NotFoundError } from "@/modules/profiles/access";
 import { eventFormSchema, readEventForm, type EventFormValues } from "./event-form";
 import { interpretQuery } from "./interpret";
-import { eventHref, LIMITS, parseEventParams, type EventView, type SearchParams } from "./params";
+import { eventHref, LIMITS, parseEventParams, type EventView } from "./params";
 import { SAVED_STATUSES } from "./present";
 import { checkNow, confirmEvent, createEvent, deleteEvent, registerEventLink, updateEvent } from "./private";
 import { readQueuedPages, readQueuedPagesSoon } from "./read-soon";
@@ -62,11 +63,7 @@ async function forProfile<T>(fd: FormData, work: (ctx: Context) => Promise<FormS
 }
 
 /** A busca aberta na página, a partir do endereço dela. */
-function viewOf(href: string): EventView {
-  const params: SearchParams = {};
-  for (const [key, value] of new URL(href.slice(0, 6000), "http://farol").searchParams) params[key] = [...((params[key] as string[] | undefined) ?? []), value];
-  return parseEventParams(params);
-}
+const viewOf = (href: string): EventView => parseEventParams(paramsOf(href));
 
 // ───────────────────────────── Descobrir ─────────────────────────────
 

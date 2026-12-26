@@ -27,6 +27,7 @@ import {
   Puzzle,
   Radar,
   Rocket,
+  Search,
   Send,
   ShieldCheck,
   SlidersHorizontal,
@@ -52,6 +53,7 @@ export const NAV: NavGroup[] = [
     label: "Oportunidades",
     items: [
       { href: "/oportunidades", label: "Oportunidades", icon: Briefcase },
+      { href: "/oportunidades/pesquisa", label: "Pesquisar vagas", icon: Search },
       { href: "/candidaturas", label: "Candidaturas", icon: Send },
     ],
   },

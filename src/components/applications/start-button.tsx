@@ -9,13 +9,13 @@ import { buttonClass, type ButtonSize, type ButtonVariant } from "@/components/u
 import { SubmitButton } from "@/components/ui/form-controls";
 import { StageDot } from "./stage-change";
 
-/** "Candidatar-se": cria a candidatura da vaga e abre a página dela. */
-export function StartApplication({ profileId, matchId, variant = "accent", size = "md" }: { profileId: string; matchId: string; variant?: ButtonVariant; size?: ButtonSize }) {
+/** "Candidatar-se": cria a candidatura da vaga e abre a página dela. Uma vaga da pesquisa avulsa (`opportunityId`) é salva antes. */
+export function StartApplication({ profileId, variant = "accent", size = "md", ...job }: { profileId: string; variant?: ButtonVariant; size?: ButtonSize } & ({ matchId: string } | { opportunityId: string })) {
   const [state, action] = useActionState(startApplicationAction, undefined);
   return (
     <form action={action} className="contents">
       <input type="hidden" name="_profileId" value={profileId} />
-      <input type="hidden" name="_matchId" value={matchId} />
+      {"matchId" in job ? <input type="hidden" name="_matchId" value={job.matchId} /> : <input type="hidden" name="_opportunityId" value={job.opportunityId} />}
       <SubmitButton variant={variant} size={size} pendingLabel="Preparando…">
         <Send aria-hidden /> Candidatar-se
       </SubmitButton>

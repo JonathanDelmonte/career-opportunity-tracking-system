@@ -11,10 +11,10 @@ import type { WebState } from "@/modules/events/web";
 import { notify, type NoticeKind } from "@/modules/notifications/service";
 import { evaluationData, evaluatorFor, storeEvaluations, type Evaluation } from "@/modules/opportunities/evaluations";
 import { parseBoardKey } from "@/modules/sources/boards";
-import { normalizePosting } from "@/modules/sources/normalize";
 import { SOURCE_INFO, sourceLabel } from "@/modules/sources/registry";
-import { isFeedSource, isQuerySource, SourceError, type NormalizedPosting, type QuerySource, type SearchableSource } from "@/modules/sources/types";
+import { isFeedSource, isQuerySource, type NormalizedPosting, type QuerySource, type SearchableSource } from "@/modules/sources/types";
 import { markCredential } from "./credentials";
+import { askSource } from "./execute";
 import { claimFeedIfDue, dueAfter, feedAfterFirstRead } from "./feed-state";
 import { ensureFeeds, refreshFeed } from "./feeds";
 import { classifyPending, postingWhere } from "./filter";
@@ -22,7 +22,6 @@ import { matchPosting, POSTING_MATCH_SELECT, prepareCriteria, type PostingForMat
 import { eligibilityContextFor } from "./profile-context";
 import { planQueries } from "./query-sources";
 import { upsertPostings } from "./store";
-import { consumeUsage } from "./usage";
 
 /** Minutos entre execuções automáticas: o escolhido na operação ou o padrão do tipo dela. */
 export function intervalOf(op: Pick<SearchOperation, "kind" | "intervalMinutes">): number {
@@ -229,9 +228,9 @@ async function runQuerySource(
   const waitUntil = prev.waitUntil ? new Date(prev.waitUntil) : null;
   if (waitUntil && opts.now < waitUntil) return { result: { ...base, status: "rate_limited", message: `A fonte pediu para esperar até ${brTime(waitUntil)}.` }, hits: [] };
 
-  const planned = await planQueries(source, { op, userId, eligibility: ctx, cursor: prev.cursor ?? 0, manual: opts.manual, now: opts.now });
+  const planned = await planQueries(source, { search: op, userId, residence: ctx.residence, cursor: prev.cursor ?? 0, manual: opts.manual, now: opts.now });
   if ("status" in planned) return { result: { ...base, ...planned }, hits: [] };
-  const { queries, next, scope, limit, credential } = planned;
+  const { queries, next, limit, credential } = planned;
 
   const postings: NormalizedPosting[] = [];
   const errors: string[] = [];
@@ -244,32 +243,18 @@ async function runQuerySource(
       errors.push("tempo da execução esgotado");
       break;
     }
-    if (!(await consumeUsage({ scope, limit, userId: credential ? userId : null, now: opts.now }))) {
-      limited = `Limite diário de ${limit} consultas atingido${done ? ` depois de ${done} consulta(s)` : ""}; a fonte volta amanhã (00:00 UTC).`;
-      break;
-    }
-    try {
-      const raw = await q.run();
+    const answer = await askSource(source, q, planned, { userId, now: opts.now });
+    if (answer.kind === "ok") {
       done++;
-      for (const r of raw) {
-        const p = normalizePosting(source, r);
-        if (p) postings.push(p);
-      }
-    } catch (err) {
-      const message = err instanceof SourceError ? err.message : `${info.label}: falha inesperada.`;
-      if (!(err instanceof SourceError)) logger.error({ err, source }, "falha em fonte de consulta");
-      if (err instanceof SourceError && err.kind === "rate_limited") {
-        const hour = 60 * 60_000;
-        retryAt = new Date(Math.min(err.retryAt?.getTime() ?? opts.now.getTime() + hour, opts.now.getTime() + 24 * hour));
-        limited = `${message} Nova consulta depois das ${brTime(retryAt)}.`;
-        break;
-      }
-      errors.push(message);
-      if (err instanceof SourceError && err.kind === "auth") {
-        if (credential) await markCredential(userId, credential, "error", message);
-        break;
-      }
+      postings.push(...answer.postings);
+      continue;
     }
+    if (answer.kind === "quota") limited = `Limite diário de ${limit} consultas atingido${done ? ` depois de ${done} consulta(s)` : ""}; a fonte volta amanhã (00:00 UTC).`;
+    else if (answer.kind === "wait") {
+      retryAt = answer.until;
+      limited = `${answer.message} Nova consulta depois das ${brTime(retryAt)}.`;
+    } else errors.push(answer.message);
+    if (answer.kind !== "error") break;
   }
   if (done > 0 && credential) await markCredential(userId, credential, "ok");
 

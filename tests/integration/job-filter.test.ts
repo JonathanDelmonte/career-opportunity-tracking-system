@@ -6,7 +6,7 @@ import { dueAfter } from "@/modules/search/feed-state";
 import { classifyPending, postingWhere } from "@/modules/search/filter";
 import { matchPosting, POSTING_MATCH_SELECT, prepareCriteria, type SearchCriteria } from "@/modules/search/matching";
 import { eligibilityContextFor } from "@/modules/search/profile-context";
-import { planQueries } from "@/modules/search/query-sources";
+import { allQueries, planQueries, type QuerySearch } from "@/modules/search/query-sources";
 import { runOperation } from "@/modules/search/runner";
 import { upsertPostings } from "@/modules/search/store";
 import { normalizePosting } from "@/modules/sources/normalize";
@@ -36,7 +36,7 @@ beforeEach(resetDatabase);
 describe("as regras no banco e na memória", () => {
   const TITLES = ["Desenvolvedor Java Pleno", "JavaScript Developer", "Estágio em Dados", "Jovem Aprendiz Administrativo", "Senior Sales Manager", "C++ Engineer", "Data Analyst Intern", "Nurse", "Programa de Trainee 2027", "Full Stack Developer (Remote)", "Pessoa Enfermeira", "Auxiliar de Logística"];
   const TAGS = ["java", "front-end", "Vendas", "Data Science", "c++", "estágio"];
-  const PLACES = ["São Paulo, SP, Brasil", "Belo Horizonte, MG", "Lisboa, Portugal", "Berlin, Germany", "Remote - USA", "Worldwide", "LATAM", "Europe", "London, UK or Berlin, Germany", null];
+  const PLACES = ["São Paulo, SP, Brasil", "Belo Horizonte, MG", "Lisboa, Portugal", "Berlin, Germany", "Remote - USA", "Worldwide", "LATAM", "Europe", "London, UK or Berlin, Germany", "Porto Alegre - RS", "Porto, Portugal", "Lisbon", "Contagem, Minas Gerais", null];
   const TEXTS = ["Trabalho com Python e Django.", "Kundenservice in Berlin", "Java and SQL required", null];
   const WORDS = ["java", "javascript", "dados", "data analyst", "full stack", "c++", "vendas", "python", "kundenservice berlin", "estágio"];
   const MODES = ["REMOTE", "ONSITE", "HYBRID", null] as const;
@@ -68,9 +68,9 @@ describe("as regras no banco e na memória", () => {
         excludedKeywords: some(["senior", "java", "estagio"], 0.2, 1),
         searchDescription: next() < 0.4,
         areas: some(["SOFTWARE", "DATA", "SALES", "HEALTH"], 0.4),
-        countries: some(["BR", "PT", "DE", "US", "GB"], 0.4, 3),
+        countries: some(["BR", "PT", "DE", "US", "GB", "EUROPE", "LATAM"], 0.4, 3),
         excludedCountries: some(["US", "DE", "EUROPE", "LATAM", "BR"], 0.4),
-        cities: some(["São Paulo", "Berlin", "Lisboa"], 0.2, 1),
+        cities: some(["São Paulo", "Berlin", "Lisboa", "Londres", "Porto", "Porto, Portugal", "Belo Horizonte, MG", "Minas Gerais"], 0.4),
         workModes: some(["REMOTE", "ONSITE", "HYBRID"] as const, 0.4),
         contractTypes: some(["INTERNSHIP", "APPRENTICESHIP", "FREELANCE", "CLT"] as const, 0.3),
         seniorities: some(["INTERN", "SENIOR", "MID"], 0.3),
@@ -85,6 +85,8 @@ describe("as regras no banco e na memória", () => {
       const fromDatabase = await prisma.opportunity.findMany({ where: postingWhere(prepared, NOW, { explicit }), select: { id: true } });
       const inMemory = rows.filter((r) => matchPosting(r, prepared, NOW, { explicit }).matched).map((r) => r.id);
       expect(fromDatabase.map((r) => r.id).sort(), JSON.stringify({ criteria, explicit })).toEqual(inMemory.sort());
+      // Nenhuma condição pode dar nulo: a pesquisa avulsa também usa o contrário do filtro.
+      expect(await prisma.opportunity.count({ where: { NOT: postingWhere(prepared, NOW, { explicit }) } }), JSON.stringify({ criteria, explicit })).toBe(300 - inMemory.length);
       found += inMemory.length;
     }
     // Um sorteio que nunca acha nada não provaria nada.
@@ -197,16 +199,44 @@ describe("operações com área, objetivo e países deixados de fora", () => {
     const { ana, profile, create } = await setup([]);
     await saveCredential(ana, "adzuna", { appId: "app-de-teste", appKey: "chave-de-teste-1234567890" }, { dailyLimit: 100 });
     await saveCredential(ana, "jooble", { apiKey: "chave-de-teste-1234567890" }, { host: "br.jooble.org", dailyLimit: 100 });
-    const eligibility = await eligibilityContextFor(profile.id);
+    const { residence } = await eligibilityContextFor(profile.id);
     const plan = async (source: "adzuna" | "jobtech" | "jooble", over: Record<string, unknown>) => {
-      const r = await planQueries(source, { op: await create({ keywords: ["python"], ...over }), userId: ana, eligibility, cursor: 0, manual: true, now: NOW });
+      const r = await planQueries(source, { search: await create({ keywords: ["python"], ...over }), userId: ana, residence, cursor: 0, manual: true, now: NOW });
       return "status" in r ? `${r.status}: ${r.message}` : r.queries.map((q) => q.describe);
     };
     expect(await plan("adzuna", { countries: ["BR", "US"], excludedCountries: ["US"] })).toEqual(["python (BR)"]);
-    expect(await plan("adzuna", { excludedCountries: ["BR"] })).toBe("skipped: A Adzuna pesquisa um país por vez: escolha os países desta operação.");
+    expect(await plan("adzuna", { excludedCountries: ["BR"] })).toBe("skipped: A Adzuna pesquisa um país por vez: escolha os países desta busca.");
     expect(await plan("jobtech", { countries: ["SE", "BR"] })).toEqual(["python"]);
     expect(await plan("jobtech", { countries: ["SE", "BR"], excludedCountries: ["SE"] })).toContain("skipped:");
     expect(await plan("jooble", {})).toEqual(["python — Brasil"]);
     expect(await plan("jooble", { excludedCountries: ["BR"] })).toContain("skipped: Sua chave do Jooble é de br.jooble.org (Brasil)");
+  });
+
+  it("cada fonte recebe o lugar do jeito dela, e o que rende mais vem antes", async () => {
+    const ana = await makeUser("ana@example.com");
+    await saveCredential(ana, "adzuna", { appId: "app-de-teste", appKey: "chave-de-teste-1234567890" }, { dailyLimit: 100 });
+    await saveCredential(ana, "jooble", { apiKey: "chave-de-teste-1234567890" }, { host: "br.jooble.org", dailyLimit: 100 });
+    const all = async (source: "adzuna" | "jobtech" | "jooble" | "himalayas", over: Partial<QuerySearch>) => {
+      const r = await allQueries(source, { search: { keywords: ["python"], countries: [], excludedCountries: [], cities: [], maxAgeDays: null, ...over }, userId: ana, residence: "BR" });
+      return "status" in r ? r.message : r.queries.map((q) => q.describe);
+    };
+    // A cidade diz o país, e fora do Brasil vai o nome em inglês.
+    expect(await all("adzuna", { cities: ["Munique"] })).toEqual(["python (Munich, DE)"]);
+    expect(await all("adzuna", { countries: ["BR", "DE", "FR"], cities: ["Juiz de Fora, MG", "Minas Gerais", "Munique"] })).toEqual(["python (Juiz de Fora, BR)", "python (Minas Gerais, BR)", "python (Munich, DE)"]);
+    expect(await all("adzuna", { countries: ["BR"], cities: ["Munique"] })).toBe("As cidades desta busca ficam fora dos países que a Adzuna atende.");
+    expect(await all("adzuna", { cities: ["Lisboa"] })).toBe("A Adzuna não atende Portugal.");
+    // Muitos lugares num país só: pergunta pelo país, e o filtro escolhe.
+    expect(await all("adzuna", { cities: ["Santos", "Campinas", "Sorocaba", "Osasco"] })).toEqual(["python (BR)"]);
+    // Uma região vale pelos países dela que a fonte atende.
+    const europe = (await all("adzuna", { keywords: ["enfermeiro", "nurse"], countries: ["EUROPE"], excludedCountries: ["GB"] })) as string[];
+    expect(europe).toHaveLength(18);
+    expect(europe).not.toContain("nurse (GB)");
+    expect(europe.map((q) => q.split(" ")[0])).toEqual([...Array(9).fill("nurse"), ...Array(9).fill("enfermeiro")]);
+    expect(await all("adzuna", { keywords: ["enfermeiro", "nurse"] })).toEqual(["enfermeiro (BR)", "nurse (BR)"]);
+    expect(await all("himalayas", { keywords: ["analista de dados", "data analyst"] })).toEqual(["data analyst", "analista de dados"]);
+    expect(await all("jobtech", { countries: ["EUROPE"] })).toEqual(["python"]);
+    expect(await all("jobtech", { cities: ["Estocolmo"] })).toEqual(["python"]);
+    expect(await all("jooble", { cities: ["Juiz de Fora", "Lisboa"] })).toEqual(["python — Juiz de Fora, MG"]);
+    expect(await all("jooble", { cities: ["Lisboa"] })).toBe("Sua chave do Jooble é de br.jooble.org (Brasil), país que esta busca não inclui.");
   });
 });

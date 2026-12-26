@@ -10,7 +10,8 @@ export const KEYWORDS_MAX = 15;
 export const EXCLUDED_MAX = 20;
 export const CITIES_MAX = 10;
 export const BOARDS_MAX = 30;
-export const COUNTRIES_MAX = 60;
+/** Cabem todas as regiões que uma pesquisa pode escolher, abertas em países. */
+export const COUNTRIES_MAX = 130;
 /** Operações por perfil: cada uma custa execuções do agendador e consultas às fontes. */
 export const OPERATIONS_PER_PROFILE_MAX = 12;
 

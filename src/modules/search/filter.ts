@@ -62,6 +62,8 @@ export async function classifyPending(): Promise<number> {
   return done;
 }
 
+/** Igual a um dos valores. Sem o `not: null`, um campo vazio daria nulo no banco, e o contrário do filtro (`NOT`) também o deixaria de fora. */
+const among = <T extends string>(values: T[]) => ({ in: values, not: null });
 const hasWords = (field: WordField, words: readonly string[]): Where => ({ AND: words.map((w) => ({ [field]: { contains: ` ${w} ` } })) });
 const notRemote: Where = { OR: [{ workMode: null }, { workMode: { not: "REMOTE" } }] };
 /** Regiões que têm algum dos países. "Qualquer país" tem todos. */
@@ -79,12 +81,12 @@ export function postingWhere(c: PreparedCriteria, now: Date, { explicit = false 
   if (c.keywordTokens.length) and.push({ OR: c.keywordTokens.flatMap((words) => searched.map((field) => hasWords(field, words))) });
   if (c.excludedTokens.length) and.push({ NOT: { OR: c.excludedTokens.map((words) => hasWords("titleWords", words)) } });
 
-  if (c.workModes.length) and.push({ OR: [{ workMode: { in: c.workModes } }, ...(c.workModes.some((m) => m !== "REMOTE") ? [{ workMode: null }] : [])] });
+  if (c.workModes.length) and.push({ OR: [{ workMode: among(c.workModes) }, ...(c.workModes.some((m) => m !== "REMOTE") ? [{ workMode: null }] : [])] });
   if (c.countrySet.size) {
     const wanted = [...c.countrySet];
     and.push({
       OR: [
-        { workMode: "REMOTE", OR: [{ remoteScope: { isEmpty: true } }, { remoteScope: { hasSome: [...wanted, ...regionsWith(wanted)] } }] },
+        { workMode: among(["REMOTE"]), OR: [{ remoteScope: { isEmpty: true } }, { remoteScope: { hasSome: [...wanted, ...regionsWith(wanted)] } }] },
         { ...notRemote, countryCodes: { hasSome: wanted } },
       ],
     });
@@ -93,16 +95,24 @@ export function postingWhere(c: PreparedCriteria, now: Date, { explicit = false 
     const allowed = COUNTRY_CODES.filter((country) => !c.excludedSet.has(country));
     and.push({
       OR: [
-        { workMode: "REMOTE", OR: [{ remoteScope: { isEmpty: true } }, { remoteScope: { hasSome: [...allowed, ...regionsWith(allowed)] } }] },
+        { workMode: among(["REMOTE"]), OR: [{ remoteScope: { isEmpty: true } }, { remoteScope: { hasSome: [...allowed, ...regionsWith(allowed)] } }] },
         { AND: [notRemote, { OR: [{ countryCodes: { isEmpty: true } }, { countryCodes: { hasSome: allowed } }] }] },
       ],
     });
   }
-  if (c.cityKeys.length) and.push({ OR: [{ workMode: "REMOTE" }, ...c.cityKeys.map((city) => hasWords("placeWords", city.split(" ")))] });
+  if (c.places.length)
+    and.push({
+      OR: [
+        { workMode: among(["REMOTE"]) },
+        ...c.places.map(({ names, country }): Where => ({
+          AND: [{ OR: names.map((name) => hasWords("placeWords", name)) }, ...(country ? [{ OR: [{ countryCodes: { isEmpty: true } }, { countryCodes: { has: country } }] }] : [])],
+        })),
+      ],
+    });
 
-  if (c.areas.length) and.push({ OR: [{ area: { in: c.areas } }, ...(explicit ? [] : [{ area: null }, { area: UNKNOWN_AREA }])] });
-  if (c.contractTypes.length) and.push({ OR: [{ contractType: { in: c.contractTypes } }, ...(explicit ? [] : [{ contractType: null }])] });
-  if (c.seniorities.length) and.push({ OR: [{ seniority: { in: c.seniorities } }, ...(explicit ? [] : [{ seniority: null }])] });
+  if (c.areas.length) and.push({ OR: [{ area: among(c.areas) }, ...(explicit ? [] : [{ area: null }, { area: UNKNOWN_AREA }])] });
+  if (c.contractTypes.length) and.push({ OR: [{ contractType: among(c.contractTypes) }, ...(explicit ? [] : [{ contractType: null }])] });
+  if (c.seniorities.length) and.push({ OR: [{ seniority: among(c.seniorities) }, ...(explicit ? [] : [{ seniority: null }])] });
   if (c.languages.length) and.push({ OR: [{ language: null }, { language: { in: c.languages } }] });
   if (c.maxAgeDays) and.push({ OR: [{ postedAt: null }, { postedAt: { gte: new Date(now.getTime() - c.maxAgeDays * 86_400_000) } }] });
   return { closedAt: null, AND: and };

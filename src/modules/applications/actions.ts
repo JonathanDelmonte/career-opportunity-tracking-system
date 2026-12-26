@@ -14,6 +14,7 @@ import { runSoon } from "@/modules/ai/run-soon";
 import type { RequestMeta } from "@/modules/audit/audit";
 import { requestMeta } from "@/modules/audit/request-meta";
 import { requireUser } from "@/modules/auth/dal";
+import { saveFoundJob } from "@/modules/job-search/search";
 import { assertProfileOwner, NotFoundError } from "@/modules/profiles/access";
 import { aiAccess } from "@/modules/ai/consent";
 import { answerQuestion, confirmAnswers, draftableKeys, loadOfficialQuestions, prepareQuestions, requestDrafts } from "./answers";
@@ -64,7 +65,8 @@ export async function startApplicationAction(_prev: FormState, fd: FormData): Pr
   try {
     const profile = await assertProfileOwner(user.id, str(fd, "_profileId"));
     const meta = await requestMeta();
-    const created = await createApplication(user.id, profile.id, str(fd, "_matchId"), meta);
+    const matchId = str(fd, "_matchId") || (await saveFoundJob(user.id, profile.id, str(fd, "_opportunityId"), meta)).matchId;
+    const created = await createApplication(user.id, profile.id, matchId, meta);
     id = created.id;
     if (created.created) {
       after(async () => {

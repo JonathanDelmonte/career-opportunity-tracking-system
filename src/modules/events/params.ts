@@ -1,11 +1,10 @@
 import type { EventFormat } from "@/generated/prisma/enums";
 import { parseDateInput } from "@/lib/dates";
+import { flag, many, one, pageNumber, withParams, type SearchParams } from "@/lib/search-params";
 import { categoryFromSlug, categorySlug, cleanCategories, type EventCategory } from "./categories";
 import { EMPTY_CRITERIA, hasPlace, isPlaceCode, narrowPlaces, type EventCriteria } from "./criteria";
 
-/** A busca de eventos mora no endereço da página: dá para guardar, compartilhar e voltar. */
-
-export type SearchParams = Record<string, string | string[] | undefined>;
+/** A busca de eventos no endereço da página. */
 
 export interface EventView {
   criteria: EventCriteria;
@@ -31,24 +30,11 @@ export const ANYWHERE = "mundo";
 const FORMAT_PARAM: Record<EventFormat, string> = { ONSITE: "presencial", ONLINE: "online", HYBRID: "hibrido" };
 const FORMAT_BY_PARAM = new Map(Object.entries(FORMAT_PARAM).map(([k, v]) => [v, k as EventFormat]));
 
-const one = (sp: SearchParams, key: string): string => {
-  const v = sp[key];
-  return (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
-};
-/** Repetido no endereço, ou numa linha só separado por ";" (vírgula faz parte de "Juiz de Fora, MG"). */
-const many = (sp: SearchParams, key: string, max: number, length = 80): string[] => {
-  const v = sp[key];
-  const all = (Array.isArray(v) ? v : [v ?? ""]).flatMap((x) => x.split(/[;\n]/)).map((x) => x.replace(/\s+/g, " ").trim().slice(0, length));
-  return [...new Set(all.filter(Boolean))].slice(0, max);
-};
 const placeCodes = (sp: SearchParams, key: string) => [...new Set(many(sp, key, LIMITS.places, 14).map((c) => c.toUpperCase()))].filter(isPlaceCode);
 const date = (value: string) => (parseDateInput(value) ? value : null);
-/** "1" no endereço; "on" quando o formulário é enviado sem JavaScript. */
-const flag = (sp: SearchParams, key: string) => ["1", "on"].includes(one(sp, key));
 
 export function parseEventParams(sp: SearchParams): EventView {
   const days = Number(one(sp, "periodo"));
-  const page = Number(one(sp, "p"));
   const operation = one(sp, "operacao");
   const agenda = one(sp, "agenda");
   return {
@@ -72,7 +58,7 @@ export function parseEventParams(sp: SearchParams): EventView {
     dismissed: flag(sp, "descartados"),
     agenda: /^[a-z]+:[\w-]{1,80}$/i.test(agenda) ? agenda : null,
     operationId: /^[a-z0-9]{10,40}$/i.test(operation) ? operation : null,
-    page: Number.isInteger(page) && page >= 1 && page <= 500 ? page : 1,
+    page: pageNumber(sp),
   };
 }
 
@@ -109,9 +95,7 @@ export function eventHref(view: Partial<Omit<EventView, "criteria" | "anywhere">
   if (view.agenda) params.set("agenda", view.agenda);
   if (view.operationId) params.set("operacao", view.operationId);
   if (view.page && view.page > 1) params.set("p", String(view.page));
-  // O ";" fica codificado (%3B): solto, o Next corta o endereço ali quando uma ação redireciona.
-  const qs = params.toString().replace(/%2C/g, ",");
-  return qs ? `${path}?${qs}` : path;
+  return withParams(path, params);
 }
 
 export { FORMAT_PARAM };

@@ -1,36 +1,25 @@
 import type { Metadata } from "next";
 import Link from "@/components/ui/link";
-import { Briefcase, ChevronLeft, ChevronRight, ExternalLink, Mail, Radar, Search } from "lucide-react";
-import { formatRelative } from "@/lib/dates";
+import { Briefcase, Mail, Radar, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/modules/auth/dal";
+import { JOB_SEARCH_PATH } from "@/modules/job-search/params";
 import { listMatches, parseFilters, STATUS_TABS, type OpportunityFilters } from "@/modules/opportunities/service";
-import {
-  ELIGIBILITY_LABELS,
-  ELIGIBILITY_TONES,
-  attributionFor,
-  contractLabel,
-  formatSalary,
-  placeLabel,
-  seniorityLabel,
-  sourceName,
-} from "@/modules/opportunities/present";
+import { ELIGIBILITY_LABELS, sourceName } from "@/modules/opportunities/present";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
 import { prisma } from "@/lib/db";
-import { RECOMMENDATION_LABELS, type Recommendation } from "@/modules/ai/analysis/scoring";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { EmptyState, Notice, PageHeader } from "@/components/ui/layout";
+import { Pagination } from "@/components/ui/pagination";
 import { OpenApplication, StartApplication } from "@/components/applications/start-button";
 import { MatchActions } from "@/components/opportunities/match-actions";
+import { PostingCard } from "@/components/opportunities/posting-card";
 import { RegisterLink } from "@/components/opportunities/register-link";
 
 export const metadata: Metadata = { title: "Oportunidades" };
 // "Candidatar-se" lê as perguntas do formulário logo depois da resposta, dentro deste limite.
 export const maxDuration = 300;
-
-const SCORE_TONES: Record<string, BadgeTone> = { STRONG: "success", GOOD: "accent", PARTIAL: "warning", WEAK: "danger", NOT_RECOMMENDED: "danger" };
 
 const ELIGIBILITY_ORDER = ["ELIGIBLE", "CONDITIONAL", "UNKNOWN", "INELIGIBLE"] as const;
 
@@ -96,8 +85,8 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
             <ButtonLink href="/configuracoes/integracoes/alertas" variant="ghost">
               <Mail aria-hidden /> Alertas por e-mail
             </ButtonLink>
-            <ButtonLink href="/operacoes">
-              <Radar aria-hidden /> Operações
+            <ButtonLink href={JOB_SEARCH_PATH}>
+              <Search aria-hidden /> Pesquisar vagas
             </ButtonLink>
           </>
         }
@@ -110,13 +99,18 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
             title={operations.length ? "Nenhuma vaga encontrada ainda" : "Nenhuma operação de busca ainda"}
             description={
               operations.length
-                ? "As operações automáticas rodam sozinhas, na frequência que você escolheu. Para buscar agora, abra a operação e use “Buscar agora”. Você também pode registrar uma vaga por link."
-                : "Crie uma operação com as palavras-chave e os países que interessam: o Farol consulta as fontes e traz as vagas para cá."
+                ? "As operações automáticas rodam sozinhas, na frequência que você escolheu. Para não esperar, abra a operação e use “Buscar agora” ou faça uma pesquisa avulsa."
+                : "Crie uma operação com as palavras-chave e os países que interessam: o Farol consulta as fontes e traz as vagas para cá. Ou faça uma pesquisa avulsa e salve só as que servirem."
             }
             action={
-              <ButtonLink href={operations.length ? "/operacoes" : "/operacoes/nova"} variant="accent">
-                {operations.length ? "Ver operações" : "Criar operação"}
-              </ButtonLink>
+              <div className="flex flex-wrap justify-center gap-2">
+                <ButtonLink href={operations.length ? "/operacoes" : "/operacoes/nova"} variant="accent">
+                  <Radar aria-hidden /> {operations.length ? "Ver operações" : "Criar operação"}
+                </ButtonLink>
+                <ButtonLink href={JOB_SEARCH_PATH}>
+                  <Search aria-hidden /> Pesquisar vagas
+                </ButtonLink>
+              </div>
             }
           />
         </div>
@@ -222,84 +216,32 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
             </div>
           ) : (
             <ul className="flex flex-col gap-2.5">
-              {data.rows.map((m) => {
-                const o = m.opportunity;
-                const status = (m.eligibilityStatus ?? "UNKNOWN") as keyof typeof ELIGIBILITY_LABELS;
-                const salary = formatSalary(o);
-                const meta = [contractLabel(o.contractType), seniorityLabel(o.seniority), salary].filter(Boolean);
-                const attribution = attributionFor(o);
-                return (
-                  <li key={m.id} className="surface flex flex-col gap-3 p-4 sm:p-5">
-                    <div className="flex items-start gap-3">
-                      {m.status === "NEW" && !m.seenAt ? <span className="mt-2 size-2 shrink-0 rounded-full bg-accent" aria-label="Não vista" /> : null}
-                      <div className="min-w-0 flex-1">
-                        <Link href={`/oportunidades/${m.id}`} className="block break-words text-[15px] font-semibold leading-snug text-fg hover:text-accent">
-                          {o.title}
-                        </Link>
-                        <p className="mt-0.5 text-[13px] text-fg-muted">
-                          {o.company ?? "Empresa não informada"} · {placeLabel(o)}
-                        </p>
-                        {meta.length ? <p className="mt-0.5 text-xs text-fg-subtle">{meta.join(" · ")}</p> : null}
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1.5">
-                        <Badge tone={ELIGIBILITY_TONES[status]}>{ELIGIBILITY_LABELS[status]}</Badge>
-                        {m.aiScore !== null && m.aiRecommendation ? (
-                          <Badge tone={SCORE_TONES[m.aiRecommendation] ?? "neutral"}>
-                            <span className="num">{m.aiScore}%</span> · {RECOMMENDATION_LABELS[m.aiRecommendation as Recommendation] ?? "Analisada"}
-                          </Badge>
-                        ) : null}
-                      </div>
-                    </div>
-                    {m.eligibility?.summary ? <p className="text-[13px] leading-snug text-fg-muted">{m.eligibility.summary}</p> : null}
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle">
-                        <span>{o.postedAt ? `Publicada ${formatRelative(o.postedAt, now)}` : `Encontrada ${formatRelative(m.firstMatchedAt, now)}`}</span>
-                        <span aria-hidden>·</span>
-                        {attribution.href ? (
-                          <a href={attribution.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-fg">
-                            {attribution.text} <ExternalLink className="size-3" aria-hidden />
-                          </a>
-                        ) : (
-                          <span>{attribution.text}</span>
-                        )}
-                        {m.foundVia.length > 1 ? <span>· também em {m.foundVia.filter((v) => v !== o.source).map(sourceName).join(", ")}</span> : null}
-                      </p>
-                      {m.application ? (
-                        <OpenApplication application={m.application} />
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {m.status !== "DISCARDED" ? <StartApplication profileId={profile.id} matchId={m.id} variant="secondary" size="sm" /> : null}
-                          <MatchActions profileId={profile.id} matchId={m.id} status={m.status} />
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
+              {data.rows.map((m) => (
+                <PostingCard
+                  key={m.id}
+                  posting={m.opportunity}
+                  matchId={m.id}
+                  eligibility={{ status: m.eligibilityStatus, summary: m.eligibility.summary }}
+                  score={m.aiScore !== null && m.aiRecommendation ? { value: m.aiScore, recommendation: m.aiRecommendation } : null}
+                  unseen={m.status === "NEW" && !m.seenAt}
+                  foundAt={m.firstMatchedAt}
+                  foundVia={m.foundVia}
+                  now={now}
+                >
+                  {m.application ? (
+                    <OpenApplication application={m.application} />
+                  ) : (
+                    <>
+                      {m.status !== "DISCARDED" ? <StartApplication profileId={profile.id} matchId={m.id} variant="secondary" size="sm" /> : null}
+                      <MatchActions profileId={profile.id} matchId={m.id} status={m.status} />
+                    </>
+                  )}
+                </PostingCard>
+              ))}
             </ul>
           )}
 
-          {data.pages > 1 ? (
-            <nav aria-label="Páginas" className="flex items-center justify-between gap-3 text-[13px] text-fg-subtle">
-              {filters.page > 1 ? (
-                <Link href={hrefWith(filters, { pagina: String(filters.page - 1) })} className={buttonClass("ghost", "sm")}>
-                  <ChevronLeft aria-hidden /> Anteriores
-                </Link>
-              ) : (
-                <span />
-              )}
-              <span className="num">
-                Página {filters.page} de {data.pages} · {data.total} vagas
-              </span>
-              {filters.page < data.pages ? (
-                <Link href={hrefWith(filters, { pagina: String(filters.page + 1) })} className={buttonClass("ghost", "sm")}>
-                  Próximas <ChevronRight aria-hidden />
-                </Link>
-              ) : (
-                <span />
-              )}
-            </nav>
-          ) : null}
+          <Pagination page={filters.page} pages={data.pages} total={`${data.total.toLocaleString("pt-BR")} vagas`} hrefOf={(page) => hrefWith(filters, { pagina: String(page) })} />
         </div>
       )}
     </>

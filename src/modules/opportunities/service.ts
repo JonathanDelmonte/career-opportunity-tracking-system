@@ -59,7 +59,8 @@ const STATUS_BY_TAB: Record<StatusTab, MatchStatus[]> = {
   all: ["NEW", "SAVED"],
 };
 
-const CARD_SELECT = {
+/** O que o cartão de uma vaga mostra. */
+export const CARD_SELECT = {
   ...POSTING_MATCH_SELECT,
   url: true,
   sourceUrl: true,
@@ -69,10 +70,10 @@ const CARD_SELECT = {
   firstSeenAt: true,
 } as const;
 
-type CardPosting = Prisma.OpportunityGetPayload<{ select: typeof CARD_SELECT }>;
+export type CardPosting = Prisma.OpportunityGetPayload<{ select: typeof CARD_SELECT }>;
 
 /** Candidatura da vaga: o bastante para mostrar a etapa e o link. */
-const APPLICATION_SELECT = { id: true, stage: true } as const;
+export const APPLICATION_SELECT = { id: true, stage: true } as const;
 
 /** Refaz a elegibilidade das vagas mostradas cuja chave não confere (perfil, vaga ou regras mudaram). */
 async function refreshShown<T extends { id: string; eligibilityKey: string | null; opportunity: CardPosting }>(rows: T[], ctx: ProfileEligibilityContext): Promise<(Omit<T, keyof Evaluation> & Evaluation)[]> {

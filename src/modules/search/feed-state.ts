@@ -88,6 +88,11 @@ export async function feedAfterFirstRead(key: string, until: number): Promise<So
   return feed;
 }
 
+/** Devolve feeds reservados que não chegaram a ser lidos. */
+export async function releaseFeeds(keys: string[]): Promise<void> {
+  if (keys.length) await prisma.sourceFeed.updateMany({ where: { key: { in: keys } }, data: { leaseUntil: null } });
+}
+
 export interface FeedOutcome {
   now: Date;
   intervalMinutes: number;

@@ -6,7 +6,8 @@ import { marketContext, profileRanking, type MarketContext } from "@/modules/mar
 import { COUNTRY_OPTIONS } from "@/modules/market/countries";
 import { MAX_COMPARED } from "@/modules/market/markets";
 import { OCCUPATION_OPTIONS, occupationBySlug } from "@/modules/market/occupations";
-import { comparedCountries, one, type SearchParams } from "@/modules/market/params";
+import { one, type SearchParams } from "@/lib/search-params";
+import { comparedCountries } from "@/modules/market/params";
 import { marketReadiness } from "@/modules/market/readiness";
 import { readyTable } from "@/modules/market/tables";
 import { resolveActiveProfileId } from "@/modules/profiles/access";

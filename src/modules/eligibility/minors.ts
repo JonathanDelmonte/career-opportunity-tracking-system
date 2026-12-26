@@ -1,4 +1,5 @@
-import { EU_MEMBERS, EEA_NON_EU, SWITZERLAND, countryName } from "@/lib/countries";
+import { EU_MEMBERS, EEA_NON_EU, SWITZERLAND } from "@/lib/countries";
+import { inPlace, ofPlace } from "@/lib/place-text";
 import { LEGAL, type LegalRef } from "./legal";
 
 /**
@@ -213,7 +214,7 @@ const WORK_CATEGORIES = new Set<OpportunityCategory>(["APPRENTICESHIP", "INTERNS
 
 function evaluateEurope(category: OpportunityCategory, input: EligibilityInput): EligibilityResult {
   const age = input.age!;
-  const country = countryName(input.countryCode);
+  const ofCountry = ofPlace(input.countryCode);
   if (age >= 18) return result(category, "ELIGIBLE", "Sem restrição legal por idade.");
   if (!WORK_CATEGORIES.has(category) && category !== "VOLUNTEER")
     return result(category, "ELIGIBLE", "Recomendado para o perfil; confira a idade mínima de cada iniciativa.", {
@@ -222,7 +223,7 @@ function evaluateEurope(category: OpportunityCategory, input: EligibilityInput):
     });
   if (category === "FREELANCE_PJ")
     return result(category, "INELIGIBLE", "Atividade empresarial independente normalmente exige maioridade civil.", {
-      conditions: [`Verifique a legislação de ${country}.`],
+      conditions: [`Verifique a legislação ${ofCountry}.`],
     });
   if (age < 15)
     return result(
@@ -231,9 +232,9 @@ function evaluateEurope(category: OpportunityCategory, input: EligibilityInput):
       "Na UE, a idade mínima de trabalho não pode ser inferior a 15 anos nem à idade de término da escolaridade obrigatória (exceções restritas para trabalhos leves e formação).",
       { legalBasis: [LEGAL.DIRETIVA_94_33] },
     );
-  return result(category, "CONDITIONAL", `Possível conforme as regras nacionais de ${country} para adolescentes.`, {
+  return result(category, "CONDITIONAL", `Possível conforme as regras ${ofCountry} para adolescentes.`, {
     conditions: [
-      `Confirme a idade mínima e a jornada permitida pela legislação de ${country} — as regras nacionais variam.`,
+      `Confirme a idade mínima e a jornada permitida pela legislação ${ofCountry} — as regras nacionais variam.`,
       "Escolaridade obrigatória concluída (ou estágio vinculado a programa de ensino).",
       "Autorização dos responsáveis pode ser exigida.",
     ],
@@ -268,7 +269,7 @@ export function evaluateEligibility(category: OpportunityCategory, input: Eligib
   return result(
     category,
     "UNKNOWN",
-    `As regras de trabalho para menores em ${countryName(country)} ainda não estão cadastradas na plataforma. Verifique a legislação local antes de se candidatar.`,
+    `As regras de trabalho para menores ${inPlace(country)} ainda não estão cadastradas na plataforma. Verifique a legislação local antes de se candidatar.`,
     { needsGuardian: true },
   );
 }
