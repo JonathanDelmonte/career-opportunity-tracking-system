@@ -1,23 +1,17 @@
 import { TRANSLATION_LANGS } from "@/lib/languages";
-import { deriveWorkRights } from "@/modules/eligibility/work-rights";
 import { evaluateAllCategories, priorityCategoriesForAge, type EligibilityInput } from "@/modules/eligibility/minors";
+import { finishedHighSchool, isEnrolled, studiesOf } from "@/modules/eligibility/studies";
+import { deriveWorkRights } from "@/modules/eligibility/work-rights";
 import type { ProfileAggregate } from "./aggregate";
-
-const HIGHER_LEVELS = new Set(["TECNOLOGO", "GRADUACAO", "POS_GRADUACAO", "MESTRADO", "DOUTORADO"]);
-const SECONDARY_DONE = new Set(["MEDIO", "TECNICO", ...HIGHER_LEVELS]);
 
 /** Entrada do motor de elegibilidade a partir dos dados reais do perfil (nunca do texto de vagas). */
 export function eligibilityInputFor(p: ProfileAggregate, countryCode?: string): EligibilityInput {
-  const regular = p.educations.filter((e) => e.level !== "CURSO_LIVRE" && e.level !== "OUTRO");
-  const enrolled = regular.length ? regular.some((e) => e.status === "IN_PROGRESS") : null;
-  const completedHighSchool = p.educations.some(
-    (e) => (SECONDARY_DONE.has(e.level) && e.status === "COMPLETED") || (HIGHER_LEVELS.has(e.level) && e.status === "IN_PROGRESS"),
-  );
+  const studies = studiesOf(p.educations);
   return {
     age: p.age,
     countryCode: countryCode ?? p.personal?.countryOfResidence ?? "BR",
-    enrolled,
-    completedHighSchool,
+    enrolled: isEnrolled(studies),
+    completedHighSchool: finishedHighSchool(studies),
   };
 }
 

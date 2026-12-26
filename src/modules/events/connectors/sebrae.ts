@@ -1,7 +1,7 @@
 import { isValidDateParts } from "@/lib/dates";
 import { robotsAllows } from "@/lib/robots";
 import { toLocalInput } from "@/lib/timezone";
-import { fetchText } from "@/modules/sources/http";
+import { fetchText, robotsOf } from "@/modules/sources/http";
 import { htmlToText, normalizeText, oneLine } from "@/modules/sources/text";
 import { SourceError } from "@/modules/sources/types";
 import type { EventCategory } from "../categories";
@@ -271,15 +271,6 @@ const BUDGET_MS = 45_000;
 const MAX_FAILURES = 4;
 /** Páginas ilegíveis, sem nenhuma legível, querem dizer que a loja mudou de formato. */
 const UNREADABLE_MIN = 3;
-
-async function robotsOf(store: string, label: string): Promise<string | null> {
-  try {
-    return (await fetchText(`${store}/robots.txt`, label, { headers: { accept: "text/plain" }, maxBytes: 256 * 1024, timeoutMs: 10_000 })).text;
-  } catch (err) {
-    if (err instanceof SourceError && err.kind === "not_found") return null;
-    throw err;
-  }
-}
 
 /** Lê a lista de uma loja estadual e as páginas que precisam ser abertas. */
 export async function fetchSebraeState(state: string, known: SebraeKnown, opts: { now?: Date; budgetMs?: number } = {}): Promise<SebraeRead> {

@@ -23,8 +23,12 @@ import { vacancyObservations, type VacancyForStats } from "./vacancies";
 
 /** Leitura das fontes de mercado: cada uma no seu intervalo, com troca de todos os números de uma vez. */
 
-/** Fontes de vagas que entram nas contagens. Ficam de fora a Adzuna, que exige licença comercial, e o Jooble, que não trata do assunto. */
-export const COUNTABLE_SOURCES: string[] = [...SEARCHABLE_SOURCES.filter((s) => s !== "adzuna" && s !== "jooble"), ...BOARD_SOURCES];
+/**
+ * Fontes de vagas que entram nas contagens. Ficam de fora a Adzuna, que exige licença comercial, o Jooble, que não
+ * trata do assunto, e o IEL: quase só estágios, que puxariam para baixo o nível e a formação pedidos no Brasil.
+ */
+const NOT_COUNTED: ReadonlySet<string> = new Set(["adzuna", "jooble", "iel"]);
+export const COUNTABLE_SOURCES: string[] = [...SEARCHABLE_SOURCES.filter((s) => !NOT_COUNTED.has(s)), ...BOARD_SOURCES];
 /** Semanas guardadas das contas do Farol, para mostrar a evolução. */
 const KEEP_WEEKS = 104;
 

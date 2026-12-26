@@ -148,9 +148,9 @@ export default function PrivacyPolicyPage() {
         <p>Fora disso, o Farol só envia dados a serviços externos nas integrações que o titular usa ou autoriza:</p>
         <ul>
           <li>
-            <strong>Fontes de vagas:</strong> da Remotive, da Arbeitnow, do Remote OK, das comunidades no GitHub e dos quadros oficiais de empresas, o Farol baixa a
-            lista inteira, sem dizer o que procura. Himalayas, Jobicy, o serviço público de empregos da Suécia, Adzuna e Jooble recebem só os critérios da busca
-            (palavras-chave, países e cidades), de uma operação ou de uma pesquisa avulsa. Nenhum dado do perfil é enviado; a comparação com o perfil acontece dentro do Farol.
+            <strong>Fontes de vagas:</strong> da Remotive, da Arbeitnow, do Remote OK, das comunidades no GitHub, do IEL Carreiras e dos quadros oficiais de empresas, o
+            Farol baixa a lista inteira, sem dizer o que procura. Himalayas, Jobicy, o serviço público de empregos da Suécia, Adzuna e Jooble recebem só os critérios da busca
+            (palavras-chave, países e cidades), de uma operação ou de uma pesquisa avulsa. Nenhum dado do perfil é enviado: a comparação da vaga com a idade, a formação, a cidadania, as autorizações de trabalho e as preferências acontece dentro do Farol.
             Os atalhos para a mesma busca em outros sites, nas vagas e nos eventos, só levam as palavras e o lugar quando o titular clica neles.
           </li>
           <li>

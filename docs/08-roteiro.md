@@ -27,7 +27,7 @@ Contas, 2FA, sessões, auditoria, consentimento, perfis completos, regras de ele
 - ✅ Vagas incompatíveis com a idade ou com os direitos de trabalho do perfil são sinalizadas com o motivo e a base legal.
 - ✅ Cada conector tem testes com respostas reais gravadas, e os limites de uso e a atribuição exigida são respeitados.
 
-**Ficou para depois:** excluir países e regiões (hoje a operação só inclui), filtrar por área ou categoria (a área de cada vaga já é detectada e gravada, mas ainda não aparece nem filtra) e uma pesquisa pontual sem criar operação (hoje se faz com uma operação sem busca automática e o botão Buscar agora).
+**Ficou para depois:** ~~excluir países, filtrar por área e fazer uma pesquisa pontual sem criar operação~~ (feitos na Fase 7).
 
 ## Fase 3 — Inteligência artificial ✅
 
@@ -55,7 +55,7 @@ Ver o [relatório da Fase 3](fase-3-relatorio.md).
 **Ficou para depois:**
 
 - testar com chaves reais (todos os testes usaram respostas simuladas);
-- modelos locais (Ollama);
+- ~~modelos locais (Ollama)~~ (feito na Fase 7);
 - Gemini pela API direta, se o Google oferecer um plano gratuito que não use os dados (hoje, só pelo OpenRouter);
 - pesos da nota ajustáveis pela pessoa;
 - uma conferência de fidelidade que entenda o sentido das frases, além das regras atuais;
@@ -159,6 +159,37 @@ Ver o [relatório da Fase 6](fase-6-relatorio.md).
 - aviso quando um país ou uma profissão mudar muito;
 - atualizar uma vez por ano os cinco resumos em arquivo (`npm run market:snapshots`).
 
-## Fase 7 — Expansão
+## Fase 7 — Expansão ✅
 
-**Entregas:** e-mail via OAuth (ler retornos de candidaturas, com consentimento); Google Calendar e Microsoft Graph; notificações externas (e-mail e push); novos conectores e provedores de IA; otimizações de desempenho.
+**Entregas:**
+
+- nove fontes novas de vagas, todas sem chave: Remote OK, Jobicy, comunidades de tecnologia no GitHub, serviço público de empregos da Suécia, IEL Carreiras e quadros no SmartRecruiters, Workable, Recruitee e Personio. As outras que o pedido cita foram avaliadas uma a uma, com o motivo de cada uma ficar de fora;
+- pesquisa avulsa de vagas, por frase ou filtros, sem criar uma operação;
+- operações por área, contrato ou nível, sem exigir palavras-chave, com objetivo e países que ficam de fora;
+- lista de vagas com filtros por tipo, área, lugar, elegibilidade, operação e fonte, páginas próprias no menu e gráficos do que foi encontrado;
+- escolaridade que a vaga pede comparada com a formação do perfil;
+- avisos no celular, no computador, no e-mail e no Telegram, por assunto, perfil e operação;
+- eventos salvos gravados direto no Google Agenda e no Outlook, por OAuth;
+- respostas das empresas reconhecidas no Gmail e no Outlook, com a etapa e a entrevista sugeridas;
+- três opções novas de IA: Cloudflare Workers AI, Vercel AI Gateway e um modelo no computador da pessoa;
+- desempenho medido e corrigido, para as buscas automáticas caberem na cota do banco gratuito.
+
+Ver o [relatório da Fase 7](fase-7-relatorio.md).
+
+**Critérios de aceite:**
+
+- ✅ Cada canal novo começa desligado, tem a própria autorização e pode ser desfeito. Desligar apaga o que o Farol guardava dele.
+- ✅ Nada muda sozinho: uma resposta reconhecida no e-mail é sempre uma sugestão, e o Farol nunca escreve no calendário principal da pessoa.
+- ✅ Cada conector tem testes sem internet e respeita os limites, o `robots.txt` e a atribuição da fonte.
+- ✅ O que uma fonte não respondeu aparece na tela, e a busca é identificada como parcial.
+- ✅ As buscas automáticas de três operações leem cerca de 0,3 GB por mês do banco, dentro dos 5 GB do plano gratuito.
+
+**Mudança em relação ao plano:** o Farol não recebe acesso ao Gmail. O plano era ler as respostas por OAuth, mas isso deixaria no servidor do Farol a chave da caixa inteira. Quem lê é um script na conta da própria pessoa, que manda só o que combina com as candidaturas. No Outlook, a leitura é por OAuth, como estava previsto.
+
+**Ficou para depois:**
+
+- testar com contas reais do Google, da Microsoft, do Telegram e de cada provedor de IA, e com um modelo local (todos os testes usaram serviços simulados);
+- testar o preenchimento do formulário do IEL Carreiras, com o login da pessoa;
+- conectar o Reed (Reino Unido) e pedir a confirmação da agência de emprego da Alemanha, para usar a interface dela;
+- comparar o curso, e não só o nível, com os que o estágio aceita;
+- um programa no computador da pessoa que leve as tarefas de IA do Farol publicado a um modelo local.

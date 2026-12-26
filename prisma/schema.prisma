@@ -869,7 +869,7 @@ model Opportunity {
   employmentText    String?
   // INTERN | APPRENTICE | TRAINEE | JUNIOR | MID | SENIOR | LEAD (inferido do título)
   seniority         String?
-  // Categoria legal usada na elegibilidade: EMPLOYMENT | INTERNSHIP | APPRENTICESHIP | TRAINEE | FREELANCE_PJ | VOLUNTEER
+  // Categoria legal usada na elegibilidade: EMPLOYMENT | INTERNSHIP | APPRENTICESHIP | TRAINEE | FREELANCE_PJ | VOLUNTEER | SCHOLARSHIP
   category          String?
   // Área profissional (AREA_LABELS em src/modules/sources/areas.ts). OTHER = não identificada; nulo = ainda não
   // classificada: se as regras mudarem, basta uma migração voltar todas para nulo.
@@ -885,6 +885,8 @@ model Opportunity {
   requiredLanguages String[]      @default([])
   // Sinais relevantes para menores: ADULT_ONLY | NIGHT | HAZARD | DRIVING
   restrictions      String[]      @default([])
+  // Escolaridade pedida, do menor ao maior nível aceito: "MEDIO:IN_PROGRESS", "GRADUACAO:COMPLETED" (src/modules/sources/schooling.ts)
+  schooling         String[]      @default([])
   salaryMin         Int?
   salaryMax         Int?
   salaryCurrency    String?

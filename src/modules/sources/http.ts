@@ -107,6 +107,16 @@ export async function fetchText(url: string, label: string, opts: HttpOptions = 
   throw new SourceError(`${label}: falha de conexão com a fonte.`, "unavailable");
 }
 
+/** O robots.txt do site; nulo quando ele não tem um. */
+export async function robotsOf(site: string, label: string): Promise<string | null> {
+  try {
+    return (await fetchText(`${site}/robots.txt`, label, { headers: { accept: "text/plain" }, maxBytes: 256 * 1024, timeoutMs: 10_000 })).text;
+  } catch (err) {
+    if (err instanceof SourceError && err.kind === "not_found") return null;
+    throw err;
+  }
+}
+
 /** Busca e interpreta JSON. */
 export async function fetchJson<T = unknown>(url: string, label: string, opts: HttpOptions = {}): Promise<T> {
   const { text } = await fetchText(url, label, opts);

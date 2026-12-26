@@ -65,30 +65,30 @@ flowchart LR
 | 1. Gestão de usuários e perfis | `modules/auth`, `modules/profiles`, `modules/account` | Implementado |
 | 2. Currículos e documentos | `modules/resumes`, `modules/documents` | Implementado |
 | 3. Operações | `modules/operations` | Implementado (Fase 2) |
-| 4. Conectores de oportunidades | `modules/sources` (conectores), `modules/alerts` e `modules/opportunities/link.ts` (canais privados) | Implementado (Fase 2) |
+| 4. Conectores de oportunidades | `modules/sources` (conectores), `modules/alerts` e `modules/opportunities/link.ts` (canais privados) | Implementado (fases 2 e 7) |
 | 5. Conectores de eventos | `modules/events/connectors`, com o catálogo em `modules/events/registry.ts` | Implementado (Fase 5) |
-| 6. Motor de pesquisa | `modules/search` | Implementado (Fase 2) |
+| 6. Motor de pesquisa | `modules/search` e `modules/job-search` (pesquisa avulsa) | Implementado (fases 2 e 7) |
 | 7. Análise de compatibilidade | Elegibilidade de cada vaga em `modules/eligibility/posting.ts`; nota explicável, lacunas e evidências em `modules/ai/analysis` | Implementado (fases 2 e 3) |
 | 8. Personalização de documentos | `modules/ai/tasks` (currículo por vaga, carta, respostas), `modules/ai/verifier.ts` e `modules/resumes/compare.ts` | Implementado (Fase 3) |
 | 9. Candidaturas | `modules/applications`, `extension` e `modules/replies` (respostas das empresas por e-mail) | Implementado (fases 4 e 7) |
 | 10. Inteligência de mercado | `modules/market`, com o catálogo de fontes em `modules/market/datasets.ts` | Implementado (Fase 6) |
-| 11. Provedores de IA | `modules/ai` (adaptadores, rotas, fila, limite de gasto e consentimento) | Implementado (Fase 3) |
+| 11. Provedores de IA | `modules/ai` (adaptadores, rotas, fila, limite de gasto e consentimento) | Implementado (fases 3 e 7) |
 | 12. Notificações | `modules/notifications` | Implementado: central interna (Fase 1) e avisos no celular, no e-mail e no Telegram (Fase 7) |
 | 13. Calendário | `modules/events` (`calendar.ts`, `reminders.ts`, `subscription.ts` e `ical/`) e `modules/calendars` (gravação no Google Agenda e no Outlook) | Implementado (fases 5 e 7) |
 | 14. Administração e auditoria | `modules/audit`, `modules/platform`, `scripts/` | Implementado |
 
 ## Fontes de vagas
 
-Cada fonte tem um conector em `src/modules/sources/connectors`. O conector só lê a API oficial ou o quadro público da fonte e devolve as vagas como `RawPosting`. A classificação é comum a todas as fontes (`normalize.ts`, `classify.ts`, `location.ts` e `salary.ts`). O catálogo `src/modules/sources/registry.ts` descreve cada fonte: tipo, intervalo, cota, cobertura, termos de uso e atribuição. A tela Configurações › Integrações mostra esse mesmo catálogo.
+Cada fonte tem um conector em `src/modules/sources/connectors`. O conector só lê a API oficial, o quadro público ou, no IEL, as páginas que o site libera aos robôs, e devolve as vagas como `RawPosting`. A classificação é comum a todas as fontes (`normalize.ts`, `classify.ts`, `location.ts` e `salary.ts`). O catálogo `src/modules/sources/registry.ts` descreve cada fonte: tipo, intervalo, cota, cobertura, termos de uso e atribuição. A tela Configurações › Integrações mostra esse mesmo catálogo.
 
 | Tipo | Fontes | Como é lida |
 | --- | --- | --- |
-| Feed global | Remotive (a cada 6 horas), Arbeitnow (a cada hora), Remote OK e comunidades no GitHub (a cada 3 horas) | Uma leitura serve a todas as operações de todas as contas |
+| Feed global | Remotive e IEL Carreiras (a cada 6 horas), Arbeitnow (a cada hora), Remote OK e comunidades no GitHub (a cada 3 horas) | Uma leitura serve a todas as operações de todas as contas |
 | Quadro de empresa | Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee e Personio, uma empresa por quadro (por exemplo, `greenhouse:stripe`) | Como um feed, de 1 em 1 a 3 em 3 horas conforme o sistema, enquanto alguma operação acompanhar a empresa |
 | Consulta | Himalayas, Jobicy, JobTech (Suécia), Adzuna e Jooble | Por operação, com as palavras-chave e os países dela. Cada fonte é consultada no máximo a cada 1 hora (Himalayas), 2 horas (Adzuna) ou 3 horas (as outras), dentro de uma cota diária |
 | Canal privado | Alertas por e-mail e links registrados | A vaga pertence a um perfil e nunca aparece para outro |
 
-- **Normalização:** título, empresa, local, países, alcance do trabalho remoto, modalidade, tipo de contrato, nível, área, idioma do anúncio, idiomas exigidos, restrições (cidadania exigida, habilitação, autorização de trabalho), salário, patrocínio de visto e datas de publicação e expiração. A descrição em HTML vira texto puro.
+- **Normalização:** título, empresa, local, países, alcance do trabalho remoto, modalidade, tipo de contrato, nível, área, escolaridade pedida, idioma do anúncio, idiomas exigidos, restrições (cidadania exigida, habilitação, autorização de trabalho), salário, patrocínio de visto e datas de publicação e expiração. A descrição em HTML vira texto puro.
 - **Deduplicação:** cada vaga é única por fonte e identificador (`[source, externalId]`). Quando a mesma vaga aparece em outra fonte, a cópia ganha um `canonicalId` que aponta para a primeira. A ligação usa a `dedupKey`, feita de empresa, título e local normalizados. A vaga aparece uma vez, com todas as origens. Vagas sem empresa nunca são unidas, e uma vaga pública nunca é ligada a uma vaga de canal privado.
 - **Uma fonte nova não mexe no resto:** ela entra no catálogo (`registry.ts`), ganha um conector e uma linha na tabela do tipo dela: `READERS` (`search/feeds.ts`) para listas, `PLANNERS` (`search/query-sources.ts`) para consultas e `SYSTEMS` (`sources/boards.ts`) para quadros. As telas, o agendador e as operações leem essas tabelas.
 - **Cobertura declarada:** cada leitura diz que parte da lista trouxe, e só nela uma vaga ausente é encerrada. O que a fonte nunca mostra por inteiro fica em `SourceFeed.note` e aparece na tela ([ADR 0023](adr/0023-cada-leitura-declara-o-que-cobriu.md)).

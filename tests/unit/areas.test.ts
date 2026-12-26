@@ -4,23 +4,23 @@ import { detectArea } from "@/modules/sources/detect-area";
 
 /** Títulos de anúncios reais, sem o nome da empresa, nos idiomas das fontes. */
 const TITLES: Record<Area, string[]> = {
-  SOFTWARE: ["Desenvolvedor Back-end Java Pleno", "Estágio em Desenvolvimento de Software", "Senior Systems Software Engineer, GPU Compute", "Backend Developer (Java/Spring Boot, AWS) – Internal (m/f/d) | Munich | Hybrid", "Desarrollador Full Stack", "Embedded-Entwickler (m/w/d) – Hardware und Software"],
+  SOFTWARE: ["Desenvolvedor Back-end Java Pleno", "Estágio em Desenvolvimento de Software", "Estagiário de Sistemas de Informação", "Senior Systems Software Engineer, GPU Compute", "Backend Developer (Java/Spring Boot, AWS) – Internal (m/f/d) | Munich | Hybrid", "Desarrollador Full Stack", "Embedded-Entwickler (m/w/d) – Hardware und Software"],
   DATA: ["Analista de Dados Pleno", "Data Analyst Intern", "Senior Data Engineer, Ads Data (AI Native)", "Analista de Business Intelligence", "Cientista de Dados"],
   IT: ["Estagiário de TI", "Analista de Infraestrutura", "Cloud Operations Engineer I (Weekend Shift)", "Monitor de Informática"],
   PRODUCT: ["Senior Product Manager - Financials", "Projektleiter TGA / Fachplaner HLS (m/w/d)", "Scrum Master", "Gerente de Projetos"],
   DESIGN: ["UX/UI Designer", "Designer Gráfico", "Senior Level Designer", "Creative Manager (m/w/d)"],
   MARKETING: ["Estágio em Marketing", "Event Manager", "Social Media", "Events Manager Growth (UK Based"],
   SALES: ["Vendedor(a) de Loja", "Senior Business Development Specialist", "Trainee Comercial", "Corretor de Imóveis"],
-  SUPPORT: ["Atendente de Telemarketing", "Jovem Aprendiz - Atendimento", "Customer Success Manager"],
-  MANAGEMENT: ["Jovem Aprendiz Administrativo", "Auxiliar de Escritório", "Recepcionista", "Assistant administratif"],
-  FINANCE: ["Assistente Financeiro", "Senior Bookkeeper - Beds, Bucks and Herts (Part-time, Self-employed)", "Contable", "Spezialist Bewertung Investment Portfolio"],
+  SUPPORT: ["Atendente de Telemarketing", "Jovem Aprendiz - Atendimento", "Jovem Aprendiz - Teleatendimento", "Customer Success Manager"],
+  MANAGEMENT: ["Jovem Aprendiz Administrativo", "Auxiliar de Escritório", "Recepcionista", "Jovem Aprendiz - Recepção", "Assistant administratif"],
+  FINANCE: ["Assistente Financeiro", "Senior Bookkeeper - Beds, Bucks and Herts (Part-time, Self-employed)", "Contable", "Estágio em Ciências Econômicas", "Spezialist Bewertung Investment Portfolio"],
   HR: ["Healthcare Recruiter", "Analista de Departamento Pessoal", "Estágio em Recursos Humanos"],
-  LEGAL: ["Advogado Trabalhista", "Estágio em Direito", "Legal Counsel"],
-  ENGINEERING: ["Eletricista de Manutenção", "Programador CNC", "Engenheiro Civil", "Feinwerkmechaniker (m/w/d)", "Auxiliar de Produção"],
+  LEGAL: ["Advogado Trabalhista", "Estágio em Direito", "Legal Counsel", "Gabinete da 2 Vara Cível e da Fazenda Pública", "Secretaria da 1ª Vara da Infância e Juventude da Comarca de Vitória"],
+  ENGINEERING: ["Eletricista de Manutenção", "Programador CNC", "Engenheiro Civil", "Feinwerkmechaniker (m/w/d)", "Auxiliar de Produção", "Estágio em Engenharia Química", "Estágio - Técnico em Edificações"],
   LOGISTICS: ["Auxiliar de Logística", "Manager Supply Chain Operations", "Chef d'équipe logistique / Team Leader H/F", "Entregador"],
-  AGRO: ["Engenheiro Agrônomo", "Ingénieur Agronome /nouvelle aquitaine"],
-  HEALTH: ["Técnico de Enfermagem", "Infirmier(ère)", "Cuidador de Idosos", "Estágio em Nutrição"],
-  EDUCATION: ["Professor de Matemática", "Auxiliar de Sala", "Lab Technician, Lab Operations"],
+  AGRO: ["Engenheiro Agrônomo", "Gerente de Fazenda", "Ingénieur Agronome /nouvelle aquitaine"],
+  HEALTH: ["Técnico de Enfermagem", "Infirmier(ère)", "Cuidador de Idosos", "Estágio em Nutrição", "Terapia Ocupacional"],
+  EDUCATION: ["Professor de Matemática", "Auxiliar de Sala", "Lab Technician, Lab Operations", "Bolsista Ensino Médio", "Estágio Superior em Letras"],
   SERVICES: ["Operador de Caixa", "Camarero/a", "Auxiliar de Limpeza", "Vendeur en boutique"],
 };
 

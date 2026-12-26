@@ -48,6 +48,7 @@ function toData(p: NormalizedPosting, ownerProfileId: string | null, now: Date) 
     language: p.language,
     requiredLanguages: p.requiredLanguages,
     restrictions: p.restrictions,
+    schooling: p.schooling,
     salaryMin: p.salaryMin,
     salaryMax: p.salaryMax,
     salaryCurrency: p.salaryCurrency,
@@ -180,11 +181,12 @@ export async function markSeen(source: string, externalIds: string[], now = new 
 
 /** Na parte da lista que veio inteira, a vaga que sumiu é marcada como encerrada. */
 export async function closeMissing(feedKey: string, presentIds: string[], now = new Date(), part: Coverage = {}): Promise<number> {
+  const { prefix } = part;
   const { count } = await prisma.opportunity.updateMany({
     where: {
       feedKey,
       closedAt: null,
-      externalId: { notIn: presentIds, ...(part.prefix ? { startsWith: part.prefix } : {}) },
+      externalId: prefix ? { startsWith: prefix, notIn: presentIds.filter((id) => id.startsWith(prefix)) } : { notIn: presentIds },
       ...(part.since ? { postedAt: { gte: part.since } } : {}),
     },
     data: { closedAt: now },

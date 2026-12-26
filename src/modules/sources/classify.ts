@@ -66,6 +66,9 @@ const EMPLOYMENT_LABELS: [RegExp, string][] = [
   [/\b(part time|parttime|part_time|meio periodo|meio expediente|teilzeit|temps partiel|tempo parziale|media jornada)\b/, "Meio período"],
 ];
 
+/** Bolsa de pesquisa ou de inovação: não é emprego nem estágio. */
+const GRANT = "Bolsa";
+
 /** Tipo de contrato a partir dos campos estruturados da fonte e do título. */
 export function detectContract(fields: readonly (string | null | undefined)[], title: string, seniority: Seniority | null): ContractGuess {
   const raw = normalizeText(fields.filter(Boolean).join(" "));
@@ -86,16 +89,18 @@ export function detectContract(fields: readonly (string | null | undefined)[], t
   else if (/\b(unbefristet|unbefristeter|cdi|permanent|indeterminato|tempo indeterminado|efetivo)\b/.test(raw)) contractType = "PERMANENT";
 
   const hours = EMPLOYMENT_LABELS.filter(([re]) => re.test(raw)).map(([, label]) => label);
+  if (!contractType && /\b(bolsa|bolsista)\b/.test(raw)) return { contractType, employmentText: GRANT };
   return { contractType, employmentText: hours.length > 1 ? "Tempo integral ou meio período" : (hours[0] ?? null) };
 }
 
 /** Categoria legal usada pelo motor de elegibilidade (src/modules/eligibility/minors.ts). */
-export function detectCategory(contractType: ContractType | null, seniority: Seniority | null) {
+export function detectCategory({ contractType, employmentText }: ContractGuess, seniority: Seniority | null) {
   if (contractType === "APPRENTICESHIP" || seniority === "APPRENTICE") return "APPRENTICESHIP" as const;
   if (contractType === "INTERNSHIP" || seniority === "INTERN") return "INTERNSHIP" as const;
   if (contractType === "TRAINEE" || seniority === "TRAINEE") return "TRAINEE" as const;
   if (contractType === "VOLUNTEER") return "VOLUNTEER" as const;
   if (contractType === "PJ" || contractType === "FREELANCE") return "FREELANCE_PJ" as const;
+  if (employmentText === GRANT) return "SCHOLARSHIP" as const;
   return "EMPLOYMENT" as const;
 }
 
@@ -252,9 +257,17 @@ const RESTRICTION_RULES: [PostingRestriction, RegExp][] = [
   ],
 ];
 
+/** "Cursando o ensino médio no turno da noite" fala do estudo, e não do horário de trabalho. */
+const STUDYING = /\b(cursando|cursar|curse|estudando|estudar|estude|matriculad[oa]s?|aulas?)\b/;
+const WORKING = /\b(trabalh\w*|disponib\w*|escalas?|jornada|plant(ao|oes)|atuar)\b/;
+const aboutStudies = (sentence: string) => STUDYING.test(sentence) && !WORKING.test(sentence);
+
 /** Restrições do anúncio que importam para perfis menores de idade. */
 export function detectRestrictions(text: string | null | undefined): PostingRestriction[] {
   if (!text) return [];
   const norm = ` ${normalizeText(text.slice(0, 15000)).replace(/18 \+/g, "18+")} `;
-  return RESTRICTION_RULES.filter(([, re]) => re.test(norm)).map(([kind]) => kind);
+  return RESTRICTION_RULES.filter(([kind, re]) => {
+    if (!re.test(norm)) return false;
+    return kind !== "NIGHT" || text.slice(0, 15000).split(/[\n.;•]/).some((s) => ((sentence) => !aboutStudies(sentence) && re.test(sentence))(normalizeText(s)));
+  }).map(([kind]) => kind);
 }

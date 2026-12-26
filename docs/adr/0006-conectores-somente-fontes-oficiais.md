@@ -1,6 +1,6 @@
 # 0006 — Conectores só com fontes oficiais ou abertas
 
-**Situação:** aceita · dezembro de 2026
+**Situação:** aceita · dezembro de 2026. Na Fase 7, também entraram páginas que o próprio site libera para robôs e lista no mapa do site, no caso do IEL ([ADR 0031](0031-escolaridade-da-vaga-e-paginas-do-iel.md))
 
 ## Contexto
 

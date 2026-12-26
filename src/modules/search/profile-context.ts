@@ -2,11 +2,9 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { calculateAge } from "@/lib/dates";
 import { contextKey, type LanguageLevelCode, type ProfileEligibilityContext } from "@/modules/eligibility/posting";
+import { studiesOf } from "@/modules/eligibility/studies";
 import { deriveWorkRights } from "@/modules/eligibility/work-rights";
 import type { Prisma } from "@/generated/prisma/client";
-
-const HIGHER_LEVELS = new Set(["TECNOLOGO", "GRADUACAO", "POS_GRADUACAO", "MESTRADO", "DOUTORADO"]);
-const SECONDARY_DONE = new Set(["MEDIO", "TECNICO", ...HIGHER_LEVELS]);
 
 const PROFILE_SELECT = {
   primaryLanguage: true,
@@ -32,11 +30,6 @@ export async function ownEligibilityContext(userId: string, profileId: string): 
 }
 
 function toContext(profile: Prisma.ProfileGetPayload<{ select: typeof PROFILE_SELECT }>): ProfileEligibilityContext {
-  const regular = profile.educations.filter((e) => e.level !== "CURSO_LIVRE" && e.level !== "OUTRO");
-  const enrolled = regular.length ? regular.some((e) => e.status === "IN_PROGRESS") : null;
-  const completedHighSchool = profile.educations.some(
-    (e) => (SECONDARY_DONE.has(e.level) && e.status === "COMPLETED") || (HIGHER_LEVELS.has(e.level) && e.status === "IN_PROGRESS"),
-  );
   const languages: Record<string, LanguageLevelCode> = {};
   const primary = profile.primaryLanguage.slice(0, 2).toLowerCase();
   if (primary) languages[primary] = "NATIVE";
@@ -44,8 +37,7 @@ function toContext(profile: Prisma.ProfileGetPayload<{ select: typeof PROFILE_SE
 
   const base = {
     age: profile.personal?.birthDate ? calculateAge(profile.personal.birthDate) : null,
-    enrolled,
-    completedHighSchool,
+    studies: studiesOf(profile.educations),
     residence: profile.personal?.countryOfResidence ?? null,
     rights: deriveWorkRights(
       profile.nationalities.map((n) => ({ countryCode: n.countryCode })),

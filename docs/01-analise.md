@@ -18,7 +18,7 @@ O Farol encontra, analisa e organiza oportunidades profissionais e educacionais 
 | Perfis independentes | Dados pessoais, formação, experiência, competências, idiomas, projetos, certificações, nacionalidades, autorizações de trabalho, preferências e instruções permanentes; idade sempre calculada | 1 | Implementado |
 | Currículo principal | Editável, com versões, em vários idiomas, prévia, exportação PDF/DOCX e importação de PDF/DOCX; o principal nunca é alterado automaticamente | 1 | Implementado |
 | Documentos | Guardar certificados, históricos e outros arquivos com criptografia | 1 | Implementado |
-| Regras de elegibilidade | Menores de idade (legislação brasileira) e cidadania europeia | 1 | Implementado e aplicado a cada vaga encontrada (Fase 2) |
+| Regras de elegibilidade | Menores de idade (legislação brasileira) e cidadania europeia | 1 | Implementado e aplicado a cada vaga encontrada (Fase 2), com a escolaridade pedida (Fase 7) |
 | Visão geral e notificações | Painel com indicadores reais e central de notificações interna | 1 | Implementado |
 | Operações | Buscas contínuas com filtros, perfil, frequência, limites e histórico próprios | 2 | Implementado |
 | Motor de descoberta | Conectores modulares, normalização, deduplicação e histórico de pesquisas | 2 | Implementado |
@@ -26,9 +26,9 @@ O Farol encontra, analisa e organiza oportunidades profissionais e educacionais 
 | Candidaturas | Modo assistido com extensão do navegador, envio pelo Gmail da pessoa, modo automático com aprovação, limites, histórico e acompanhamento | 4 | Implementado |
 | Eventos | Pesquisa por frase ou filtros, categorias, filtros geográficos, operações, calendário, lembretes, aviso de mudanças e ligação com outros calendários | 5 | Implementado |
 | Inteligência de mercado | Comparação de países, ranking por perfil, profissões, salários, tendências, condições para estrangeiros e relatórios, com fonte, data e confiança | 6 | Implementado |
-| Expansão | E-mail, calendários, notificações externas e novos conectores | 7 | Planejado |
+| Expansão | Novas fontes de vagas e provedores de IA, pesquisa avulsa, filtros da lista, avisos no celular, no e-mail e no Telegram, gravação no Google Agenda e no Outlook, respostas das empresas por e-mail e desempenho | 7 | Implementado |
 
-O que ainda não existe não aparece na navegação. As telas dizem quando um recurso depende de uma etapa que ainda não chegou.
+O que não existe não aparece na navegação. As telas dizem quando um recurso depende de um cadastro da pessoa ou de uma configuração do servidor.
 
 ## Requisitos não funcionais
 

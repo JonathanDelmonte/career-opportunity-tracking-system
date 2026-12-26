@@ -3,6 +3,7 @@ import { isCountryCode } from "@/lib/countries";
 import { prisma } from "@/lib/db";
 import { utcTimestamp } from "@/lib/sql";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
+import { isEnrolled, studiesOf } from "@/modules/eligibility/studies";
 import { searchTitle, type JobSearch } from "@/modules/job-search/criteria";
 import { NotFoundError } from "@/modules/profiles/access";
 import { isArea } from "@/modules/sources/areas";
@@ -16,7 +17,7 @@ import { runOperation, type RunSummary, type SourceRunResult } from "@/modules/s
 import type { Prisma, SearchOperation } from "@/generated/prisma/client";
 import type { OperationKind } from "@/generated/prisma/enums";
 import { grantAutomatedSearch, hasAutomatedSearchConsent, minorWithoutGuardian } from "./consent";
-import { COUNTRIES_MAX, DEFAULT_SOURCES, JOB_INTERVAL_DEFAULT, OPERATION_NAME_MAX, OPERATIONS_PER_PROFILE_MAX } from "./options";
+import { COUNTRIES_MAX, defaultSources, JOB_INTERVAL_DEFAULT, OPERATION_NAME_MAX, OPERATIONS_PER_PROFILE_MAX } from "./options";
 import type { OperationInput } from "./schemas";
 
 export class OperationError extends Error {
@@ -119,20 +120,27 @@ function fromSearch(search: JobSearch) {
   return { ...search, name: searchTitle(search).slice(0, OPERATION_NAME_MAX), countries: isoCodes(search.countries), excludedCountries: isoCodes(search.excludedCountries) };
 }
 
+/** Contratos e níveis de quem está começando. */
+const ENTRY_KINDS = new Set(["INTERNSHIP", "INTERN", "APPRENTICESHIP", "APPRENTICE", "TRAINEE"]);
+
 /**
  * Rascunho de operação nova: os filtros da pesquisa aberta na tela ou, sem ela, as preferências do perfil (cargos,
  * modalidade, contrato, países).
  */
 export async function operationDraft(profileId: string, opts: { country?: string | null; search?: JobSearch | null } = {}) {
-  const [prefs, personal, credentials] = await Promise.all([
+  const [prefs, personal, profile] = await Promise.all([
     prisma.profilePreferences.findUnique({ where: { profileId } }),
     prisma.personalInformation.findUnique({ where: { profileId }, select: { countryOfResidence: true } }),
-    prisma.profile.findUnique({ where: { id: profileId }, select: { owner: { select: { credentials: { select: { source: true } } } } } }),
+    prisma.profile.findUnique({ where: { id: profileId }, select: { educations: { select: { level: true, status: true } }, owner: { select: { credentials: { select: { source: true } } } } } }),
   ]);
-  const keyed = new Set(credentials?.owner.credentials.map((c) => c.source) ?? []);
   const asked = opts.search ? fromSearch(opts.search) : null;
   const countries = asked?.countries ?? (opts.country ? [opts.country] : [...new Set([personal?.countryOfResidence, ...(prefs?.openToRelocation ? prefs.relocationCountries : [])].filter((c): c is string => Boolean(c)))]);
-  const sources = [...DEFAULT_SOURCES, ...(countries.includes("SE") ? ["jobtech"] : []), ...(["adzuna", "jooble"] as const).filter((s) => keyed.has(s))];
+  const wanted: string[] = [...(asked ? [...asked.contractTypes, ...asked.seniorities] : (prefs?.contractTypes ?? []))];
+  const sources = defaultSources({
+    countries,
+    keyed: profile?.owner.credentials.map((c) => c.source) ?? [],
+    internships: wanted.some((w) => ENTRY_KINDS.has(w)) || isEnrolled(studiesOf(profile?.educations ?? [])) === true,
+  });
   return {
     name: prefs?.desiredRoles[0] ? `Vagas de ${prefs.desiredRoles[0]}` : "",
     objective: "",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkPublicUrl, isBlockedAddress, SafeFetchError } from "@/lib/safe-fetch";
 import { LEGAL } from "@/modules/eligibility/legal";
 import { contextKey, evaluatePostingEligibility, evaluationKey, evaluationPrefix, type PostingEligibilityInput, type ProfileEligibilityContext } from "@/modules/eligibility/posting";
+import type { Studies } from "@/modules/eligibility/studies";
 import { deriveWorkRights } from "@/modules/eligibility/work-rights";
 import { cleanJobUrl } from "@/modules/opportunities/link";
 import { noFetchSite } from "@/modules/opportunities/no-fetch";
@@ -11,12 +12,14 @@ import { jobPlaceLabel, readJobPlace } from "@/modules/search/places";
 
 // Perfis e vagas fictícios.
 
+/** Cursando o ensino médio. */
+const HIGH_SCHOOL: Studies = { current: ["MEDIO"], done: "FUNDAMENTAL" };
+
 function profile(over: Partial<Omit<ProfileEligibilityContext, "key" | "rights">> & { nationalities?: string[] } = {}): ProfileEligibilityContext {
   const { nationalities = ["BR"], ...rest } = over;
   const base = {
     age: 30,
-    enrolled: false,
-    completedHighSchool: true,
+    studies: { current: [], done: "GRADUACAO" } as Studies,
     residence: "BR",
     rights: deriveWorkRights(nationalities.map((countryCode) => ({ countryCode }))),
     languages: { pt: "NATIVE" as const },
@@ -26,7 +29,7 @@ function profile(over: Partial<Omit<ProfileEligibilityContext, "key" | "rights">
 }
 
 function job(over: Partial<PostingEligibilityInput> = {}): PostingEligibilityInput {
-  return { category: "EMPLOYMENT", workMode: "ONSITE", countryCodes: ["BR"], remoteScope: [], language: "pt", requiredLanguages: [], restrictions: [], visaSponsorship: null, ...over };
+  return { category: "EMPLOYMENT", workMode: "ONSITE", countryCodes: ["BR"], remoteScope: [], language: "pt", requiredLanguages: [], restrictions: [], schooling: [], visaSponsorship: null, ...over };
 }
 
 describe("elegibilidade por vaga", () => {
@@ -37,7 +40,7 @@ describe("elegibilidade por vaga", () => {
   });
 
   it("menor de idade: trabalho noturno, atividade perigosa, maioridade e CNH são impedimentos, com a base legal", () => {
-    const teen = profile({ age: 16, enrolled: true, completedHighSchool: false });
+    const teen = profile({ age: 16, studies: HIGH_SCHOOL });
     const r = evaluatePostingEligibility(job({ restrictions: ["NIGHT", "HAZARD", "ADULT_ONLY", "DRIVING"] }), teen);
     expect(r.status).toBe("INELIGIBLE");
     const byTitle = Object.fromEntries(r.checks.map((c) => [c.title, c]));
@@ -49,7 +52,7 @@ describe("elegibilidade por vaga", () => {
   });
 
   it("menor de 16 no Brasil: emprego comum não, aprendizagem sim (com condições)", () => {
-    const fifteen = profile({ age: 15, enrolled: true, completedHighSchool: false });
+    const fifteen = profile({ age: 15, studies: HIGH_SCHOOL });
     expect(evaluatePostingEligibility(job({ category: "EMPLOYMENT" }), fifteen).status).toBe("INELIGIBLE");
     const apprentice = evaluatePostingEligibility(job({ category: "APPRENTICESHIP" }), fifteen);
     expect(apprentice.status).not.toBe("INELIGIBLE");
@@ -102,8 +105,21 @@ describe("elegibilidade por vaga", () => {
     expect(r.summary).toBe("Falta informação: local não identificado.");
   });
 
+  it("escolaridade: o curso de agora decide o estágio, e o impedimento diz o que a vaga pede", () => {
+    const internship = job({ category: "INTERNSHIP", schooling: ["GRADUACAO:IN_PROGRESS", "GRADUACAO:IN_PROGRESS"] });
+    const teen = evaluatePostingEligibility(internship, profile({ age: 16, studies: HIGH_SCHOOL }));
+    expect(teen.status).toBe("INELIGIBLE");
+    expect(teen.checks.find((c) => c.kind === "education")).toMatchObject({ status: "INELIGIBLE", title: "Pede ensino superior em andamento" });
+    expect(teen.summary).toContain("ensino superior em andamento");
+    const student = evaluatePostingEligibility(internship, profile({ age: 20, studies: { current: ["GRADUACAO"], done: "MEDIO" } }));
+    expect(student.checks.find((c) => c.kind === "education")?.status).toBe("ELIGIBLE");
+    // Vaga que não diz a escolaridade continua sem essa conferência.
+    expect(evaluatePostingEligibility(job(), profile()).checks.some((c) => c.kind === "education")).toBe(false);
+  });
+
   it("a chave do contexto muda quando os dados que pesam na avaliação mudam", () => {
     expect(profile().key).toBe(profile().key);
+    expect(profile({ studies: HIGH_SCHOOL }).key).not.toBe(profile().key);
     expect(profile({ age: 17 }).key).not.toBe(profile().key);
     expect(profile({ nationalities: ["BR", "PT"] }).key).not.toBe(profile().key);
   });
@@ -117,6 +133,7 @@ describe("elegibilidade por vaga", () => {
     expect(evaluationKey(profile(), job({ visaSponsorship: false }))).not.toBe(key);
     expect(evaluationKey(profile(), job({ workMode: "REMOTE", remoteScope: ["WORLDWIDE"] }))).not.toBe(key);
     expect(evaluationKey(profile(), job({ restrictions: ["NIGHT"] }))).not.toBe(key);
+    expect(evaluationKey(profile(), job({ schooling: ["MEDIO:COMPLETED"] }))).not.toBe(key);
   });
 
   it("o começo da chave identifica o perfil e as regras: o banco acha pelo prefixo tudo o que ficou para trás", () => {
@@ -151,6 +168,7 @@ describe("filtro das operações", () => {
     language: "pt",
     requiredLanguages: [],
     restrictions: [],
+    schooling: [],
     salaryMin: 4000,
     salaryMax: 5000,
     salaryCurrency: "BRL",
@@ -334,6 +352,9 @@ describe("registro por link", () => {
     expect(cleanJobUrl("https://exemplo.com/vaga?id=5&utm_medium=email").toString()).toBe("https://exemplo.com/vaga?id=5");
     expect(noFetchSite("br.linkedin.com")).toBe("LinkedIn");
     expect(noFetchSite("www.indeed.com.br")).toBe("Indeed");
+    expect(noFetchSite("app.welcometothejungle.com")).toBe("Welcome to the Jungle");
+    expect(noFetchSite("wellfound.com")).toBe("Wellfound");
+    expect(noFetchSite("vagas.com.br")).toBeNull();
     expect(noFetchSite("empresa.gupy.io")).toBeNull();
   });
 });

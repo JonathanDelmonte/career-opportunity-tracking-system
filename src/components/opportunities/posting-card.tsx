@@ -4,7 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { formatRelative } from "@/lib/dates";
 import { RECOMMENDATION_LABELS, type Recommendation } from "@/modules/ai/analysis/scoring";
 import type { EligibilityStatus } from "@/modules/eligibility/minors";
-import { attributionFor, contractLabel, ELIGIBILITY_LABELS, ELIGIBILITY_TONES, formatSalary, placeLabel, seniorityLabel, sourceName } from "@/modules/opportunities/present";
+import { attributionFor, contractAndLevel, ELIGIBILITY_LABELS, ELIGIBILITY_TONES, formatSalary, placeLabel, sourceName } from "@/modules/opportunities/present";
 import type { CardPosting } from "@/modules/opportunities/service";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 
@@ -37,7 +37,8 @@ export function PostingCard({
   /** Ações do cartão. */
   children: ReactNode;
 }) {
-  const meta = [contractLabel(o.contractType), seniorityLabel(o.seniority), formatSalary(o)].filter(Boolean);
+  const { contract, level } = contractAndLevel(o);
+  const meta = [contract, level, formatSalary(o)].filter(Boolean);
   const attribution = attributionFor(o);
   const others = foundVia.filter((v) => v !== o.source);
   return (

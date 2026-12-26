@@ -18,7 +18,7 @@ describe("operação de vagas", () => {
     expect(issues({ keywords: [] })).toEqual({ keywords: "Informe uma palavra-chave ou marque uma área, um contrato ou um nível." });
     for (const over of [{ areas: ["DATA"] }, { contractTypes: ["APPRENTICESHIP"] }, { seniorities: ["INTERN"] }]) expect(issues({ keywords: [], ...over })).toEqual({});
     expect(issues({ keywords: [], areas: ["DATA"], sources: ["himalayas", "jobicy"] })).toEqual({
-      sources: "Estas fontes só pesquisam por palavra-chave. Sem nenhuma, marque também Remotive, Arbeitnow, Remote OK ou Comunidades no GitHub.",
+      sources: "Estas fontes só pesquisam por palavra-chave. Sem nenhuma, marque também Remotive, Arbeitnow, Remote OK, Comunidades no GitHub ou IEL Carreiras.",
     });
     expect(issues({ keywords: [], areas: ["DATA"], sources: ["himalayas", "remotive"] })).toEqual({});
     // O quadro de uma empresa pode vir inteiro.

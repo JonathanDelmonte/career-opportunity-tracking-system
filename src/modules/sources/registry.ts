@@ -21,6 +21,8 @@ export interface SourceInfo {
   apiKey: "required" | "optional" | "none";
   /** Teto diário padrão de consultas (por conta, quando há chave; para a instalação, quando não há). */
   dailyLimit: number | null;
+  /** O único país com vagas nesta fonte. */
+  onlyIn?: string;
   coverage: string;
   terms: string;
   /** Texto curto de atribuição mostrado junto de cada vaga. */
@@ -102,9 +104,24 @@ export const SOURCE_INFO: Record<SourceKey, SourceInfo> = {
     intervalMinutes: 180,
     apiKey: "none",
     dailyLimit: null,
+    onlyIn: "BR",
     coverage: "Vagas no Brasil publicadas em 9 comunidades de tecnologia (back-end, front-end, dados, React, Python, .NET, PHP, Android e testes). De cada uma, as 100 publicações abertas mais recentes.",
     terms: "Lidas pela API oficial do GitHub. O anúncio leva à publicação original, onde está como se candidatar, e o Farol não guarda quem publicou.",
     attribution: "Vaga publicada numa comunidade do GitHub",
+  },
+  iel: {
+    key: "iel",
+    label: "IEL Carreiras",
+    kind: "feed",
+    site: "https://carreiras.iel.org.br",
+    docsUrl: "https://carreiras.iel.org.br/robots.txt",
+    intervalMinutes: 360,
+    apiKey: "none",
+    dailyLimit: null,
+    onlyIn: "BR",
+    coverage: "Estágios de nível médio, técnico e superior, vagas de aprendiz, bolsas e alguns empregos no Brasil, publicados pelos IELs dos estados. Perto de metade dos estados, São Paulo entre eles com poucas, usa este portal.",
+    terms: "Sem API: o Farol lê a página pública de cada estado, que o robots.txt do site libera, 4 vezes por dia. Cada vaga leva à página dela no IEL, onde a pessoa entra com a própria conta. O portal não publica termos de uso: num produto pago, combine antes com o IEL.",
+    attribution: "Vaga publicada no IEL Carreiras",
   },
   jobtech: {
     key: "jobtech",
@@ -115,6 +132,7 @@ export const SOURCE_INFO: Record<SourceKey, SourceInfo> = {
     intervalMinutes: 180,
     apiKey: "none",
     dailyLimit: 150,
+    onlyIn: "SE",
     coverage: "Vagas na Suécia publicadas no Platsbanken, do Arbetsförmedlingen. Entra só nas operações que incluem a Suécia nos países. A maioria dos anúncios está em sueco.",
     terms: "Dados abertos, com licença CC0. O Farol pede só os campos da vaga, sem os contatos do anúncio.",
     attribution: "Vaga do Platsbanken, do Arbetsförmedlingen",

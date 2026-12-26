@@ -3,6 +3,7 @@ import { languageName } from "@/lib/languages";
 import { CONTRACT_TYPE_LABELS, WORK_MODE_LABELS } from "@/modules/profiles/labels";
 import { SENIORITY_LABELS, type Seniority } from "@/modules/sources/classify";
 import { isRegion, REGION_LABELS } from "@/modules/sources/location";
+import { schoolingLabel } from "@/modules/sources/schooling";
 import { SOURCE_INFO } from "@/modules/sources/registry";
 import type { SourceKey } from "@/modules/sources/types";
 
@@ -28,7 +29,8 @@ function money(value: number, currency: string | null): string {
 
 export function formatSalary(p: { salaryMin: number | null; salaryMax: number | null; salaryCurrency: string | null; salaryPeriod: keyof typeof PERIOD_SHORT | null; salaryText?: string | null }): string | null {
   const { salaryMin: min, salaryMax: max, salaryCurrency: cur, salaryPeriod: period } = p;
-  if (min === null && max === null) return p.salaryText ?? null;
+  // Os centavos só pesam no valor por hora, e o número guardado é inteiro: aí vale o texto da vaga.
+  if ((min === null && max === null) || (period === "HOUR" && /\d[.,]\d{1,2}(?!\d)/.test(p.salaryText ?? ""))) return p.salaryText ?? null;
   const range = min !== null && max !== null && min !== max ? `${money(min, cur)} – ${money(max, null)}` : money((min ?? max)!, cur);
   return `${range}${period ? PERIOD_SHORT[period] : ""}`;
 }
@@ -50,6 +52,14 @@ export function contractLabel(type: string | null): string | null {
 export function seniorityLabel(level: string | null): string | null {
   return level ? (SENIORITY_LABELS[level as Seniority] ?? null) : null;
 }
+/** Estágio, aprendiz e trainee são contrato e nível ao mesmo tempo: o nível não se repete. */
+export function contractAndLevel(o: { contractType: string | null; employmentText: string | null; category: string | null; seniority: string | null }): { contract: string | null; level: string | null; repeated: boolean } {
+  // "(exterior)" explica a opção nos formulários; na vaga, o lugar já está escrito.
+  const contract = contractLabel(o.contractType)?.replace(" (exterior)", "") ?? (o.category === "SCHOLARSHIP" ? o.employmentText : null);
+  const level = seniorityLabel(o.seniority);
+  const repeated = Boolean(level && contract?.includes(level));
+  return { contract, level: repeated ? null : level, repeated };
+}
 
 /** "en:FLUENT" → "Inglês fluente". */
 export function requiredLanguageLabel(code: string): string {
@@ -57,6 +67,9 @@ export function requiredLanguageLabel(code: string): string {
   const name = languageName(lang ?? "");
   return demand === "NATIVE" ? `${name} nativo` : `${name} fluente`;
 }
+
+/** "Ensino superior em andamento". */
+export const schoolingText = (codes: readonly string[]): string => schoolingLabel(codes).replace(/^./, (c) => c.toUpperCase());
 
 /** Onde fica a vaga, em poucas palavras. */
 export function placeLabel(p: { locationText: string | null; countryCodes: string[]; workMode: string | null; remoteScope: string[] }): string {

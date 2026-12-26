@@ -205,6 +205,7 @@ const BOARD_NAMES: Record<string, string> = {
   remoteok: "Remote OK",
   jobicy: "Jobicy",
   github: "GitHub",
+  iel: "IEL",
   jobtech: "Arbetsförmedlingen",
   adzuna: "Adzuna",
   jooble: "Jooble",

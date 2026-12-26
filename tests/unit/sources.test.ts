@@ -129,7 +129,7 @@ describe("conectores com respostas gravadas", () => {
       externalId: "br:4100000001",
       title: "Desenvolvedor Python Júnior",
       countryCodes: ["BR"],
-      contractType: "PERMANENT",
+      contractType: "CLT",
       salaryMin: 48000,
       salaryCurrency: "BRL",
       salaryPeriod: "YEAR",
@@ -204,6 +204,17 @@ describe("classificação das vagas", () => {
     expect(parseLocation("Worldwide").regions).toEqual(["WORLDWIDE"]);
     expect(parseLocation("Berlin, Germany").countryCodes).toEqual(["DE"]);
     expect(parseLocation("USA timezones").timezoneOnly).toBe(true);
+    // A fonte diz que a vaga é do Brasil: a sigla decide, e a cidade com nome de outro lugar não muda o país.
+    for (const place of ["Contagem, MG", "Tangará da Serra, MT", "Nova Lima, MG", "Rosário Oeste - MT", "Alto Paraguai/MT"]) expect(parseLocation(place, "BR").countryCodes).toEqual(["BR"]);
+    expect(parseLocation("Lima, Peru", "BR").countryCodes).toEqual(["PE"]);
+    expect(parseLocation("Billings, MT").countryCodes).toEqual(["US"]);
+  });
+
+  it("emprego efetivo no Brasil é CLT; fora dele, ou remoto, continua efetivo", () => {
+    const contract = (raw: Partial<RawPosting>) => normalizePosting("adzuna", { externalId: "1", url: "https://example.com/1", title: "Analista", employmentFields: ["permanent"], ...raw })!.contractType;
+    expect(contract({ locationText: "Contagem, MG", countryCodes: ["BR"] })).toBe("CLT");
+    expect(contract({ locationText: "Lisboa, Portugal" })).toBe("PERMANENT");
+    expect(contract({ locationText: "Brasil", workMode: "REMOTE" })).toBe("PERMANENT");
   });
 
   it("senioridade, contrato e categoria legal", () => {
@@ -242,6 +253,10 @@ describe("classificação das vagas", () => {
     expect(detectRestrictions("Trabalho em escala noturna, com adicional de periculosidade.")).toEqual(["NIGHT", "HAZARD"]);
     expect(detectRestrictions("Applicants must be 18+ and comfortable with night shifts.")).toEqual(["ADULT_ONLY", "NIGHT"]);
     expect(detectRestrictions("Vaga de estágio em escritório, horário comercial.")).toEqual([]);
+    // Estudar à noite não é trabalhar à noite.
+    expect(detectRestrictions("Requisitos:\nEstar cursando o ensino médio no turno da noite;\nVontade de aprender.")).toEqual([]);
+    expect(detectRestrictions("Cursando Direito, período noturno. Disponibilidade para trabalho noturno.")).toEqual(["NIGHT"]);
+    expect(detectRestrictions("Estar cursando técnico e ter disponibilidade para o turno da noite.")).toEqual(["NIGHT"]);
   });
 
   it("patrocínio de visto: só o que o anúncio diz", () => {

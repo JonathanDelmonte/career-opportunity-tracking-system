@@ -12,6 +12,13 @@ interface PolicyVersion {
  */
 const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
   {
+    version: "2026-12-26.2",
+    changes: [
+      "Acrescenta o IEL Carreiras às fontes de vagas: o Farol baixa a lista inteira, sem dizer o que procura.",
+      "Informa que a escolaridade que a vaga pede é comparada com a formação do perfil. Essa conta é feita dentro do Farol.",
+    ],
+  },
+  {
     version: "2026-12-26",
     changes: [
       "Acrescenta a pesquisa avulsa de vagas. O Himalayas, o Jobicy, o serviço público de empregos da Suécia, a Adzuna e o Jooble recebem só as palavras e os lugares dela, como já recebiam os das operações, e nada do perfil. O Farol não guarda o texto da pesquisa: por dois dias, mantém uma impressão de cada consulta feita, que não mostra as palavras nem quem perguntou, para não repeti-la.",

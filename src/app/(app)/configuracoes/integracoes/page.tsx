@@ -278,7 +278,7 @@ export default async function IntegrationsPage() {
           )}
         </Panel>
 
-        <Panel title="Fontes de vagas" description="Só APIs públicas e quadros oficiais, dentro dos limites de cada uma. Nada de raspagem de sites." bodyClassName="p-0">
+        <Panel title="Fontes de vagas" description="Só APIs públicas, quadros oficiais de empresas e páginas que o próprio site libera para leitura automática, dentro dos limites de cada um." bodyClassName="p-0">
           <ul className="divide-y divide-line">
             {publicSources.map((s) => {
               const feed = feeds.get(s.key);

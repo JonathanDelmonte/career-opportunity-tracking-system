@@ -58,7 +58,7 @@
   - cada redirecionamento é checado de novo, até 4;
   - limite de 10 segundos e 2 MB, e só páginas HTML. Para calendários `.ics`, 20 segundos e 5 MB;
   - até 30 registros por hora por conta;
-  - sites que proíbem leitura automatizada ou exigem login (LinkedIn, Indeed, Glassdoor, Facebook, Instagram, X) não são abertos.
+  - sites que proíbem leitura automatizada ou exigem login (LinkedIn, Indeed, Glassdoor, Wellfound, Welcome to the Jungle, Facebook, Instagram, X) não são abertos.
 - **Leituras sem a pessoa pedir** (lojas do Sebrae, conferência diária de eventos e páginas achadas na web) seguem o `robots.txt` do site. Se o site recusar a leitura, o Farol para e mostra a fonte como indisponível.
 - **Rodada do agendador** (`/api/v1/tarefas/busca`): exige `Authorization: Bearer <CRON_SECRET>`, comparado em tempo constante. Sem `CRON_SECRET` configurado, a rota responde 503 e não faz nada. A resposta traz só contagens, sem dados pessoais.
 
@@ -101,7 +101,7 @@ As decisões estão nos ADRs [0014](adr/0014-extensao-no-navegador-da-pessoa.md)
 
 - O Farol não contorna CAPTCHA, não cria contas, não responde testes, não aceita termos pela pessoa e não envia em massa.
 - Ele não vê nem guarda senhas de sites de vagas: a extensão ignora campos de senha e usa a sessão que a pessoa já tem.
-- No LinkedIn, Indeed, Glassdoor, Facebook, Instagram e X, a extensão não lê nem altera a página. O Farol só oferece os textos para copiar.
+- No LinkedIn, Indeed, Glassdoor, Wellfound, Welcome to the Jungle, Facebook, Instagram e X, a extensão não lê nem altera a página. O Farol só oferece os textos para copiar.
 
 ### Extensão do navegador
 
@@ -259,8 +259,8 @@ As fontes de vagas e de eventos recebem no máximo os critérios da busca (palav
 
 ## Consentimento
 
-- No primeiro acesso, e sempre que a política mudar de versão (hoje `2026-12-26`), a pessoa precisa aceitá-la em `/consentimento` antes de usar a plataforma. Quem já tinha aceitado uma versão anterior vê só o que mudou desde ela. O aceite fica registrado com data e versão. Ninguém aceita em nome de outra pessoa.
-- A versão `2026-12-21` incluiu na política as buscas de vagas, os alertas por e-mail, o registro por link e o uso de IA, com o que cada um envia, a transferência internacional e os prazos de guarda dos registros de IA. A versão `2026-12-22` incluiu a leitura de currículo com IA na importação. A versão `2026-12-22.2` incluiu as candidaturas: o que fica registrado, a extensão, o envio pelo Gmail, o modo automático, os dados sensíveis e os prazos. A versão `2026-12-22.3` incluiu os eventos e o calendário, a busca na web pela Tavily, a leitura de páginas de eventos pela IA e a assinatura do calendário por outros aplicativos. A versão `2026-12-23` incluiu a inteligência de mercado: os dados do perfil usados na nota dos países, os relatórios e o que a IA recebe deles. A versão `2026-12-23.2` acrescentou oito fontes de vagas; a `2026-12-23.3`, os avisos fora do Farol; a `2026-12-23.4`, a gravação no Google Agenda e no Outlook; a `2026-12-23.5`, o reconhecimento das respostas das empresas por e-mail; a `2026-12-23.6`, os provedores novos de IA e o servidor próprio; a `2026-12-25`, o objetivo das operações de busca; e a `2026-12-26`, a pesquisa avulsa de vagas e a menção à hospedagem e ao banco de dados.
+- No primeiro acesso, e sempre que a política mudar de versão (hoje `2026-12-26.2`), a pessoa precisa aceitá-la em `/consentimento` antes de usar a plataforma. Quem já tinha aceitado uma versão anterior vê só o que mudou desde ela. O aceite fica registrado com data e versão. Ninguém aceita em nome de outra pessoa.
+- A versão `2026-12-21` incluiu na política as buscas de vagas, os alertas por e-mail, o registro por link e o uso de IA, com o que cada um envia, a transferência internacional e os prazos de guarda dos registros de IA. A versão `2026-12-22` incluiu a leitura de currículo com IA na importação. A versão `2026-12-22.2` incluiu as candidaturas: o que fica registrado, a extensão, o envio pelo Gmail, o modo automático, os dados sensíveis e os prazos. A versão `2026-12-22.3` incluiu os eventos e o calendário, a busca na web pela Tavily, a leitura de páginas de eventos pela IA e a assinatura do calendário por outros aplicativos. A versão `2026-12-23` incluiu a inteligência de mercado: os dados do perfil usados na nota dos países, os relatórios e o que a IA recebe deles. A versão `2026-12-23.2` acrescentou oito fontes de vagas; a `2026-12-23.3`, os avisos fora do Farol; a `2026-12-23.4`, a gravação no Google Agenda e no Outlook; a `2026-12-23.5`, o reconhecimento das respostas das empresas por e-mail; a `2026-12-23.6`, os provedores novos de IA e o servidor próprio; a `2026-12-25`, o objetivo das operações de busca; a `2026-12-26`, a pesquisa avulsa de vagas e a menção à hospedagem e ao banco de dados; e a `2026-12-26.2`, o IEL Carreiras e a comparação da escolaridade pedida com a formação do perfil.
 - Enquanto a política não for aceita, a exportação de currículos é recusada (403). A exportação da conta e o download de documentos continuam disponíveis, porque são direitos do titular.
 - **Buscas automáticas** (`automated_search`, versão `2026-12`): pedidas na primeira operação automática de cada perfil. O texto aceito fica gravado junto com o consentimento. Autorizar um perfil não autoriza outro, mesmo na mesma conta. Revogar pausa na hora todas as buscas automáticas do perfil; as operações continuam salvas e podem ser executadas à mão.
 - **Buscas automáticas de eventos** (`automated_event_search`, versão `2026-12`): pedidas na primeira operação automática de eventos. É uma autorização separada da de vagas: dar ou revogar uma não muda a outra.

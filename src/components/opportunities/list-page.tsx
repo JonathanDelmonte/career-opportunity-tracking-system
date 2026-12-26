@@ -203,8 +203,8 @@ export async function OpportunityListPage({ params, at = null }: { params: Searc
 
           {filters.tab === "new" && (data.eligibilityCount.INELIGIBLE ?? 0) > 0 && !filters.eligibility ? (
             <Notice tone="neutral">
-              {data.eligibilityCount.INELIGIBLE} {data.eligibilityCount.INELIGIBLE === 1 ? "vaga tem" : "vagas têm"} impedimento para este perfil (idade, autorização de trabalho
-              ou local). Elas continuam na lista, marcadas, para você conferir o motivo.
+              {data.eligibilityCount.INELIGIBLE} {data.eligibilityCount.INELIGIBLE === 1 ? "vaga tem" : "vagas têm"} impedimento para este perfil (idade, escolaridade, autorização de
+              trabalho ou local). Elas continuam na lista, marcadas, para você conferir o motivo.
             </Notice>
           ) : null}
 

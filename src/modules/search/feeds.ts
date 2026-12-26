@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { parseBoardKey, readBoard, type BoardRef } from "@/modules/sources/boards";
 import { fetchArbeitnow } from "@/modules/sources/connectors/arbeitnow";
 import { fetchGithub } from "@/modules/sources/connectors/github";
+import { fetchIel } from "@/modules/sources/connectors/iel";
 import { fetchRemoteOk } from "@/modules/sources/connectors/remoteok";
 import { fetchRemotive } from "@/modules/sources/connectors/remotive";
 import { normalizePosting } from "@/modules/sources/normalize";
@@ -42,6 +43,7 @@ const READERS: Record<FeedSource, () => Promise<FeedReading>> = {
   },
   remoteok: async () => ({ postings: await fetchRemoteOk(), covered: [] }),
   github: () => fetchGithub(env().GITHUB_TOKEN ?? null),
+  iel: () => fetchIel(),
 };
 
 interface FeedSpec {

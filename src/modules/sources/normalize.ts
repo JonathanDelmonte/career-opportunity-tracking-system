@@ -4,6 +4,7 @@ import { detectCategory, detectContract, detectLanguage, detectRequiredLanguages
 import { detectArea } from "./detect-area";
 import { parseLocation, scopeOf } from "./location";
 import { parseSalaryText } from "./salary";
+import { internshipSchooling, statedSchooling } from "./schooling";
 import { htmlToText, normalizeText, oneLine, safeUrl, tidyText, truncate } from "./text";
 import type { NormalizedPosting, RawPosting, SourceKey } from "./types";
 
@@ -45,12 +46,14 @@ function hashContent(p: Omit<NormalizedPosting, "contentHash">): string {
     p.contractType, p.employmentText, p.seniority, p.language, p.requiredLanguages.join(","), p.restrictions.join(","),
     p.salaryMin, p.salaryMax, p.salaryCurrency, p.salaryPeriod, p.salaryText, p.description, p.tags.join(","),
     p.visaSponsorship, p.postedAt?.toISOString(), p.expiresAt?.toISOString(), p.category,
+    // Só entra quando existe: assim, as vagas que não a informam continuam com a impressão que já tinham.
+    ...(p.schooling.length ? [p.schooling.join(",")] : []),
   ];
   return createHash("sha256").update(JSON.stringify(relevant)).digest("hex").slice(0, 32);
 }
 
 /** Classifica uma vaga bruta: local, modalidade, contrato, senioridade, idioma, restrições e chaves. */
-export function normalizePosting(source: SourceKey, raw: RawPosting, opts: { feedKey?: string | null; hintCountry?: string | null } = {}): NormalizedPosting | null {
+export function normalizePosting(source: SourceKey, raw: RawPosting, opts: { feedKey?: string | null } = {}): NormalizedPosting | null {
   const url = safeUrl(raw.url);
   const title = oneLine(raw.title, 240);
   if (!url || !title || !raw.externalId) return null;
@@ -59,7 +62,7 @@ export function normalizePosting(source: SourceKey, raw: RawPosting, opts: { fee
   const rawDescription = raw.description && /<\/?[a-z][a-z0-9]*[\s>/]|&lt;\/?[a-z]/i.test(raw.description) ? htmlToText(raw.description) : raw.description;
   const description = truncate(rawDescription ? tidyText(rawDescription) : null, DESCRIPTION_MAX);
   const locationText = oneLine(raw.locationText, 240);
-  const loc = parseLocation(locationText, opts.hintCountry);
+  const loc = parseLocation(locationText, raw.countryCodes?.length === 1 ? raw.countryCodes[0] : null);
   const restriction = raw.remoteRestriction ? parseLocation(raw.remoteRestriction) : null;
 
   let workMode = raw.workMode ?? loc.workMode ?? null;
@@ -73,13 +76,20 @@ export function normalizePosting(source: SourceKey, raw: RawPosting, opts: { fee
   }
 
   const company = oneLine(raw.company, 160);
-  const seniority = detectSeniority(title, raw.seniorityHints ?? []);
-  const { contractType, employmentText } = detectContract(raw.employmentFields ?? [], title, seniority);
-  const category = detectCategory(contractType, seniority);
+  const titleLevel = detectSeniority(title, raw.seniorityHints ?? []);
+  const contract = detectContract(raw.employmentFields ?? [], title, titleLevel);
+  // No Brasil, um emprego efetivo é regido pela CLT. Num trabalho remoto, a empresa pode ser de fora, e o vínculo, outro.
+  if (contract.contractType === "PERMANENT" && workMode !== "REMOTE" && countryCodes.join() === "BR") contract.contractType = "CLT";
+  const { contractType, employmentText } = contract;
+  // "Gabinete do Desembargador Fulano Júnior": o contrato que a fonte informa vale mais do que uma palavra do título.
+  const seniority = contractType === "INTERNSHIP" ? "INTERN" : contractType === "APPRENTICESHIP" ? "APPRENTICE" : titleLevel;
+  const category = detectCategory(contract, seniority);
   const fullText = `${title}\n${description ?? ""}`;
   const language = detectLanguage(description ? fullText : null);
   const requiredLanguages = detectRequiredLanguages(fullText).map((r) => `${r.lang}:${r.demand}`);
   const restrictions = detectRestrictions(fullText);
+  const stated = statedSchooling(raw.schooling ?? []);
+  const schooling = !stated.length && category === "INTERNSHIP" && countryCodes.includes("BR") ? internshipSchooling(title) : stated;
   const visaSponsorship = detectVisaSponsorship(description, raw.visaSponsorship);
 
   const parsedSalary = raw.salary?.text && raw.salary.min == null ? parseSalaryText(raw.salary.text, raw.salary.currency) : null;
@@ -108,6 +118,7 @@ export function normalizePosting(source: SourceKey, raw: RawPosting, opts: { fee
     language,
     requiredLanguages,
     restrictions,
+    schooling,
     salaryMin: salaryMin && salaryMin > 0 ? Math.round(salaryMin) : null,
     salaryMax: salaryMax && salaryMax > 0 ? Math.round(salaryMax) : null,
     salaryCurrency: raw.salary?.currency ?? parsedSalary?.currency ?? null,

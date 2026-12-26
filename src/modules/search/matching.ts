@@ -32,6 +32,7 @@ export interface PostingForMatch {
   language: string | null;
   requiredLanguages: string[];
   restrictions: string[];
+  schooling: string[];
   salaryMin: number | null;
   salaryMax: number | null;
   salaryCurrency: string | null;
@@ -60,6 +61,7 @@ export const POSTING_MATCH_SELECT = {
   language: true,
   requiredLanguages: true,
   restrictions: true,
+  schooling: true,
   salaryMin: true,
   salaryMax: true,
   salaryCurrency: true,

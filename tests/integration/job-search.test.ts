@@ -186,14 +186,20 @@ const HOSTS: Record<string, unknown> = {
   "api.github.com": [],
   "api.adzuna.com": { results: [] },
 };
+const IEL_HOST = "carreiras.iel.org.br";
+const IEL_PAGES: Record<string, string> = {
+  "/robots.txt": "User-agent: *\nDisallow: /api/",
+  "/sitemap.xml": "<loc>https://carreiras.iel.org.br/ES/vaga/estagio/101/vaga</loc>",
+  "/ES": readFileSync(path.join(import.meta.dirname, "../fixtures/sources/iel-es.html"), "utf8"),
+};
 /** Responde por todas as fontes; `special` muda o que uma delas devolve. */
 function serve(special: (url: URL) => Answer | undefined = () => undefined): URL[] {
   const calls: URL[] = [];
   vi.stubGlobal("fetch", async (input: string | URL) => {
     const url = new URL(String(input));
     calls.push(url);
-    const { status = 200, body, headers }: Answer = special(url) ?? { body: HOSTS[url.hostname] };
-    return new Response(JSON.stringify(body ?? {}), { status, headers });
+    const { status = 200, body, headers }: Answer = special(url) ?? { body: url.hostname === IEL_HOST ? (IEL_PAGES[url.pathname] ?? "") : HOSTS[url.hostname] };
+    return new Response(typeof body === "string" ? body : JSON.stringify(body ?? {}), { status, headers });
   });
   return calls;
 }
@@ -305,13 +311,24 @@ describe("a consulta às fontes", () => {
     expect(state.message).toMatch(/^Consultada com 1 dos 2 termos .* Himalayas/);
   });
 
+  it("estágio no Brasil: o IEL é lido uma vez, e as vagas dele aparecem na pesquisa", async () => {
+    const calls = serve();
+    const criteria = { keywords: ["engenharia"], contractTypes: ["INTERNSHIP"] as JobSearch["contractTypes"], countries: ["BR"] };
+    await read(criteria);
+    expect(calls.filter((c) => c.hostname === IEL_HOST).map((c) => c.pathname)).toEqual(["/robots.txt", "/sitemap.xml", "/ES"]);
+    expect((await states(criteria)).iel).toMatchObject({ status: "ok", message: expect.stringContaining("com 5 vagas abertas") });
+    expect((await find(criteria)).items.map((i) => i.posting.title)).toEqual(["ESTÁGIO EM ENGENHARIA ELÉTRICA"]);
+    await read({ ...criteria, keywords: ["mecânica"] });
+    expect(calls.filter((c) => c.hostname === IEL_HOST)).toHaveLength(3);
+  });
+
   it("fonte que não serve à pesquisa diz por quê e não é consultada", async () => {
     const calls = serve();
     const onsite = { keywords: ["enfermeiro"], cities: ["Lisboa"], workModes: ["ONSITE"] as JobSearch["workModes"] };
     await read(onsite);
     const s = await states(onsite);
     expect([s.remotive!.status, s.himalayas!.status, s.jobicy!.status, s.remoteok!.status]).toEqual(["skipped", "skipped", "skipped", "skipped"]);
-    expect(s.github).toMatchObject({ status: "skipped", message: "Só tem vagas no Brasil." });
+    for (const brazilian of [s.github, s.iel]) expect(brazilian).toMatchObject({ status: "skipped", message: "Só tem vagas no Brasil." });
     expect(s.arbeitnow).toMatchObject({ status: "ok" });
     expect(new Set(calls.map((c) => c.hostname))).toEqual(new Set(["www.arbeitnow.com"]));
     // Sem palavra, área, contrato nem nível, só as listas têm o que responder.

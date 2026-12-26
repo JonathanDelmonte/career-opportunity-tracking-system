@@ -7,6 +7,8 @@ import { operationSchema } from "@/modules/operations/schemas";
 import { operationDraft, OperationError, createOperation } from "@/modules/operations/service";
 import { sourceDetail, unusedSources } from "@/modules/operations/options";
 import { updateOperation } from "@/modules/operations/service";
+import { parseFilters } from "@/modules/opportunities/filters";
+import { listMatches } from "@/modules/opportunities/service";
 import { ensureFeeds, refreshFeed } from "@/modules/search/feeds";
 import { runOperation } from "@/modules/search/runner";
 import { usageToday } from "@/modules/search/usage";
@@ -15,20 +17,21 @@ import { jobOperation, META, makeProfile, makeUser, resetDatabase } from "./help
 
 /** Fontes da Fase 7 no banco: o que cada leitura grava, o que ela encerra e o que ela não pode concluir. */
 
-const fixture = (name: string) => JSON.parse(readFileSync(path.join(import.meta.dirname, "../fixtures/sources", name), "utf8"));
+const text = (name: string) => readFileSync(path.join(import.meta.dirname, "../fixtures/sources", name), "utf8");
+const fixture = (name: string) => JSON.parse(text(name));
 /** Meio da hora: o Jobicy pede para não ser consultado na virada. */
 const NOW = new Date("2026-12-23T15:20:00Z");
 const MIN = 60_000;
 const later = (minutes: number) => new Date(NOW.getTime() + minutes * MIN);
 
-type Answer = { status?: number; body?: unknown; headers?: Record<string, string> };
+type Answer = { status?: number; body?: unknown; text?: string; headers?: Record<string, string> };
 function answer(respond: (url: URL) => Answer): URL[] {
   const calls: URL[] = [];
   vi.stubGlobal("fetch", async (input: string | URL) => {
     const url = new URL(String(input));
     calls.push(url);
-    const { status = 200, body = {}, headers } = respond(url);
-    return new Response(JSON.stringify(body), { status, headers });
+    const { status = 200, body = {}, text, headers } = respond(url);
+    return new Response(text ?? JSON.stringify(body), { status, headers });
   });
   return calls;
 }
@@ -94,6 +97,50 @@ describe("comunidades no GitHub", () => {
     expect(await refreshFeed("github", NOW)).toMatchObject({ status: "rate_limited" });
     expect(await feed("github")).toMatchObject({ lastStatus: "rate_limited", nextFetchAt: later(40) });
     expect(await open("github")).toHaveLength(1);
+  });
+});
+
+describe("IEL Carreiras", () => {
+  const PAGE = text("iel-es.html");
+  /** O portal com as páginas de alguns estados; um número é um código de erro. */
+  const serve = (pages: Record<string, string | number>) =>
+    answer(({ pathname }) => {
+      if (pathname === "/robots.txt") return { text: "User-agent: *\nDisallow: /api/" };
+      if (pathname === "/sitemap.xml") return { text: Object.keys(pages).map((state) => `<loc>https://carreiras.iel.org.br/${state}/vaga/estagio/1/vaga</loc>`).join("") };
+      const page = pages[pathname.slice(1)] ?? 404;
+      return typeof page === "number" ? { status: page } : { text: page };
+    });
+
+  it("encerra as vagas do estado que saiu do mapa e não conclui nada sobre o que não respondeu", async () => {
+    await ensureFeeds(["iel"]);
+    serve({ ES: PAGE, MG: PAGE });
+    expect(await refreshFeed("iel")).toMatchObject({ status: "ok", fetched: 10, created: 10, closed: 0 });
+    expect(await feed("iel")).toMatchObject({ itemCount: 10, note: "Estados com vagas no portal agora: ES, MG." });
+
+    serve({ ES: 403, SP: "<h1>Nenhuma vaga encontrada!</h1>" });
+    expect(await refreshFeed("iel", later(360))).toMatchObject({ status: "partial", closed: 5, message: "Sem resposta de ES: IEL Carreiras: acesso recusado (HTTP 403)." });
+    expect(await open("iel")).toEqual(["ES/101", "ES/102", "ES/103", "ES/104", "ES/105"]);
+  });
+
+  it("a escolaridade da vaga é comparada com a do perfil, e a avaliação se refaz quando a formação muda", async () => {
+    serve({ ES: PAGE });
+    const ana = await makeUser("ana@example.com");
+    const profile = await makeProfile(ana, { birthDate: "2010-03-15" });
+    const education = await prisma.education.create({ data: { profileId: profile.id, level: "MEDIO", status: "IN_PROGRESS", course: "Ensino médio", institution: "Escola Fictícia" } });
+    const op = await createOperation(ana, profile.id, input({ keywords: ["engenharia elétrica", "recepção"], sources: ["iel"] }), { consent: false, meta: META });
+    expect(await runOperation(op.id, "MANUAL", { deadline: Date.now() + 60_000 })).toMatchObject({ status: "SUCCESS" });
+
+    const checks = async () => {
+      const { rows } = await listMatches(ana, profile.id, parseFilters({ aba: "all" }));
+      return Object.fromEntries(rows.map((r) => [r.opportunity.title, [r.eligibilityStatus, (r.eligibility as { checks: { kind: string; title: string }[] }).checks.find((c) => c.kind === "education")?.title]]));
+    };
+    expect(await checks()).toEqual({
+      "ESTÁGIO EM ENGENHARIA ELÉTRICA": ["INELIGIBLE", "Pede ensino superior em andamento"],
+      "Jovem Aprendiz - Recepção": ["CONDITIONAL", "Escolaridade compatível"],
+    });
+    // Ana entrou na faculdade.
+    await prisma.education.update({ where: { id: education.id }, data: { level: "GRADUACAO", course: "Engenharia Elétrica" } });
+    expect((await checks())["ESTÁGIO EM ENGENHARIA ELÉTRICA"]).toEqual(["CONDITIONAL", "Escolaridade compatível"]);
   });
 });
 
@@ -200,11 +247,17 @@ describe("buscas sem chave", () => {
 });
 
 describe("telas das operações", () => {
-  it("rascunho: fontes sem chave ligadas, e a Suécia quando está nos países", async () => {
+  it("rascunho: fontes sem chave que servem aos países, e o IEL para quem estuda ou procura estágio", async () => {
     const ana = await makeUser("ana@example.com");
     const profile = await makeProfile(ana);
-    expect((await operationDraft(profile.id)).sources).toEqual(["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy", "github"]);
-    expect((await operationDraft(profile.id, { country: "SE" })).sources).toContain("jobtech");
+    const sources = async (opts?: Parameters<typeof operationDraft>[1]) => (await operationDraft(profile.id, opts)).sources;
+    const everywhere = ["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy"];
+    expect(await sources()).toEqual([...everywhere, "github"]);
+    expect(await sources({ country: "SE" })).toEqual([...everywhere, "jobtech"]);
+    expect(await sources({ search: { ...EMPTY_SEARCH, contractTypes: ["INTERNSHIP"] } })).toEqual([...everywhere, "github", "iel"]);
+    await prisma.education.create({ data: { profileId: profile.id, level: "TECNICO", status: "IN_PROGRESS", course: "Técnico em Informática", institution: "Escola Fictícia" } });
+    expect(await sources()).toEqual([...everywhere, "github", "iel"]);
+    expect(await sources({ country: "PT" })).toEqual(everywhere);
   });
 
   it("rascunho a partir de uma pesquisa avulsa: os filtros dela, com as regiões abertas em países", async () => {
@@ -227,8 +280,8 @@ describe("telas das operações", () => {
 
   it("fontes que a operação ainda não usa: só as que serviriam a ela", () => {
     const names = (sources: string[], countries: string[], keyed: string[] = []) => unusedSources({ sources, countries }, keyed).map((o) => o.value);
-    expect(names(["remotive", "arbeitnow", "himalayas"], ["BR"])).toEqual(["remoteok", "jobicy", "github"]);
-    expect(names(["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy", "github"], ["SE"], ["adzuna"])).toEqual(["jobtech", "adzuna"]);
+    expect(names(["remotive", "arbeitnow", "himalayas"], ["BR"])).toEqual(["remoteok", "jobicy", "github", "iel"]);
+    expect(names(["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy"], ["SE"], ["adzuna"])).toEqual(["jobtech", "adzuna"]);
   });
 
   it("quadro inexistente ou endereço de outro site: a mensagem diz quais sistemas valem", async () => {

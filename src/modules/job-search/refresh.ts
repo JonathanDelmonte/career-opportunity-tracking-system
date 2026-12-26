@@ -51,7 +51,7 @@ function unfit(source: SearchableSource, search: JobSearch): string | null {
   const remote = !search.workModes.length || search.workModes.includes("REMOTE");
   const countries = wantedCountries(search);
   if (REMOTE_ONLY.has(source) && !remote) return "Só tem vagas remotas, e esta pesquisa pede presenciais ou híbridas.";
-  if (source === "github" && (countries.length ? !countries.includes("BR") : expandScope(search.excludedCountries).has("BR"))) return "Só tem vagas no Brasil.";
+  if (SOURCE_INFO[source].onlyIn === "BR" && (countries.length ? !countries.includes("BR") : expandScope(search.excludedCountries).has("BR"))) return "Só tem vagas no Brasil.";
   if (source === "arbeitnow" && !remote && countries.length && !countries.some((c) => expandScope(["EUROPE"]).has(c))) return "As vagas presenciais desta fonte ficam na Europa.";
   return null;
 }

@@ -267,7 +267,8 @@ export interface ParsedLocation {
 
 /**
  * Identifica países, regiões e modalidade num texto de local.
- * `hintCountry` é usado só para resolver siglas de estado ambíguas.
+ * `hintCountry` é o país que a fonte informa: decide as siglas de estado ("Cuiabá, MT" não é Montana) e, no Brasil,
+ * também os nomes de cidade que parecem de outro lugar ("Nova Lima, MG" não é o Peru).
  */
 export function parseLocation(raw: string | null | undefined, hintCountry?: string | null): ParsedLocation {
   const result: ParsedLocation = { countryCodes: [], regions: [], workMode: null, timezoneOnly: false };
@@ -293,7 +294,10 @@ export function parseLocation(raw: string | null | undefined, hintCountry?: stri
 
   // Nomes de países, estados e cidades (janela de até N palavras).
   const { names, maxWords } = dict();
-  const words = norm.split(" ").filter(Boolean);
+  const state = hintCountry === "BR" ? /(?:,|\s-|\/)\s*([A-Z]{2})$/.exec(withoutTimezones.trim())?.[1] : undefined;
+  const brazilian = Boolean(state && state in BR_STATES);
+  if (brazilian) countries.add("BR");
+  const words = brazilian ? [] : norm.split(" ").filter(Boolean);
   for (let i = 0; i < words.length; i++) {
     for (let len = Math.min(maxWords, words.length - i); len >= 1; len--) {
       const phrase = words.slice(i, i + len).join(" ");

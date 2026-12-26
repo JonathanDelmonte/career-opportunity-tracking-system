@@ -12,12 +12,12 @@ import {
   ELIGIBILITY_TONES,
   RESTRICTION_LABELS,
   attributionFor,
-  contractLabel,
+  contractAndLevel,
   formatSalary,
   placeLabel,
   requiredLanguageLabel,
+  schoolingText,
   scopeLabel,
-  seniorityLabel,
   sourceName,
   workModeLabel,
 } from "@/modules/opportunities/present";
@@ -55,18 +55,20 @@ export default async function OpportunityPage({ params, searchParams }: { params
   const status = (match.eligibilityStatus ?? "UNKNOWN") as keyof typeof ELIGIBILITY_LABELS;
   const attribution = attributionFor(o);
   const salary = formatSalary(o);
+  const { contract, level, repeated } = contractAndLevel(o);
   const info = (SOURCE_INFO as Record<string, SourceInfo | undefined>)[o.source];
 
   const details = [
     { label: "Local", value: placeLabel(o) },
     ...(o.workMode === "REMOTE" ? [{ label: "Aceita pessoas de", value: o.remoteScope.length ? scopeLabel(o.remoteScope) : "Não informado pela empresa" }] : []),
     { label: "Modalidade", value: workModeLabel(o.workMode) ?? "Não informada" },
-    { label: "Contrato", value: contractLabel(o.contractType) ?? o.employmentText ?? "Não informado" },
+    { label: "Contrato", value: contract ?? o.employmentText ?? "Não informado" },
     ...(o.employmentText && o.contractType ? [{ label: "Jornada", value: o.employmentText }] : []),
-    { label: "Nível", value: seniorityLabel(o.seniority) ?? "Não identificado" },
+    ...(repeated ? [] : [{ label: "Nível", value: level ?? "Não identificado" }]),
     { label: "Salário", value: salary ?? "Não informado" },
     { label: "Idioma do anúncio", value: o.language ? languageName(o.language) : "Não identificado" },
     ...(o.requiredLanguages.length ? [{ label: "Idiomas pedidos", value: o.requiredLanguages.map(requiredLanguageLabel).join(", ") }] : []),
+    ...(o.schooling.length ? [{ label: "Escolaridade pedida", value: schoolingText(o.schooling) }] : []),
     ...(o.restrictions.length ? [{ label: "Exigências do anúncio", value: o.restrictions.map((r) => RESTRICTION_LABELS[r] ?? r).join(", ") }] : []),
     {
       label: "Patrocínio de visto",

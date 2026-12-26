@@ -111,10 +111,21 @@ export const SOURCE_OPTIONS: SourceOption[] = SEARCHABLE_SOURCES.map((key) => {
   return { value: key, label: info.label, description: info.coverage, needsKey: info.apiKey === "required" };
 });
 
-/** Fontes marcadas numa operação nova. Adzuna e Jooble entram sozinhas quando a chave estiver cadastrada, e a Suécia, quando está nos países. */
-export const DEFAULT_SOURCES: SearchableSource[] = ["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy", "github"];
+/** A fonte de um país só serve a buscas que o incluem. As do Brasil também entram quando nenhum país foi escolhido. */
+function serves(source: SearchableSource, countries: readonly string[]): boolean {
+  const { onlyIn } = SOURCE_INFO[source];
+  return !onlyIn || countries.includes(onlyIn) || (onlyIn === "BR" && !countries.length);
+}
+
+/**
+ * Fontes marcadas numa operação nova: as que servem aos países dela, e as que pedem chave só com a chave cadastrada.
+ * O IEL publica quase só estágios e entra para quem estuda ou procura um.
+ */
+export function defaultSources({ countries, keyed, internships }: { countries: readonly string[]; keyed: readonly string[]; internships: boolean }): SearchableSource[] {
+  return SOURCE_OPTIONS.filter((o) => serves(o.value, countries) && (!o.needsKey || keyed.includes(o.value)) && (o.value !== "iel" || internships)).map((o) => o.value);
+}
 
 /** Fontes que servem a esta operação e que ela ainda não usa: as que chegaram depois de ela ser criada, por exemplo. */
 export function unusedSources(op: { sources: readonly string[]; countries: readonly string[] }, keyed: readonly string[]): SourceOption[] {
-  return SOURCE_OPTIONS.filter((o) => !op.sources.includes(o.value) && (!o.needsKey || keyed.includes(o.value)) && (o.value !== "jobtech" || op.countries.includes("SE")));
+  return SOURCE_OPTIONS.filter((o) => !op.sources.includes(o.value) && (!o.needsKey || keyed.includes(o.value)) && serves(o.value, op.countries));
 }

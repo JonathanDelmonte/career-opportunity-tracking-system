@@ -62,6 +62,7 @@ const PLATFORMS: PlatformRule[] = [
   { key: "personio", label: "Personio", channel: "FORM", fill: "fill", hosts: /\.jobs\.personio\.(de|com)$/, help: FORM_HELP },
   { key: "gupy", label: "Gupy", channel: "PORTAL", fill: "fill", hosts: /(^|\.)gupy\.io$/, help: LOGIN_HELP },
   { key: "workday", label: "Workday", channel: "PORTAL", fill: "fill", hosts: /(^|\.)(myworkdayjobs|myworkdaysite)\.com$/, help: LOGIN_HELP },
+  { key: "iel", label: "IEL Carreiras", channel: "PORTAL", fill: "fill", hosts: /(^|\.)(iel\.org\.br|ielpr\.com\.br)$/, help: LOGIN_HELP },
   { key: "linkedin", label: "LinkedIn", channel: "PORTAL", fill: "copy", hosts: /(^|\.)linkedin\.com$/, help: COPY_HELP },
   { key: "indeed", label: "Indeed", channel: "PORTAL", fill: "copy", hosts: /(^|\.)indeed\.[a-z.]+$/, help: COPY_HELP },
   { key: "glassdoor", label: "Glassdoor", channel: "PORTAL", fill: "copy", hosts: /(^|\.)glassdoor\.[a-z.]+$/, help: COPY_HELP },

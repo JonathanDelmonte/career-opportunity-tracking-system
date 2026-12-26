@@ -4,13 +4,14 @@ import { inPlace, inPlaces, thePlaces } from "@/lib/place-text";
 import { expandScope } from "@/modules/sources/location";
 import { LEGAL, type LegalRef } from "./legal";
 import { CATEGORY_LABELS, evaluateEligibility, OPPORTUNITY_CATEGORIES, type EligibilityStatus, type OpportunityCategory } from "./minors";
+import { finishedHighSchool, isEnrolled, schoolingCheck, type Studies } from "./studies";
 import { workRightIn, type WorkRightsSummary } from "./work-rights";
 
 /**
  * Elegibilidade de uma vaga para um perfil, com o motivo e a base legal de cada ponto.
  *
  * Usa só dados reais do perfil (idade calculada, formação, cidadanias, autorizações, idiomas) e
- * sinais explícitos do anúncio (país, restrição de localização, "maior de 18", trabalho noturno...).
+ * sinais explícitos do anúncio (país, restrição de localização, escolaridade, "maior de 18", trabalho noturno...).
  * Cidadania garante o direito de trabalhar, não o domínio do idioma: os dois são avaliados à parte.
  */
 
@@ -20,8 +21,7 @@ const LEVEL_LABEL: Record<LanguageLevelCode, string> = { A1: "A1", A2: "A2", B1:
 
 export interface ProfileEligibilityContext {
   age: number | null;
-  enrolled: boolean | null;
-  completedHighSchool: boolean;
+  studies: Studies | null;
   residence: string | null;
   rights: WorkRightsSummary;
   languages: Record<string, LanguageLevelCode>;
@@ -32,12 +32,11 @@ export interface ProfileEligibilityContext {
 export function contextKey(input: Omit<ProfileEligibilityContext, "key">): string {
   const basis = {
     age: input.age,
-    enrolled: input.enrolled,
-    hs: input.completedHighSchool,
+    studies: input.studies && [input.studies.current, input.studies.done],
     res: input.residence,
     rights: input.rights.rights.map((r) => `${r.countryCode}:${r.status}`).sort(),
     langs: Object.entries(input.languages).sort(),
-    v: 1,
+    v: 2,
   };
   return createHash("sha256").update(JSON.stringify(basis)).digest("hex").slice(0, 24);
 }
@@ -51,11 +50,12 @@ export interface PostingEligibilityInput {
   language: string | null;
   requiredLanguages: string[];
   restrictions: string[];
+  schooling: string[];
   visaSponsorship: boolean | null;
 }
 
 /** Versão das regras: mudar refaz as avaliações guardadas. */
-const RULES_VERSION = 3;
+const RULES_VERSION = 4;
 
 /**
  * Começo da chave de avaliação: perfil + versão das regras. Quando um dos dois muda, todas as
@@ -71,11 +71,11 @@ export function evaluationPrefix(ctx: Pick<ProfileEligibilityContext, "key">): s
  */
 export function evaluationKey(ctx: Pick<ProfileEligibilityContext, "key">, p: PostingEligibilityInput): string {
   const sorted = (list: string[]) => [...list].sort();
-  const basis = [p.category, p.workMode, sorted(p.countryCodes), sorted(p.remoteScope), p.language, sorted(p.requiredLanguages), sorted(p.restrictions), p.visaSponsorship];
+  const basis = [p.category, p.workMode, sorted(p.countryCodes), sorted(p.remoteScope), p.language, sorted(p.requiredLanguages), sorted(p.restrictions), p.visaSponsorship, p.schooling];
   return `${evaluationPrefix(ctx)}${createHash("sha256").update(JSON.stringify(basis)).digest("hex").slice(0, 12)}`;
 }
 
-export type CheckKind = "age" | "restriction" | "work_rights" | "location" | "language" | "profile";
+export type CheckKind = "age" | "education" | "restriction" | "work_rights" | "location" | "language" | "profile";
 
 export interface EligibilityCheck {
   kind: CheckKind;
@@ -117,7 +117,7 @@ export function evaluatePostingEligibility(p: PostingEligibilityInput, ctx: Prof
         legalBasis: [],
       });
   } else {
-    const r = evaluateEligibility(category, { age: ctx.age, countryCode: legalCountry, enrolled: ctx.enrolled, completedHighSchool: ctx.completedHighSchool });
+    const r = evaluateEligibility(category, { age: ctx.age, countryCode: legalCountry, enrolled: isEnrolled(ctx.studies), completedHighSchool: finishedHighSchool(ctx.studies) });
     needsGuardian = r.needsGuardian;
     if (r.status !== "ELIGIBLE" || minor)
       checks.push({
@@ -129,7 +129,11 @@ export function evaluatePostingEligibility(p: PostingEligibilityInput, ctx: Prof
       });
   }
 
-  // 2. Sinais do anúncio que impedem menores
+  // 2. Escolaridade que a vaga pede
+  const schooling = schoolingCheck(p.schooling, category, ctx.studies);
+  if (schooling) checks.push(schooling);
+
+  // 3. Sinais do anúncio que impedem menores
   if (minor) {
     const br = legalCountry === "BR";
     for (const kind of p.restrictions) {
@@ -172,7 +176,7 @@ export function evaluatePostingEligibility(p: PostingEligibilityInput, ctx: Prof
     }
   }
 
-  // 3. Direito de trabalhar no local da vaga
+  // 4. Direito de trabalhar no local da vaga
   if (remote) {
     const scope = p.remoteScope;
     if (!scope.length) {
@@ -227,7 +231,7 @@ export function evaluatePostingEligibility(p: PostingEligibilityInput, ctx: Prof
       checks.push({ kind: "work_rights", status: "CONDITIONAL", title: visa, detail: "Você não tem autorização de trabalho cadastrada para esse país, e o anúncio não diz se patrocina visto.", legalBasis: [] });
   }
 
-  // 4. Idioma (independente da cidadania)
+  // 5. Idioma (independente da cidadania)
   const citizenshipRight = !remote ? p.countryCodes.map((c) => workRightIn(ctx.rights, c)).find((r) => r && r.status === "FULL" && r.basis !== "DECLARED_AUTHORIZATION") : undefined;
   const citizenshipNote = citizenshipRight ? " A cidadania garante o direito de trabalhar, mas não substitui o domínio do idioma." : "";
   const demanded = new Map<string, "FLUENT" | "NATIVE">();

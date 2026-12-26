@@ -154,6 +154,7 @@ describe("canal da candidatura", () => {
     expect(platformOf("https://job-boards.greenhouse.io/empresa/jobs/123").key).toBe("greenhouse");
     expect(platformOf("https://jobs.eu.lever.co/empresa/abc").key).toBe("lever");
     expect(platformOf("https://empresa.gupy.io/jobs/1")).toMatchObject({ key: "gupy", channel: "PORTAL", fill: "fill" });
+    for (const url of ["https://carreiras.iel.org.br/ES/vaga/estagio/1/vaga", "https://talento.ielpr.com.br/vaga/1"]) expect(platformOf(url)).toMatchObject({ key: "iel", channel: "PORTAL", fill: "fill" });
     expect(platformOf("https://www.linkedin.com/jobs/view/1")).toMatchObject({ key: "linkedin", fill: "copy" });
     expect(platformOf("https://www.instagram.com/p/1")).toMatchObject({ key: "blocked", fill: "copy" });
     expect(platformOf("https://empresa.com/vagas?gh_jid=99").key).toBe("greenhouse");

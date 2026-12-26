@@ -125,6 +125,7 @@ function toMatchShape(p: NormalizedPosting, id: string, canonicalId: string | nu
     language: p.language,
     requiredLanguages: p.requiredLanguages,
     restrictions: p.restrictions,
+    schooling: p.schooling,
     salaryMin: p.salaryMin,
     salaryMax: p.salaryMax,
     salaryCurrency: p.salaryCurrency,

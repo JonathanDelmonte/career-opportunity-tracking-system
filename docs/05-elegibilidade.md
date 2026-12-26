@@ -1,6 +1,6 @@
 # 05 — Regras de elegibilidade
 
-O módulo `src/modules/eligibility` aplica regras legais objetivas a cada perfil: o que a idade permite e onde a pessoa pode trabalhar. O resultado aparece na página do perfil (painel de elegibilidade) e em Nacionalidades (direitos de trabalho). Desde a Fase 2, as mesmas regras anotam cada vaga encontrada (`posting.ts`, ver [02 — Arquitetura](02-arquitetura.md#vagas-e-perfis)).
+O módulo `src/modules/eligibility` aplica regras objetivas a cada perfil: o que a idade permite, onde a pessoa pode trabalhar e, desde a Fase 7, se a formação dela atende ao que a vaga pede. O resultado aparece na página do perfil (painel de elegibilidade) e em Nacionalidades (direitos de trabalho). Desde a Fase 2, as mesmas regras anotam cada vaga encontrada (`posting.ts`, ver [02 — Arquitetura](02-arquitetura.md#vagas-e-perfis)).
 
 Cada resultado traz uma situação (**elegível**, **condicional**, **inelegível** ou **desconhecida**), uma explicação em linguagem simples, as condições, as restrições e a base legal com link para o texto oficial (`legal.ts`). As regras são orientações gerais, não parecer jurídico. Em caso de dúvida, a interface indica que é preciso confirmar com a organização ou com um profissional.
 
@@ -55,6 +55,22 @@ As formalidades de cada caso, como o registro de residência, aparecem junto ao 
 
 **No ranking de países** (Fase 6), os mesmos direitos de trabalho viram uma das cinco partes da nota, separada da parte do idioma. Direito pleno vale 100; residência pelo Mercosul ou autorização com restrições, 70; e quem depende de visto, 10. Uma pessoa com cidadania portuguesa que não fala alemão tem 100 em direito de trabalho na Alemanha e, em idioma, só o que o inglês dela alcança nas vagas de lá ([ADR 0021](adr/0021-ranking-de-paises-explicado-e-por-perfil.md)).
 
+## Escolaridade que a vaga pede
+
+Quando a fonte informa a escolaridade num campo próprio, ou o título de um estágio no Brasil diz o nível ("Estágio de nível superior em Direito"), a vaga guarda o nível mínimo e o máximo aceitos, cada um em andamento ou completo. `studies.ts` compara isso com a formação do perfil: os cursos em andamento e o maior nível concluído.
+
+| Vaga | O que vale | Sem impedimento | Com condições | Impedimento |
+| --- | --- | --- | --- | --- |
+| Estágio | O curso de agora, porque o estágio faz parte dele (Lei 11.788/2008) | Há um curso em andamento do nível que a vaga aceita | — | Nenhum curso em andamento, ou de outro nível. Um diploma não conta |
+| Emprego, trainee e bolsa | O maior nível alcançado | O nível pedido foi atingido. Ter estudado mais não impede | A vaga pede o nível completo, e a pessoa ainda o cursa | A pessoa não chegou ao nível pedido |
+| Aprendiz | O maior nível alcançado | O nível pedido foi atingido | A pessoa já passou da etapa máxima do anúncio, ou ainda não a concluiu | A pessoa não chegou ao nível pedido |
+
+- **O que um curso indica sobre os outros:** quem começou a faculdade terminou o ensino médio, mesmo sem cadastrá-lo. Quem faz o curso técnico sem ter terminado o ensino médio conta como aluno dos dois.
+- **Cursos livres não contam**, nem os que a pessoa só planeja fazer.
+- **Sem formação no perfil,** a situação fica "a confirmar", com o pedido para cadastrá-la.
+- **Sem escolaridade no anúncio,** nada é conferido. O Farol não tira essa informação do texto corrido, em que ela pode ser só um diferencial ([ADR 0031](adr/0031-escolaridade-da-vaga-e-paginas-do-iel.md)).
+- **O curso não é comparado,** só o nível. A lista de cursos aceitos fica na descrição da vaga e entra na análise de compatibilidade da IA.
+
 ## Testes
 
-As regras têm testes unitários em `tests/unit/eligibility.test.ts` e `tests/unit/work-rights.test.ts`. Eles cobrem as faixas de idade, a matrícula e a jornada reduzida no estágio, a emancipação, a base legal de toda decisão restritiva, os países sem regras cadastradas, a cidadania italiana (UE, EEE e Suíça), o Reino Unido, o Mercosul e as autorizações expiradas.
+As regras têm testes unitários em `tests/unit/eligibility.test.ts`, `tests/unit/work-rights.test.ts` e `tests/unit/schooling.test.ts`. Eles cobrem as faixas de idade, a matrícula e a jornada reduzida no estágio, a emancipação, a base legal de toda decisão restritiva, os países sem regras cadastradas, a cidadania europeia (UE, EEE e Suíça), o Reino Unido, o Mercosul, as autorizações expiradas e a escolaridade pedida em cada tipo de vaga.

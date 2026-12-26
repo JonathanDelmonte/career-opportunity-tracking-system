@@ -51,6 +51,7 @@ const ELIGIBILITY_SELECT = {
   language: true,
   requiredLanguages: true,
   restrictions: true,
+  schooling: true,
   visaSponsorship: true,
 } as const satisfies Prisma.OpportunitySelect;
 
