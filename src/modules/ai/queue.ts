@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import type { AiTask, AiTaskType, Prisma } from "@/generated/prisma/client";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
+import { SOURCES_WITHOUT_AD } from "@/modules/opportunities/ad-text";
 import { refreshStaleMatches } from "@/modules/opportunities/evaluations";
 import type { AiTaskKind } from "./catalog";
 import { aiAccess } from "./consent";
@@ -221,6 +222,7 @@ export async function wakeTasks(userId: string): Promise<number> {
 /**
  * Análise automática (opcional, por conta): vagas novas dos últimos 7 dias, sem impedimento de
  * elegibilidade, ainda não analisadas, dentro do limite diário. Só perfis com o consentimento de IA.
+ * As que chegaram sem o anúncio esperam a pessoa colar o texto: só com o título, a nota não diria nada.
  */
 export async function enqueueAutoAnalyses(now = new Date()): Promise<number> {
   const accounts = await prisma.aiSettings.findMany({ where: { autoAnalysis: true }, select: { userId: true, autoAnalysisDailyMax: true } });
@@ -242,7 +244,10 @@ export async function enqueueAutoAnalyses(now = new Date()): Promise<number> {
           status: "NEW",
           aiAnalyzedAt: null,
           firstMatchedAt: { gte: new Date(now.getTime() - AUTO_WINDOW_MS) },
-          OR: [{ eligibilityStatus: null }, { eligibilityStatus: { in: ["ELIGIBLE", "CONDITIONAL", "UNKNOWN"] } }],
+          AND: [
+            { OR: [{ eligibilityStatus: null }, { eligibilityStatus: { in: ["ELIGIBLE", "CONDITIONAL", "UNKNOWN"] } }] },
+            { OR: [{ adText: { not: null } }, { opportunity: { description: { not: null }, source: { notIn: SOURCES_WITHOUT_AD } } }] },
+          ],
           aiTasks: { none: { type: "MATCH_ANALYSIS" } },
         },
         orderBy: { firstMatchedAt: "desc" },

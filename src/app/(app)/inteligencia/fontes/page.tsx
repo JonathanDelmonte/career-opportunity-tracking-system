@@ -55,7 +55,7 @@ const METHOD: { term: string; text: ReactNode }[] = [
   { term: "Salário por ano", text: `Valor por hora vezes ${formatNumber(HOURS_PER_YEAR)} horas, e valor por mês vezes 12. Medianas da pesquisa com menos de ${SURVEY_MIN_ANSWERS} respostas não aparecem.` },
   {
     term: "Vagas que o Farol leu",
-    text: `Uma foto por semana das vagas de tecnologia abertas em Remotive, Arbeitnow, Himalayas, Remote OK, Jobicy, comunidades no GitHub, Platsbanken e quadros oficiais de empresas. A mesma vaga em dois sites conta uma vez. Três fontes ficam de fora: a Adzuna pede licença comercial para publicar contagens, os termos do Jooble não tratam do assunto, e o IEL Carreiras publica quase só estágios, que mudariam o nível e a formação pedidos no Brasil. Com menos de ${FAIR_OWN_SAMPLE} vagas, a confiança é baixa.`,
+    text: `Uma foto por semana das vagas de tecnologia abertas em Remotive, Arbeitnow, Himalayas, Remote OK, Jobicy, comunidades no GitHub, Platsbanken e quadros oficiais de empresas. A mesma vaga em dois sites conta uma vez. Quatro fontes ficam de fora: a Adzuna pede licença comercial para publicar contagens, os termos do Jooble não tratam do assunto, os da ONU não permitem trabalhos derivados, e o IEL Carreiras publica quase só estágios, que mudariam o nível e a formação pedidos no Brasil. Com menos de ${FAIR_OWN_SAMPLE} vagas, a confiança é baixa.`,
   },
   {
     term: "Vistos",

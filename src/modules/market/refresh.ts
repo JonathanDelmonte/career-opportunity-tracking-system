@@ -25,9 +25,10 @@ import { vacancyObservations, type VacancyForStats } from "./vacancies";
 
 /**
  * Fontes de vagas que entram nas contagens. Ficam de fora a Adzuna, que exige licença comercial, o Jooble, que não
- * trata do assunto, e o IEL: quase só estágios, que puxariam para baixo o nível e a formação pedidos no Brasil.
+ * trata do assunto, a ONU, que não permite obras derivadas, e o IEL: quase só estágios, que puxariam para baixo o nível
+ * e a formação pedidos no Brasil.
  */
-const NOT_COUNTED: ReadonlySet<string> = new Set(["adzuna", "jooble", "iel"]);
+const NOT_COUNTED: ReadonlySet<string> = new Set(["adzuna", "jooble", "iel", "un"]);
 export const COUNTABLE_SOURCES: string[] = [...SEARCHABLE_SOURCES.filter((s) => !NOT_COUNTED.has(s)), ...BOARD_SOURCES];
 /** Semanas guardadas das contas do Farol, para mostrar a evolução. */
 const KEEP_WEEKS = 104;

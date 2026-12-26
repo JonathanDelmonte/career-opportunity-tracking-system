@@ -9,7 +9,7 @@ import { requireUser } from "@/modules/auth/dal";
 import { refreshJobSourcesAction, searchJobsAction } from "@/modules/job-search/actions";
 import { EMPTY_SEARCH, isBlank, searchFilters, type JobSearch } from "@/modules/job-search/criteria";
 import { interpretJobs } from "@/modules/job-search/interpret";
-import { outboundJobSearches } from "@/modules/job-search/outbound";
+import { indexedJobSearches, outboundJobSearches } from "@/modules/job-search/outbound";
 import { JOB_SLUGS, jobSearchHref, parseJobParams, type JobView } from "@/modules/job-search/params";
 import { jobSourceStates } from "@/modules/job-search/refresh";
 import { searchJobs, type JobSearchResult, type NearbyJobs } from "@/modules/job-search/search";
@@ -107,6 +107,7 @@ export default async function JobSearchPage({ searchParams }: { searchParams: Pr
   ]);
   const reading = states.some((s) => s.due || s.reading);
   const outbound = outboundJobSearches(c, home.country);
+  const indexed = indexedJobSearches(c, home.country);
 
   return (
     <>
@@ -170,8 +171,9 @@ export default async function JobSearchPage({ searchParams }: { searchParams: Pr
 
         {outbound.length ? (
           <section aria-label="Outros sites" className="surface">
-            <OutboundLinks items={outbound}>
-              O Farol não pesquisa neles, e eles têm muitas vagas que as fontes acima não têm. Achou uma? Copie o endereço e use “Registrar por link”: ela entra nas suas oportunidades, avaliada como as outras.
+            <OutboundLinks items={outbound} indexed={indexed}>
+              O Farol não pesquisa neles, e eles têm muitas vagas que as fontes acima não têm. O Google às vezes mostra uma que já encerrou. Achou uma boa? Copie o endereço e use “Registrar por link”: ela entra nas
+              suas oportunidades, avaliada como as outras.
             </OutboundLinks>
           </section>
         ) : null}

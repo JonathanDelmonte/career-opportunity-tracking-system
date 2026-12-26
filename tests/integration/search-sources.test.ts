@@ -8,7 +8,7 @@ import { operationDraft, OperationError, createOperation } from "@/modules/opera
 import { sourceDetail, unusedSources } from "@/modules/operations/options";
 import { updateOperation } from "@/modules/operations/service";
 import { parseFilters } from "@/modules/opportunities/filters";
-import { listMatches } from "@/modules/opportunities/service";
+import { listMatches, setAdText } from "@/modules/opportunities/service";
 import { ensureFeeds, refreshFeed } from "@/modules/search/feeds";
 import { runOperation } from "@/modules/search/runner";
 import { usageToday } from "@/modules/search/usage";
@@ -144,6 +144,53 @@ describe("IEL Carreiras", () => {
   });
 });
 
+describe("Nações Unidas", () => {
+  const FEED = text("un.xml");
+  /** O RSS sem as vagas de alguns números. */
+  const without = (...ids: string[]) => FEED.replace(/ *<item>[\s\S]*?<\/item>\n/g, (item) => (ids.some((id) => item.includes(`Job ID : ${id} `)) ? "" : item));
+
+  it("guarda a lista inteira, encerra o que saiu dela e não conclui nada de uma página de erro", async () => {
+    await ensureFeeds(["un"]);
+    answer(() => ({ text: FEED }));
+    expect(await refreshFeed("un")).toMatchObject({ status: "ok", fetched: 7, created: 7, closed: 0 });
+    expect(await feed("un")).toMatchObject({ itemCount: 7, note: expect.stringContaining("Ficaram de fora 2 vagas") });
+
+    answer(() => ({ text: without("900003") }));
+    expect(await refreshFeed("un", later(360))).toMatchObject({ status: "ok", created: 0, closed: 1 });
+    answer(() => ({ text: "<html><body>Site em manutenção</body></html>" }));
+    expect(await refreshFeed("un", later(720))).toMatchObject({ status: "error", closed: 0 });
+    expect(await open("un")).toEqual(["900001", "900002", "900004", "900005", "900006", "900007"]);
+  });
+
+  it("busca por área e contrato em qualquer país: a vaga aparece com o que a ONU exige de quem se candidata", async () => {
+    answer(() => ({ text: FEED }));
+    const ana = await makeUser("ana@example.com");
+    const profile = await makeProfile(ana, { birthDate: "2004-03-15" });
+    await prisma.education.create({ data: { profileId: profile.id, level: "GRADUACAO", status: "IN_PROGRESS", course: "Sistemas de Informação", institution: "Faculdade Fictícia" } });
+    const op = await createOperation(ana, profile.id, input({ keywords: [], areas: ["SOFTWARE", "MARKETING"], sources: ["un"] }), { consent: false, meta: META });
+    const run = await runOperation(op.id, "MANUAL", { deadline: Date.now() + 60_000 });
+    expect(run).toMatchObject({ status: "SUCCESS" });
+
+    const { rows } = await listMatches(ana, profile.id, parseFilters({ aba: "all" }));
+    const seen = Object.fromEntries(rows.map((r) => [r.opportunity.title, (r.eligibility as { checks: { kind: string; status: string; title: string }[] }).checks.map((c) => `${c.title}: ${c.status}`)]));
+    expect(Object.keys(seen).sort()).toEqual(["INFORMATION SYSTEMS OFFICER", "Intern - Public Information & Outreach"]);
+    expect(seen["Intern - Public Information & Outreach"]).toEqual(expect.arrayContaining(["Escolaridade compatível: ELIGIBLE", "Exige visto para a Suíça: CONDITIONAL"]));
+    expect(seen["INFORMATION SYSTEMS OFFICER"]).toEqual(expect.arrayContaining(["Pede ensino superior completo: CONDITIONAL", "Exige visto para o Haiti: CONDITIONAL"]));
+
+    // Com o texto completo colado, a avaliação muda, e a busca seguinte não a desfaz.
+    const { id } = rows.find((r) => r.opportunity.title === "INFORMATION SYSTEMS OFFICER")!;
+    const stored = () => prisma.opportunityMatch.findUniqueOrThrow({ where: { id }, select: { eligibilityKey: true, eligibility: true } });
+    const before = await stored();
+    await setAdText(ana, profile.id, id, "The incumbent manages the information systems of the mission. For this position, fluent French is required.", META);
+    const complete = await stored();
+    expect(complete.eligibilityKey).not.toBe(before.eligibilityKey);
+    expect(JSON.stringify(complete.eligibility)).toContain("francês");
+    vi.setSystemTime(later(360));
+    await runOperation(op.id, "MANUAL", { deadline: Date.now() + 60_000 });
+    expect(await stored()).toEqual(complete);
+  });
+});
+
 describe("quadro com o texto em páginas separadas", () => {
   const { page, detail } = fixture("smartrecruiters.json");
   const key = "smartrecruiters:boschgroup";
@@ -252,12 +299,12 @@ describe("telas das operações", () => {
     const profile = await makeProfile(ana);
     const sources = async (opts?: Parameters<typeof operationDraft>[1]) => (await operationDraft(profile.id, opts)).sources;
     const everywhere = ["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy"];
-    expect(await sources()).toEqual([...everywhere, "github"]);
-    expect(await sources({ country: "SE" })).toEqual([...everywhere, "jobtech"]);
-    expect(await sources({ search: { ...EMPTY_SEARCH, contractTypes: ["INTERNSHIP"] } })).toEqual([...everywhere, "github", "iel"]);
+    expect(await sources()).toEqual([...everywhere, "github", "un"]);
+    expect(await sources({ country: "SE" })).toEqual([...everywhere, "un", "jobtech"]);
+    expect(await sources({ search: { ...EMPTY_SEARCH, contractTypes: ["INTERNSHIP"] } })).toEqual([...everywhere, "github", "iel", "un"]);
     await prisma.education.create({ data: { profileId: profile.id, level: "TECNICO", status: "IN_PROGRESS", course: "Técnico em Informática", institution: "Escola Fictícia" } });
-    expect(await sources()).toEqual([...everywhere, "github", "iel"]);
-    expect(await sources({ country: "PT" })).toEqual(everywhere);
+    expect(await sources()).toEqual([...everywhere, "github", "iel", "un"]);
+    expect(await sources({ country: "PT" })).toEqual([...everywhere, "un"]);
   });
 
   it("rascunho a partir de uma pesquisa avulsa: os filtros dela, com as regiões abertas em países", async () => {
@@ -280,8 +327,8 @@ describe("telas das operações", () => {
 
   it("fontes que a operação ainda não usa: só as que serviriam a ela", () => {
     const names = (sources: string[], countries: string[], keyed: string[] = []) => unusedSources({ sources, countries }, keyed).map((o) => o.value);
-    expect(names(["remotive", "arbeitnow", "himalayas"], ["BR"])).toEqual(["remoteok", "jobicy", "github", "iel"]);
-    expect(names(["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy"], ["SE"], ["adzuna"])).toEqual(["jobtech", "adzuna"]);
+    expect(names(["remotive", "arbeitnow", "himalayas"], ["BR"])).toEqual(["remoteok", "jobicy", "github", "iel", "un"]);
+    expect(names(["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy"], ["SE"], ["adzuna"])).toEqual(["un", "jobtech", "adzuna"]);
   });
 
   it("quadro inexistente ou endereço de outro site: a mensagem diz quais sistemas valem", async () => {

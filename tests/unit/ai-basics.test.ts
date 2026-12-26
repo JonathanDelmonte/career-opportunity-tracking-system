@@ -71,6 +71,9 @@ describe("dados pessoais nunca saem nos textos livres", () => {
     expect(redact("Moro na Rua das Flores, 100")).toBe("Moro na [endereço]");
     expect(redact("Perfis: linkedin.com/in/ana-exemplo e github.com/qualquer")).toBe("Perfis: [link] e [link]");
     expect(redact("Nasci em 04/05/2009")).toBe("Nasci em [data]");
+    // Em minúsculas também, menos quando o nome é uma palavra comum.
+    expect(makeRedactor({ preferredName: "Jonas" })("meu nome é jonas")).toBe("meu nome é [nome]");
+    expect(makeRedactor({ preferredName: "Marcos" })("Marcos definiu os marcos do projeto. MARCOS")).toBe("[nome] definiu os marcos do projeto. [nome]");
   });
 
   it("não confunde anos, porcentagens e períodos com dados pessoais", () => {

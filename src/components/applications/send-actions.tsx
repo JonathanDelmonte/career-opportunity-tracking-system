@@ -53,8 +53,8 @@ export function SettleUncertain({ submissionId }: { submissionId: string }) {
   );
 }
 
-/** A pessoa corrige o caminho: a vaga pede currículo por e-mail, ou é pelo site. */
-export function SwitchChannel({ applicationId, byEmail }: { applicationId: string; byEmail: boolean }) {
+/** A pessoa corrige o caminho: a vaga pede currículo por e-mail, ou é pelo site. `adEmail` é o endereço que está no anúncio. */
+export function SwitchChannel({ applicationId, byEmail, adEmail }: { applicationId: string; byEmail: boolean; adEmail: string | null }) {
   const [state, action] = useActionState(switchChannelAction, undefined);
   const [open, setOpen] = useState(false);
   if (byEmail)
@@ -79,7 +79,7 @@ export function SwitchChannel({ applicationId, byEmail }: { applicationId: strin
       <input type="hidden" name="_applicationId" value={applicationId} />
       <input type="hidden" name="channel" value="EMAIL" />
       <Field label="E-mail que recebe os currículos" htmlFor="switch-to" error={errorsFor(state, "to")}>
-        <Input id="switch-to" name="to" type="email" inputMode="email" autoComplete="off" autoFocus maxLength={200} placeholder="vagas@empresa.com" defaultValue={pickValue(state, "to", "")} />
+        <Input id="switch-to" name="to" type="email" inputMode="email" autoComplete="off" autoFocus maxLength={200} placeholder="vagas@empresa.com" defaultValue={pickValue(state, "to", adEmail)} />
       </Field>
       <div className="flex flex-wrap items-center gap-2">
         <SubmitButton size="sm" variant="secondary" pendingLabel="Salvando…">

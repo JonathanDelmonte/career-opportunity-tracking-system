@@ -7,6 +7,7 @@ import { fetchGithub } from "@/modules/sources/connectors/github";
 import { fetchIel } from "@/modules/sources/connectors/iel";
 import { fetchRemoteOk } from "@/modules/sources/connectors/remoteok";
 import { fetchRemotive } from "@/modules/sources/connectors/remotive";
+import { fetchUn } from "@/modules/sources/connectors/un";
 import { normalizePosting } from "@/modules/sources/normalize";
 import { SOURCE_INFO } from "@/modules/sources/registry";
 import { isFeedSource, SourceError, type FeedMemory, type FeedReading, type FeedSource, type NormalizedPosting, type SourceKey } from "@/modules/sources/types";
@@ -44,6 +45,7 @@ const READERS: Record<FeedSource, () => Promise<FeedReading>> = {
   remoteok: async () => ({ postings: await fetchRemoteOk(), covered: [] }),
   github: () => fetchGithub(env().GITHUB_TOKEN ?? null),
   iel: () => fetchIel(),
+  un: () => fetchUn(),
 };
 
 interface FeedSpec {

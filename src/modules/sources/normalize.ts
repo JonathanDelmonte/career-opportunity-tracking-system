@@ -85,7 +85,7 @@ export function normalizePosting(source: SourceKey, raw: RawPosting, opts: { fee
   const seniority = contractType === "INTERNSHIP" ? "INTERN" : contractType === "APPRENTICESHIP" ? "APPRENTICE" : titleLevel;
   const category = detectCategory(contract, seniority);
   const fullText = `${title}\n${description ?? ""}`;
-  const language = detectLanguage(description ? fullText : null);
+  const language = raw.language === undefined ? detectLanguage(description ? fullText : null) : raw.language;
   const requiredLanguages = detectRequiredLanguages(fullText).map((r) => `${r.lang}:${r.demand}`);
   const restrictions = detectRestrictions(fullText);
   const stated = statedSchooling(raw.schooling ?? []);

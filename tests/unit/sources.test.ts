@@ -210,6 +210,19 @@ describe("classificação das vagas", () => {
     expect(parseLocation("Billings, MT").countryCodes).toEqual(["US"]);
   });
 
+  it("cidade com xará em outro país: vale o país escrito ou informado pela fonte", () => {
+    const at = (...args: Parameters<typeof parseLocation>) => parseLocation(...args).countryCodes;
+    expect(at("San José, Costa Rica")).toEqual(["CR"]);
+    expect(at("Valencia, Venezuela")).toEqual(["VE"]);
+    expect(at("San Jose, CA")).toEqual(["US"]);
+    expect(normalizePosting("adzuna", { externalId: "1", url: "https://example.com/1", title: "Analyst", locationText: "San Jose", countryCodes: ["CR"] })!.countryCodes).toEqual(["CR"]);
+    // Um país só suposto não desmente a cidade, e dois lugares no texto continuam sendo dois.
+    expect(at("Lisboa", "BR", { assumed: true })).toEqual(["PT"]);
+    expect(at("Nova Lima, MG", "BR", { assumed: true })).toEqual(["BR"]);
+    expect(at("Berlin; Spain")).toEqual(["DE", "ES"]);
+    expect(at("London or Germany")).toEqual(["DE", "GB"]);
+  });
+
   it("emprego efetivo no Brasil é CLT; fora dele, ou remoto, continua efetivo", () => {
     const contract = (raw: Partial<RawPosting>) => normalizePosting("adzuna", { externalId: "1", url: "https://example.com/1", title: "Analista", employmentFields: ["permanent"], ...raw })!.contractType;
     expect(contract({ locationText: "Contagem, MG", countryCodes: ["BR"] })).toBe("CLT");

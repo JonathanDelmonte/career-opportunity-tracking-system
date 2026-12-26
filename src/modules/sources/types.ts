@@ -1,7 +1,7 @@
 import type { ContractType, SalaryPeriod, WorkMode } from "@/generated/prisma/enums";
 
 /** Listas públicas que o agendador lê inteiras e que servem a todas as operações. */
-export const FEED_SOURCES = ["remotive", "arbeitnow", "remoteok", "github", "iel"] as const;
+export const FEED_SOURCES = ["remotive", "arbeitnow", "remoteok", "github", "iel", "un"] as const;
 export type FeedSource = (typeof FEED_SOURCES)[number];
 
 /** Fontes consultadas pelas palavras-chave de cada operação. */
@@ -9,7 +9,7 @@ export const QUERY_SOURCES = ["himalayas", "jobicy", "jobtech", "adzuna", "joobl
 export type QuerySource = (typeof QUERY_SOURCES)[number];
 
 /** Fontes que uma operação pode selecionar diretamente, na ordem do formulário (os quadros de empresas entram por `boards`). */
-export const SEARCHABLE_SOURCES = ["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy", "github", "iel", "jobtech", "adzuna", "jooble"] as const satisfies readonly (FeedSource | QuerySource)[];
+export const SEARCHABLE_SOURCES = ["remotive", "arbeitnow", "himalayas", "remoteok", "jobicy", "github", "iel", "un", "jobtech", "adzuna", "jooble"] as const satisfies readonly (FeedSource | QuerySource)[];
 export type SearchableSource = (typeof SEARCHABLE_SOURCES)[number];
 
 /** Sistemas de recrutamento com um quadro público por empresa. */
@@ -53,6 +53,8 @@ export interface RawPosting {
     text?: string | null;
   } | null;
   description?: string | null;
+  /** Idioma do anúncio, quando o conector sabe mais do que o texto mostra; nulo, não se sabe. Sem o campo, sai do texto. */
+  language?: string | null;
   tags?: string[];
   /** Escolaridade mínima e, se houver, a máxima, como a fonte as escreve em campos próprios. */
   schooling?: (string | null | undefined)[];

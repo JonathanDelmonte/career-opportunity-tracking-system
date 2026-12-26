@@ -35,7 +35,7 @@ const RULES: [Area, RegExp][] = [
   rule("SOFTWARE", "(software|system|it) ?archite[ck]t\\w*|(platform|technical|enterprise|integration|observability|application|interface|partner) architect|rpa|low code"),
   rule(
     "HR",
-    `recruit\\w*|recrut\\w*|reclut\\w*|rekrut\\w*|sourcer|talent (acquisition|partner|management|manager|lead|specialist)
+    `(?<!roster )recruit(?!ment for )\\w*|recrut\\w*|reclut\\w*|rekrut\\w*|sourcer|talent (acquisition|partner|management|manager|lead|specialist)
     human (resources?|capital)|recursos humanos|ressources humaines|risorse umane|hr|hrbp|rh|departamento pessoal|career (coach|advisor)
     people (partner|operations|ops|business partner|experience|lead|manager|generalist|specialist|analytics|culture|organi[sz]ation)|head of people|learning (and )?development|employer branding
     personal(referent|leit|entwickl|berat|disponent|sachbearbeit|gewinnung|abteilung|management|wesen)\\w*|leit\\w* personal|personeels\\w*`,
@@ -60,7 +60,7 @@ const RULES: [Area, RegExp][] = [
   rule(
     "MARKETING",
     `\\w*marketing\\w*|seo|sem|ppc|paid (media|social|search|ads)|social media|midias? socia(l|is)|content|conteudo|contenido|copywrit\\w*|writer|redator\\w*|redact(eur|rice|or)\\w*|redakt\\w*|redacao
-    brand|branding|(?<!optical |quantum )communications?|comunica[cz]\\w*|kommunikation\\w*|communicatie\\w*|pr|public relations|relacoes publicas|presse\\w*|press officer|j[eo]rnalis\\w*|journalis\\w*|periodista
+    brand|branding|(?<!optical |quantum )communications?|comunica[cz]\\w*|kommunikation\\w*|communicatie\\w*|pr|public (relations|information)|relacoes publicas|presse\\w*|press officer|j[eo]rnalis\\w*|journalis\\w*|periodista
     growth|influencer|community manager|market research\\w*|advertising|publicidade|publicitari\\w*|e ?commerce|event\\w*|crm manager`,
   ),
   rule(
@@ -78,7 +78,7 @@ const RULES: [Area, RegExp][] = [
   rule(
     "FINANCE",
     `payroll|folha de pagamento|lohn\\w*|accountants?|accounting|accounts (payable|receivable)|cfo|financ\\w*|\\w*finanz\\w*|controll(er|ing)\\w*|controladoria|audit\\w*|tax|steuer\\w*|fiscal|treasur\\w*|tesouraria|credit\\w*|cobranca
-    economia|economistas?|economist|ciencias economicas|\\w*buchhalt\\w*|boekhoud\\w*|debiteuren\\w*|comptab\\w*|contab\\w*|contador\\w*|ragionier\\w*|bookkeep\\w*|fp a|investment\\w*|investimentos?|investor|bank\\w*|bancari\\w*|trader|trading|actuar\\w*|billing|faturamento
+    economia|economistas?|economist|economic affairs|ciencias economicas|\\w*buchhalt\\w*|boekhoud\\w*|debiteuren\\w*|comptab\\w*|contab\\w*|contador\\w*|ragionier\\w*|bookkeep\\w*|fp a|investment\\w*|investimentos?|investor|bank\\w*|bancari\\w*|trader|trading|actuar\\w*|billing|faturamento
     insurance|\\w*versicherung\\w*|(?<!quality )assurances?(?! qualite)|seguros|claims|underwrit\\w*|risk|riscos?|loans?|lending|mortgage|m a (manager|analyst|associate)|pricing`,
   ),
   rule("ENGINEERING", "(mechanical|electrical|hardware|structural|industrial) design\\w*|design (and release )?engineer\\w*"),
@@ -115,13 +115,13 @@ const RULES: [Area, RegExp][] = [
   rule(
     "MANAGEMENT",
     `administra\\w*|adm|assistent\\w*|assistant\\w*|asistente|secretar\\w*|sekret\\w*|office|escritorio|\\w*buro\\w*|recep[ct]ion\\w*|recepcao|empfang\\w*|sachbearbeit\\w*|verwaltung\\w*|data entry|digitador\\w*
-    operations|operacoes|betriebsleit\\w*|strateg\\w*|estrateg\\w*|consult(ant|ants|ing|or|ora|oria)|\\w*berater\\w*|\\w*beratung\\w*|advisor|adviseur|(general|country|business) manager|managing director|geschaftsfuhr\\w*
+    operations|operacoes|betriebsleit\\w*|strateg\\w*|estrateg\\w*|(general|country|business) manager|managing director|geschaftsfuhr\\w*
     ceo|coo|chief of staff|founders?|\\w*kaufm\\w*|kauffrau|transformation|gestao`,
   ),
   // O que sobrou sem dizer a função: o assunto decide ("Estágio em Dados", "Desenvolvimento Java", "IT Specialist").
   rule("ENGINEERING", "(field|site|test) engineer"),
   rule("EDUCATION", "bolsistas?|doutores|doutorado|mestrado|(em|de) letras"),
-  rule("DATA", "dados|datos|donnees|decision scientist|ml|llms?|genai|(ai|ia) (specialist|expert|lead|manager|solutions?|research\\w*)|inteligencia artificial|machine learning"),
+  rule("DATA", "dados|datos|donnees|data (analy\\w*|science|engineering|governance|management|quality|visuali[sz]ation|warehous\\w*|consult\\w*)|analytics|business intelligence|statisti\\w*|estatistic\\w*|decision scientist|ml|llms?|genai|(ai|ia) (specialist|expert|lead|manager|solutions?|research\\w*)|inteligencia artificial|machine learning"),
   rule("IT", "infraestrutura|infrastruktur|infrastructure|ciberseguranca|seguranca da informacao|threat intel\\w*|incident response|fachinformatik\\w*|servicedesk|informatica|suporte|ict|ti|it (specialist|spezialist\\w*|support\\w*|administrat\\w*|operations|infrastru\\w*)"),
   rule(
     "SOFTWARE",
@@ -134,10 +134,14 @@ const RULES: [Area, RegExp][] = [
 const TAG_RULES: [Area, RegExp][] = [
   rule("IT", "(system|network|applications?|server)s?( and network)? administration|help ?desk|(it|network|cyber|information|cloud) ?security|cyber\\w*|infrastructure\\w*|devops"),
   rule("DATA", "data|data science\\w*|ai|ml|machine learning|analytics|business intelligence"),
-  rule("SOFTWARE", "software\\w*|web development|entwicklung|information technology|it|tech|technology|development|developer"),
-  rule("ENGINEERING", "engineering|hardware|r d"),
+  rule("ENGINEERING", "research (and )?development|r d"),
+  rule("SOFTWARE", "software\\w*|entwicklung|information technology|it|tech|technology|(?<!(business|corporate|sustainable) )development|developer"),
+  rule("ENGINEERING", "engineering|hardware"),
   rule("PRODUCT", "products?|project management"),
 ];
+
+/** Consultoria existe em qualquer área: só decide quando nem o resto do título nem as etiquetas disserem. */
+const CONSULTING = /\b(consult(ant|ants|ing|or|ora|oria)|\w*berater\w*|\w*beratung\w*|advisor|adviseur)\b/;
 
 const test = (rules: [Area, RegExp][], text: string): Area | null => rules.find(([, re]) => re.test(text))?.[0] ?? null;
 
@@ -162,5 +166,5 @@ export function detectArea(title: string, tags: readonly string[] = []): Area | 
     const found = test(TAG_RULES, text) ?? test(RULES, text);
     if (found) return found;
   }
-  return UNKNOWN_AREA;
+  return CONSULTING.test(normalizeText([title, ...tags].join(" "))) ? "MANAGEMENT" : UNKNOWN_AREA;
 }

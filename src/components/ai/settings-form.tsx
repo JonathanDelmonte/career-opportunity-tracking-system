@@ -96,7 +96,7 @@ export function AiSettingsForm({ view }: { view: AiSettingsFormView }) {
             name="autoAnalysis"
             defaultChecked={view.autoAnalysis}
             label="Analisar sozinho as vagas novas"
-            help="A cada rodada do agendador, as vagas novas dos últimos 7 dias sem impedimento de elegibilidade são analisadas, nos perfis que autorizaram a IA."
+            help="A cada rodada do agendador, as vagas novas dos últimos 7 dias sem impedimento de elegibilidade são analisadas, nos perfis que autorizaram a IA. As que chegam sem o anúncio, como as dos alertas por e-mail e as da ONU, esperam você colar o texto."
           />
         </div>
       </div>

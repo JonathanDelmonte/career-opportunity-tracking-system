@@ -24,6 +24,10 @@ export const ELIGIBILITY_HELP: Record<EligibilityStatus, string> = {
   INELIGIBLE: "Há um impedimento legal ou declarado no anúncio.",
 };
 
+/** Tamanho do texto da vaga que a pessoa pode colar, em caracteres. */
+export const AD_TEXT_MIN = 40;
+export const AD_TEXT_MAX = 20_000;
+
 export const RUN_STATUS_LABELS = { SUCCESS: "Concluída", PARTIAL: "Parcial", FAILED: "Falhou", RUNNING: "Em andamento" } as const;
 export const RUN_STATUS_TONES: Record<keyof typeof RUN_STATUS_LABELS, BadgeTone> = { SUCCESS: "success", PARTIAL: "warning", FAILED: "danger", RUNNING: "accent" };
 

@@ -163,8 +163,9 @@ Ver o [relatório da Fase 6](fase-6-relatorio.md).
 
 **Entregas:**
 
-- nove fontes novas de vagas, todas sem chave: Remote OK, Jobicy, comunidades de tecnologia no GitHub, serviço público de empregos da Suécia, IEL Carreiras e quadros no SmartRecruiters, Workable, Recruitee e Personio. As outras que o pedido cita foram avaliadas uma a uma, com o motivo de cada uma ficar de fora;
-- pesquisa avulsa de vagas, por frase ou filtros, sem criar uma operação;
+- dez fontes novas de vagas, todas sem chave: Remote OK, Jobicy, comunidades de tecnologia no GitHub, serviço público de empregos da Suécia, IEL Carreiras, ONU e quadros no SmartRecruiters, Workable, Recruitee e Personio. As outras que o pedido cita foram avaliadas uma a uma, com o motivo de cada uma ficar de fora;
+- pesquisa avulsa de vagas, por frase ou filtros, sem criar uma operação, com atalhos para os sites que o Farol não lê;
+- texto completo da vaga colado pela pessoa, quando a fonte só manda um resumo;
 - operações por área, contrato ou nível, sem exigir palavras-chave, com objetivo e países que ficam de fora;
 - lista de vagas com filtros por tipo, área, lugar, elegibilidade, operação e fonte, páginas próprias no menu e gráficos do que foi encontrado;
 - escolaridade que a vaga pede comparada com a formação do perfil;
@@ -189,7 +190,8 @@ Ver o [relatório da Fase 7](fase-7-relatorio.md).
 **Ficou para depois:**
 
 - testar com contas reais do Google, da Microsoft, do Telegram e de cada provedor de IA, e com um modelo local (todos os testes usaram serviços simulados);
-- testar o preenchimento do formulário do IEL Carreiras, com o login da pessoa;
-- conectar o Reed (Reino Unido) e pedir a confirmação da agência de emprego da Alemanha, para usar a interface dela;
+- testar o preenchimento dos formulários do IEL Carreiras e do Inspira, da ONU, com o login da pessoa;
+- conectar o Le Forem (Bélgica) e o Reed (Reino Unido), e pedir a confirmação da agência de emprego da Alemanha, para usar a interface dela;
 - comparar o curso, e não só o nível, com os que o estágio aceita;
+- uma fonte de trabalho voluntário e outra de vagas em universidades: nenhuma das avaliadas permite a leitura ou rende o bastante;
 - um programa no computador da pessoa que leve as tarefas de IA do Farol publicado a um modelo local.

@@ -36,6 +36,7 @@ const BOARDS: Record<string, readonly string[]> = {
   indeed: ["indeed.com", "indeedemail.com"],
   glassdoor: ["glassdoor.com", "glassdoor.com.br"],
   iel: ["iel.org.br", "ielpr.com.br"],
+  un: ["un.org"],
   other: ["catho.com.br", "infojobs.com.br", "vagas.com.br", "trampos.co", "programathor.com.br", "welcometothejungle.com", "bne.com.br"],
 };
 

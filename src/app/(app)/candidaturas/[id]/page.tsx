@@ -10,7 +10,7 @@ import { RECOMMENDATION_LABELS, type Recommendation } from "@/modules/ai/analysi
 import { aiAccess } from "@/modules/ai/consent";
 import { latestTasks, latestTasksForMatch } from "@/modules/ai/queue";
 import { draftableKeys } from "@/modules/applications/answers";
-import { greenhouseJob, platformOf } from "@/modules/applications/channel";
+import { findApplicationEmail, greenhouseJob, platformOf } from "@/modules/applications/channel";
 import { minorWithoutGuardian } from "@/modules/applications/consent";
 import { loadEmailDraft } from "@/modules/applications/email/draft";
 import { getEmailSender } from "@/modules/applications/email/service";
@@ -130,6 +130,7 @@ async function Preparation({ userId, app, now }: { userId: string; app: Applicat
     extensionConnected: connected,
     autoSubmit: limits.settings.formAutoSubmit,
     email: byEmail ? { draft, sender: (sender?.status as "ok" | "pending" | "error" | undefined) ?? null } : null,
+    adEmail: findApplicationEmail(app.description)?.email ?? null,
     texts,
     nowInput: toLocalInput(now, limits.settings.timeZone),
   };

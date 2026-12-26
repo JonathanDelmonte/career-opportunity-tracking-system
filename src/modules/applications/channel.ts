@@ -63,6 +63,14 @@ const PLATFORMS: PlatformRule[] = [
   { key: "gupy", label: "Gupy", channel: "PORTAL", fill: "fill", hosts: /(^|\.)gupy\.io$/, help: LOGIN_HELP },
   { key: "workday", label: "Workday", channel: "PORTAL", fill: "fill", hosts: /(^|\.)(myworkdayjobs|myworkdaysite)\.com$/, help: LOGIN_HELP },
   { key: "iel", label: "IEL Carreiras", channel: "PORTAL", fill: "fill", hosts: /(^|\.)(iel\.org\.br|ielpr\.com\.br)$/, help: LOGIN_HELP },
+  {
+    key: "un",
+    label: "Inspira, da ONU",
+    channel: "PORTAL",
+    fill: "fill",
+    hosts: /(^|\.)un\.org$/,
+    help: "Você entra com a sua conta e monta lá o histórico profissional que a ONU pede. O Farol preenche o que reconhecer; testes, declarações e o envio são seus. A ONU não cobra nada em nenhuma etapa.",
+  },
   { key: "linkedin", label: "LinkedIn", channel: "PORTAL", fill: "copy", hosts: /(^|\.)linkedin\.com$/, help: COPY_HELP },
   { key: "indeed", label: "Indeed", channel: "PORTAL", fill: "copy", hosts: /(^|\.)indeed\.[a-z.]+$/, help: COPY_HELP },
   { key: "glassdoor", label: "Glassdoor", channel: "PORTAL", fill: "copy", hosts: /(^|\.)glassdoor\.[a-z.]+$/, help: COPY_HELP },
@@ -266,11 +274,11 @@ export interface ChannelPlan {
 /** Canal da candidatura para uma vaga. */
 export function planChannel(job: { url: string; source: string; description: string | null }): ChannelPlan {
   const page = platformOf(job.url);
-  // No GitHub está só o anúncio: a candidatura é pelo e-mail ou pela página que ele indica.
-  const posting = page.key === "github";
+  // GitHub, LinkedIn, Indeed: ali o Farol não preenche nada, e o anúncio pode mandar para um e-mail ou para outra página.
+  const adOnly = page.fill === "copy";
   // Num sistema de vagas conhecido, o caminho é o formulário: e-mails no texto são de contato ou acessibilidade.
-  const email = page.key === COMPANY_SITE.key || posting ? findApplicationEmail(job.description) : null;
-  const link = posting && !email ? findApplicationLink(job.description) : null;
+  const email = page.key === COMPANY_SITE.key || adOnly ? findApplicationEmail(job.description) : null;
+  const link = adOnly && !email ? findApplicationLink(job.description) : null;
   const platform = link ? platformOf(link) : page;
   const known = platform.key !== COMPANY_SITE.key;
   return {

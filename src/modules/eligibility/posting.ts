@@ -55,7 +55,7 @@ export interface PostingEligibilityInput {
 }
 
 /** Versão das regras: mudar refaz as avaliações guardadas. */
-const RULES_VERSION = 4;
+const RULES_VERSION = 5;
 
 /**
  * Começo da chave de avaliação: perfil + versão das regras. Quando um dos dois muda, todas as
@@ -130,7 +130,7 @@ export function evaluatePostingEligibility(p: PostingEligibilityInput, ctx: Prof
   }
 
   // 2. Escolaridade que a vaga pede
-  const schooling = schoolingCheck(p.schooling, category, ctx.studies);
+  const schooling = schoolingCheck(p.schooling, category, ctx.studies, legalCountry === "BR");
   if (schooling) checks.push(schooling);
 
   // 3. Sinais do anúncio que impedem menores
@@ -224,9 +224,9 @@ export function evaluatePostingEligibility(p: PostingEligibilityInput, ctx: Prof
         legalBasis: conditional.r!.legalBasis,
       });
     else if (p.visaSponsorship === true)
-      checks.push({ kind: "work_rights", status: "CONDITIONAL", title: visa, detail: "Você não tem autorização de trabalho cadastrada para esse país, mas a vaga menciona patrocínio de visto.", legalBasis: [] });
+      checks.push({ kind: "work_rights", status: "CONDITIONAL", title: visa, detail: "Você não tem autorização de trabalho cadastrada para esse país, mas a vaga oferece patrocínio ou ajuda com o visto.", legalBasis: [] });
     else if (p.visaSponsorship === false)
-      checks.push({ kind: "work_rights", status: "INELIGIBLE", title: `Exige autorização de trabalho ${inPlaces(p.countryCodes)}`, detail: "O anúncio pede autorização de trabalho prévia ou diz que não patrocina visto, e o perfil não tem direito de trabalho nesse país.", legalBasis: [] });
+      checks.push({ kind: "work_rights", status: "INELIGIBLE", title: `Exige autorização de trabalho ${inPlaces(p.countryCodes)}`, detail: "A vaga pede autorização de trabalho prévia ou não oferece patrocínio de visto, e o perfil não tem direito de trabalho nesse país.", legalBasis: [] });
     else
       checks.push({ kind: "work_rights", status: "CONDITIONAL", title: visa, detail: "Você não tem autorização de trabalho cadastrada para esse país, e o anúncio não diz se patrocina visto.", legalBasis: [] });
   }

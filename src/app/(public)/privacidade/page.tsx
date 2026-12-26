@@ -53,7 +53,8 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong>Vagas e buscas:</strong> operações de busca (objetivo, palavras-chave, áreas, locais e filtros), vagas encontradas para cada perfil com a elegibilidade,
-            vagas registradas por link e as vagas extraídas dos alertas recebidos por e-mail (o restante do e-mail é descartado). O Farol não guarda o texto das pesquisas avulsas.
+            vagas registradas por link, o texto de vagas colado pelo titular (guardado só no perfil, sem o nome e os contatos dele) e as vagas extraídas dos
+            alertas recebidos por e-mail (o restante do e-mail é descartado). O Farol não guarda o texto das pesquisas avulsas.
           </li>
           <li>
             <strong>Eventos e calendário:</strong> eventos encontrados, salvos e cadastrados pelo titular, situação (interesse, inscrição, presença),
@@ -148,7 +149,7 @@ export default function PrivacyPolicyPage() {
         <p>Fora disso, o Farol só envia dados a serviços externos nas integrações que o titular usa ou autoriza:</p>
         <ul>
           <li>
-            <strong>Fontes de vagas:</strong> da Remotive, da Arbeitnow, do Remote OK, das comunidades no GitHub, do IEL Carreiras e dos quadros oficiais de empresas, o
+            <strong>Fontes de vagas:</strong> da Remotive, da Arbeitnow, do Remote OK, das comunidades no GitHub, do IEL Carreiras, da ONU e dos quadros oficiais de empresas, o
             Farol baixa a lista inteira, sem dizer o que procura. Himalayas, Jobicy, o serviço público de empregos da Suécia, Adzuna e Jooble recebem só os critérios da busca
             (palavras-chave, países e cidades), de uma operação ou de uma pesquisa avulsa. Nenhum dado do perfil é enviado: a comparação da vaga com a idade, a formação, a cidadania, as autorizações de trabalho e as preferências acontece dentro do Farol.
             Os atalhos para a mesma busca em outros sites, nas vagas e nos eventos, só levam as palavras e o lugar quando o titular clica neles.

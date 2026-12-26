@@ -79,11 +79,11 @@ flowchart LR
 
 ## Fontes de vagas
 
-Cada fonte tem um conector em `src/modules/sources/connectors`. O conector só lê a API oficial, o quadro público ou, no IEL, as páginas que o site libera aos robôs, e devolve as vagas como `RawPosting`. A classificação é comum a todas as fontes (`normalize.ts`, `classify.ts`, `location.ts` e `salary.ts`). O catálogo `src/modules/sources/registry.ts` descreve cada fonte: tipo, intervalo, cota, cobertura, termos de uso e atribuição. A tela Configurações › Integrações mostra esse mesmo catálogo.
+Cada fonte tem um conector em `src/modules/sources/connectors`. O conector só lê a API oficial, a lista pública (RSS ou quadro de vagas) ou, no IEL, as páginas que o site libera aos robôs, e devolve as vagas como `RawPosting`. A classificação é comum a todas as fontes (`normalize.ts`, `classify.ts`, `location.ts` e `salary.ts`). O catálogo `src/modules/sources/registry.ts` descreve cada fonte: tipo, intervalo, cota, cobertura, termos de uso e atribuição. A tela Configurações › Integrações mostra esse mesmo catálogo.
 
 | Tipo | Fontes | Como é lida |
 | --- | --- | --- |
-| Feed global | Remotive e IEL Carreiras (a cada 6 horas), Arbeitnow (a cada hora), Remote OK e comunidades no GitHub (a cada 3 horas) | Uma leitura serve a todas as operações de todas as contas |
+| Feed global | Remotive, IEL Carreiras e ONU (a cada 6 horas), Arbeitnow (a cada hora), Remote OK e comunidades no GitHub (a cada 3 horas) | Uma leitura serve a todas as operações de todas as contas |
 | Quadro de empresa | Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee e Personio, uma empresa por quadro (por exemplo, `greenhouse:stripe`) | Como um feed, de 1 em 1 a 3 em 3 horas conforme o sistema, enquanto alguma operação acompanhar a empresa |
 | Consulta | Himalayas, Jobicy, JobTech (Suécia), Adzuna e Jooble | Por operação, com as palavras-chave e os países dela. Cada fonte é consultada no máximo a cada 1 hora (Himalayas), 2 horas (Adzuna) ou 3 horas (as outras), dentro de uma cota diária |
 | Canal privado | Alertas por e-mail e links registrados | A vaga pertence a um perfil e nunca aparece para outro |

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import type { AiTask, Prisma } from "@/generated/prisma/client";
 import type { PostingEligibility } from "@/modules/eligibility/posting";
+import { withAdText } from "@/modules/opportunities/ad-text";
 import { loadProfileAggregate, type ProfileAggregate } from "@/modules/profiles/aggregate";
 import { buildDigest, type ProfileDigest } from "../digest";
 import { AiTaskError } from "../errors";
@@ -35,17 +36,19 @@ export const POSTING_AI_SELECT = {
   salaryCurrency: true,
   salaryPeriod: true,
   requiredLanguages: true,
+  restrictions: true,
+  visaSponsorship: true,
   contentHash: true,
 } as const;
 
-/** A vaga do perfil, com os campos que a IA e a nota usam. */
+/** A vaga do perfil, com os campos que a IA e a nota usam e o texto que a pessoa colou, se houver. */
 export async function loadMatchForAi(userId: string, profileId: string, matchId: string) {
   const match = await prisma.opportunityMatch.findFirst({
     where: { id: matchId, profileId, profile: { userId } },
     include: { opportunity: { select: POSTING_AI_SELECT } },
   });
   if (!match) throw new AiTaskError("A vaga não existe mais neste perfil.");
-  return match;
+  return { ...match, opportunity: withAdText(match.opportunity, match.adText) };
 }
 
 export type MatchForAi = Awaited<ReturnType<typeof loadMatchForAi>>;

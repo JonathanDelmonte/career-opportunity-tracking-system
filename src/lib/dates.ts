@@ -119,6 +119,14 @@ export function formatDay(date: Date): string {
   return formatDate(date, "pt-BR", DEFAULT_TIME_ZONE);
 }
 
+/**
+ * Último dia de um prazo. O das 23h59 em Nova York vence de madrugada aqui, no dia seguinte: escrever esse dia faria a
+ * pessoa chegar tarde. Por isso, o que vence antes das 6h conta como a véspera.
+ */
+export function formatDeadline(date: Date): string {
+  return formatDay(new Date(date.getTime() - 6 * 3_600_000));
+}
+
 export function formatDateTime(date: Date, locale = "pt-BR", timeZone = DEFAULT_TIME_ZONE): string {
   return new Intl.DateTimeFormat(locale, {
     day: "2-digit",

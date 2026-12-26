@@ -4,12 +4,18 @@ import { audit, type RequestMeta } from "@/modules/audit/audit";
 import type { ProfileEligibilityContext } from "@/modules/eligibility/posting";
 import type { EligibilityStatus } from "@/modules/eligibility/minors";
 import { NotFoundError } from "@/modules/profiles/access";
+import { identifiersOf } from "@/modules/ai/digest";
+import { hideOwnData } from "@/modules/ai/privacy";
+import { loadProfileAggregate } from "@/modules/profiles/aggregate";
 import { eligibilityContextFor } from "@/modules/search/profile-context";
 import { POSTING_MATCH_SELECT } from "@/modules/search/matching";
+import { tidyText } from "@/modules/sources/text";
 import type { MatchStatus, Prisma } from "@/generated/prisma/client";
+import { withAdText } from "./ad-text";
 import { jobBreakdown, postingFilter, type JobBreakdown } from "./breakdown";
-import { evaluatorFor, refreshStaleMatches, storeEvaluations, type Evaluation } from "./evaluations";
+import { evaluationData, evaluatorFor, refreshStaleMatches, storeEvaluations, type Evaluation } from "./evaluations";
 import { homeCountry, type OpportunityFilters, type OpportunityPage, type StatusTab } from "./filters";
+import { AD_TEXT_MAX, AD_TEXT_MIN } from "./labels";
 
 export const PAGE_SIZE = 30;
 
@@ -36,9 +42,13 @@ export type CardPosting = Prisma.OpportunityGetPayload<{ select: typeof CARD_SEL
 /** Candidatura da vaga: o bastante para mostrar a etapa e o link. */
 export const APPLICATION_SELECT = { id: true, stage: true } as const;
 
-/** Refaz a elegibilidade das vagas mostradas cuja chave não confere (perfil, vaga ou regras mudaram). */
-async function refreshShown<T extends { id: string; eligibilityKey: string | null; opportunity: CardPosting }>(rows: T[], ctx: ProfileEligibilityContext): Promise<(Omit<T, keyof Evaluation> & Evaluation)[]> {
+/** As vagas mostradas, com o texto que a pessoa colou. Refaz a elegibilidade cuja chave não confere (perfil, vaga ou regras mudaram). */
+async function refreshShown<T extends { id: string; eligibilityKey: string | null; adText: string | null; opportunity: CardPosting }>(
+  stored: T[],
+  ctx: ProfileEligibilityContext,
+): Promise<(Omit<T, keyof Evaluation> & Evaluation)[]> {
   const evaluate = evaluatorFor(ctx);
+  const rows = stored.map((row) => ({ ...row, opportunity: withAdText(row.opportunity, row.adText) }));
   const checked = rows.map((row) => ({ row, id: row.id, evaluation: evaluate(row.opportunity) }));
   await storeEvaluations(checked.filter((c) => c.row.eligibilityKey !== c.evaluation.eligibilityKey));
   return checked.map((c) => ({ ...c.row, ...c.evaluation }));
@@ -138,6 +148,35 @@ export async function setMatchStatus(userId: string, profileId: string, matchId:
   if (match.status === status) return;
   await prisma.opportunityMatch.update({ where: { id: match.id }, data: { status, statusChangedAt: new Date(), seenAt: new Date() } });
   await audit({ action: "opportunity.status", userId, profileId, entityType: "opportunity", entityId: match.id, metadata: { from: match.status, to: status }, ...meta });
+}
+
+/** Erro mostrado à pessoa no formulário do texto da vaga. */
+export class AdTextError extends Error {}
+
+/** Guarda o texto do anúncio que a pessoa colou, só para este perfil. Nulo volta ao que a fonte mandou. */
+export async function setAdText(userId: string, profileId: string, matchId: string, pasted: string | null, meta: RequestMeta): Promise<void> {
+  const [match, user] = await Promise.all([
+    prisma.opportunityMatch.findFirst({
+      where: { id: matchId, profileId, profile: { userId } },
+      select: { id: true, opportunity: { select: { ...POSTING_MATCH_SELECT, description: true } } },
+    }),
+    prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
+  ]);
+  if (!match) throw new NotFoundError("Vaga não encontrada");
+  let adText: string | null = null;
+  if (pasted !== null) {
+    // Quem copia a página inteira traz junto o próprio nome e o próprio contato, que nunca vão para a IA.
+    adText = hideOwnData(tidyText(pasted).slice(0, AD_TEXT_MAX), identifiersOf(await loadProfileAggregate(userId, profileId)), [user?.email]);
+    if (adText.length < AD_TEXT_MIN) throw new AdTextError("Cole o texto da vaga, com pelo menos uma frase.");
+  }
+  const o = withAdText(match.opportunity, adText);
+  const evaluation = evaluatorFor(await eligibilityContextFor(profileId))(o);
+  await prisma.$transaction([
+    prisma.opportunityMatch.update({ where: { id: match.id }, data: { adText, adTextAt: adText ? new Date() : null, ...evaluationData(evaluation) } }),
+    // A candidatura tem a própria cópia do anúncio, de onde saem o e-mail da empresa e o idioma.
+    prisma.application.updateMany({ where: { matchId: match.id }, data: { description: o.description, language: o.language } }),
+  ]);
+  await audit({ action: adText ? "opportunity.ad_text.save" : "opportunity.ad_text.remove", userId, profileId, entityType: "opportunity", entityId: match.id, ...meta });
 }
 
 /** Marca como vistas as vagas novas listadas (ex.: ao abrir pelo aviso). */

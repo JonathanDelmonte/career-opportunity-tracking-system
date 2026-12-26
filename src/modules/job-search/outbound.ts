@@ -18,21 +18,34 @@ const LINKEDIN_MODE: Record<WorkMode, string> = { ONSITE: "1", REMOTE: "2", HYBR
 const GUPY_MODE: Record<WorkMode, string> = { ONSITE: "on-site", HYBRID: "hybrid", REMOTE: "remote" };
 
 const link = (base: string, params: Record<string, string | null>) => `${base}?${new URLSearchParams(Object.entries(params).filter((p): p is [string, string] => Boolean(p[1])))}`;
+const google = (words: (string | null | undefined)[], tbs: string | null = null) => link("https://www.google.com/search", { q: words.filter(Boolean).join(" "), tbs });
 
-export function outboundJobSearches(s: JobSearch, home: string | null): OutboundSearch[] {
+/** As palavras e o lugar da pesquisa, prontos para outros sites. Nulo quando não há palavra nenhuma. */
+function asked(s: JobSearch, home: string | null) {
   const words = sourceWords(s);
-  if (!words.length) return [];
+  if (!words.length) return null;
   const countries = wantedCountries(s, home && !expandScope(s.excludedCountries).has(home) ? [home] : []);
-  const country = countries.length === 1 ? countries[0]! : null;
   const places = placesOf(s.cities);
-  const place = places.length === 1 ? places[0]! : null;
-  const remoteOnly = s.workModes.length === 1 && s.workModes[0] === "REMOTE";
   // Fora do Brasil e de Portugal, um termo em inglês acha mais.
   const local = words[0]!;
-  const abroad = words.find((w) => termLanguage(w) !== "pt") ?? local;
-  const lusophone = countries.length > 0 && countries.every((c) => c === "BR" || c === "PT");
+  return {
+    countries,
+    country: countries.length === 1 ? countries[0]! : null,
+    place: places.length === 1 ? places[0]! : null,
+    remoteOnly: s.workModes.length === 1 && s.workModes[0] === "REMOTE",
+    local,
+    abroad: words.find((w) => termLanguage(w) !== "pt") ?? local,
+    lusophone: countries.length > 0 && countries.every((c) => c === "BR" || c === "PT"),
+  };
+}
+type Asked = NonNullable<ReturnType<typeof asked>>;
+
+export function outboundJobSearches(s: JobSearch, home: string | null): OutboundSearch[] {
+  const search = asked(s, home);
+  if (!search) return [];
+  const { countries, country, place, remoteOnly, local, abroad, lusophone } = search;
   const what = lusophone ? local : abroad;
-  const where = place ? (place.state ? `${place.name}, ${place.kind === "state" ? "Brasil" : place.state}` : place.name) : country ? countryName(country) : null;
+  const where = place ? (place.state ? `${place.name}, ${place.kind === "state" ? "Brasil" : place.state}` : place.name) : country ? countryName(country, lusophone ? "pt" : "en") : null;
 
   const out: OutboundSearch[] = [
     {
@@ -53,6 +66,58 @@ export function outboundJobSearches(s: JobSearch, home: string | null): Outbound
   }
   if (countries.some((c) => c !== "GB" && expandScope(["EUROPE"]).has(c)))
     out.push({ label: "EURES, da União Europeia", href: link("https://europa.eu/eures/portal/jv-se/search", { page: "1", resultsPerPage: "10", orderBy: "BEST_MATCH", keywordsEverywhere: abroad, lang: "en" }) });
-  out.push({ label: "Google", href: link("https://www.google.com/search", { q: [lusophone ? "vaga" : "jobs", what, remoteOnly ? (lusophone ? "remoto" : "remote") : null, where].filter(Boolean).join(" ") }) });
+  out.push({ label: "Google", href: google([lusophone ? "vaga" : "jobs", what, remoteOnly ? (lusophone ? "remoto" : "remote") : null, where]) });
   return out;
+}
+
+// ───────────────────────────── Pesquisa indexada ─────────────────────────────
+
+/** Contratos e níveis que o CIEE e o Nube publicam. */
+const STUDENT = new Set(["INTERNSHIP", "INTERN", "APPRENTICESHIP", "APPRENTICE"]);
+/** Sem prazo escolhido: o Google guarda por anos a página de uma vaga encerrada. */
+const INDEXED_DAYS = 30;
+/** Uma vaga de voluntariado costuma ficar aberta por muito mais tempo. */
+const VOLUNTEER_DAYS = 365;
+
+interface IndexedGroup {
+  label: string;
+  sites: string[];
+  /** Os sites do Brasil recebem as palavras em português e dispensam o nome do país. */
+  brazil: boolean;
+  volunteer?: boolean;
+  student?: boolean;
+}
+
+/**
+ * Sites sem atalho próprio. O Google já leu as páginas das vagas deles, e a pesquisa fica só nesses endereços.
+ * O Welcome to the Jungle fica de fora: os termos pedem autorização até para links.
+ */
+const INDEXED: IndexedGroup[] = [
+  { label: "CIEE e Nube", sites: ["portal.ciee.org.br", "nube.com.br"], brazil: true, student: true },
+  { label: "Vagas.com, InfoJobs e Catho", sites: ["vagas.com.br", "infojobs.com.br", "catho.com.br"], brazil: true },
+  { label: "ProgramaThor e Trabalha Brasil", sites: ["programathor.com.br", "trabalhabrasil.com.br"], brazil: true },
+  { label: "Glassdoor, Wellfound e Eurojobs", sites: ["glassdoor.com", "wellfound.com", "eurojobs.com"], brazil: false },
+  { label: "Atados", sites: ["atados.com.br"], brazil: true, volunteer: true },
+  { label: "Idealist", sites: ["idealist.org"], brazil: false, volunteer: true },
+];
+
+function indexedSearch({ label, sites, brazil, volunteer }: IndexedGroup, { place, country, remoteOnly, local, abroad }: Asked, maxAgeDays: number | null): OutboundSearch {
+  const where = place?.name ?? (!brazil && country ? countryName(country, "en") : null);
+  const days = maxAgeDays ?? (volunteer ? VOLUNTEER_DAYS : INDEXED_DAYS);
+  return { label, href: google([brazil ? local : abroad, remoteOnly ? (brazil ? "remoto" : "remote") : null, where, sites.map((site) => `site:${site}`).join(" OR ")], `qdr:d${days}`) };
+}
+
+/** A mesma busca no Google, só nas páginas de sites que não têm outro caminho. */
+export function indexedJobSearches(s: JobSearch, home: string | null): OutboundSearch[] {
+  const search = asked(s, home);
+  if (!search) return [];
+  const inBrazil = search.countries.includes("BR");
+  const abroad = !search.countries.length || search.countries.some((c) => c !== "BR");
+  const volunteer = s.contractTypes.includes("VOLUNTEER");
+  const jobs = !volunteer || s.contractTypes.length > 1;
+  const student = [...s.contractTypes, ...s.seniorities].some((kind) => STUDENT.has(kind));
+  return INDEXED.filter((g) => {
+    if (g.volunteer) return volunteer && (!g.brazil || inBrazil);
+    return jobs && (g.brazil ? inBrazil : abroad) && (!g.student || student);
+  }).map((g) => indexedSearch(g, search, s.maxAgeDays));
 }

@@ -1,3 +1,4 @@
+import { xmlBlocks as blocks, xmlField as raw } from "@/lib/xml";
 import { fetchText } from "../http";
 import { htmlToText, oneLine, parseDate, titleFromSlug } from "../text";
 import { SourceError, type RawPosting } from "../types";
@@ -10,21 +11,6 @@ import { SourceError, type RawPosting } from "../types";
 
 const XML = { headers: { accept: "application/xml, text/xml" }, redirect: "error" } as const;
 
-/** Conteúdo de cada `<tag>…</tag>` do primeiro nível de um trecho. Lê uma vez, do começo ao fim. */
-function blocks(xml: string, tag: string): string[] {
-  const out: string[] = [];
-  const [open, close] = [`<${tag}>`, `</${tag}>`];
-  for (let at = 0; ; ) {
-    const start = xml.indexOf(open, at);
-    const end = start < 0 ? -1 : xml.indexOf(close, start + open.length);
-    if (end < 0) return out;
-    out.push(xml.slice(start + open.length, end));
-    at = end + close.length;
-  }
-}
-
-/** Conteúdo bruto de um campo, sem a moldura do CDATA. */
-const raw = (xml: string, tag: string): string | null => blocks(xml, tag)[0]?.trim().replace(/^<!\[CDATA\[|\]\]>$/g, "").trim() || null;
 /** Texto de um campo simples. */
 const field = (xml: string, tag: string): string | null => oneLine(raw(xml, tag));
 

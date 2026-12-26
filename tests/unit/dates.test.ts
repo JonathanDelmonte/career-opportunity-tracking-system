@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateAge,
   dateWhenAge,
+  formatDeadline,
   formatPeriod,
   parseDateInput,
   parseMonthInput,
@@ -57,5 +58,15 @@ describe("formatPeriod", () => {
     expect(formatPeriod(s, null, true, "pt-BR", "year")).toBe("2024 – presente");
     expect(formatPeriod(s, parseMonthInput("2024-11"), false, "pt-BR", "year")).toBe("2024");
     expect(formatPeriod(s, parseMonthInput("2026-06"), false, "en", "year")).toBe("2024 – 2026");
+  });
+});
+
+describe("formatDeadline", () => {
+  it("prazo que vence de madrugada aqui é o do dia anterior; o resto fica no próprio dia", () => {
+    // 17 de janeiro, 23h59 em Nova York: 1h59 do dia 18 em São Paulo.
+    expect(formatDeadline(new Date("2027-01-18T04:59:00Z"))).toBe("17 de jan. de 2027");
+    // 17 de janeiro, 23h59 em Estocolmo: 19h59 do mesmo dia.
+    expect(formatDeadline(new Date("2027-01-17T22:59:00Z"))).toBe("17 de jan. de 2027");
+    expect(formatDeadline(new Date("2027-01-17T12:00:00Z"))).toBe("17 de jan. de 2027");
   });
 });

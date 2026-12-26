@@ -57,11 +57,12 @@ As formalidades de cada caso, como o registro de residência, aparecem junto ao 
 
 ## Escolaridade que a vaga pede
 
-Quando a fonte informa a escolaridade num campo próprio, ou o título de um estágio no Brasil diz o nível ("Estágio de nível superior em Direito"), a vaga guarda o nível mínimo e o máximo aceitos, cada um em andamento ou completo. `studies.ts` compara isso com a formação do perfil: os cursos em andamento e o maior nível concluído.
+A vaga guarda o nível mínimo e o máximo aceitos, cada um em andamento ou completo. A informação vem de um campo próprio da fonte, do título de um estágio no Brasil ("Estágio de nível superior em Direito") ou, na ONU, do [nível do cargo](https://careers.un.org/job-level?language=en). `studies.ts` compara isso com a formação do perfil: os cursos em andamento e o maior nível concluído.
 
 | Vaga | O que vale | Sem impedimento | Com condições | Impedimento |
 | --- | --- | --- | --- | --- |
-| Estágio | O curso de agora, porque o estágio faz parte dele (Lei 11.788/2008) | Há um curso em andamento do nível que a vaga aceita | — | Nenhum curso em andamento, ou de outro nível. Um diploma não conta |
+| Estágio no Brasil | O curso de agora, porque o estágio faz parte dele (Lei 11.788/2008) | Há um curso em andamento do nível que a vaga aceita | — | Nenhum curso em andamento, ou de outro nível. Um diploma não conta |
+| Estágio em outro país | O curso de agora | Há um curso em andamento do nível que a vaga aceita | A pessoa já terminou um curso desse nível: alguns aceitam recém-formados | A pessoa não chegou ao nível pedido |
 | Emprego, trainee e bolsa | O maior nível alcançado | O nível pedido foi atingido. Ter estudado mais não impede | A vaga pede o nível completo, e a pessoa ainda o cursa | A pessoa não chegou ao nível pedido |
 | Aprendiz | O maior nível alcançado | O nível pedido foi atingido | A pessoa já passou da etapa máxima do anúncio, ou ainda não a concluiu | A pessoa não chegou ao nível pedido |
 
@@ -71,6 +72,10 @@ Quando a fonte informa a escolaridade num campo próprio, ou o título de um est
 - **Sem escolaridade no anúncio,** nada é conferido. O Farol não tira essa informação do texto corrido, em que ela pode ser só um diferencial ([ADR 0031](adr/0031-escolaridade-da-vaga-e-paginas-do-iel.md)).
 - **O curso não é comparado,** só o nível. A lista de cursos aceitos fica na descrição da vaga e entra na análise de compatibilidade da IA.
 
+## Quando a pessoa cola o texto da vaga
+
+Algumas vagas chegam só com o título ou com um resumo. Se a pessoa [cola o texto completo](06-fontes-e-integracoes.md#texto-completo-da-vaga-fase-7), a elegibilidade é refeita na hora com o que ele diz: idiomas pedidos, idade mínima, trabalho noturno ou perigoso, exigência de habilitação e oferta de visto. O que a fonte já tinha informado continua valendo. A escolaridade continua sem sair do texto corrido.
+
 ## Testes
 
-As regras têm testes unitários em `tests/unit/eligibility.test.ts`, `tests/unit/work-rights.test.ts` e `tests/unit/schooling.test.ts`. Eles cobrem as faixas de idade, a matrícula e a jornada reduzida no estágio, a emancipação, a base legal de toda decisão restritiva, os países sem regras cadastradas, a cidadania europeia (UE, EEE e Suíça), o Reino Unido, o Mercosul, as autorizações expiradas e a escolaridade pedida em cada tipo de vaga.
+As regras têm testes unitários em `tests/unit/eligibility.test.ts`, `tests/unit/work-rights.test.ts`, `tests/unit/schooling.test.ts` e `tests/unit/ad-text.test.ts`. Eles cobrem as faixas de idade, a matrícula e a jornada reduzida no estágio, a emancipação, a base legal de toda decisão restritiva, os países sem regras cadastradas, a cidadania europeia (UE, EEE e Suíça), o Reino Unido, o Mercosul, as autorizações expiradas, a escolaridade pedida em cada tipo de vaga e o que muda com o texto colado.

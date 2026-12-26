@@ -9,6 +9,7 @@ import { EVENT_INTERVAL_DEFAULT } from "@/modules/events/types";
 import { JOB_INTERVAL_DEFAULT } from "@/modules/operations/options";
 import type { WebState } from "@/modules/events/web";
 import { notify, type NoticeKind } from "@/modules/notifications/service";
+import { withAdText } from "@/modules/opportunities/ad-text";
 import { evaluationData, evaluatorFor, storeEvaluations, type Evaluation } from "@/modules/opportunities/evaluations";
 import { parseBoardKey } from "@/modules/sources/boards";
 import { SOURCE_INFO, sourceLabel } from "@/modules/sources/registry";
@@ -301,7 +302,7 @@ async function saveMatches(op: SearchOperation, hits: Hit[], ctx: ProfileEligibi
       byCanonical.get(row.id)!.posting = row;
 
   const existing = new Map(
-    (await prisma.opportunityMatch.findMany({ where: { profileId: op.profileId, opportunityId: { in: ids } }, select: { id: true, opportunityId: true, operationIds: true, foundVia: true, eligibilityKey: true } })).map(
+    (await prisma.opportunityMatch.findMany({ where: { profileId: op.profileId, opportunityId: { in: ids } }, select: { id: true, opportunityId: true, operationIds: true, foundVia: true, eligibilityKey: true, adText: true } })).map(
       (m) => [m.opportunityId, m],
     ),
   );
@@ -322,7 +323,7 @@ async function saveMatches(op: SearchOperation, hits: Hit[], ctx: ProfileEligibi
   const links = new Map<string, { operationIds: string[]; foundVia: string[]; ids: string[] }>();
   for (const [id, m] of existing) {
     const { posting, via } = byCanonical.get(id)!;
-    const evaluation = evaluate(posting);
+    const evaluation = evaluate(withAdText(posting, m.adText));
     if (m.eligibilityKey !== evaluation.eligibilityKey) stale.push({ id: m.id, evaluation });
     const operationIds = m.operationIds.includes(op.id) ? m.operationIds : [...m.operationIds, op.id];
     const foundVia = [...new Set([...m.foundVia, ...via])];

@@ -6,7 +6,7 @@ import { EMPTY_SEARCH, type JobSearch } from "@/modules/job-search/criteria";
 import { jobSourceStates, readJobSources, type JobSourceState } from "@/modules/job-search/refresh";
 import { saveFoundJob, searchJobs } from "@/modules/job-search/search";
 import { noticeSourcesDown } from "@/modules/notifications/watch";
-import { setMatchStatus } from "@/modules/opportunities/service";
+import { setAdText, setMatchStatus } from "@/modules/opportunities/service";
 import { NotFoundError } from "@/modules/profiles/access";
 import { saveCredential } from "@/modules/search/credentials";
 import { eligibilityContextFor } from "@/modules/search/profile-context";
@@ -133,6 +133,11 @@ describe("salvar uma vaga achada", () => {
     // De novo não duplica nem muda nada.
     expect(await saveFoundJob(userId, profileId, await idOf("a"), META)).toEqual({ matchId });
     expect(await matches()).toHaveLength(1);
+    // O texto que a pessoa colar nela vale também aqui.
+    await setAdText(userId, profileId, matchId, "Vaga para trabalhar com Java e Spring. Exige inglês fluente.", META);
+    const [shown] = (await find({ keywords: ["java"] })).items;
+    expect(shown!.posting.requiredLanguages).toEqual(["en:FLUENT"]);
+    expect(shown!.evaluation.eligibilityKey).toBe((await matches())[0]!.eligibilityKey);
   });
 
   it("dois cliques ao mesmo tempo guardam uma vez só", async () => {
@@ -184,6 +189,7 @@ const HOSTS: Record<string, unknown> = {
   "jobicy.com": fixture("jobicy.json"),
   "jobsearch.api.jobtechdev.se": fixture("jobtech.json"),
   "api.github.com": [],
+  "careers.un.org": readFileSync(path.join(import.meta.dirname, "../fixtures/sources/un.xml"), "utf8"),
   "api.adzuna.com": { results: [] },
 };
 const IEL_HOST = "carreiras.iel.org.br";
@@ -329,8 +335,8 @@ describe("a consulta às fontes", () => {
     const s = await states(onsite);
     expect([s.remotive!.status, s.himalayas!.status, s.jobicy!.status, s.remoteok!.status]).toEqual(["skipped", "skipped", "skipped", "skipped"]);
     for (const brazilian of [s.github, s.iel]) expect(brazilian).toMatchObject({ status: "skipped", message: "Só tem vagas no Brasil." });
-    expect(s.arbeitnow).toMatchObject({ status: "ok" });
-    expect(new Set(calls.map((c) => c.hostname))).toEqual(new Set(["www.arbeitnow.com"]));
+    for (const anywhere of [s.arbeitnow, s.un]) expect(anywhere).toMatchObject({ status: "ok" });
+    expect(new Set(calls.map((c) => c.hostname))).toEqual(new Set(["www.arbeitnow.com", "careers.un.org"]));
     // Sem palavra, área, contrato nem nível, só as listas têm o que responder.
     expect((await states({ countries: ["SE"] })).himalayas).toMatchObject({ status: "skipped", message: "Precisa de palavras para procurar." });
   });

@@ -13,7 +13,7 @@ import {
   educationTitle,
 } from "@/modules/profiles/labels";
 import { languageName } from "@/lib/languages";
-import { makeRedactor, type Redactor } from "./privacy";
+import { makeRedactor, type PersonIdentifiers, type Redactor } from "./privacy";
 import type { FidelityItem, FidelityProfile } from "./verifier";
 
 /**
@@ -115,9 +115,9 @@ function years(...dates: (Date | null | undefined)[]): string {
     .join(" ");
 }
 
-export function buildDigest(p: ProfileAggregate, opts: DigestOptions): ProfileDigest {
-  const per = p.personal;
-  const redact = makeRedactor({
+/** O que identifica a pessoa do perfil, para tirar dos textos. */
+export function identifiersOf({ personal: per }: Pick<ProfileAggregate, "personal">): PersonIdentifiers {
+  return {
     fullName: per?.fullName,
     preferredName: per?.preferredName,
     guardianName: per?.guardianName,
@@ -127,7 +127,12 @@ export function buildDigest(p: ProfileAggregate, opts: DigestOptions): ProfileDi
     guardianContact: per?.guardianContact,
     birthDate: per?.birthDate,
     urls: [per?.linkedinUrl, per?.githubUrl, per?.portfolioUrl, per?.websiteUrl],
-  });
+  };
+}
+
+export function buildDigest(p: ProfileAggregate, opts: DigestOptions): ProfileDigest {
+  const per = p.personal;
+  const redact = makeRedactor(identifiersOf(p));
   const full = opts.details === "full";
   const max = opts.maxText ?? (full ? 600 : 220);
   const bulletMax = full ? 300 : 140;

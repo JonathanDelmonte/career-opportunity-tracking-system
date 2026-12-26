@@ -945,6 +945,9 @@ model OpportunityMatch {
   aiScore           Int?
   aiRecommendation  String?
   aiAnalyzedAt      DateTime?
+  // Texto do anúncio que a pessoa colou, quando a fonte só manda um resumo. Vale no lugar da descrição, só neste perfil
+  adText            String?
+  adTextAt          DateTime?
   firstMatchedAt    DateTime    @default(now())
   lastMatchedAt     DateTime    @default(now())
   seenAt            DateTime?

@@ -4,6 +4,7 @@ import type { MatchStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import type { ProfileEligibilityContext } from "@/modules/eligibility/posting";
+import { withAdText } from "@/modules/opportunities/ad-text";
 import { evaluationData, evaluatorFor, type Evaluation } from "@/modules/opportunities/evaluations";
 import { APPLICATION_SELECT, CARD_SELECT, setMatchStatus, type CardPosting } from "@/modules/opportunities/service";
 import { NotFoundError } from "@/modules/profiles/access";
@@ -108,12 +109,16 @@ export async function searchJobs(
   ]);
   const matches = await prisma.opportunityMatch.findMany({
     where: { profileId, opportunityId: { in: rows.flatMap((r) => [r.id, ...(r.canonicalId ? [r.canonicalId] : [])]) } },
-    select: { id: true, status: true, opportunityId: true, application: { select: APPLICATION_SELECT } },
+    select: { id: true, status: true, opportunityId: true, adText: true, application: { select: APPLICATION_SELECT } },
   });
-  const byPosting = new Map(matches.map(({ opportunityId, ...m }) => [opportunityId, m]));
+  const byPosting = new Map(matches.map((m) => [m.opportunityId, m]));
   const evaluate = evaluatorFor(ctx);
   return {
-    items: rows.map((posting) => ({ posting, evaluation: evaluate(posting), match: byPosting.get(posting.id) ?? byPosting.get(posting.canonicalId ?? "") ?? null })),
+    items: rows.map((row) => {
+      const match = byPosting.get(row.id) ?? byPosting.get(row.canonicalId ?? "") ?? null;
+      const posting = withAdText(row, match?.adText ?? null);
+      return { posting, evaluation: evaluate(posting), match: match && { id: match.id, status: match.status, application: match.application } };
+    }),
     total,
     page: shown,
     pages,

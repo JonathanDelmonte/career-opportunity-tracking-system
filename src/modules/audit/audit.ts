@@ -56,6 +56,8 @@ export type AuditAction =
   | "source.credential.delete"
   | "opportunity.status"
   | "opportunity.link.register"
+  | "opportunity.ad_text.save"
+  | "opportunity.ad_text.remove"
   | "alerts.token.create"
   | "alerts.token.revoke"
   | "consent.ai_processing.grant"
@@ -230,6 +232,8 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "source.credential.delete": "Chave de API de fonte removida",
   "opportunity.status": "Vaga salva ou descartada",
   "opportunity.link.register": "Vaga registrada por link",
+  "opportunity.ad_text.save": "Texto completo da vaga colado",
+  "opportunity.ad_text.remove": "Texto colado da vaga apagado",
   "alerts.token.create": "Endereço de alertas por e-mail gerado",
   "alerts.token.revoke": "Endereço de alertas por e-mail revogado",
   "consent.ai_processing.grant": "Uso de IA autorizado",

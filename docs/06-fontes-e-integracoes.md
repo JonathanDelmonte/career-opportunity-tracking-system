@@ -2,7 +2,7 @@
 
 **Situação atual (Fase 7):**
 
-- **Vagas:** dezessete fontes conectadas (dez sites e serviços e sete sistemas de quadros de empresas), além de dois canais privados: os alertas que a pessoa já recebe por e-mail e o registro por link.
+- **Vagas:** dezoito fontes conectadas (onze sites e serviços e sete sistemas de quadros de empresas), além de dois canais privados: os alertas que a pessoa já recebe por e-mail e o registro por link.
 - **Eventos:** seis fontes abertas, sem chave. A pessoa ainda pode acompanhar grupos do Meetup e calendários `.ics`, registrar eventos por link ou à mão e ligar a busca na web, com a chave gratuita dela na Tavily.
 - **Calendário:** o Farol grava os eventos salvos no Google Agenda e no Outlook de quem [conectar a conta](#gravação-direta-no-google-agenda-e-no-outlook-fase-7). Sem conta conectada, o calendário pode ser assinado por esses e outros aplicativos, ou baixado em arquivo.
 - **IA:** [sete opções](#provedores-de-ia-fases-3-e-7): Groq, Cloudflare Workers AI, OpenRouter, Vercel AI Gateway, Anthropic e OpenAI, com a chave de cada conta, e um servidor da própria pessoa, como um modelo no computador dela.
@@ -23,7 +23,7 @@ As informações abaixo foram levantadas em dezembro de 2026, a partir da docume
 
 ## Vagas: fontes conectadas (Fases 2 e 7)
 
-Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`, reduzidas e sem dados pessoais). Há duas exceções, testadas com vagas fictícias. No GitHub, o formato é o da documentação oficial, porque o ambiente em que o Farol é desenvolvido não alcança repositórios de terceiros. No IEL, é o das páginas reais, que citam pessoas nos títulos; elas foram lidas uma vez e conferidas fora do repositório. O catálogo com os mesmos dados fica em `src/modules/sources/registry.ts` e aparece em Configurações › Integrações.
+Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`, reduzidas e sem dados pessoais). Há três exceções, testadas com vagas fictícias. No GitHub, o formato é o da documentação oficial, porque o ambiente em que o Farol é desenvolvido não alcança repositórios de terceiros. No IEL e na ONU, é o das respostas reais, lidas uma vez e conferidas fora do repositório: as do IEL citam pessoas nos títulos, e os termos da ONU não permitem redistribuir as dela. O catálogo com os mesmos dados fica em `src/modules/sources/registry.ts` e aparece em Configurações › Integrações.
 
 | Fonte | Tipo | Leitura | Chave e cota | Termos respeitados |
 | --- | --- | --- | --- | --- |
@@ -36,6 +36,7 @@ Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`,
 | [Jobicy](https://jobicy.com/jobs-rss-feed) | Consulta, vagas remotas dos últimos 7 dias | Por operação, no máximo a cada 3 horas, 2 consultas por execução. As rodadas automáticas evitam a virada da hora, como a documentação pede | Sem chave. Teto de 100 consultas por dia para a instalação | Crédito e link direto para a página da vaga no Jobicy, onde a candidatura começa |
 | [Comunidades no GitHub](https://docs.github.com/en/rest/issues/issues#list-repository-issues) | Feed, vagas no Brasil em 9 comunidades de tecnologia (`backend-br`, `frontendbr`, `react-brasil`, `datascience-br`, `pydevbr`, `dotnetdevbr`, `phpdevbr`, `androiddevbr` e `qa-brasil`) | A cada 3 horas, as 100 publicações abertas mais recentes de cada uma | Sem chave, com [60 consultas por hora](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) por endereço de internet. Com `GITHUB_TOKEN` no servidor, 5.000 | API oficial. O anúncio leva à publicação original, e o Farol não guarda quem publicou |
 | [IEL Carreiras](https://carreiras.iel.org.br), dos núcleos estaduais do Instituto Euvaldo Lodi | Feed, vagas no Brasil: estágios, quase todas; bolsas de pesquisa e inovação, empregos e vagas de aprendiz | A cada 6 horas, o mapa do site e a página de cada estado com vagas (18 em dezembro de 2026, com 1.879 vagas), duas por vez | Sem chave. Cerca de 20 páginas por leitura, para toda a instalação | Não há API nem termos de uso publicados. O `robots.txt` libera as páginas de vagas, fecha só `/api/`, que o Farol não usa, e é conferido em toda leitura. Cada vaga cita o IEL Carreiras e leva à página dela lá |
+| [UN Careers](https://careers.un.org), da ONU | Feed, vagas no mundo todo: cargos, consultorias e estágios, que não são pagos. Vem só o resumo, sem o texto do anúncio | A cada 6 horas, a [lista oficial em RSS](https://careers.un.org/jobfeed?isPage=true), com 476 itens em dezembro de 2026 | Sem chave. Uma leitura para toda a instalação | Os [termos](https://www.un.org/en/about-us/terms-of-use) permitem o uso pessoal e não comercial. Um produto pago precisa da autorização da ONU. Cada vaga cita a ONU e leva à página dela lá ([ADR 0032](adr/0032-vagas-da-onu.md)) |
 | [JobTech Dev](https://jobsearch.api.jobtechdev.se), do serviço público de empregos da Suécia | Consulta, vagas publicadas na Suécia, a maioria em sueco | Só nas operações que incluem a Suécia. No máximo a cada 3 horas, 3 consultas por execução | Sem chave. Teto de 150 consultas por dia para a instalação | Dados abertos, licença CC0. O Farol pede só os campos da vaga, sem os contatos do anúncio |
 | [Greenhouse](https://developers.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api) e [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) | Quadro oficial de cada empresa | A cada hora, enquanto alguma operação acompanhar a empresa | Sem chave | API pública feita para divulgar as vagas da própria empresa. A candidatura acontece no site da empresa |
 | [Workable](https://workable.readme.io/reference/jobs-1), [Recruitee](https://docs.recruitee.com/reference/offers) e [Personio](https://developer.personio.de/docs/retrieving-open-job-positions) | Quadro oficial de cada empresa | A cada 2 horas, enquanto alguma operação acompanhar a empresa | Sem chave | Listas públicas que alimentam o site de carreiras da empresa |
@@ -55,12 +56,28 @@ Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`,
 
 **Pesquisa avulsa:** em Oportunidades › **Pesquisar vagas**, a pessoa escreve o que procura ("estágio em marketing em Belo Horizonte") ou usa os filtros, sem criar uma operação ([ADR 0030](adr/0030-a-pesquisa-avulsa-pergunta-na-hora-e-conta-o-que-perguntou.md)). O Farol procura nas vagas que já tem e consulta na hora as fontes de busca, com até 75% da cota do dia de cada uma. A tela mostra com quantos termos cada fonte foi consultada, e **Consultar mais** faz as perguntas seguintes. Para o LinkedIn, o Indeed, a Gupy, o EURES e o Google, há atalhos com a mesma busca. O formato desses endereços vem de descrições de terceiros: não foi encontrada documentação dos próprios sites.
 
+**Sites sem atalho próprio:** alguns não têm um endereço de busca que o Farol possa montar. Para eles, a pesquisa avulsa oferece a mesma busca no Google, restrita às páginas desses sites. Os atalhos aparecem conforme os países e o contrato pedidos:
+
+| Atalho | Quando aparece |
+| --- | --- |
+| Vagas.com, InfoJobs e Catho; ProgramaThor e Trabalha Brasil | Vagas no Brasil |
+| CIEE e Nube | Estágio ou aprendizagem no Brasil |
+| Glassdoor, Wellfound e Eurojobs | Vagas fora do Brasil |
+| Atados | Trabalho voluntário no Brasil |
+| Idealist | Trabalho voluntário em qualquer país |
+
+O Google continua mostrando vagas que já encerraram. Por isso, a busca traz só as páginas dos últimos 30 dias, ou do último ano no trabalho voluntário, a menos que a pessoa escolha outro prazo. O operador `site:` está na [documentação do Google](https://developers.google.com/search/docs/monitor-debug/search-operators/all-search-site); o filtro de data, não. A presença de cada site no Google foi vista para CIEE, Nube, Vagas.com, ProgramaThor, Atados e Idealist. Para os outros, não foi possível confirmar.
+
 ## Vagas: outras fontes viáveis (ainda não conectadas)
 
 | Fonte | Cobertura | Acesso | Observações |
 | --- | --- | --- | --- |
 | Reed | Reino Unido | Cadastro de chave | Para operações nesse mercado |
 | Findwork | Tecnologia | Cadastro de chave | Boa parte já chega por outras fontes |
+| [Le Forem](https://www.leforem.be/open-data.html), serviço público de empregos da Valônia | Bélgica, em francês, com 23.728 vagas em 26/12/2026 | Dados abertos (CC BY-SA 4.0), sem chave | A cota diária do acesso anônimo já estava esgotada no dia da avaliação, e nenhuma vaga pôde ser lida |
+| [Oportunidades da FAPESP](https://oportunidades.fapesp.br/) | Bolsas de pesquisa em São Paulo | Páginas liberadas pelo `robots.txt`, sem API nem RSS | Cerca de 100 bolsas abertas, metade de pós-doutorado e só 3 de iniciação científica |
+| [jobs.ac.uk](https://www.jobs.ac.uk/feeds) | Universidades, sobretudo do Reino Unido | RSS oficial, sem chave | Não foram encontradas as condições para reutilizar as vagas |
+| [ReliefWeb](https://apidoc.reliefweb.int/), da ONU | Ajuda humanitária, no mundo todo | API oficial, com um nome de aplicativo aprovado por eles | Os [termos](https://reliefweb.int/terms-conditions) permitem só o uso pessoal e não comercial |
 | Agência Federal de Emprego da Alemanha (`rest.arbeitsagentur.de`) | Alemanha | Chave pública fixa (`X-API-Key: jobboerse-jobsuche`) | Interface descrita só pela comunidade (`bundesAPI/jobsuche-api`). Não foi encontrada confirmação de que o órgão autoriza outros programas a usá-la |
 
 ## Vagas: sem acesso viável
@@ -85,10 +102,29 @@ Cada conector tem testes com respostas reais gravadas (`tests/fixtures/sources`,
 | Working Nomads e The Muse | As páginas da documentação recusaram a leitura automática. Sem confirmar a permissão, a fonte não entra |
 | USAJOBS (governo dos Estados Unidos) | Exige uma chave e o e-mail da pessoa em cada consulta, e quase todas as vagas são só para cidadãos do país |
 | NAV (Noruega) | O acesso aberto é só para experimentos |
+| Atados | Não há API pública, e o site respondeu com uma verificação de segurança |
+| Pátria Voluntária (governo federal) | O `robots.txt` pede que nenhum robô leia o site. Não foi encontrado sinal de vagas ativas em 2026 |
+| Idealist, que [incorporou o VolunteerMatch em 2025](https://www.idealist.org/en/about/volunteermatch-and-idealist-are-now-one-platform) | A API é só para parceiros |
+| Voluntários da ONU, Portal Europeu da Juventude e [EURAXESS](https://euraxess.ec.europa.eu/) | Não foi encontrada API nem RSS para outros programas |
+| Instituições da União Europeia ([EU Careers](https://eu-careers.europa.eu/en)) | Não foi encontrado RSS, e a página de vagas recusou a leitura automática |
 | France Travail (França) e Job Market Finland (Finlândia) | As páginas com as condições de uso não puderam ser lidas |
 | Teamtailor, Rippling, BambooHR, Breezy e Pinpoint | Não foi encontrada documentação pública de um quadro aberto de vagas |
 
-Para essas plataformas, o Farol oferece três caminhos: os **alertas por e-mail** das que estão na lista abaixo, o **registro por link**, que aceita qualquer site, e os atalhos da pesquisa avulsa. Nos dois primeiros, a elegibilidade é calculada do mesmo jeito que nas fontes conectadas.
+Para essas plataformas, o Farol oferece três caminhos: os **alertas por e-mail** das que estão na lista abaixo, o **registro por link**, que aceita qualquer site, e os atalhos da pesquisa avulsa. Nos dois primeiros, a elegibilidade é calculada do mesmo jeito que nas fontes conectadas, e a pessoa pode [colar o texto completo da vaga](#texto-completo-da-vaga-fase-7).
+
+## O que cobre cada tipo de oportunidade
+
+| Tipo | Por onde chega hoje |
+| --- | --- |
+| Portais de emprego e plataformas de recrutamento | Fontes conectadas, alertas por e-mail, registro por link e atalhos |
+| Sites de empresas, startups e empresas de tecnologia | Quadros oficiais em sete sistemas, acompanhados por operação; registro por link nos outros |
+| Estágio, aprendizagem e trainee | IEL Carreiras, Adzuna, Arbeitnow e quadros de empresas; atalhos para o CIEE e o Nube |
+| Comunidades profissionais | Nove comunidades de tecnologia no GitHub |
+| Organizações internacionais | UN Careers, da ONU. As agências com portal próprio, como UNICEF e PNUD, pelo registro por link |
+| Portais do governo | JobTech, na Suécia. No Brasil, o SINE só abre a base a empresas que intermediam mão de obra |
+| Universidades e instituições de ensino | Bolsas de pesquisa e inovação do IEL e os eventos da área acadêmica. Não há fonte própria de vagas |
+| Voluntariado | Atalhos para o Atados e o Idealist, com registro por link. Não há fonte própria |
+| Empreendedorismo, feiras de carreira e cursos | [Eventos](#eventos-fase-5) |
 
 ## Alertas por e-mail
 
@@ -107,7 +143,16 @@ Em Oportunidades › **Registrar por link**, a pessoa cola o link de uma vaga de
 
 - reconhece o endereço canônico de sites conhecidos, para não duplicar uma vaga que já chegou por alerta;
 - lê a página pública uma única vez, com proteção contra SSRF (ver [04 — Segurança e LGPD](04-seguranca-e-lgpd.md#buscas-e-páginas-externas)), e aproveita os dados estruturados `JobPosting` quando a página os publica;
-- não abre páginas do LinkedIn, Indeed, Glassdoor, Wellfound, Welcome to the Jungle, Facebook, Instagram e X, que proíbem leitura automatizada ou exigem login. Nesses casos, a pessoa informa o título.
+- não abre páginas do LinkedIn, Indeed, Glassdoor, Wellfound, Welcome to the Jungle, Facebook, Instagram e X, que proíbem leitura automatizada ou exigem login. Nesses casos, a pessoa informa título, empresa e local e, na página da vaga, cola o texto do anúncio.
+
+## Texto completo da vaga (Fase 7)
+
+Alguns caminhos não trazem o anúncio inteiro: os alertas por e-mail, os links de sites que o Farol não lê, a lista da ONU e, com só o começo do texto, a Adzuna e o Jooble. Nesses casos, a página da vaga avisa e oferece **Colar o texto da vaga** ([ADR 0033](adr/0033-a-pessoa-cola-o-texto-da-vaga.md)).
+
+- O texto colado vale no lugar da descrição na elegibilidade, na análise, no currículo, na carta e na candidatura. São de 40 a 20.000 caracteres.
+- Ele fica só naquele perfil. O nome e os contatos da própria pessoa saem antes de salvar; os da empresa ficam.
+- A análise feita antes aparece como desatualizada. A análise automática das vagas dos alertas e da ONU espera o texto chegar.
+- Dá para corrigir o texto ou voltar ao original a qualquer momento.
 
 ## Candidaturas (Fase 4)
 
@@ -120,14 +165,14 @@ Nenhum sistema de vagas oferece ao candidato uma API para se candidatar: no Gree
 | Greenhouse | Lê as perguntas na API pública antes de abrir a página, preenche tudo e anexa o currículo e a carta | Conferir, passar pelo CAPTCHA e clicar em Enviar | O arquivo do currículo, assim que é anexado |
 | Lever | Preenche tudo e anexa o currículo | Conferir, passar pelo CAPTCHA e clicar em Enviar | O arquivo do currículo, que o Lever lê para completar campos |
 | Ashby | Preenche tudo e anexa o currículo | Conferir, passar pelo CAPTCHA e clicar em Enviar | O arquivo e cada resposta, salvos conforme são preenchidos |
-| Gupy, Workday, IEL Carreiras | Preenche os dados e as perguntas objetivas | Entrar com a conta, fazer testes, aceitar termos e clicar em Enviar | O que o site salvar a cada etapa |
+| Gupy, Workday, IEL Carreiras e Inspira (ONU) | Preenche os dados e as perguntas objetivas | Entrar com a conta, fazer testes, aceitar termos e clicar em Enviar | O que o site salvar a cada etapa |
 | Site da própria empresa | Preenche o formulário da página, quando a pessoa libera o endereço | Conferir e enviar. Com a opção ligada, a extensão pode enviar as candidaturas aprovadas, se não houver login, CAPTCHA, teste nem aceite | Depende do site |
 | SmartRecruiters, Workable, Recruitee, Personio | O mesmo do site da própria empresa. São reconhecidos pelo endereço, mas **o preenchimento neles ainda não foi testado em páginas reais** | Conferir e enviar | Depende do site |
 | Publicação numa comunidade do GitHub | Leva ao e-mail ou à página que o anúncio indica. Se for um e-mail, escreve a mensagem | O que o anúncio pedir. O Farol não escreve no GitHub, e os comentários de lá são públicos | Nada pelo Farol |
-| LinkedIn, Indeed, Glassdoor, Wellfound, Welcome to the Jungle, Facebook, Instagram, X | Deixa contato, carta e respostas prontos para copiar | Preencher e enviar. Os termos desses sites não permitem automação, e o Farol não toca na página | Nada pelo Farol |
+| LinkedIn, Indeed, Glassdoor, Wellfound, Welcome to the Jungle, Facebook, Instagram, X | Deixa contato, carta e respostas prontos para copiar. Se o texto colado pedir o currículo por e-mail, escreve a mensagem | Preencher e enviar. Os termos desses sites não permitem automação, e o Farol não toca na página | Nada pelo Farol |
 | Vaga que pede currículo por e-mail | Escreve o e-mail a partir da carta e envia pelo Gmail da pessoa, com o currículo em PDF | Revisar e aprovar | Não se aplica |
 
-**Como cada um foi testado:** os formulários do Greenhouse, do Lever e do Ashby foram preenchidos em páginas reais, com dados fictícios e com todo envio bloqueado: nenhuma candidatura de teste chegou a uma empresa. Também há formulários de exemplo no repositório (`tests/extension`), que rodam com `npm run test:extension`. **A Gupy, o Workday e o IEL não foram testados numa candidatura de verdade,** porque o formulário só aparece depois do login.
+**Como cada um foi testado:** os formulários do Greenhouse, do Lever e do Ashby foram preenchidos em páginas reais, com dados fictícios e com todo envio bloqueado: nenhuma candidatura de teste chegou a uma empresa. Também há formulários de exemplo no repositório (`tests/extension`), que rodam com `npm run test:extension`. **A Gupy, o Workday, o IEL e o Inspira não foram testados numa candidatura de verdade,** porque o formulário só aparece depois do login.
 
 ### Extensão do navegador
 
@@ -276,7 +321,7 @@ Cinco fontes são grandes demais para ler no servidor. O projeto guarda um resum
 A cada três dias, o Farol conta o que pedem as vagas de tecnologia abertas que ele já leu: tecnologias, idiomas, diploma, nível, modalidade e empresas.
 
 - Entram as vagas de todas as fontes públicas sem chave: Remotive, Arbeitnow, Himalayas, Remote OK, Jobicy, comunidades no GitHub, Platsbanken e quadros oficiais de empresas. As cinco últimas chegaram na Fase 7, então parte da mudança de uma semana para outra pode vir delas, e não do mercado.
-- **Adzuna e Jooble ficam de fora.** Os [termos da Adzuna](https://developer.adzuna.com/docs/terms_of_service) exigem licença comercial para publicar números feitos a partir dos anúncios. Os do Jooble não puderam ser lidos. O **IEL Carreiras** também não entra: quase só tem estágios, em parte dos estados, e distorceria os números do Brasil.
+- **Adzuna e Jooble ficam de fora.** Os [termos da Adzuna](https://developer.adzuna.com/docs/terms_of_service) exigem licença comercial para publicar números feitos a partir dos anúncios. Os do Jooble não puderam ser lidos. O **IEL Carreiras** também não entra: quase só tem estágios, em parte dos estados, e distorceria os números do Brasil. As vagas da **ONU** não representam nenhum país, e os termos dela não permitem compilar o conteúdo.
 - Uma porcentagem só aparece com 30 vagas ou mais, sempre com o tamanho da amostra.
 - É a amostra que chega às buscas, não o mercado inteiro. Ela pesa para vagas remotas e em inglês, e por isso nunca é usada para dizer qual país tem mais vagas.
 

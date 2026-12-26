@@ -12,6 +12,13 @@ interface PolicyVersion {
  */
 const PRIVACY_POLICY_HISTORY: readonly [PolicyVersion, ...PolicyVersion[]] = [
   {
+    version: "2026-12-26.3",
+    changes: [
+      "Acrescenta a ONU às fontes de vagas: o Farol baixa a lista inteira, sem dizer o que procura.",
+      "Quando a fonte manda só um resumo, você pode colar o texto completo da vaga. Ele fica só no seu perfil, sem o seu nome e os seus contatos, e vai para a IA no lugar da descrição, se você usar a IA nessa vaga.",
+    ],
+  },
+  {
     version: "2026-12-26.2",
     changes: [
       "Acrescenta o IEL Carreiras às fontes de vagas: o Farol baixa a lista inteira, sem dizer o que procura.",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_SEARCH, hasSubject, isBlank, sourceWords, type JobSearch } from "@/modules/job-search/criteria";
 import { interpretJobs } from "@/modules/job-search/interpret";
+import { indexedJobSearches, outboundJobSearches } from "@/modules/job-search/outbound";
 import { jobSearchHref, parseJobParams } from "@/modules/job-search/params";
 import { paramsOf } from "@/lib/search-params";
 import { areasNamed, interleave, similarTerms, termLanguage } from "@/modules/search/vocabulary";
@@ -184,5 +185,51 @@ describe("endereço da pesquisa", () => {
 
   it("sabe quando não há o que procurar", () => {
     expect([isBlank(EMPTY_SEARCH), isBlank({ ...EMPTY_SEARCH, countries: ["PT"] }), hasSubject({ ...EMPTY_SEARCH, countries: ["PT"] }), hasSubject({ ...EMPTY_SEARCH, areas: ["DATA"] })]).toEqual([true, false, false, true]);
+  });
+});
+
+describe("a mesma busca em outros sites", () => {
+  const search = (phrase: string, more: Partial<JobSearch> = {}): JobSearch => ({ ...interpretJobs(phrase, { home: HOME }).criteria, ...more });
+  const params = (links: { label: string; href: string }[], label: string) => Object.fromEntries(new URL(links.find((l) => l.label === label)!.href).searchParams);
+  const labels = (links: { label: string }[]) => links.map((l) => l.label);
+
+  it("no Brasil, vão as palavras em português e o lugar", () => {
+    const s = search("estágio em marketing em Belo Horizonte");
+    const direct = outboundJobSearches(s, "BR");
+    expect(labels(direct)).toEqual(["LinkedIn", "Indeed", "Gupy", "Google"]);
+    expect(params(direct, "LinkedIn")).toMatchObject({ keywords: "estágio marketing", location: "Belo Horizonte, MG" });
+    const indexed = indexedJobSearches(s, "BR");
+    expect(labels(indexed)).toEqual(["CIEE e Nube", "Vagas.com, InfoJobs e Catho", "ProgramaThor e Trabalha Brasil"]);
+    expect(params(indexed, "CIEE e Nube")).toEqual({ q: "estágio marketing Belo Horizonte site:portal.ciee.org.br OR site:nube.com.br", tbs: "qdr:d30" });
+  });
+
+  it("CIEE e Nube só para estágio e aprendizagem", () => {
+    expect(labels(indexedJobSearches(search("jovem aprendiz administrativo"), "BR"))).toContain("CIEE e Nube");
+    expect(labels(indexedJobSearches(search("contador CLT"), "BR"))).not.toContain("CIEE e Nube");
+  });
+
+  it("no exterior, vão o inglês e o nome do país em inglês", () => {
+    const s = search("desenvolvedor remoto na Alemanha", { maxAgeDays: 7 });
+    expect(params(outboundJobSearches(s, "BR"), "LinkedIn")).toMatchObject({ location: "Germany", f_WT: "2", f_TPR: "r604800" });
+    const indexed = indexedJobSearches(s, "BR");
+    expect(labels(indexed)).toEqual(["Glassdoor, Wellfound e Eurojobs"]);
+    const { q, tbs } = params(indexed, "Glassdoor, Wellfound e Eurojobs");
+    expect(q).toMatch(/developer remote Germany site:glassdoor\.com OR site:wellfound\.com OR site:eurojobs\.com$/);
+    expect(tbs).toBe("qdr:d7");
+  });
+
+  it("voluntariado vai aos sites dele, com mais prazo; junto com outro contrato, vai aos dois", () => {
+    const s = search("voluntariado em marketing");
+    const indexed = indexedJobSearches(s, "BR");
+    expect(labels(indexed)).toEqual(["Atados", "Idealist"]);
+    expect(params(indexed, "Atados")).toEqual({ q: "marketing voluntário site:atados.com.br", tbs: "qdr:d365" });
+    expect(params(indexed, "Idealist").q).toBe("volunteer marketing Brazil site:idealist.org");
+    expect(labels(indexedJobSearches({ ...s, contractTypes: ["VOLUNTEER", "INTERNSHIP"] }, "BR"))).toEqual(["CIEE e Nube", "Vagas.com, InfoJobs e Catho", "ProgramaThor e Trabalha Brasil", "Atados", "Idealist"]);
+  });
+
+  it("sem o Brasil, os sites daqui ficam de fora; sem palavras, não há atalho", () => {
+    expect(labels(indexedJobSearches(search("contador", { excludedCountries: ["BR"] }), "BR"))).toEqual(["Glassdoor, Wellfound e Eurojobs"]);
+    expect(indexedJobSearches(EMPTY_SEARCH, "BR")).toEqual([]);
+    expect(outboundJobSearches(EMPTY_SEARCH, "BR")).toEqual([]);
   });
 });

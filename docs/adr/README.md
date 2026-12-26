@@ -35,3 +35,5 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0029](0029-a-vaga-guarda-a-area-e-as-palavras.md) | A vaga guarda a área e as palavras, e o banco faz o filtro | Aceita |
 | [0030](0030-a-pesquisa-avulsa-pergunta-na-hora-e-conta-o-que-perguntou.md) | A pesquisa avulsa pergunta às fontes na hora e conta o que perguntou | Aceita |
 | [0031](0031-escolaridade-da-vaga-e-paginas-do-iel.md) | A vaga diz a escolaridade que pede, e o IEL entra pelas páginas que ele libera | Aceita |
+| [0032](0032-vagas-da-onu.md) | As vagas da ONU vêm da lista oficial, e o nível diz quem pode concorrer | Aceita |
+| [0033](0033-a-pessoa-cola-o-texto-da-vaga.md) | Quando só chega o resumo, a pessoa cola o texto da vaga | Aceita |

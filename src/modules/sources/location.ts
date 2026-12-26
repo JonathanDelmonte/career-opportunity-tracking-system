@@ -212,6 +212,9 @@ const REMOTE_PATTERN =
 const HYBRID_PATTERN = /\b(hybrid|hibrido|hibrida|hybride|ibrido|hybrid working|flex office|smart working|hybridarbete)\b/;
 const ONSITE_PATTERN = /\b(on site|onsite|in office|in person|presencial|vor ort|sur site|in sede|en sitio|pa plats)\b/;
 
+/** Mais de um lugar no mesmo texto: "Berlin; Spain", "London or Germany". */
+const SEVERAL_PLACES = /[;|/&+\n]|\b(or|and|ou|oder|und|et|y)\b/i;
+
 type Dictionary = { names: Map<string, string>; maxWords: number };
 
 let dictionary: Dictionary | null = null;
@@ -268,9 +271,11 @@ export interface ParsedLocation {
 /**
  * Identifica países, regiões e modalidade num texto de local.
  * `hintCountry` é o país que a fonte informa: decide as siglas de estado ("Cuiabá, MT" não é Montana) e, no Brasil,
- * também os nomes de cidade que parecem de outro lugar ("Nova Lima, MG" não é o Peru).
+ * também os nomes de cidade que parecem de outro lugar ("Nova Lima, MG" não é o Peru). Num texto com uma cidade só, o
+ * país escrito ou informado vale mais do que o nome dela: "San José, Costa Rica" não fica nos Estados Unidos.
+ * Com `assumed`, o país é só o provável, e não desmente uma cidade de outro.
  */
-export function parseLocation(raw: string | null | undefined, hintCountry?: string | null): ParsedLocation {
+export function parseLocation(raw: string | null | undefined, hintCountry?: string | null, { assumed = false } = {}): ParsedLocation {
   const result: ParsedLocation = { countryCodes: [], regions: [], workMode: null, timezoneOnly: false };
   if (!raw) return result;
   const original = raw.trim();
@@ -298,18 +303,22 @@ export function parseLocation(raw: string | null | undefined, hintCountry?: stri
   const brazilian = Boolean(state && state in BR_STATES);
   if (brazilian) countries.add("BR");
   const words = brazilian ? [] : norm.split(" ").filter(Boolean);
+  const named = new Set<string>();
+  const cities: string[] = [];
   for (let i = 0; i < words.length; i++) {
     for (let len = Math.min(maxWords, words.length - i); len >= 1; len--) {
       const phrase = words.slice(i, i + len).join(" ");
       const country = names.get(phrase);
       if (country) {
         countries.add(country);
+        named.add(country);
         i += len - 1;
         break;
       }
       const city = CITIES[phrase];
       if (city) {
         countries.add(city);
+        cities.push(city);
         i += len - 1;
         break;
       }
@@ -335,6 +344,9 @@ export function parseLocation(raw: string | null | undefined, hintCountry?: stri
       }
     }
   }
+
+  const country = named.size ? (named.size === 1 ? [...named][0] : null) : assumed ? null : hintCountry;
+  if (country && cities.length === 1 && cities[0] !== country && !SEVERAL_PLACES.test(withoutTimezones)) countries.delete(cities[0]!);
 
   // Siglas de estado depois de vírgula, hífen ou barra: "Austin, TX", "São Paulo - SP", "Curitiba/PR".
   // Só decidem quando nenhum nome de cidade ou país foi reconhecido ("Maceió, AL" fica no Brasil).

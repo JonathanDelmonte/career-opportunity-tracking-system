@@ -126,9 +126,15 @@ export default async function EmailAlertsPage() {
               ))}
             </div>
             <Notice tone="neutral" icon={<TriangleAlert />}>
-              O Farol não abre as páginas do LinkedIn, do Indeed e do Glassdoor (os termos desses sites não permitem leitura automatizada). Dessas vagas, ficam o título e o
-              resumo que o próprio alerta traz; sem o país da vaga, o direito de trabalho fica “a confirmar” na elegibilidade até você conferir no site. Links de rastreamento que
-              escondem o endereço da vaga não são reconhecidos: o Farol nunca segue redirecionamentos de e-mail, para não registrar cliques que você não deu.
+              <p>
+                O Farol não abre as páginas do LinkedIn, do Indeed e do Glassdoor (os termos desses sites não permitem leitura automatizada). Dessas vagas, ficam o título e o
+                resumo que o próprio alerta traz. Quando uma interessar, abra o anúncio no site e cole o texto na página da vaga aqui: a elegibilidade, a análise e o currículo
+                passam a usar o anúncio inteiro.
+              </p>
+              <p className="mt-2">
+                Sem o país da vaga, o direito de trabalho fica “a confirmar” até você conferir no site. Links de rastreamento que escondem o endereço da vaga não são
+                reconhecidos: o Farol nunca segue redirecionamentos de e-mail, para não registrar cliques que você não deu.
+              </p>
             </Notice>
           </div>
         </Panel>

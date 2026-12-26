@@ -155,6 +155,8 @@ describe("canal da candidatura", () => {
     expect(platformOf("https://jobs.eu.lever.co/empresa/abc").key).toBe("lever");
     expect(platformOf("https://empresa.gupy.io/jobs/1")).toMatchObject({ key: "gupy", channel: "PORTAL", fill: "fill" });
     for (const url of ["https://carreiras.iel.org.br/ES/vaga/estagio/1/vaga", "https://talento.ielpr.com.br/vaga/1"]) expect(platformOf(url)).toMatchObject({ key: "iel", channel: "PORTAL", fill: "fill" });
+    expect(platformOf("https://careers.un.org/jobSearchDescription/900001?language=en")).toMatchObject({ key: "un", channel: "PORTAL", help: expect.stringContaining("A ONU não cobra nada") });
+    expect(platformOf("https://vagas.fun.org/1").key).toBe("site");
     expect(platformOf("https://www.linkedin.com/jobs/view/1")).toMatchObject({ key: "linkedin", fill: "copy" });
     expect(platformOf("https://www.instagram.com/p/1")).toMatchObject({ key: "blocked", fill: "copy" });
     expect(platformOf("https://empresa.com/vagas?gh_jid=99").key).toBe("greenhouse");
@@ -221,6 +223,14 @@ describe("canal da candidatura", () => {
     expect(planChannel({ url: "https://jobs.lever.co/empresa/1", source: "lever", description: text })).toMatchObject({ channel: "FORM", platform: "lever", email: null, applyUrl: "https://jobs.lever.co/empresa/1/apply" });
     expect(planChannel({ url: "https://empresa.com/vagas/1", source: "jooble", description: text })).toMatchObject({ channel: "EMAIL", platform: null, viaAggregator: true });
     expect(planChannel({ url: "https://remotive.com/remote-jobs/1", source: "remotive", description: "Apply on the site." })).toMatchObject({ channel: "FORM", viaAggregator: true });
+  });
+
+  it("em site que só publica o anúncio, o texto diz o caminho", () => {
+    const plan = (description: string | null) => planChannel({ url: "https://www.linkedin.com/jobs/view/3912345678/", source: "link", description });
+    expect(plan(null)).toMatchObject({ channel: "PORTAL", platform: "linkedin", email: null, applyUrl: null });
+    expect(plan("Envie seu currículo para vagas@empresa.com")).toMatchObject({ channel: "EMAIL", platform: "linkedin", email: { email: "vagas@empresa.com" } });
+    expect(plan("Requisitos\nPython\n\nComo se candidatar\nInscreva-se em https://empresa.gupy.io/jobs/12345.")).toMatchObject({ channel: "PORTAL", platform: "gupy", applyUrl: "https://empresa.gupy.io/jobs/12345" });
+    expect(plan("Dúvidas: privacidade@empresa.com")).toMatchObject({ channel: "PORTAL", platform: "linkedin", email: null });
   });
 
   it.each([

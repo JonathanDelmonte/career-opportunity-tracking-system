@@ -102,9 +102,9 @@ export async function maintenance(now = new Date()) {
     where: { status: "RUNNING", startedAt: { lt: new Date(now.getTime() - 15 * 60_000) } },
     data: { status: "FAILED", finishedAt: now },
   });
-  // Vagas encerradas há mais de 30 dias que ninguém salvou e que não têm candidatura
+  // Vagas encerradas há mais de 30 dias que ninguém salvou, sem candidatura e sem o texto que a pessoa colou
   const closed = await prisma.opportunity.deleteMany({
-    where: { closedAt: { lt: new Date(now.getTime() - 30 * day) }, matches: { none: { OR: [{ status: "SAVED" }, { application: { isNot: null } }] } } },
+    where: { closedAt: { lt: new Date(now.getTime() - 30 * day) }, matches: { none: { OR: [{ status: "SAVED" }, { application: { isNot: null } }, { adText: { not: null }, status: { not: "DISCARDED" } }] } } },
   });
   // Vagas que nunca interessaram a nenhum perfil e não aparecem nas fontes há 14 dias
   const stale = await prisma.opportunity.deleteMany({

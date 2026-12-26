@@ -36,6 +36,8 @@ export interface LinkInput {
   url: string;
   title: string | null;
   company: string | null;
+  /** Usado quando a página não informa o lugar. */
+  location?: string | null;
 }
 
 /** Endereço limpo: sem parâmetros de rastreamento e sem âncora. */
@@ -94,7 +96,7 @@ export async function registerLink(userId: string, profileId: string, input: Lin
     sourceUrl: null,
     title,
     company: input.company ?? page?.company ?? null,
-    locationText: page?.locationText ?? null,
+    locationText: page?.locationText ?? input.location ?? null,
     countryCodes: page?.countryCodes ?? [],
     remoteRestriction: page?.remoteRestriction ?? null,
     workMode: page?.workMode ?? null,

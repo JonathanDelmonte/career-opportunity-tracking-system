@@ -41,7 +41,7 @@ function studiesLabel({ current, done }: Studies): string {
 }
 
 /** A formação do perfil atende à escolaridade que a vaga pede? Nulo quando a vaga não pede nada. */
-export function schoolingCheck(codes: readonly string[], category: OpportunityCategory, studies: Studies | null): EligibilityCheck | null {
+export function schoolingCheck(codes: readonly string[], category: OpportunityCategory, studies: Studies | null, inBrazil = true): EligibilityCheck | null {
   const [min, max] = schoolingSteps(codes);
   if (!min) return null;
   const asked = `${/^d[oa] /.test(schoolingLabel(codes)) ? "escolaridade " : ""}${schoolingLabel(codes)}`;
@@ -61,6 +61,11 @@ export function schoolingCheck(codes: readonly string[], category: OpportunityCa
       return enough && (!max || schoolRank(level) <= schoolRank(max.level));
     });
     if (accepted) return fits;
+    // A lei brasileira só vale aqui: fora, há estágio para quem acabou de se formar.
+    if (!inBrazil)
+      return finished
+        ? { ...fits, status: "CONDITIONAL", title: `Pede ${asked}`, detail: `O perfil tem ${have}. Confirme se a vaga aceita quem já terminou o curso.` }
+        : { ...fits, status: "INELIGIBLE", title: `Pede ${asked}`, detail: `O perfil tem ${have}.` };
     return { ...fits, status: "INELIGIBLE", title: `Pede ${asked}`, detail: `O perfil tem ${have}. O estágio faz parte de um curso, que precisa ser do nível que a vaga aceita.`, legalBasis: [LEGAL.LEI_ESTAGIO] };
   }
 

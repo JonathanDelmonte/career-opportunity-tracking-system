@@ -41,7 +41,7 @@ describe("de quem é o domínio", () => {
 
   it("só considera da empresa o domínio que não é de um serviço usado por várias", () => {
     expect(companyDomain("careers.acme.com")).toBe("acme.com");
-    for (const host of ["boards.greenhouse.io", "acme.gupy.io", "remotive.com", "www.adzuna.com.br", "github.com", "carreiras.iel.org.br", "gmail.com", "docs.google.com", null, "localhost"]) expect(companyDomain(host)).toBeNull();
+    for (const host of ["boards.greenhouse.io", "acme.gupy.io", "remotive.com", "www.adzuna.com.br", "github.com", "carreiras.iel.org.br", "careers.un.org", "gmail.com", "docs.google.com", null, "localhost"]) expect(companyDomain(host)).toBeNull();
   });
 
   it("compara o domínio com o nome da empresa", () => {

@@ -5,7 +5,7 @@ import { detectArea } from "@/modules/sources/detect-area";
 /** Títulos de anúncios reais, sem o nome da empresa, nos idiomas das fontes. */
 const TITLES: Record<Area, string[]> = {
   SOFTWARE: ["Desenvolvedor Back-end Java Pleno", "Estágio em Desenvolvimento de Software", "Estagiário de Sistemas de Informação", "Senior Systems Software Engineer, GPU Compute", "Backend Developer (Java/Spring Boot, AWS) – Internal (m/f/d) | Munich | Hybrid", "Desarrollador Full Stack", "Embedded-Entwickler (m/w/d) – Hardware und Software"],
-  DATA: ["Analista de Dados Pleno", "Data Analyst Intern", "Senior Data Engineer, Ads Data (AI Native)", "Analista de Business Intelligence", "Cientista de Dados"],
+  DATA: ["Analista de Dados Pleno", "Data Analyst Intern", "Senior Data Engineer, Ads Data (AI Native)", "Analista de Business Intelligence", "Cientista de Dados", "Estágio em Estatística", "Intern - Data Analysis and Visualization"],
   IT: ["Estagiário de TI", "Analista de Infraestrutura", "Cloud Operations Engineer I (Weekend Shift)", "Monitor de Informática"],
   PRODUCT: ["Senior Product Manager - Financials", "Projektleiter TGA / Fachplaner HLS (m/w/d)", "Scrum Master", "Gerente de Projetos"],
   DESIGN: ["UX/UI Designer", "Designer Gráfico", "Senior Level Designer", "Creative Manager (m/w/d)"],
@@ -34,6 +34,15 @@ describe("área profissional da vaga", () => {
     expect(detectArea("Senior Product Manager - Data Platform", ["Data"])).toBe("PRODUCT");
     expect(detectArea("Werkstudent (m/w/d)", ["Marketing & Sales"])).toBe("SALES");
     expect(detectArea("Programa de Trainee 2027", ["Logística"])).toBe("LOGISTICS");
+    expect(detectArea("Teamleitung", ["Business Development"])).toBe("SALES");
+  });
+
+  it("consultoria existe em qualquer área: fica na do assunto e, sem assunto, na de gestão", () => {
+    expect(detectArea("Full-Stack Web Development Consultant")).toBe("SOFTWARE");
+    expect(detectArea("Portfolio Data Consultant")).toBe("DATA");
+    expect(detectArea("Senior Consultant (m/w/d)", ["Supply Chain"])).toBe("LOGISTICS");
+    expect(detectArea("Unternehmensberater (m/w/d)")).toBe("MANAGEMENT");
+    expect(detectArea("Associate Manager", ["Business Consulting"])).toBe("MANAGEMENT");
   });
 
   it("o que nem o título nem as etiquetas dizem fica como não identificado", () => {

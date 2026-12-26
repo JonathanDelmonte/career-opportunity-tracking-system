@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { evaluatePostingEligibility, evaluationKey, evaluationPrefix, type PostingEligibility, type PostingEligibilityInput, type ProfileEligibilityContext } from "@/modules/eligibility/posting";
 import { ownEligibilityContext } from "@/modules/search/profile-context";
+import { withAdText } from "./ad-text";
 
 /** Elegibilidade guardada em cada resultado (OpportunityMatch): quem calcula, quem grava e quem refaz a vencida. */
 
@@ -70,11 +71,11 @@ export async function refreshStaleMatches(userId: string, profileId: string): Pr
   for (;;) {
     const rows = await prisma.opportunityMatch.findMany({
       where: { profileId, OR: [{ eligibilityKey: null }, { NOT: { eligibilityKey: { startsWith: evaluationPrefix(ctx) } } }] },
-      select: { id: true, opportunity: { select: ELIGIBILITY_SELECT } },
+      select: { id: true, adText: true, opportunity: { select: ELIGIBILITY_SELECT } },
       orderBy: { id: "asc" },
       take: BATCH,
     });
-    await storeEvaluations(rows.map((r) => ({ id: r.id, evaluation: evaluate(r.opportunity) })));
+    await storeEvaluations(rows.map((r) => ({ id: r.id, evaluation: evaluate(withAdText(r.opportunity, r.adText)) })));
     if (rows.length < BATCH) return ctx;
   }
 }

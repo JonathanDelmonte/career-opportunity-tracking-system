@@ -7,6 +7,7 @@
 
 import { findBrazilState } from "@/lib/brazil";
 import { calculateAge } from "@/lib/dates";
+import { normalizeText } from "@/lib/utils";
 
 export interface PersonIdentifiers {
   fullName?: string | null;
@@ -34,6 +35,23 @@ function wordPattern(value: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(value.trim()).replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`, "giu");
 }
 
+/** Nomes que também são palavras comuns em português, inglês ou espanhol. */
+const WORD_NAMES = new Set(
+  (
+    "alma amada amado amparo angel angelica april art august aurora bela bento bill branca candida candido celeste chance chase clara clemente consuelo cruz dawn diva domingos " +
+    "drew esperanca estrela faith flor franca franco frank gloria graca grace grant guy hope iris jade joy june justa justo leal linda lua luz magno major marco marcos margarida " +
+    "mark max may mel miles modesto natal norm page pat paz perola pilar pura real reis remedios rich rico rosa rose ruby salvador santa santo santos serena severo socorro sol star " +
+    "sue summer valente violeta vital vitoria will"
+  ).split(" "),
+);
+
+/** Um nome no texto, escrito de qualquer jeito. Os que também são palavras só contam com maiúscula: "comunicação clara" fica. */
+function namePattern(name: string): RegExp {
+  const word = name.trim();
+  if (!WORD_NAMES.has(normalizeText(word))) return wordPattern(word);
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${word[0]!.toUpperCase()}${word.slice(1).toLowerCase()}|${word.toUpperCase()})(?![\\p{L}\\p{N}])`, "gu");
+}
+
 function datePatterns(d: Date): RegExp[] {
   const dd = String(d.getUTCDate()).padStart(2, "0");
   const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
@@ -53,11 +71,14 @@ function agePatterns(age: number): RegExp[] {
 
 export type Redactor = (text: string) => string;
 
-export function makeRedactor(id: PersonIdentifiers): Redactor {
+/** Nomes, endereço, contato do responsável e links da própria pessoa. */
+function ownReplacements(id: PersonIdentifiers): [RegExp, string][] {
   const replacements: [RegExp, string][] = [];
-  const names = [id.fullName, id.preferredName, id.guardianName].filter((n): n is string => Boolean(n && n.trim().length >= 3));
+  // "Ana Beatriz Souza" costuma aparecer nos sites como "Ana Souza".
+  const firstAndLast = (name: string | null | undefined) => name?.trim().replace(/^(\S+)\s.*\s(\S+)$/, "$1 $2");
+  const names = [id.fullName, firstAndLast(id.fullName), id.preferredName, id.guardianName, firstAndLast(id.guardianName)].filter((n): n is string => Boolean(n && n.trim().length >= 3));
   // Nomes mais longos primeiro ("Ana Beatriz Souza" antes de "Ana Beatriz").
-  for (const n of [...new Set(names)].sort((a, b) => b.length - a.length)) replacements.push([wordPattern(n), "[nome]"]);
+  for (const n of [...new Set(names)].sort((a, b) => b.length - a.length)) replacements.push([namePattern(n), "[nome]"]);
   if (id.address && id.address.trim().length >= 6) replacements.push([wordPattern(id.address), "[endereço]"]);
   for (const contact of [id.guardianContact]) if (contact && contact.trim().length >= 6) replacements.push([wordPattern(contact), "[contato]"]);
   for (const url of id.urls ?? []) {
@@ -65,6 +86,25 @@ export function makeRedactor(id: PersonIdentifiers): Redactor {
     const bare = url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/+$/, "");
     if (bare.length >= 6) replacements.push([new RegExp(`(?:https?:\\/\\/)?(?:www\\.)?${escapeRegExp(bare)}\\/?`, "gi"), "[link]"]);
   }
+  return replacements;
+}
+
+/**
+ * Tira só o que é da própria pessoa. É o que vale para o texto de uma vaga copiado de um site onde ela está conectada:
+ * o e-mail da empresa e a idade mínima fazem parte do anúncio, e ficam.
+ */
+export function hideOwnData(text: string, id: PersonIdentifiers, emails: (string | null | undefined)[] = []): string {
+  let out = text;
+  for (const [re, mark] of ownReplacements(id)) out = out.replace(re, mark);
+  const own = new Set([id.contactEmail, ...emails].flatMap((e) => (e ? [e.trim().toLowerCase()] : [])));
+  // Os 8 últimos dígitos: o número pode vir com ou sem o país e o DDD.
+  const phone = id.phone?.replace(/\D/g, "").slice(-8);
+  out = out.replace(EMAIL, (m) => (own.has(m.toLowerCase()) ? "[e-mail]" : m));
+  return phone ? out.replace(PHONE, (m) => (m.replace(/\D/g, "").endsWith(phone) ? "[telefone]" : m)) : out;
+}
+
+export function makeRedactor(id: PersonIdentifiers): Redactor {
+  const replacements = ownReplacements(id);
   if (id.birthDate) {
     for (const re of datePatterns(id.birthDate)) replacements.push([re, "[data]"]);
     for (const re of agePatterns(calculateAge(id.birthDate))) replacements.push([re, "[idade]"]);

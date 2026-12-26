@@ -220,7 +220,7 @@ describe("vagas registradas por link", () => {
 
     await expect(registerLink(ana, profile.id, { url, title: null, company: null }, META)).rejects.toMatchObject({ name: "LinkError", field: "title" });
 
-    const result = await registerLink(ana, profile.id, { url, title: "Desenvolvedor Python", company: "Empresa Exemplo" }, META);
+    const result = await registerLink(ana, profile.id, { url, title: "Desenvolvedor Python", company: "Empresa Exemplo", location: "Recife, PE (híbrido)" }, META);
     expect(result).toMatchObject({ read: null, existing: false });
     expect(result.warning).toContain("LinkedIn");
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -233,6 +233,9 @@ describe("vagas registradas por link", () => {
       title: "Desenvolvedor Python",
       company: "Empresa Exemplo",
       url: "https://www.linkedin.com/jobs/view/3912345678/",
+      // O lugar digitado basta para conferir o direito de trabalho.
+      countryCodes: ["BR"],
+      workMode: "HYBRID",
     });
 
     // Registrar de novo (com outro formato do mesmo endereço) não duplica.

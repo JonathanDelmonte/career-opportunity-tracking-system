@@ -10,11 +10,11 @@ Plataforma pessoal, preparada para múltiplos usuários, para descobrir, analisa
 > - regras de elegibilidade para menores de idade e para cidadania europeia;
 > - currículos editáveis com versões, exportação PDF/DOCX e importação de PDF/DOCX;
 > - documentos criptografados;
-> - operações de busca de vagas por palavra-chave, área, contrato ou nível, com o seu objetivo e os países que ficam de fora. Rodam sozinhas, na frequência que você escolher, e pelo botão Buscar agora, em fontes oficiais: Remotive, Arbeitnow, Himalayas, Remote OK, Jobicy, comunidades brasileiras no GitHub, IEL Carreiras (estágios no Brasil), o serviço público de empregos da Suécia, Adzuna, Jooble e os quadros de empresas-alvo no Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee e Personio;
+> - operações de busca de vagas por palavra-chave, área, contrato ou nível, com o seu objetivo e os países que ficam de fora. Rodam sozinhas, na frequência que você escolher, e pelo botão Buscar agora, em fontes oficiais: Remotive, Arbeitnow, Himalayas, Remote OK, Jobicy, comunidades brasileiras no GitHub, IEL Carreiras (estágios no Brasil), a ONU, o serviço público de empregos da Suécia, Adzuna, Jooble e os quadros de empresas-alvo no Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee e Personio;
 > - pesquisa avulsa de vagas, por uma frase ou por filtros, sem criar uma operação;
 > - vagas sem duplicatas entre fontes, com a elegibilidade de cada perfil (idade, escolaridade, cidadania, autorização de trabalho, idiomas) e a base legal;
 > - lista de vagas com filtros por tipo, área, lugar, elegibilidade, operação e fonte, e gráficos do que foi encontrado;
-> - alertas de vagas que você já recebe por e-mail (LinkedIn, Gupy, Indeed...) e registro de vagas por link;
+> - alertas de vagas que você já recebe por e-mail (LinkedIn, Gupy, Indeed...) e registro de vagas por link. Quando chega só um resumo, você cola o texto da vaga, e a elegibilidade, a análise e o currículo passam a usá-lo;
 > - visão geral, histórico de atividades e notificações;
 > - exportação e exclusão de dados (LGPD), com consentimento próprio para buscas automáticas, alertas e IA;
 > - IA com as chaves de cada conta (Groq, Cloudflare, OpenRouter, Vercel, Anthropic e OpenAI) ou um modelo local, com ordem definida pela pessoa, alternativa automática, fila e limite mensal de gasto;

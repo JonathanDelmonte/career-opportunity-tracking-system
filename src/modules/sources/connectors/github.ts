@@ -92,12 +92,15 @@ const DEAD = /\b(stale|link quebrado|encerrad\w*|fechad\w*|preenchid\w*|expirad\
 /** Colchetes que não falam de lugar ("[CLT]", "[Pleno]", "[Java]"). */
 const NOT_PLACE = /\b(clt|pj|freela\w*|estagi\w*|trainee|junior|pleno|senior|especialista|vagas?|back ?end|front ?end|full ?stack|mobile|java|kotlin|python|php|react|node|net|qa|dados|urgente|nova?)\b/g;
 
+/** São comunidades brasileiras: o Brasil decide as siglas de estado, mas "Lisboa" continua em Portugal. */
+const readPlace = (text: string | null) => parseLocation(text, "BR", { assumed: true });
+
 /** Empresa no fim do título, nos dois formatos que os modelos das comunidades pedem: "@ Empresa" e "na Empresa". */
 function splitCompany(title: string): { title: string; company: string | null } {
   const m = /^(.{3,}?)\s+(?:@\s*|(?:na|no|em|at)\s+@?(?=[A-Z0-9ÀÁÂÃÉÊÍÓÔÕÚÇ]))([^|()[\]]{2,60})$/.exec(title);
   const company = m?.[2]?.split(/\s[-–|]\s/)[0]?.trim();
   if (!m || !company) return { title, company: null };
-  const place = parseLocation(company, "BR");
+  const place = readPlace(company);
   return place.countryCodes.length || place.regions.length || place.workMode ? { title, company: null } : { title: m[1]!.replace(/\s*[-–|,]\s*$/, ""), company };
 }
 
@@ -112,7 +115,7 @@ export function parseGithubIssues(json: unknown, repo: string): RawPosting[] {
       const brackets = [...full.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]!.trim());
       const { title, company } = splitCompany(full.replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").replace(/^[\s\-–|:]+|[\s\-–|:]+$/g, ""));
       const place = brackets.filter((b) => normalizeText(b).replace(NOT_PLACE, "").trim()).join("; ") || null;
-      const at = parseLocation(place, "BR");
+      const at = readPlace(place);
       const marks = normalizeText([...brackets, ...labels].join(" | "));
       const level = single(LEVELS, marks);
       const contract = single(CONTRACTS, marks);

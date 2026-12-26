@@ -32,7 +32,7 @@ Preços verificados em dezembro de 2026, em dólar ou euro, sem impostos. Confir
 | Banco (alternativa) | Supabase Pro | A partir de US$ 25 por mês, com 8 GB de disco por projeto e sem pausa |
 | Arquivos | Cloudflare R2 | US$ 0,015 por GB-mês acima de 10 GB; saída gratuita |
 
-Para vender, somam-se também e-mail transacional, domínio próprio e um meio de cobrança.
+Para vender, somam-se também e-mail transacional, domínio próprio e um meio de cobrança. Entre as fontes de vagas, a Adzuna exige licença comercial, a Arbeitnow, um acordo, e a ONU, autorização. Sem isso, elas precisam ser desligadas ([06 — Fontes](06-fontes-e-integracoes.md#vagas-fontes-conectadas-fases-2-e-7)).
 
 ### C. Servidor próprio (VPS com Docker): cerca de € 6 por mês
 

@@ -31,6 +31,8 @@ export interface SendPanelData {
   extensionConnected: boolean;
   autoSubmit: boolean;
   email: { draft: EmailDraft | null; sender: "ok" | "pending" | "error" | null } | null;
+  /** Endereço para onde o anúncio pede o currículo. */
+  adEmail: string | null;
   texts: TextGroup[];
   nowInput: string;
 }
@@ -227,7 +229,7 @@ export function SendPanel({ data }: { data: SendPanelData }) {
             )}
             {showTexts ? <Texts groups={data.texts} /> : null}
             <div className="border-t border-line pt-3">
-              <SwitchChannel applicationId={data.applicationId} byEmail={byEmail} />
+              <SwitchChannel applicationId={data.applicationId} byEmail={byEmail} adEmail={data.adEmail} />
             </div>
           </>
         ) : null}

@@ -90,20 +90,37 @@ export function NearbyList({ rows }: { rows: NearbyRow[] }) {
   );
 }
 
-/** A mesma busca em sites que o Farol não consulta: a pessoa abre cada um. */
-export function OutboundLinks({ items, children }: { items: { label: string; href: string }[]; children: ReactNode }) {
+interface OutsideLink {
+  label: string;
+  href: string;
+}
+
+function OutsideList({ items, name }: { items: OutsideLink[]; name: string }) {
+  return (
+    <ul className="flex flex-wrap gap-2" aria-label={name}>
+      {items.map((s) => (
+        <li key={s.label}>
+          <a href={s.href} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass("secondary", "sm")}>
+            {s.label} <ExternalLink className="text-fg-subtle" aria-hidden />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A mesma busca em sites que o Farol não consulta: a pessoa abre cada um. `indexed` passa pelo Google. */
+export function OutboundLinks({ items, indexed = [], children }: { items: OutsideLink[]; indexed?: OutsideLink[]; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2.5 px-5 py-4">
       <h3 className="text-sm font-medium text-fg">A mesma busca em outros sites</h3>
-      <ul className="flex flex-wrap gap-2">
-        {items.map((s) => (
-          <li key={s.label}>
-            <a href={s.href} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass("secondary", "sm")}>
-              {s.label} <ExternalLink className="text-fg-subtle" aria-hidden />
-            </a>
-          </li>
-        ))}
-      </ul>
+      <OutsideList items={items} name="Direto no site" />
+      {indexed.length ? (
+        <>
+          <p className="mt-1.5 text-[13px] text-fg-muted">Pelo Google, só nas páginas destes sites:</p>
+          <OutsideList items={indexed} name="Pelo Google" />
+        </>
+      ) : null}
       <p className="text-[13px] leading-relaxed text-fg-subtle">{children}</p>
     </div>
   );

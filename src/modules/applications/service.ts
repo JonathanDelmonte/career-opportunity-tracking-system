@@ -4,6 +4,7 @@ import { decryptField, encryptField } from "@/lib/crypto";
 import { logger } from "@/lib/logger";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { syncCalendarsSoon } from "@/modules/calendars/soon";
+import { withAdText } from "@/modules/opportunities/ad-text";
 import { NotFoundError } from "@/modules/profiles/access";
 import type { PostingEligibility } from "@/modules/eligibility/posting";
 import type { Application, Prisma } from "@/generated/prisma/client";
@@ -56,7 +57,9 @@ export async function createApplication(
   const match = await prisma.opportunityMatch.findFirst({
     where: { id: matchId, profileId, profile: { userId } },
     include: {
-      opportunity: { select: { title: true, company: true, source: true, url: true, locationText: true, description: true, language: true, ownerProfileId: true } },
+      opportunity: {
+        select: { title: true, company: true, source: true, url: true, locationText: true, description: true, language: true, requiredLanguages: true, restrictions: true, visaSponsorship: true, ownerProfileId: true },
+      },
       application: { select: { id: true } },
       resumes: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } },
       coverLetters: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } },
@@ -67,7 +70,7 @@ export async function createApplication(
   if ((await prisma.application.count({ where: { profileId } })) >= APPLICATIONS_PER_PROFILE_MAX)
     throw new ApplicationError(`O limite é de ${APPLICATIONS_PER_PROFILE_MAX} candidaturas por perfil. Exclua candidaturas antigas para criar outra.`);
 
-  const o = match.opportunity;
+  const o = withAdText(match.opportunity, match.adText);
   const plan = planChannel({ url: o.url, source: o.source, description: o.description });
   const resumeId = match.resumes[0]?.id ?? null;
   const origin = opts.origin ?? "MANUAL";
