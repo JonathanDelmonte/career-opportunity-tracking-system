@@ -135,7 +135,7 @@ export async function run(tools) {
     await go("/configuracoes/seguranca");
     await see("Esta sessão");
     await button("Encerrar as outras").click();
-    await button("Encerrar 2?").click();
+    await answered(() => button("Encerrar 2?").click());
     await gone(button("Encerrar as outras"));
     await one.go("/painel");
     equal(new URL(one.page.url()).pathname, "/entrar", "a janela encerrada");

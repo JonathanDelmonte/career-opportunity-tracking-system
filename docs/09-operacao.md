@@ -291,7 +291,7 @@ npm run test:e2e -- eventos --celular
 3. Cada roteiro recebe uma cópia desse banco, um servidor só dele e serviços de mentira. Por isso, um roteiro não atrapalha o outro, e a ordem não importa.
 4. No fim, apaga os bancos que criou, mesmo se você parar com Ctrl+C. Todos começam com `farol_test_e2e`; nenhum outro é tocado.
 
-Tudo leva cerca de nove minutos num computador de 4 núcleos. Se der meia-noite em Brasília no meio, os dados fictícios ficam um dia atrás, e alguns roteiros falham: o comando avisa, e basta rodar de novo.
+Tudo leva de oito a nove minutos num computador de 4 núcleos. Com `--raias=6`, cai para uns cinco e meio, mas ocupa até 6 GB de memória. Se der meia-noite em Brasília no meio, os dados fictícios ficam um dia atrás, e alguns roteiros falham: o comando avisa, e basta rodar de novo.
 
 **Nada sai para a internet.** Google, Microsoft, Telegram, avisos do celular, provedores de IA e as fontes de vagas, eventos e mercado são imitados por `tests/e2e/services.ts`, com respostas gravadas. Um endereço sem resposta gravada faz o roteiro falhar. As chaves do seu `.env` não chegam aos testes.
 

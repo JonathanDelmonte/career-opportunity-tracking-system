@@ -95,7 +95,7 @@ export async function run({ page, step, go, see, gone, button, screen, equal, an
     await see(card("result", "QA Júnior"));
   });
   await step("retomar envios", async () => {
-    await button("Retomar envios").click();
+    await answered(() => button("Retomar envios").click());
     await gone(button("Retomar envios"));
   });
 }
