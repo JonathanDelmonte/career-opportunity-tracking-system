@@ -19,6 +19,15 @@ export function equal(actual, wanted, what = "valor") {
   if (got !== expected) throw new Error(`${what}: esperado ${expected}, veio ${got}`);
 }
 
+/** Espera o que não aparece na tela, como um aviso que sai do servidor: repete a leitura até ela valer. */
+async function until(read, what) {
+  for (const end = Date.now() + 15_000; ; await new Promise((resolve) => setTimeout(resolve, 200))) {
+    const value = await read();
+    if (value) return value;
+    if (Date.now() > end) throw new Error(`${what}: não aconteceu em 15 segundos`);
+  }
+}
+
 /** A mensagem do Playwright sem as cores e só com o começo. */
 const short = (text) => text.replace(/\u001b\[\d+m/g, "").split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 6).join(" / ").slice(0, 600);
 
@@ -66,6 +75,11 @@ export async function runScenario(scenario, { browser, size, farol, databaseUrl,
       page,
       button: (name, options) => page.getByRole("button", { name, ...options }),
       go: (to) => page.goto(base + to, { waitUntil: "networkidle" }),
+      /** Faz o que manda algo ao servidor (um botão, um arraste) e espera a resposta inteira. */
+      async answered(act) {
+        const [response] = await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), act()]);
+        await response.finished();
+      },
       see: (target) => find(target).waitFor(),
       gone: (target) => find(target).waitFor({ state: "hidden" }),
       /** O último texto que a página copiou. */
@@ -90,6 +104,8 @@ export async function runScenario(scenario, { browser, size, farol, databaseUrl,
   };
   /** Um passo falha se algo esperado não acontecer ou se o navegador reclamar. Devolve se deu certo. */
   const step = async (title, act) => {
+    // Quando um passo continua o anterior, os que vêm depois de uma falha só gastariam tempo.
+    if (scenario.linked && failures.length) return false;
     problems = [];
     allowed = [];
     try {
@@ -105,7 +121,7 @@ export async function runScenario(scenario, { browser, size, farol, databaseUrl,
   };
 
   try {
-    await scenario.run({ ...main, step, equal, openAs, watch, complain, services, prepare: (name, input) => services("prepare", { name, ...input }), expected: (pattern) => allowed.push(pattern), base, db, farol, folder, mobile, size, world });
+    await scenario.run({ ...main, step, equal, until, openAs, watch, complain, services, prepare: (name, input) => services("prepare", { name, ...input }), expected: (pattern) => allowed.push(pattern), base, db, farol, folder, mobile, size, world });
     await step("nada além da internet gravada", async () => equal((await services("state")).unknown, [], "endereços sem resposta gravada"));
   } catch (err) {
     failures.push({ step: "fora dos passos", message: short(err.stack ?? err.message), pictures: await takePictures("falha-geral") });

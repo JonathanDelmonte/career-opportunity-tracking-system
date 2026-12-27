@@ -1,7 +1,7 @@
 /** Descobrir eventos: frase, exemplos, filtros, buscas vizinhas, salvar, descartar e desfazer. */
 export const weight = 2;
 
-export async function run({ page, step, go, see, gone, button, screen, equal, mobile, world }) {
+export async function run({ page, step, go, see, gone, button, screen, equal, answered, mobile, world }) {
   const PHRASE = "Eventos de empreendedorismo em São Paulo nos próximos 60 dias";
   const EUROPE = "Workshops gratuitos de inteligência artificial na Europa";
   const box = page.getByRole("textbox", { name: "O que você procura" }).or(page.getByRole("searchbox", { name: "O que você procura" }));
@@ -124,8 +124,7 @@ export async function run({ page, step, go, see, gone, button, screen, equal, mo
     await see(hackathon);
   });
   await step("o descartado continua fora ao recarregar e volta pela lista de descartados", async () => {
-    await discard();
-    await page.waitForLoadState("networkidle");
+    await answered(discard);
     await page.reload({ waitUntil: "networkidle" });
     equal(await hackathon.count(), 0, "ainda na lista");
     await see("Você tirou 1 evento desta lista.");

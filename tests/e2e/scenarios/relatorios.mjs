@@ -5,7 +5,7 @@ export const weight = 2;
 
 const REPORTS = "/inteligencia/relatorios";
 
-export async function run({ page, step, go, see, button, screen, equal, expected, openAs, base, world }) {
+export async function run({ page, step, go, see, button, screen, equal, until, expected, openAs, base, world }) {
   const links = page.locator(`a[href^="${REPORTS}/c"]`);
   const download = async (name) => {
     const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name }).click()]);
@@ -51,8 +51,7 @@ export async function run({ page, step, go, see, button, screen, equal, expected
     await button("Excluir", { exact: true }).click();
     await button("Excluir de vez").click();
     await page.waitForURL(/\/inteligencia\/relatorios$/);
-    await page.waitForLoadState("networkidle");
-    equal(await links.count(), before, "relatórios");
+    await until(async () => (await links.count()) === before, "a saída do relatório da lista");
   });
   await step("o relatório de uma conta não abre em outra", async () => {
     expected(/404/);

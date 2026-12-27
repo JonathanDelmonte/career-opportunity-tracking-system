@@ -2,10 +2,12 @@
 export const weight = 2;
 
 export async function run(tools) {
-  const { page, step, go, see, gone, button, screen, equal, mobile, prepare, openAs, world } = tools;
+  const { page, step, go, see, gone, button, screen, equal, mobile, prepare, openAs, db, world } = tools;
   const { events, operations, policy } = world;
   const action = (name) => button(name, { exact: true });
   await prepare("secondProfile");
+  await db(`UPDATE "Consent" SET version = '2026-12-22.2' WHERE kind = 'privacy_policy' AND "userId" = $1`, world.ana.userId);
+  await db(`UPDATE "SearchOperation" SET sources = array_append(sources, 'web') WHERE id = $1`, operations.active);
 
   await step("quem aceitou a política anterior vê o que mudou e volta para onde ia", async () => {
     await go("/eventos?categoria=empreendedorismo;startups&cidade=São Paulo, SP");

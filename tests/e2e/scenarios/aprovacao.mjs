@@ -1,7 +1,7 @@
 /** Aprovar candidaturas em lote, conferir e trocar o e-mail, mudar etapas pelo menu e arrastando. */
 export const sizes = ["desktop"];
 
-export async function run({ page, step, go, see, gone, button, screen, equal, world }) {
+export async function run({ page, step, go, see, gone, button, screen, equal, answered, world }) {
   const column = (name) => page.locator(`[data-column="${name}"]`);
   const card = (name, title) => column(name).locator("li").filter({ hasText: title });
 
@@ -80,16 +80,13 @@ export async function run({ page, step, go, see, gone, button, screen, equal, wo
     await page.getByRole("menuitem", { name: "Enviada" }).or(page.getByText("Enviada", { exact: true })).last().click();
     await see("Quando você se candidatou?");
     await screen("etapa-data", false);
-    await button("Registrar envio").click();
+    // O cartão cresce quando o servidor responde, e o próximo passo mira no de baixo.
+    await answered(() => button("Registrar envio").click());
     await see(card("sent", "Desenvolvedor(a) React Pleno"));
   });
   await step("arrastar entre colunas", async () => {
-    // O cartão de cima cresce quando o servidor responde: espera a tela parar antes de mirar.
-    await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(900);
-    await card("sent", "QA Júnior").dragTo(column("interview"), { targetPosition: { x: 80, y: 60 } });
+    await answered(() => card("sent", "QA Júnior").dragTo(column("interview"), { targetPosition: { x: 80, y: 60 } }));
     await see(card("interview", "QA Júnior"));
-    await page.waitForTimeout(1500);
     await card("interview", "QA Júnior").dragTo(column("result"), { targetPosition: { x: 80, y: 60 } });
     await see("Como terminou?");
     await screen("resultado", false);

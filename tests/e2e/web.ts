@@ -75,6 +75,7 @@ const REMOTIVE: [string, string, string, string, string][] = [
   ["Junior Frontend Developer", "Exemplo Remoto", "Brazil, Argentina", "full_time", "Build web pages with React and TypeScript together with a small team."],
   ["Senior Backend Developer", "Fictional Cloud", "USA", "full_time", "Lead our Node.js services. Five years of experience required."],
   ["Customer Support Agent", "Sample Help", "Worldwide", "part_time", "Answer customers by chat."],
+  ["Data Science Intern", "Exemplo Dados", "Worldwide", "internship", "Learn to build reports with Python and SQL next to the data team."],
 ];
 const remotive = () => ({
   jobs: REMOTIVE.map(([title, company_name, candidate_required_location, job_type, text], i) => ({
@@ -91,6 +92,10 @@ const remotive = () => ({
     description: `<p>${text}</p>`,
   })),
 });
+const remoteok = () => [
+  { legal: "Termos de uso." },
+  { id: "1100001", position: "Office Coordinator", company: "Sample Office", location: "Worldwide", url: "https://remoteok.com/remote-jobs/1100001", date: hoursAgo(30).toISOString(), tags: [], description: "<p>Fictional job for tests: keep the calendars and the invoices in order.</p>" },
+];
 const ARBEITNOW: [string, string, boolean, string][] = [
   ["Junior Web Developer", "Beispiel GmbH", true, "Berlin"],
   ["Softwareentwickler (m/w/d)", "Muster AG", false, "Hamburg"],
@@ -140,7 +145,7 @@ const SITES: Record<string, (url: URL) => unknown> = {
   "jobicy.com": (u) => jobicy(u.searchParams.get("tag") || "vaga"),
   "remotive.com": remotive,
   "www.arbeitnow.com": arbeitnow,
-  "remoteok.com": () => [{ legal: "Termos de uso." }],
+  "remoteok.com": remoteok,
   "api.github.com": () => [],
   "jobsearch.api.jobtechdev.se": () => ({ total: { value: 0 }, hits: [] }),
   "careers.un.org": (u) => (u.pathname === "/jobfeed" ? bringDates(fixture("sources/un.xml"), "2026-12-26") : null),

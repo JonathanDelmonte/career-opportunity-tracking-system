@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { WorkMode } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { grantAiConsent } from "@/modules/ai/consent";
 import { saveAiCredential } from "@/modules/ai/credentials";
@@ -16,11 +17,24 @@ const world = JSON.parse(readFileSync(process.env.E2E_WORLD!, "utf8")) as World;
 const { ana, caio, jobs, applications, events, operations } = world;
 const { userId, profileId } = ana;
 
+interface JobRow {
+  category: string;
+  area: string;
+  workMode: WorkMode;
+  countryCodes: string[];
+  amount: number;
+  /** Encontrada pela operação de vagas da Ana. */
+  operation?: boolean;
+}
+
 export const LATER = {
+  /** O uso da IA autorizado no perfil da Ana. */
+  aiConsent: () => grantAiConsent(userId, profileId, META),
+
   /** Um provedor de IA cadastrado e autorizado no perfil da Ana. */
   async ai() {
     await saveAiCredential(userId, "openrouter", FAKE_KEYS.openrouter, { plan: "free" }, { status: "ok" });
-    await grantAiConsent(userId, profileId, META);
+    await LATER.aiConsent();
   },
 
   /** Envios sem desfecho: um que ficou no meio, um de candidatura já encerrada e um e-mail aprovado pela regra. */
@@ -53,14 +67,21 @@ export const LATER = {
     if (refused.length) throw new Error(refused[0]!.reason);
   },
 
-  /** Outro perfil na conta da Ana, com um evento e um aviso só dele, e a política aceita numa versão anterior. */
+  /** Outro perfil na conta da Ana, com um evento e um aviso só dele. */
   async secondProfile() {
     const bia = await makeProfile(userId, { label: "Bia Exemplo", fullName: "Bia Exemplo", birthDate: "1998-03-02", state: "RJ", city: "Rio de Janeiro" });
     await prisma.user.update({ where: { id: userId }, data: { activeProfileId: profileId } });
     await setSavedStatus(userId, bia.id, events.data!, "REGISTERED", META, new Date());
     await prisma.notification.create({ data: { userId, profileId: bia.id, type: "event", title: "Em 3 dias: Encontro de Ciência de Dados", body: "Faltam 3 dias, às 19:00. Rio de Janeiro, RJ.", link: `/eventos/${events.data}` } });
-    await prisma.searchOperation.update({ where: { id: operations.active }, data: { sources: { push: "web" } } });
-    await prisma.consent.updateMany({ where: { userId, kind: "privacy_policy" }, data: { version: "2026-12-22.2" } });
+  },
+
+  /** Vagas com o tipo, a área e o lugar pedidos: "Vaga fictícia 1", "Vaga fictícia 2"… */
+  async jobs({ rows, profile = profileId }: { rows: JobRow[]; profile?: string }) {
+    const list = rows.flatMap(({ amount, ...row }) => Array.from({ length: amount }, () => row)).map((row, i) => ({ ...row, id: `ficticia${i + 1}` }));
+    await prisma.opportunity.createMany({
+      data: list.map(({ operation: _, ...job }, i) => ({ ...job, source: "remotive", externalId: job.id, url: `https://example.com/vagas/${i + 1}`, title: `Vaga fictícia ${i + 1}`, company: "Empresa Exemplo", dedupKey: job.id, contentHash: job.id })),
+    });
+    await prisma.opportunityMatch.createMany({ data: list.map(({ id, operation }) => ({ profileId: profile, opportunityId: id, foundVia: ["remotive"], operationIds: operation ? [operations.jobs] : [] })) });
   },
 
   /** Uma vaga e a candidatura a ela no perfil do Caio. */

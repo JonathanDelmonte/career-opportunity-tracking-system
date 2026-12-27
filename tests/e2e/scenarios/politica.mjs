@@ -14,13 +14,13 @@ export async function run({ page, step, go, see, screen, equal, db, world }) {
     });
   await step("sem marcar a caixa, não passa", async () => {
     await page.locator('button[type="submit"]').first().click();
-    await page.waitForLoadState("networkidle");
+    await see("Para continuar, confirme que leu e aceita a política de privacidade.");
     equal(new URL(page.url()).pathname, "/consentimento", "página");
   });
   await step("a política pública cita cada parte do Farol", async () => {
     await go("/privacidade");
     const text = await page.locator("article").innerText();
-    const parts = ["Candidaturas:", "Extensão do navegador:", "Google (Gmail do titular):", "antes do botão Enviar", "Dados sensíveis", "modo automático", "Eventos e calendário", "Tavily", "Sebrae", "nteligência de mercado", "fontes públicas"];
+    const parts = ["Candidaturas:", "Extensão do navegador:", "Google (Gmail do titular):", "antes do botão Enviar", "Dados sensíveis", "modo automático", "Eventos e calendário", "Tavily", "Sebrae", "nteligência de mercado", "fontes públicas", "Provedores de inteligência artificial", "Nunca recebem nome, contato, endereço", "art. 33, VIII", "90 dias", "400 dias"];
     equal(parts.filter((part) => !text.includes(part)), [], "faltam na política");
     await screen("politica-publica");
   });
