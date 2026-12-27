@@ -145,17 +145,26 @@ export async function run(tools) {
     devtools.on("ServiceWorker.workerRegistrationUpdated", (e) => registrations.push(...e.registrations));
     await devtools.send("ServiceWorker.enable");
     const { registrationId } = await until(() => registrations.find((r) => !r.isDeleted && r.scopeURL.startsWith(base)), "registro do service worker");
-    const deliver = (data) => devtools.send("ServiceWorker.deliverPushMessage", { origin: base, registrationId, data });
-    const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ title: n.title, body: n.body, url: n.data.url, tag: n.tag, lang: n.lang })));
-    await deliver(JSON.stringify({ title: "Entrevista amanhã", body: "Às 14:00", url: "/notificacoes/abrir/abc", tag: "abc" }));
-    const [notice] = await until(async () => {
-      const list = await shown();
-      return list.length && list;
-    }, "aviso na tela");
-    equal(notice, { title: "Entrevista amanhã", body: "Às 14:00", url: "/notificacoes/abrir/abc", tag: "abc", lang: "pt-BR" }, "aviso");
-    await deliver("isto não é json");
-    await until(async () => (await shown()).some((n) => n.title === "Farol" && n.body === "Há um aviso novo para você."), "aviso de conteúdo ilegível");
-    const opened = await context.serviceWorkers()[0].evaluate(async () => {
+    const [worker] = context.serviceWorkers();
+    // Quem pede a lista de avisos enquanto um está entrando faz o Chromium esquecê-lo: conta os que já entraram.
+    await worker.evaluate(() => {
+      const show = self.registration.showNotification.bind(self.registration);
+      self.shown = 0;
+      self.registration.showNotification = (...notice) => show(...notice).then(() => void self.shown++);
+    });
+    let sent = 0;
+    /** Entrega um aviso, como faria o serviço do navegador, e lê o que está à vista. */
+    const deliver = async (data) => {
+      await devtools.send("ServiceWorker.deliverPushMessage", { origin: base, registrationId, data });
+      sent++;
+      await until(async () => (await worker.evaluate(() => self.shown)) === sent, "aviso na tela");
+      return page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ title: n.title, body: n.body, url: n.data.url, tag: n.tag, lang: n.lang })));
+    };
+    const interview = { title: "Entrevista amanhã", body: "Às 14:00", url: "/notificacoes/abrir/abc", tag: "abc" };
+    equal(await deliver(JSON.stringify(interview)), [{ ...interview, lang: "pt-BR" }], "avisos");
+    const unreadable = (await deliver("isto não é json")).filter((n) => n.title !== interview.title);
+    equal(unreadable, [{ title: "Farol", body: "Há um aviso novo para você.", url: "/notificacoes", tag: "", lang: "pt-BR" }], "aviso de conteúdo ilegível");
+    const opened = await worker.evaluate(async () => {
       const list = [];
       self.clients.openWindow = async (url) => void list.push(url);
       for (const url of ["/notificacoes/abrir/abc", "https://exemplo.org/fora", undefined]) {
@@ -188,7 +197,7 @@ export async function run(tools) {
     await screen("notificacoes");
     // Sem sessão, tudo o que o navegador baixa por conta própria continua acessível.
     const get = (address) => fetch(new URL(address, base), { redirect: "manual" });
-    for (const address of ["/manifest.webmanifest", "/sw.js", "/icones/farol-192.png", "/icones/farol-512.png", "/icones/farol-recorte-512.png", "/icones/selo-96.png", await page.locator('link[rel="apple-touch-icon"]').first().getAttribute("href")]) equal((await get(address)).status, 200, address);
+    for (const address of ["/favicon.ico", "/manifest.webmanifest", "/sw.js", "/icones/farol-192.png", "/icones/farol-512.png", "/icones/farol-recorte-512.png", "/icones/selo-96.png", await page.locator('link[rel="apple-touch-icon"]').first().getAttribute("href")]) equal((await get(address)).status, 200, address);
     const manifest = await (await get("/manifest.webmanifest")).json();
     equal([manifest.name, manifest.start_url, manifest.display, manifest.icons.length], ["Farol", "/painel", "standalone", 3], "manifesto");
     equal(await page.locator('link[rel="manifest"]').count(), 1, "link do manifesto");
