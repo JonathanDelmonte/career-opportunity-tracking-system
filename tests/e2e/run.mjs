@@ -35,6 +35,16 @@ function readOptions(args) {
   return options;
 }
 
+/**
+ * Além de `run`, um roteiro pode exportar:
+ *
+ *   as           quem está usando: "ana" (o padrão), "caio" (menor de idade) ou null (sem entrar)
+ *   linked       true se cada passo continua o anterior: depois de uma falha, os outros nem rodam
+ *   sizes        ["desktop"] ou ["mobile"], se só um dos tamanhos faz sentido
+ *   env          o que muda na instalação, como { INVITE_CODE: "…" }
+ *   fullBrowser  true se precisa do Chromium completo (avisos do sistema)
+ *   weight       maior para os demorados, que começam antes
+ */
 async function readJobs({ names, sizes }) {
   const all = readdirSync(FOLDER).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4));
   const lost = names.filter((n) => !all.some((name) => name.includes(n)));
@@ -93,7 +103,7 @@ async function main() {
     const runJob = async ({ name, size, scenario }, number) => {
       const folder = path.join(OUT, `${name}-${SIZES[size].label}`);
       const databaseUrl = await databases.copy(number);
-      const farol = await startFarol(databaseUrl, folder);
+      const farol = await startFarol(databaseUrl, folder, scenario.env);
       let timer;
       const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`passou de ${LIMIT_MS / 60_000} minutos`)), LIMIT_MS)));
       try {

@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { openQueries } from "./database.mjs";
-import { ROOT } from "./environment.mjs";
+import { ROOT, runCommand } from "./environment.mjs";
 
 /** Um roteiro no navegador: abre as telas como a pessoa, passo a passo, e anota o que deu errado. */
 
@@ -94,7 +94,7 @@ export async function runScenario(scenario, { browser, size, farol, databaseUrl,
   }
 
   mkdirSync(folder, { recursive: true });
-  const main = await openAs(scenario.as === undefined ? "ana" : scenario.as, scenario.context);
+  const main = await openAs(scenario.as === undefined ? "ana" : scenario.as);
   /** Uma imagem das páginas abertas, da mais nova para a mais antiga. */
   const takePictures = async (name) => {
     const pages = contexts.flatMap((c) => c.pages()).reverse().slice(0, 3);
@@ -121,7 +121,7 @@ export async function runScenario(scenario, { browser, size, farol, databaseUrl,
   };
 
   try {
-    await scenario.run({ ...main, step, equal, until, openAs, watch, complain, services, prepare: (name, input) => services("prepare", { name, ...input }), expected: (pattern) => allowed.push(pattern), base, db, farol, folder, mobile, size, world });
+    await scenario.run({ ...main, step, equal, until, openAs, watch, complain, services, prepare: (name, input) => services("prepare", { name, ...input }), expected: (pattern) => allowed.push(pattern), command: (script, args, env) => runCommand(databaseUrl, script, args, env), base, db, farol, folder, mobile, size, world });
     await step("nada além da internet gravada", async () => equal((await services("state")).unknown, [], "endereços sem resposta gravada"));
   } catch (err) {
     failures.push({ step: "fora dos passos", message: short(err.stack ?? err.message), pictures: await takePictures("falha-geral") });

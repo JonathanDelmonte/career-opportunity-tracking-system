@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createWriteStream, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
@@ -126,13 +126,21 @@ async function startAll(databaseUrl, logs, others = () => []) {
   return { base, services, stop: stopThem };
 }
 
-/** O Farol compilado e os serviços de mentira, prontos para um roteiro. */
-export const startFarol = (databaseUrl, logs) =>
+/** Um comando do Farol no terminal (npm run user:create…), no banco do roteiro. Devolve o que ele escreveu. */
+export const runCommand = (databaseUrl, script, args, env) =>
+  new Promise((resolve, reject) =>
+    execFile(process.execPath, ["--import", "tsx", path.join(ROOT, "scripts", script), ...args], { cwd: ROOT, env: { ...baseEnv(databaseUrl), ...env } }, (err, stdout, stderr) =>
+      err ? reject(new Error(`${script}: ${stderr || err.message}`)) : resolve(stdout),
+    ),
+  );
+
+/** O Farol compilado e os serviços de mentira, prontos para um roteiro. `env`: o que ele muda na instalação. */
+export const startFarol = (databaseUrl, logs, env = {}) =>
   startAll(databaseUrl, logs, (base, services) => [
     {
       what: "O Farol",
       url: `${base}/api/health`,
-      child: start([NEXT, "start", "-H", "127.0.0.1", "-p", new URL(base).port], { ...baseEnv(databaseUrl), ...outsideEnv(services), APP_URL: base }, path.join(logs, "servidor.log")),
+      child: start([NEXT, "start", "-H", "127.0.0.1", "-p", new URL(base).port], { ...baseEnv(databaseUrl), ...outsideEnv(services), APP_URL: base, ...env }, path.join(logs, "servidor.log")),
     },
   ]);
 
