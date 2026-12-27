@@ -69,7 +69,7 @@ async function outside(url: URL): Promise<Response> {
 }
 
 /** Roda o script do Gmail que a tela mostra, com uma caixa de mentira, falando com o Farol do roteiro. */
-const runGmail = (input: { script: string; messages: unknown[] }) =>
+const runGmail = (input: { script: string; messages: unknown[]; run?: string[] }) =>
   new Promise((resolve, reject) => {
     const child = execFile(process.execPath, ["--import", "tsx", fileURLToPath(new URL("gmail.ts", import.meta.url))], (err, stdout, stderr) => (err ? reject(new Error(stderr || err.message)) : resolve(JSON.parse(stdout))));
     child.stdin!.end(JSON.stringify(input));

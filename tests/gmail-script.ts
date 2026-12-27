@@ -1,8 +1,8 @@
 import vm from "node:vm";
 
 /**
- * Gmail de mentira para o script que lê as respostas das empresas: as mensagens ficam em memória e a busca
- * entende só o que o Farol usa (grupos "{a b}", from:, subject:, frases e newer_than:).
+ * Gmail de mentira para os scripts que leem as respostas das empresas e os alertas de vagas: as mensagens ficam em
+ * memória e a busca entende só o que o Farol usa (grupos "{a b}" e "(a OR b)", from:, subject:, frases e newer_than:).
  */
 
 export interface FakeMessage {
@@ -30,7 +30,7 @@ const fold = (s: string) =>
     .trim();
 const contains = (text: string, words: string) => ` ${fold(text)} `.includes(` ${fold(words)} `);
 
-/** Separa a busca em termos: `from:x`, `"frase"`, `{grupo}`, `-termo`. */
+/** Separa a busca em termos: `from:x`, `from:(x OR y)`, `"frase"`, `{grupo}`, `-termo`. */
 function terms(query: string): string[] {
   const out: string[] = [];
   let depth = 0;
@@ -38,8 +38,8 @@ function terms(query: string): string[] {
   let current = "";
   for (const c of query) {
     if (c === '"') quoted = !quoted;
-    if (!quoted && c === "{") depth++;
-    if (!quoted && c === "}") depth--;
+    if (!quoted && "{(".includes(c)) depth++;
+    if (!quoted && "})".includes(c)) depth--;
     if (c === " " && !quoted && !depth) {
       if (current) out.push(current);
       current = "";
@@ -55,6 +55,7 @@ export function gmailMatches(query: string, m: FakeMessage, now: Date): boolean 
     if (term.startsWith("{")) return terms(term.slice(1, -1)).some((t) => gmailMatches(t, m, now));
     if (term === "-from:me") return !m.labels?.includes("SENT");
     const [, field, raw] = /^(?:(from|subject|newer_than):)?(.*)$/.exec(term)!;
+    if (raw!.startsWith("(")) return raw!.slice(1, -1).split(" OR ").some((t) => gmailMatches(`${field}:${t}`, m, now));
     const value = raw!.replace(/^"|"$/g, "");
     if (field === "newer_than") return now.getTime() - m.at.getTime() <= Number.parseInt(value, 10) * 86_400_000;
     if (field === "from") return contains(m.from, value);
@@ -64,7 +65,7 @@ export function gmailMatches(query: string, m: FakeMessage, now: Date): boolean 
 }
 
 export interface FakeGmail {
-  run: (name?: "lerRespostas" | "instalarFarol") => void;
+  run: (name?: "lerRespostas" | "enviarAlertasAoFarol" | "instalarFarol") => void;
   messages: FakeMessage[];
   properties: Map<string, string>;
   /** Guardado pelo script, com o prazo de cada item. */
@@ -84,6 +85,19 @@ export function fakeGmail(source: string, farol: (request: { url: string; method
     return m.asBytes ? [...bytes].map((b) => (b > 127 ? b - 256 : b)) : bytes.toString("base64url");
   };
   const context = vm.createContext({
+    // O script dos alertas usa o serviço simples: conversas inteiras, com todas as mensagens.
+    GmailApp: {
+      search: (query: string, start: number, max: number) => {
+        const thread = (m: FakeMessage) => m.threadId ?? m.id;
+        const found = gmail.messages.filter((m) => !m.labels?.some((l) => l === "SPAM" || l === "TRASH") && gmailMatches(query, m, gmail.now()));
+        return [...new Set(found.map(thread))].slice(start, start + max).map((id) => ({
+          getMessages: () =>
+            gmail.messages
+              .filter((m) => thread(m) === id)
+              .map((m) => ({ getDate: () => m.at, getPlainBody: () => m.text ?? "", getBody: () => (gmail.opened.push(m.id), m.html ?? "") })),
+        }));
+      },
+    },
     Gmail: {
       Users: {
         Messages: {
