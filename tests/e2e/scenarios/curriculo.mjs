@@ -1,4 +1,5 @@
 /** O currículo: montado com os dados do perfil, ajustado só onde a pessoa quer, baixado em PDF e em Word. */
+import { ageOf } from "../dates.ts";
 import { downloaded, fileText } from "../support/files.mjs";
 
 /** Do perfil da Ana: precisa sair em qualquer formato. */
@@ -66,7 +67,7 @@ export async function run({ page, step, go, see, button, screen, equal, expected
   await step("baixar salva antes, e o arquivo sai como está na tela", async () => {
     const text = await fileText(await pdf());
     await see("Currículo salvo.");
-    compare(text, ["Front-end em formação", "25 anos", ...FACTS.slice(0, 6)], ["Farolete", "2001", "Desenvolvedora em formação"]);
+    compare(text, ["Front-end em formação", `${ageOf("2001-04-12")} anos`, ...FACTS.slice(0, 6)], ["Farolete", "2001", "Desenvolvedora em formação"]);
   });
   await step("o arquivo baixado virou uma versão, e guardar só dá nome a ela", async () => {
     await go(editor);

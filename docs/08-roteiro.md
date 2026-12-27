@@ -12,7 +12,7 @@ Contas, 2FA, sessões, auditoria, consentimento, perfis completos, regras de ele
 - ✅ Agendador gratuito a cada 30 minutos, com alternativas fora da Vercel (ver [ADR 0009](adr/0009-agendador-gratuito-a-cada-30-minutos.md)).
 - Backups automáticos do banco de produção.
 - Driver de armazenamento compatível com S3 (Cloudflare R2), para quando os arquivos não couberem mais no banco.
-- Testes de ponta a ponta (Playwright) versionados no repositório (hoje, só o do leitor de formulários da extensão).
+- ✅ Testes de tela no repositório, com um comando (ver [Testes de tela](09-operacao.md#testes-de-tela) e a [ADR 0034](adr/0034-testes-de-tela-com-um-comando.md)).
 - Importação do perfil a partir de um arquivo `farol-export/1`, para mudar de instalação sem redigitar.
 
 ## Fase 2 — Operações e pesquisa ✅
@@ -59,7 +59,7 @@ Ver o [relatório da Fase 3](fase-3-relatorio.md).
 - Gemini pela API direta, se o Google oferecer um plano gratuito que não use os dados (hoje, só pelo OpenRouter);
 - pesos da nota ajustáveis pela pessoa;
 - uma conferência de fidelidade que entenda o sentido das frases, além das regras atuais;
-- a suíte de ponta a ponta versionada no repositório.
+- ~~a suíte de ponta a ponta versionada no repositório~~ (feita depois da Fase 7).
 
 ## Fase 4 — Candidaturas ✅
 

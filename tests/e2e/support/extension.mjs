@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { LAUNCH } from "./browser.mjs";
 import { ROOT } from "./environment.mjs";
 
 /** O Chromium com a extensão que o próprio Farol empacota, sobre os formulários de exemplo de tests/extension/forms. */
@@ -43,7 +44,8 @@ async function unpack({ context, base, folder }) {
   const dir = path.join(folder, "extensao");
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, "farol.zip"), await answer.body());
-  execFileSync("unzip", ["-q", "farol.zip"], { cwd: dir });
+  // O tar do Windows abre .zip; o do Linux, não.
+  execFileSync(...(process.platform === "win32" ? ["tar", ["-xf", "farol.zip"]] : ["unzip", ["-q", "farol.zip"]]), { cwd: dir });
   const manifest = path.join(dir, "farol-extensao/manifest.json");
   const content = JSON.parse(readFileSync(manifest, "utf8"));
   content.host_permissions.push("https://*.empresaexemplo.test/*", "https://*.outraempresa.test/*", "<all_urls>");
@@ -57,6 +59,7 @@ export async function openExtension({ context, page, base, folder, world, servic
   await Promise.all(Object.entries(FILES).map(([url, file]) => services("web", { url, page: { body: readFileSync(path.join(FORMS, file), "utf8") } })));
   const dir = await unpack({ context, base, folder });
   const extended = await page.context().browser().browserType().launchPersistentContext(path.join(folder, "perfil"), {
+    ...LAUNCH,
     channel: "chromium",
     headless: true,
     viewport: { width: 1200, height: 900 },

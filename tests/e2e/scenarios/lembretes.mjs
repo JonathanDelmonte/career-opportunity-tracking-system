@@ -1,4 +1,4 @@
-import { at, day, longDate } from "../dates.ts";
+import { agendaDate, at, day } from "../dates.ts";
 
 /** Agenda e observações de uma candidatura, envio incerto, empresa bloqueada e exclusão. */
 export async function run({ page, step, go, see, gone, button, screen, equal, world }) {
@@ -19,7 +19,7 @@ export async function run({ page, step, go, see, gone, button, screen, equal, wo
     await page.selectOption("#reminder-lead", "60");
     await save();
     await gone(page.locator("#reminder-title"));
-    await see(`${longDate(at(14, "10:30"))} às 10:30`);
+    await see(`${agendaDate(at(14, "10:30"))} às 10:30`);
   });
   await step("editar, concluir e excluir", async () => {
     await button("Opções de Estudar a empresa").click();

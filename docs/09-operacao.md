@@ -286,16 +286,18 @@ npm run test:e2e -- eventos --celular
 
 **O que acontece em cada execução:**
 
-1. O comando compila o Farol, se o código mudou desde o último build.
+1. O comando compila o Farol, se o código mudou desde o último build. O build fica em `.next`, o mesmo do `npm run build`.
 2. Cria um banco do zero, aplica as migrações e monta um mundo fictício: duas contas, sendo uma de uma pessoa menor de idade, com vagas, candidaturas, eventos e números de mercado.
 3. Cada roteiro recebe uma cópia desse banco, um servidor só dele e serviços de mentira. Por isso, um roteiro não atrapalha o outro, e a ordem não importa.
-4. No fim, apaga os bancos que criou. Todos começam com `farol_test_e2e`; nenhum outro é tocado.
+4. No fim, apaga os bancos que criou, mesmo se você parar com Ctrl+C. Todos começam com `farol_test_e2e`; nenhum outro é tocado.
+
+Tudo leva cerca de nove minutos num computador de 4 núcleos. Se der meia-noite em Brasília no meio, os dados fictícios ficam um dia atrás, e alguns roteiros falham: o comando avisa, e basta rodar de novo.
 
 **Nada sai para a internet.** Google, Microsoft, Telegram, avisos do celular, provedores de IA e as fontes de vagas, eventos e mercado são imitados por `tests/e2e/services.ts`, com respostas gravadas. Um endereço sem resposta gravada faz o roteiro falhar. As chaves do seu `.env` não chegam aos testes.
 
 **Um passo falha** se o que se espera não aparecer, se o navegador reclamar no console, se uma resposta vier com erro ou se a tela passar da largura do aparelho. As imagens da falha e os registros ficam em `test-results/e2e/<roteiro>-<tamanho>`.
 
-**Para criar um roteiro,** acrescente um arquivo em `tests/e2e/scenarios`. O nome do arquivo é o nome do roteiro. O mundo fictício fica em `tests/e2e/world`, e as páginas da internet gravada, em `tests/e2e/web.ts`.
+**Para criar um roteiro,** acrescente um arquivo em `tests/e2e/scenarios`. O nome do arquivo é o nome do roteiro, e o que ele pode exportar está em `tests/e2e/run.mjs`. O mundo fictício fica em `tests/e2e/world`, e as páginas da internet gravada, em `tests/e2e/web.ts`. Escreva as datas em relação a hoje, com as funções de `tests/e2e/dates.ts`: uma data fixa passa neste mês e quebra no outro.
 
 Esses testes não substituem um uso real: não provam que o Google, a Microsoft, o Telegram ou um provedor de IA de verdade responde como o serviço de mentira.
 

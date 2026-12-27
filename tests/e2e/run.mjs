@@ -13,7 +13,8 @@ import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { loadPlaywright } from "../playwright.mjs";
-import { runScenario, SIZES } from "./support/browser.mjs";
+import { day } from "./dates.ts";
+import { LAUNCH, runScenario, SIZES } from "./support/browser.mjs";
 import { openDatabases } from "./support/database.mjs";
 import { ensureBuild, migrate, OUT, seedWorld, startFarol, stopAll } from "./support/environment.mjs";
 
@@ -65,22 +66,32 @@ async function main() {
   const options = readOptions(process.argv.slice(2));
   const jobs = await readJobs(options);
   const { chromium } = loadPlaywright();
+
+  const [started, today] = [Date.now(), day()];
+  // Antes de mexer na pasta dos resultados: se já houver uma execução, ela para aqui, e a pasta é da outra.
+  const databases = await openDatabases();
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
-
-  const started = Date.now();
-  const databases = await openDatabases();
   const browsers = {};
-  // Sem um idioma em UTF-8, o Chromium do Linux troca por "download" o nome de arquivo com acento.
-  const env = { ...process.env, LC_ALL: "C.UTF-8" };
   /** O Chromium completo só abre para quem precisa dele (avisos do sistema). */
-  const browserFor = (scenario) => (browsers[scenario.fullBrowser ? "full" : "light"] ??= chromium.launch(scenario.fullBrowser ? { channel: "chromium", env } : { env }));
-  const close = async () => {
-    await Promise.all(Object.values(browsers).map((b) => b.then((open) => open.close()).catch(() => undefined)));
-    await stopAll();
-    await databases.close();
+  const browserFor = (scenario) => (browsers[scenario.fullBrowser ? "full" : "light"] ??= chromium.launch(scenario.fullBrowser ? { ...LAUNCH, channel: "chromium" } : LAUNCH));
+  let closing;
+  const close = () =>
+    (closing ??= (async () => {
+      await Promise.all(Object.values(browsers).map((b) => b.then((open) => open.close()).catch(() => undefined)));
+      await stopAll();
+      await databases.close();
+    })());
+  let interrupted = false;
+  const interrupt = () => {
+    // O npm repassa o Ctrl+C, que chega duas vezes.
+    if (interrupted) return;
+    interrupted = true;
+    console.log("\nInterrompido. Fechando os servidores e apagando os bancos de teste…");
+    setTimeout(() => process.exit(130), 20_000);
+    void close().finally(() => process.exit(130));
   };
-  process.once("SIGINT", () => void close().finally(() => process.exit(130)));
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, interrupt);
 
   try {
     const template = await databases.template();
@@ -94,6 +105,7 @@ async function main() {
       for (let job = queue.shift(); job; job = queue.shift()) {
         const since = Date.now();
         const result = await runJob(job, number).catch((err) => ({ passed: 0, failures: [{ step: "antes de começar", message: err.message, pictures: [] }] }));
+        if (interrupted) return;
         results.push(result);
         const bad = result.failures.length;
         console.log(`${bad ? "✗" : "✓"} ${job.name} · ${SIZES[job.size].label}: ${result.passed} ok${bad ? `, ${count(bad, "falha", "falhas")}` : ""} (${seconds(since)})`);
@@ -114,11 +126,16 @@ async function main() {
       }
     };
     await Promise.all(Array.from({ length: Math.min(options.lanes, jobs.length) }, (_, i) => lane(i + 1)));
+    if (interrupted) return 130;
 
     const passed = results.reduce((n, r) => n + r.passed, 0);
     const failed = results.reduce((n, r) => n + r.failures.length, 0);
     console.log(`\n${count(passed, "verificação passou", "verificações passaram")}, ${count(failed, "falhou", "falharam")} (${seconds(started)}).`);
+    if (failed && day() !== today) console.log("Passou da meia-noite de Brasília no meio da execução: o Farol já está no dia seguinte ao dos dados fictícios. Rode de novo antes de procurar o erro.");
     return failed ? 1 : 0;
+  } catch (err) {
+    if (interrupted) return 130;
+    throw err;
   } finally {
     await close();
   }

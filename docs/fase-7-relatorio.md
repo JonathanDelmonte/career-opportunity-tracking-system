@@ -170,7 +170,7 @@ Correções feitas durante a verificação, antes da publicação:
 **Projeto**
 - **A hospedagem gratuita é para uso pessoal,** pelos termos da Vercel. O banco tem 1 GB. As fontes developers.events, Sebrae, Agenda Tech Brasil, Adzuna, Arbeitnow e ONU também não permitem uso comercial sem autorização.
 - **O banco de produção não tem backup automático.** O guia mostra como fazer um à mão ([09](09-operacao.md#backups)).
-- A suíte completa de ponta a ponta continua fora do repositório.
+- ~~A suíte completa de ponta a ponta continua fora do repositório.~~ Entrou depois desta fase: `npm run test:e2e` ([09](09-operacao.md#testes-de-tela)).
 
 ## Quais são os próximos passos
 

@@ -1,4 +1,5 @@
 import { FAKE_KEYS } from "../../fake-ai.ts";
+import { ageOf } from "../dates.ts";
 import { downloaded, fileText } from "../support/files.mjs";
 
 /** IA na página da vaga: configurar e autorizar, a análise com a conta da nota, o currículo e a carta conferidos com o perfil, a espera pelo provedor e o que vai para a IA. */
@@ -166,7 +167,7 @@ export async function run({ page, step, go, see, gone, button, screen, equal, un
   await step("para a IA vai só o que a autorização diz, sem nenhum dado pessoal", async () => {
     const calls = await until(async () => (await services("state")).ai.filter((c) => c.prompt), "pedidos à IA");
     equal(calls.every((c) => c.prompt.includes("React")), true, "o perfil profissional nos pedidos");
-    for (const data of ["Ana Beatriz", "ana@example.com", "98888-0000", "2001-04-12", "12/04/2001", "25 anos", "São Paulo", "ana-teste-farol", "Brasileira"]) equal(calls.filter((c) => c.prompt.includes(data)).length, 0, `“${data}” enviado à IA`);
+    for (const data of ["Ana Beatriz", "ana@example.com", "98888-0000", "2001-04-12", "12/04/2001", `${ageOf("2001-04-12")} anos`, "São Paulo", "ana-teste-farol", "Brasileira"]) equal(calls.filter((c) => c.prompt.includes(data)).length, 0, `“${data}” enviado à IA`);
     equal([...new Set(calls.map((c) => c.agent))], ["Farol/0.2 (busca de vagas)"], "como o Farol se identifica");
     equal(calls.every((c) => c.format?.json_schema?.strict === true), true, "resposta no formato estrito");
   });

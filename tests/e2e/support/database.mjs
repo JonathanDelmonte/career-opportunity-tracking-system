@@ -28,26 +28,35 @@ export async function openDatabases() {
   // Avisos que chegam depois de fechar um banco não derrubam a suíte.
   admin.on("error", () => undefined);
   const { rows } = await admin.query("SELECT pg_try_advisory_lock($1) AS mine, (SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname = current_user) AS can, current_user AS role", [LOCK]);
-  if (!rows[0].mine) throw new Error("Os testes de tela já estão rodando neste servidor de banco. Espere terminarem.");
-  if (!rows[0].can) throw new Error(`O usuário do banco não pode criar bancos. Uma vez só, como administrador do PostgreSQL:\n  ALTER ROLE "${rows[0].role}" CREATEDB;`);
+  const refusal = !rows[0].mine
+    ? "Os testes de tela já estão rodando neste servidor de banco. Espere terminarem."
+    : !rows[0].can && `O usuário do banco não pode criar bancos. Uma vez só, como administrador do PostgreSQL:\n  ALTER ROLE "${rows[0].role}" CREATEDB;`;
+  if (refusal) {
+    await admin.end();
+    throw new Error(refusal);
+  }
 
-  // Um comando por vez: a conexão é uma só.
+  // Um trabalho por vez: a conexão é uma só, e o fim espera a cópia que estiver no meio.
   let queue = Promise.resolve();
-  const command = (sql) => (queue = queue.catch(() => undefined).then(() => admin.query(sql)));
+  const inTurn = (work) => (queue = queue.catch(() => undefined).then(work));
   const names = new Set();
+  const drop = (name) => admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
   const create = async (name, template) => {
-    names.add(name);
-    await command(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-    await command(`CREATE DATABASE "${name}"${template ? ` TEMPLATE "${template}"` : ""}`);
+    await inTurn(async () => {
+      names.add(name);
+      await drop(name);
+      await admin.query(`CREATE DATABASE "${name}"${template ? ` TEMPLATE "${template}"` : ""}`);
+    });
     return urlOf(name);
   };
   return {
     template: () => create(NAME),
     copy: (lane) => create(`${NAME}_${lane}`, NAME),
-    async close() {
-      for (const name of names) await command(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`).catch(() => undefined);
-      await admin.end();
-    },
+    close: () =>
+      inTurn(async () => {
+        for (const name of names) await drop(name).catch(() => undefined);
+        await admin.end();
+      }),
   };
 }
 

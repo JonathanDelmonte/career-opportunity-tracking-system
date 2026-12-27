@@ -10,6 +10,12 @@ export const SIZES = {
   mobile: { label: "celular", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
 };
 
+/**
+ * Como todo navegador da suíte abre. Sem um idioma em UTF-8, o Chromium do Linux troca por "download" o nome de arquivo
+ * com acento. E o Ctrl+C é de run.mjs: o Playwright encerraria o comando antes de ele apagar os bancos.
+ */
+export const LAUNCH = { env: { ...process.env, LC_ALL: "C.UTF-8" }, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false };
+
 /** A área de transferência é uma só para todos os roteiros ao mesmo tempo: cada página guarda o que copiou. */
 const keepCopied = () => navigator.clipboard && (navigator.clipboard.writeText = async (text) => void (globalThis.copiedText = text));
 
@@ -57,7 +63,8 @@ export async function runScenario(scenario, { browser, size, farol, databaseUrl,
     context.setDefaultTimeout(10_000);
     context.setDefaultNavigationTimeout(30_000);
     context.on("weberror", (e) => complain(`erro na página: ${e.error().message}`));
-    context.on("console", (m) => ["error", "warning"].includes(m.type()) && complain(`${m.type()} no console: ${m.text()}`));
+    // "Failed to load resource" não diz qual: o endereço vem à parte.
+    context.on("console", (m) => ["error", "warning"].includes(m.type()) && complain(`${m.type()} no console: ${m.text()}${/^Failed to load/.test(m.text()) ? ` ${m.location().url}` : ""}`));
     context.on("response", (r) => r.status() >= 400 && complain(`${r.status()} em ${r.url().replace(base, "")}`));
     return context;
   }

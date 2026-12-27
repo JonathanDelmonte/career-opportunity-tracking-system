@@ -58,7 +58,9 @@ export async function freePort() {
 }
 
 const running = new Set();
+let ended = false;
 function start(args, env, logFile) {
+  if (ended) throw new Error("A suíte foi encerrada.");
   mkdirSync(path.dirname(logFile), { recursive: true });
   const log = createWriteStream(logFile);
   const child = spawn(process.execPath, args, { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
@@ -75,7 +77,11 @@ export async function stop(child) {
   await child.done;
   clearTimeout(force);
 }
-export const stopAll = () => Promise.all([...running].map(stop));
+/** Para tudo e não deixa nada novo começar. */
+export function stopAll() {
+  ended = true;
+  return Promise.all([...running].map(stop));
+}
 
 /** Roda um script e espera terminar; se falhar, o erro mostra o fim do que ele escreveu. */
 export async function run(name, args, env) {
@@ -149,6 +155,8 @@ export async function seedWorld(databaseUrl) {
   const { services, stop: stopServices } = await startAll(databaseUrl, path.join(OUT, "mundo"));
   try {
     await run("mundo", script("world/index.ts"), { ...scriptEnv(databaseUrl), ...outsideEnv(services) });
+    const { unknown } = await fetch(`${services}/control/state`).then((r) => r.json());
+    if (unknown.length) throw new Error(`O mundo fictício pediu endereços sem resposta gravada (tests/e2e/web.ts):\n  ${unknown.join("\n  ")}`);
   } finally {
     await stopServices();
   }
@@ -162,9 +170,9 @@ function newest(target) {
   return info.isDirectory() ? Math.max(0, ...readdirSync(target).map((name) => newest(path.join(target, name)))) : info.mtimeMs;
 }
 
-/** O build em .next serve enquanto for mais novo que o código. */
+/** O build em .next serve enquanto for mais novo que o código. Vale a data do último arquivo que o Next escreve: um build interrompido não o tem. */
 export async function ensureBuild(databaseUrl) {
-  const built = newest(path.join(ROOT, ".next", "BUILD_ID"));
+  const built = newest(path.join(ROOT, ".next", "export-marker.json"));
   const sources = ["src", "public", "assets", "next.config.ts", "postcss.config.mjs", "tsconfig.json", "package-lock.json"].map((p) => newest(path.join(ROOT, p)));
   if (built > Math.max(...sources)) return false;
   await run("build", [NEXT, "build"], baseEnv(databaseUrl));
