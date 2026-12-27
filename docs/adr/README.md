@@ -37,3 +37,4 @@ Cada registro descreve o contexto, a decisão e as consequências. Uma decisão 
 | [0031](0031-escolaridade-da-vaga-e-paginas-do-iel.md) | A vaga diz a escolaridade que pede, e o IEL entra pelas páginas que ele libera | Aceita |
 | [0032](0032-vagas-da-onu.md) | As vagas da ONU vêm da lista oficial, e o nível diz quem pode concorrer | Aceita |
 | [0033](0033-a-pessoa-cola-o-texto-da-vaga.md) | Quando só chega o resumo, a pessoa cola o texto da vaga | Aceita |
+| [0034](0034-testes-de-tela-com-um-comando.md) | Os testes de tela rodam com um comando, sem internet | Aceita |

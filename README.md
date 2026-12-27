@@ -85,6 +85,7 @@ Abra http://localhost:3000. O primeiro cadastro vira a conta administradora. As 
 | `npm run test:integration` | Testes de integração (exigem um banco com "test" no nome; ver `TEST_DATABASE_URL`) |
 | `npm run test:all` | Os testes unitários e os de integração |
 | `npm run test:extension` | O leitor de formulários da extensão, num Chromium de verdade, sobre formulários de exemplo (exige o Playwright; ver [docs/09-operacao.md](docs/09-operacao.md#testes-e-verificações)) |
+| `npm run test:e2e` | Testes de tela: um navegador de verdade usando o Farol compilado, no tamanho de computador e no de celular, com banco e serviços de mentira (exige o Playwright; ver [docs/09-operacao.md](docs/09-operacao.md#testes-de-tela)) |
 | `npm run db:migrate` | Cria e aplica migrações em desenvolvimento |
 | `npm run db:deploy` | Aplica migrações em produção |
 | `npm run keys:generate` | Gera uma chave mestra (`MASTER_KEY`) e um segredo para o agendador (`CRON_SECRET`) |

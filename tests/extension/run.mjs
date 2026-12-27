@@ -6,23 +6,8 @@
  *
  * O Playwright não é dependência do projeto: usa o que estiver instalado aqui ou globalmente.
  */
-import { execSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import path from "node:path";
-
-function loadPlaywright() {
-  const require = createRequire(import.meta.url);
-  for (const from of [() => "playwright", () => path.join(execSync("npm root -g", { encoding: "utf8" }).trim(), "playwright")]) {
-    try {
-      return require(from());
-    } catch {
-      // Tenta o próximo lugar.
-    }
-  }
-  console.log("Estes testes precisam do Playwright. Instale uma vez, fora do projeto:\n  npm install -g playwright && npx playwright install chromium");
-  process.exit(process.env.CI ? 1 : 0);
-}
+import { loadPlaywright } from "../playwright.mjs";
 
 const FORMS = new URL("./forms/", import.meta.url);
 const PAGE_SCRIPT = await readFile(new URL("../../extension/page.js", import.meta.url), "utf8");

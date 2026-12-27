@@ -18,6 +18,7 @@
     "test:integration": "vitest run --project integration",
     "test:all": "vitest run",
     "test:extension": "node tests/extension/run.mjs",
+    "test:e2e": "node --import tsx tests/e2e/run.mjs",
     "test:watch": "vitest",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
