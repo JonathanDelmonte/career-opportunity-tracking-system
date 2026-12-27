@@ -31,6 +31,8 @@ export interface FakeCall {
   method: string;
   path: string;
   auth: string | null;
+  /** Como o Farol se identifica (User-Agent). */
+  agent: string | null;
   body: Json | null;
 }
 
@@ -182,6 +184,7 @@ export function fakeAi() {
         method: init.method ?? "GET",
         path,
         auth: init.headers.get("authorization")?.replace(/^Bearer /, "") ?? null,
+        agent: init.headers.get("user-agent"),
         body: init.body ? (JSON.parse(init.body) as Json) : null,
       };
       const out = { groq, openrouter, cloudflare, vercel, server }[provider](path, call);

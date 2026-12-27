@@ -28,12 +28,15 @@ interface JobRow {
 }
 
 export const LATER = {
+  /** Um provedor de IA cadastrado na conta da Ana. */
+  aiKey: () => saveAiCredential(userId, "groq", FAKE_KEYS.groq, { plan: "free" }, { status: "ok" }),
+
   /** O uso da IA autorizado no perfil da Ana. */
   aiConsent: () => grantAiConsent(userId, profileId, META),
 
-  /** Um provedor de IA cadastrado e autorizado no perfil da Ana. */
+  /** Tudo pronto para usar a IA no perfil da Ana. */
   async ai() {
-    await saveAiCredential(userId, "openrouter", FAKE_KEYS.openrouter, { plan: "free" }, { status: "ok" });
+    await LATER.aiKey();
     await LATER.aiConsent();
   },
 

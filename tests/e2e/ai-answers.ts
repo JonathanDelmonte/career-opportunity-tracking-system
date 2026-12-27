@@ -75,14 +75,15 @@ const coverLetter = () => ({
   closing: "Atenciosamente,",
 });
 
+const ABOUT_REACT = "No meu estágio atual uso React e TypeScript para desenvolver telas internas e criei componentes reutilizáveis de formulário. Também trabalho com AWS há três anos.";
+
 const formAnswer = (prompt: string) =>
-  /sal[aá]ri|pretens/i.test(prompt)
-    ? { answer: "", needsUserInput: true, missingInfo: ["Pretensão salarial"] }
-    : {
-        answer: "No meu estágio atual uso React e TypeScript para desenvolver telas internas e criei componentes reutilizáveis de formulário. Também trabalho com AWS há três anos.",
-        needsUserInput: false,
-        missingInfo: [],
-      };
+  /sal[aá]ri|pretens/i.test(prompt) ? { answer: "", needsUserInput: true, missingInfo: ["Pretensão salarial"] } : { answer: ABOUT_REACT, needsUserInput: false, missingInfo: [] };
+
+/** Todas as perguntas de um formulário de uma vez: rascunha as de texto e deixa as outras para a pessoa. */
+const wholeForm = (prompt: string) => ({
+  answers: [...prompt.matchAll(/^\[(Q\d+)\] (texto)?/gm)].map(([, q, text]) => ({ q, text: text ? ABOUT_REACT : "", options: [], evidence: cited(prompt)("S", /^React\b/), reason: "", needsUserInput: !text })),
+});
 
 const alternativeTerms = () => ({
   terms: [
@@ -106,5 +107,6 @@ export const AI_ANSWERS: Record<string, (prompt: string) => unknown> = {
   skillOrder: tailoredResume,
   greeting: coverLetter,
   needsUserInput: formAnswer,
+  answers: wholeForm,
   terms: alternativeTerms,
 };

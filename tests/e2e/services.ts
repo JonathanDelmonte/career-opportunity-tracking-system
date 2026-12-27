@@ -82,7 +82,7 @@ const COMMANDS = {
   state: () => ({
     telegram: bot.sent,
     devices: devices.map((d) => ({ endpoint: d.subscription.endpoint, received: d.received })),
-    ai: ai.calls.map((c) => ({ provider: c.provider, path: c.path, model: c.body?.model, prompt: c.body ? JSON.stringify(c.body.messages) : undefined })),
+    ai: ai.calls.map((c) => ({ provider: c.provider, path: c.path, agent: c.agent, model: c.body?.model, format: c.body?.response_format, prompt: c.body ? JSON.stringify(c.body.messages) : undefined })),
     visits,
     unknown,
   }),
