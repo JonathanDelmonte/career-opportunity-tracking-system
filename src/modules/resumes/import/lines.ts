@@ -9,6 +9,8 @@ export interface LinkRef {
   /** Texto do link no arquivo ("Repositório", "Site", "Ver credencial" ou o próprio título). */
   label: string;
   url: string;
+  /** O que vinha antes do rótulo, no mesmo trecho: em "Curso de SQL Ver credencial", o nome do curso. */
+  about?: string;
 }
 
 export interface Line {
@@ -18,6 +20,8 @@ export interface Line {
   mark?: string;
   /** Era ela que tinha o marcador, e não as tarefas: aqui começa um emprego ou curso. */
   opens?: boolean;
+  /** Um dos " · " dela era o espaço até a coluna da direita, e não um separador escrito pela pessoa. */
+  tab?: boolean;
   links?: LinkRef[];
 }
 
@@ -33,7 +37,9 @@ export interface Section extends HeadingInfo {
 // Links vindos da extração: "Repositório <https://…>" (PDF: anotações; DOCX: hyperlinks).
 const LINK_MARK_RE = /<((?:https?:\/\/|mailto:)[^\s<>"]{3,500})>/gi;
 const LINK_WORDS =
-  /^(?:site|website|web site|pagina|link|links|demo|live|live demo|deploy|online|ver online|ver site|acessar|app|repositorio|repo|repository|codigo|codigo fonte|code|source|source code|github|gitlab|bitbucket|ver credencial|credencial|credential|view credential|show credential|ver certificado|certificado|certificate|verificar|verify|validar|portfolio|linkedin|lattes|behance|dribbble|e mail|email)$/;
+  /^(?:site|website|web site|sitio web|sitio|sito|pagina|link|links|demo|live|live demo|deploy|online|ver online|ver site|acessar|app|repositorio|repo|repository|depot|codigo|codigo fonte|code|source|source code|github|gitlab|bitbucket|ver credencial|credencial|credential|view credential|show credential|vedi credenziale|voir le certificat|nachweis ansehen|ver certificado|certificado|certificate|verificar|verify|validar|portfolio|linkedin|lattes|behance|dribbble|e mail|email)$/;
+/** Os rótulos de várias palavras são só rótulos, mesmo colados no nome: "Curso de SQL Ver credencial". */
+const LINK_PHRASE = /^(.*\S)\s+((?:ver|view|show)\s+(?:credencial|credential|certificado|certificate)|vedi credenziale|voir le certificat|nachweis ansehen)$/i;
 const LABEL_DELIM = /[·|\t•]|\.\s|\s[—–-]\s|:\s|;\s|,\s/g;
 
 function tidySeparators(s: string): string {
@@ -46,20 +52,38 @@ function tidySeparators(s: string): string {
     .trim();
 }
 
+/** Um link que quebra de linha no PDF vem em pedaços, com o endereço em cada um: "Ver <url> credencial <url>". */
+const SPLIT_LINK = /(\S+) <((?:https?:\/\/|mailto:)[^\s<>"]{3,500})>(?= ([^<>·|\t•.:;,–—]{1,80}) <\2>)/gi;
+const isLabel = (text: string): boolean => LINK_WORDS.test(fold(text).replace(/[-_]/g, " ").replace(/\s+/g, " "));
+
+/** Junta os pedaços. "Painel <url> Site <url>" são dois links: o nome e um rótulo. */
+const joinSplitLinks = (text: string): string =>
+  text.replace(SPLIT_LINK, (piece, word: string, _url, rest: string) => (isLabel(rest) && !/^(?:ver|view|show|vedi|le|nachweis)$/i.test(word) ? piece : word));
+
+/** "Ver credencial. " → o texto e a pontuação do fim. */
+function splitEnd(text: string): [string, string] {
+  const [end = ""] = text.match(/(?<=\p{L})[.;,]?\s*$/u) ?? [];
+  return [text.slice(0, text.length - end.length), end];
+}
+
 /** Separa os links do texto. Rótulos genéricos ("Site", "Repositório") saem do texto; títulos com link ficam. */
-export function takeLinks(text: string): { text: string; links: LinkRef[] } {
-  if (!text.includes("<")) return { text, links: [] };
+export function takeLinks(source: string): { text: string; links: LinkRef[] } {
+  if (!source.includes("<")) return { text: source, links: [] };
+  const text = joinSplitLinks(source);
   const links: LinkRef[] = [];
   let out = "";
   let last = 0;
   for (const m of text.matchAll(LINK_MARK_RE)) {
-    const before = text.slice(last, m.index);
+    // O ponto final pode estar entre o rótulo e o endereço.
+    const [before, end] = splitEnd(text.slice(last, m.index));
     let cut = 0;
     for (const d of before.matchAll(LABEL_DELIM)) cut = d.index! + d[0].length;
-    const label = before.slice(cut).trim();
-    const generic = LINK_WORDS.test(fold(label).replace(/[-_]/g, " ").replace(/\s+/g, " "));
-    links.push({ label: label.slice(0, 120), url: m[1]! });
-    out += generic ? before.slice(0, cut) : before;
+    const whole = before.slice(cut).trim();
+    const generic = isLabel(whole);
+    const [, about, phrase] = generic ? [] : (whole.match(LINK_PHRASE) ?? []);
+    links.push({ label: (phrase ?? whole).slice(0, 120), url: m[1]!, ...(about && { about }) });
+    out += generic ? before.slice(0, cut) : about ? before.slice(0, cut) + about : before;
+    out += end;
     last = m.index! + m[0].length;
   }
   out += text.slice(last);
@@ -121,7 +145,7 @@ export function toLines(raw: string): Line[] {
       if (prev && links.length) prev.links = [...(prev.links ?? []), ...links];
       continue;
     }
-    out.push({ text: flat, bullet: mark !== "", ...(mark && { mark }), links });
+    out.push({ text: flat, bullet: mark !== "", ...(mark && { mark }), ...(text.includes("\t") && { tab: true }), links });
   }
   return out;
 }

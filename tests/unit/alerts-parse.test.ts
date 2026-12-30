@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { extractAlertJobs, matchJobUrl } from "@/modules/alerts/parse";
-import { alertScript, TOKEN_PLACEHOLDER } from "@/modules/alerts/script";
 
 // E-mails sintéticos no formato dos alertas reais (empresas e vagas fictícias).
 
@@ -132,15 +131,5 @@ describe("extractAlertJobs", () => {
     const jobs = extractAlertJobs(hostile, hostile);
     expect(Date.now() - started).toBeLessThan(3000);
     expect(jobs.map((j) => j.id)).toEqual(["2345678"]);
-  });
-});
-
-describe("alertScript", () => {
-  it("monta o script com o endereço do Farol e o token, sem dados da pessoa", () => {
-    const script = alertScript("https://farol.exemplo.app/", "farol_alerta_abc123");
-    expect(script).toContain('const FAROL_URL = "https://farol.exemplo.app/api/v1/alertas/email";');
-    expect(script).toContain('const FAROL_TOKEN = "farol_alerta_abc123";');
-    expect(script).toContain("everyMinutes(15)");
-    expect(alertScript("https://farol.exemplo.app", null)).toContain(`const FAROL_TOKEN = "${TOKEN_PLACEHOLDER}";`);
   });
 });

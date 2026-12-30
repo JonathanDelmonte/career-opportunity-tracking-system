@@ -25,7 +25,8 @@ export async function run(tools) {
   });
   if (!asked) return;
   await step("“Ainda não” não registra nada", async () => {
-    await panel.getByRole("button", { name: "Ainda não" }).click();
+    // A pergunta se redesenha a cada 2 s: o clique demorado passa por um redesenho e vale do mesmo jeito.
+    await panel.getByRole("button", { name: "Ainda não" }).click({ delay: 2_200 });
     await fill.first().waitFor();
     equal(await submissions("e3"), [], "envios");
   });

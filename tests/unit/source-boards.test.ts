@@ -171,6 +171,8 @@ describe("Workable, Recruitee e Personio", () => {
     expect(community!.employmentText).toBe("Meio período");
     expect(assistant!.seniority).toBe("JUNIOR");
     expect(account!.description).not.toMatch(/<\w/);
+    // "2026-10-22", sem a hora: é o dia 22 aqui também, e não as 21h do dia 21.
+    expect(account!.postedAt).toEqual(new Date("2026-10-22T03:00:00Z"));
   });
 
   it("Workable: um local que a empresa escondeu não aparece", () => {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/ui/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ClipboardPaste, ExternalLink, Info, Scale, ShieldAlert, TriangleAlert } from "lucide-react";
-import { formatDay, formatDeadline, formatRelative } from "@/lib/dates";
+import { formatDay, formatDeadline } from "@/lib/dates";
 import { languageName } from "@/lib/languages";
 import { requireUser } from "@/modules/auth/dal";
 import { lacksAdText } from "@/modules/opportunities/ad-text";
@@ -16,6 +16,7 @@ import {
   contractAndLevel,
   formatSalary,
   placeLabel,
+  publishedAgo,
   requiredLanguageLabel,
   schoolingText,
   scopeLabel,
@@ -78,7 +79,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
       label: "Patrocínio de visto",
       value: o.visaSponsorship === true ? "Oferecido" : o.visaSponsorship === false ? "Não oferecido" : "Não mencionado",
     },
-    ...(o.postedAt ? [{ label: "Publicada", value: `${formatDay(o.postedAt)} (${formatRelative(o.postedAt, now)})` }] : []),
+    ...(o.postedAt ? [{ label: "Publicada", value: `${formatDay(o.postedAt)} (${publishedAgo(o.postedAt, now)})` }] : []),
     ...(o.expiresAt ? [{ label: "Inscrições até", value: formatDeadline(o.expiresAt) }] : []),
     { label: "Encontrada", value: `${formatDay(match.firstMatchedAt)}${match.operations.length ? ` por ${match.operations.map((op) => op.name).join(", ")}` : ""}` },
   ];

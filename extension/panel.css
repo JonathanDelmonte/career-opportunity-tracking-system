@@ -350,6 +350,9 @@ details > summary::after {
 details[open] > summary::after {
   transform: rotate(-135deg);
 }
+details > :is(.note, .busy) {
+  margin-top: 10px;
+}
 .count {
   min-width: 20px;
   padding: 0 6px;

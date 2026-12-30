@@ -47,9 +47,10 @@ export interface RawEvent {
   url?: string | null;
   sourceUrl?: string | null;
   registrationUrl?: string | null;
-  registrationDeadline?: Date | null;
+  /** Só com o dia, um prazo vale até o fim dele, no lugar do evento. */
+  registrationDeadline?: EventTime | null;
   cfpUrl?: string | null;
-  cfpEndsAt?: Date | null;
+  cfpEndsAt?: EventTime | null;
   start: EventTime;
   end?: EventTime | null;
   timeZone?: string | null;

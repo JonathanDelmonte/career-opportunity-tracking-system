@@ -94,7 +94,7 @@ export function fakeGmail(source: string, farol: (request: { url: string; method
           getMessages: () =>
             gmail.messages
               .filter((m) => thread(m) === id)
-              .map((m) => ({ getDate: () => m.at, getPlainBody: () => m.text ?? "", getBody: () => (gmail.opened.push(m.id), m.html ?? "") })),
+              .map((m) => ({ getDate: () => m.at, getFrom: () => m.from, isInTrash: () => Boolean(m.labels?.includes("TRASH")), getPlainBody: () => m.text ?? "", getBody: () => (gmail.opened.push(m.id), m.html ?? "") })),
         }));
       },
     },

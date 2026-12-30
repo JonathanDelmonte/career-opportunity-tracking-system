@@ -17,7 +17,7 @@ import { requireUser } from "@/modules/auth/dal";
 import { saveFoundJob } from "@/modules/job-search/search";
 import { assertProfileOwner, NotFoundError } from "@/modules/profiles/access";
 import { aiAccess } from "@/modules/ai/consent";
-import { answerQuestion, confirmAnswers, draftableKeys, loadOfficialQuestions, prepareQuestions, requestDrafts } from "./answers";
+import { answerQuestion, confirmAnswers, draftableKeys, expectQuestions, loadOfficialQuestions, prepareQuestions, requestDrafts } from "./answers";
 import { blockCompany } from "./configure";
 import { BODY_MAX, SUBJECT_MAX } from "./email/compose";
 import { resetEmailDraft, saveEmailDraft, switchChannel } from "./email/draft";
@@ -68,7 +68,7 @@ export async function startApplicationAction(_prev: FormState, fd: FormData): Pr
     const matchId = str(fd, "_matchId") || (await saveFoundJob(user.id, profile.id, str(fd, "_opportunityId"), meta)).matchId;
     const created = await createApplication(user.id, profile.id, matchId, meta);
     id = created.id;
-    if (created.created) {
+    if (created.created && (await expectQuestions(id))) {
       after(async () => {
         const prepared = await prepareQuestions(user.id, id, meta);
         if (prepared?.taskId) await processTask(prepared.taskId, { deadline: Date.now() + taskWindowMs() - 30_000, wait: true });

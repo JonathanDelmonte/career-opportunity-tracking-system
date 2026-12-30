@@ -24,6 +24,8 @@ export interface PdfTextItem {
   y: number;
   width: number;
   fontSize: number;
+  /** O nome interno da fonte: negrito, itálico e normal são fontes diferentes. */
+  font?: string;
 }
 
 export interface PdfLinkArea {
@@ -40,6 +42,7 @@ interface Frag {
   end: number;
   y: number;
   fs: number;
+  font: string;
 }
 
 interface PLine {
@@ -55,12 +58,21 @@ interface PLine {
   lastFs: number;
   /** Tem uma coluna alinhada à direita (grande espaço horizontal). */
   tab: boolean;
+  fonts: Set<string>;
 }
 
 /** Letras que o Word desenha como marcador: "o" no segundo nível e as das fontes de símbolos. Ficam bem afastadas do texto. */
 const LETTER_MARK = /^[oØü§vqnlàð¨]$/u;
 const SAFE_URL = /^(?:https?:\/\/|mailto:)[^\s<>"]{3,500}$/i;
-export const PAGE_NUMBER = /^(?:(?:p[áa]g(?:ina)?\.?|page|seite|pagina)\s*)?\d{1,3}(?:\s*(?:\/|de|of|von|di|sur)\s*\d{1,3})?$/i;
+
+export const MAX_PDF_PAGES = 30;
+const PAGE_NUMBER = /^(p[áa]g(?:ina)?\.?|page|seite)?\s*(\d{1,3})(?:\s*(\/|de|of|von|di|sur)\s*\d{1,3})?$/i;
+
+/** "Página 2", "2/3" ou só "2". Sozinho, um número acima do limite de páginas é outra coisa: "99" é uma empresa. */
+export function isPageNumber(text: string): boolean {
+  const [, word, number, of] = text.match(PAGE_NUMBER) ?? [];
+  return number !== undefined && (Boolean(word ?? of) || Number(number) <= MAX_PDF_PAGES);
+}
 
 /** Por página. Passar disto só acontece num arquivo feito para travar a leitura. */
 const MAX_LINKS = 400;
@@ -88,16 +100,44 @@ function vOverlap(f: Frag, a: PdfLinkArea): number {
   return ov / Math.max(1, top - bottom);
 }
 
+/** Quanto a letra ocupa, mais ou menos: "i" é metade de "n", e "M", uma vez e meia. */
+const breadth = (char: string): number => (/[ijltfr.,;:'’|!()[\] ]/.test(char) ? 0.55 : /[mwMW@%—]/.test(char) ? 1.5 : /\p{Lu}/u.test(char) ? 1.2 : 1);
+
+/** A posição, no texto do trecho, do que está a `ratio` da largura dele. */
+function charAt(text: string, ratio: number): number {
+  const chars = [...text];
+  const total = chars.reduce((sum, c) => sum + breadth(c), 0);
+  let sum = 0;
+  let at = 0;
+  for (const c of chars) {
+    if (sum + breadth(c) / 2 >= ratio * total) break;
+    sum += breadth(c);
+    at += c.length;
+  }
+  return at;
+}
+
+const IN_WORD = /[\p{L}\p{N}@._/%-]/u;
+
+/** O fim de palavra mais próximo: um link termina com a palavra, e a posição calculada pode cair na vizinha. */
 function wordEnd(text: string, pos: number): number {
-  let p = Math.max(0, Math.min(text.length, pos));
-  while (p < text.length && /[\p{L}\p{N}@._/%-]/u.test(text[p]!)) p++;
-  return p;
+  const p = Math.max(0, Math.min(text.length, pos));
+  let next = p;
+  while (next < text.length && IN_WORD.test(text[next]!)) next++;
+  let prev = p;
+  while (prev > 0 && IN_WORD.test(text[prev - 1]!)) prev--;
+  while (prev > 0 && !IN_WORD.test(text[prev - 1]!)) prev--;
+  return prev > 0 && p - prev < next - p ? prev : next;
 }
 
 function wordStart(text: string, pos: number): number {
-  let p = Math.max(0, Math.min(text.length, pos));
-  while (p > 0 && /[\p{L}\p{N}@._/%-]/u.test(text[p - 1]!)) p--;
-  return p;
+  const p = Math.max(0, Math.min(text.length, pos));
+  let prev = p;
+  while (prev > 0 && IN_WORD.test(text[prev - 1]!)) prev--;
+  let next = p;
+  while (next < text.length && IN_WORD.test(text[next]!)) next++;
+  while (next < text.length && !IN_WORD.test(text[next]!)) next++;
+  return next < text.length && next - p < p - prev ? next : prev;
 }
 
 function buildLine(frags: Frag[], links: PdfLinkArea[]): PLine | null {
@@ -145,11 +185,9 @@ function buildLine(frags: Frag[], links: PdfLinkArea[]): PLine | null {
     if (!hit.length) continue;
     const first = hit[0]!;
     const last = hit[hit.length - 1]!;
-    const len = (p: { f: Frag }) => p.f.text.length;
-    const span = (p: { f: Frag }) => Math.max(1, p.f.end - p.f.x);
-    const from =
-      a.x1 <= first.f.x + 1 ? first.start : wordStart(text, first.start + Math.floor(((a.x1 - first.f.x) / span(first)) * len(first)));
-    const to = a.x2 >= last.f.end - 1 ? last.start + len(last) : wordEnd(text, last.start + Math.round(((a.x2 - last.f.x) / span(last)) * len(last)));
+    const at = (p: (typeof placed)[0], x: number) => p.start + charAt(p.f.text, (x - p.f.x) / Math.max(1, p.f.end - p.f.x));
+    const from = a.x1 <= first.f.x + 1 ? first.start : wordStart(text, at(first, a.x1));
+    const to = a.x2 >= last.f.end - 1 ? last.start + last.f.text.length : wordEnd(text, at(last, a.x2));
     const linked = text.slice(from, to);
     const target = comparableUrl(a.url);
     if (!target || to <= cut || compactText(linked).includes(target) || compactText(text).includes(target)) continue;
@@ -169,6 +207,7 @@ function buildLine(frags: Frag[], links: PdfLinkArea[]): PLine | null {
     firstFs: (isApart ? next : head).f.fs,
     lastFs: placed[placed.length - 1]!.f.fs,
     tab,
+    fonts: new Set((isApart ? placed.slice(1) : placed).map((p) => p.f.font)),
   };
 }
 
@@ -193,6 +232,8 @@ function continues(prev: PLine, l: PLine, page: { left: number; right: number; p
   if (pitch > 1.25 * tight) return false;
   // Se a primeira palavra ainda cabia em cima, a quebra foi de propósito.
   const text = l.text.replace(/ <[^>]*>/g, "");
+  // Em outra letra, começa outra coisa: a linha da empresa em itálico e, embaixo, o texto normal.
+  if (!/^[\p{Ll}(]/u.test(text) && !OPEN_ENDED.test(prev.text) && ![...l.fonts].some((f) => prev.fonts.has(f))) return false;
   const [word = ""] = text.split(/\s/);
   if (prev.end + ((l.end - l.textX) * (word.length + 1)) / text.length < page.right) return false;
   // Numa coluna estreita, quase todo item de lista chega perto da borda: é preciso outro sinal.
@@ -216,7 +257,7 @@ export function layoutPage(items: PdfTextItem[], links: PdfLinkArea[] = []): str
   for (const it of items) {
     if (!it.str) continue;
     const fs = it.fontSize > 0 ? it.fontSize : 10;
-    const f: Frag = { text: it.str, x: it.x, end: it.x + Math.max(0, it.width), y: it.y, fs };
+    const f: Frag = { text: it.str, x: it.x, end: it.x + Math.max(0, it.width), y: it.y, fs, font: it.font ?? "" };
     if (cur.length && Math.abs(it.y - curY) <= Math.max(1.5, 0.4 * Math.min(fs, curFs))) {
       cur.push(f);
       continue;
@@ -258,6 +299,7 @@ export function layoutPage(items: PdfTextItem[], links: PdfLinkArea[] = []): str
         prev.end = l.end;
         prev.y = l.y;
         prev.lastFs = l.lastFs;
+        prev.fonts = l.fonts;
         continue;
       }
       merged.push({ ...l });
@@ -265,7 +307,7 @@ export function layoutPage(items: PdfTextItem[], links: PdfLinkArea[] = []): str
     lines = merged;
   }
 
-  return lines.filter((l) => !PAGE_NUMBER.test(l.text)).map((l) => (l.mark ? `${l.mark} ${l.text}` : l.text));
+  return lines.filter((l) => !isPageNumber(l.text)).map((l) => (l.mark ? `${l.mark} ${l.text}` : l.text));
 }
 
 // ───────────────────────── Letras espaçadas ─────────────────────────

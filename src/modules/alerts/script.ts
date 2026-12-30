@@ -1,14 +1,29 @@
 /**
  * Script do Google Apps Script que a pessoa instala na própria conta do Google. Ele procura no
- * Gmail só os alertas de vagas (pela BUSCA abaixo) e envia cada um ao Farol. Nada sai da conta
- * além desses e-mails, e o Farol não guarda o e-mail: só as vagas extraídas dele.
+ * Gmail só os alertas de vagas, pelo endereço de quem mandou, e envia cada um ao Farol. Nada sai da
+ * conta além desses e-mails, e o Farol não guarda o e-mail: só as vagas extraídas dele.
  */
 
 export const ALERT_ENDPOINT_PATH = "/api/v1/alertas/email";
 
-/** Remetentes dos alertas de vagas mais comuns no Brasil (a pessoa pode editar no script). */
-export const DEFAULT_GMAIL_QUERY =
-  "from:(jobalerts-noreply@linkedin.com OR jobs-noreply@linkedin.com OR indeed.com OR glassdoor.com OR glassdoor.com.br OR gupy.io OR catho.com.br OR infojobs.com.br OR vagas.com.br) newer_than:3d";
+/**
+ * Aumenta quando quem já instalou precisa trocar o script. A 1 não dizia a versão, e mandava também as respostas e os
+ * encaminhamentos da pessoa que estavam na mesma conversa do alerta.
+ */
+export const ALERT_SCRIPT_VERSION = 2;
+
+/** Quem manda os alertas de vagas mais comuns no Brasil: endereços ou sites (a pessoa pode editar no script). */
+export const ALERT_SENDERS = [
+  "jobalerts-noreply@linkedin.com",
+  "jobs-noreply@linkedin.com",
+  "indeed.com",
+  "glassdoor.com",
+  "glassdoor.com.br",
+  "gupy.io",
+  "catho.com.br",
+  "infojobs.com.br",
+  "vagas.com.br",
+];
 
 export const TOKEN_PLACEHOLDER = "COLE_AQUI_O_TOKEN";
 
@@ -17,9 +32,9 @@ export function alertScript(appUrl: string, token: string | null): string {
   return `/**
  * Farol — envio dos alertas de vagas do Gmail.
  *
- * Roda na sua conta do Google, a cada 15 minutos. Procura os e-mails de alerta de vagas pela
- * BUSCA abaixo e envia cada um ao Farol, que extrai as vagas e descarta o resto do e-mail.
- * Nenhum outro e-mail sai da sua conta.
+ * Roda na sua conta do Google, a cada 15 minutos. Procura os e-mails que os REMETENTES abaixo
+ * mandaram nos últimos 3 dias e envia cada um ao Farol, que extrai as vagas e descarta o resto.
+ * Nenhum outro e-mail sai da sua conta, nem as suas respostas a um alerta.
  *
  * Para instalar: salve, escolha a função "instalarFarol" no topo e clique em Executar.
  * Para parar: Acionadores (ícone de relógio) › exclua o acionador, ou desative no Farol.
@@ -28,16 +43,18 @@ export function alertScript(appUrl: string, token: string | null): string {
 const FAROL_URL = ${JSON.stringify(endpoint)};
 // O token só permite enviar alertas para um perfil do Farol; não dá acesso a nada lá dentro.
 const FAROL_TOKEN = ${JSON.stringify(token ?? TOKEN_PLACEHOLDER)};
-// Edite para incluir outros remetentes de alertas (mesma sintaxe da busca do Gmail).
-const BUSCA = ${JSON.stringify(DEFAULT_GMAIL_QUERY)};
+// Quem manda os seus alertas: endereços ou sites. Inclua outros aqui, entre aspas e com vírgula.
+const REMETENTES = ${JSON.stringify(ALERT_SENDERS, null, 2)};
+const VERSAO = ${ALERT_SCRIPT_VERSION};
 
 function enviarAlertasAoFarol() {
   const props = PropertiesService.getScriptProperties();
-  const ultimo = Number(props.getProperty("farolUltimo") || 0);
+  const desde = Math.max(Number(props.getProperty("farolUltimo") || 0), Date.now() - 3 * 24 * 60 * 60 * 1000);
   const mensagens = [];
-  GmailApp.search(BUSCA, 0, 50).forEach(function (conversa) {
+  GmailApp.search("from:(" + REMETENTES.join(" OR ") + ") newer_than:3d", 0, 50).forEach(function (conversa) {
+    // A busca devolve a conversa inteira, com o que você respondeu ou encaminhou: só passa o que é alerta.
     conversa.getMessages().forEach(function (m) {
-      if (m.getDate().getTime() > ultimo) mensagens.push(m);
+      if (m.getDate().getTime() > desde && !m.isInTrash() && ehAlerta(m.getFrom())) mensagens.push(m);
     });
   });
   mensagens.sort(function (a, b) {
@@ -50,7 +67,7 @@ function enviarAlertasAoFarol() {
       method: "post",
       contentType: "application/json",
       headers: { Authorization: "Bearer " + FAROL_TOKEN },
-      payload: JSON.stringify({ html: m.getBody(), texto: m.getPlainBody() }),
+      payload: JSON.stringify({ versao: VERSAO, html: m.getBody(), texto: m.getPlainBody() }),
       muteHttpExceptions: true,
     });
     const codigo = resposta.getResponseCode();
@@ -63,6 +80,15 @@ function enviarAlertasAoFarol() {
     enviados++;
   }
   console.log(enviados + " alerta(s) enviado(s) ao Farol.");
+}
+
+/** O endereço de quem mandou está nos REMETENTES, ou é de um site deles. O nome não conta: qualquer um pode usá-lo. */
+function ehAlerta(de) {
+  const endereco = de.replace(/^.*<([^<>]*)>\\s*$/, "$1").trim().toLowerCase();
+  return REMETENTES.some(function (r) {
+    const remetente = r.trim().toLowerCase();
+    return endereco === remetente || endereco.endsWith("@" + remetente) || endereco.endsWith("." + remetente);
+  });
 }
 
 function instalarFarol() {

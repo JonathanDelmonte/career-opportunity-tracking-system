@@ -46,7 +46,7 @@ Competências se ligam a experiências, projetos e certificações por relaçõe
 | Modelo | Conteúdo | Observações |
 | --- | --- | --- |
 | `Resume` | Título, tipo (principal, variação, personalizado), idioma, área-alvo, modelo visual, configuração | Um perfil pode ter vários |
-| `ResumeVersion` | Número, rótulo, origem (instantâneo manual, exportação, personalização por IA), conteúdo congelado, hash | `[resumeId, number]` único; o hash evita versões duplicadas |
+| `ResumeVersion` | Número, rótulo, origem (instantâneo manual, exportação, personalização por IA), conteúdo congelado, hash, último download | `[resumeId, number]` único; o hash evita versões duplicadas. O último download diz se a pessoa já baixou aquela versão, seja qual for a origem |
 | `Document` | Tipo, nome, MIME, tamanho, chave de armazenamento, notas | `storageKey` único; o arquivo fica criptografado no armazenamento |
 | `StoredFile` | Chave de armazenamento, conteúdo cifrado (`bytea`), tamanho | Usado só pelo driver `database` (padrão na Vercel). Sem chave estrangeira: o serviço de documentos apaga o arquivo junto com o documento, o perfil ou a conta ([ADR 0008](adr/0008-arquivos-no-banco-na-hospedagem-gratuita.md)) |
 
@@ -61,7 +61,7 @@ Competências se ligam a experiências, projetos e certificações por relaçõe
 | `OpportunityMatch` | Perfil, vaga, situação (nova, salva, descartada), operações e canais que a encontraram, elegibilidade (resultado, motivos e chave da avaliação), texto da vaga colado pela pessoa (`adText`), última nota da IA, datas | Único por `[profileId, opportunityId]`. Excluir uma operação não apaga os resultados. O texto colado vale no lugar da descrição só neste perfil ([ADR 0033](adr/0033-a-pessoa-cola-o-texto-da-vaga.md)) |
 | `SourceCredential` | Conta, fonte (Adzuna, Jooble, Himalayas ou Tavily), chave de API criptografada, limite diário e domínio (Jooble), última verificação | Único por `[userId, source]`. A chave nunca volta para o navegador |
 | `SourceUsage` | Escopo (fonte e conta, fonte na instalação inteira ou endereço de alertas), dia UTC, número de requisições | Chave `[scope, day]`. Sustenta as cotas diárias. A manutenção apaga os dias com mais de 7 dias |
-| `EmailAlertInbox` | Perfil, resumo SHA-256 do token, 4 últimos caracteres para identificação, contadores (e-mails recebidos, vagas encontradas, e-mails sem vagas), último recebimento | Um por perfil. O token em si nunca é gravado |
+| `EmailAlertInbox` | Perfil, resumo SHA-256 do token, 4 últimos caracteres para identificação, contadores (e-mails recebidos, vagas encontradas, e-mails sem vagas), último recebimento, versão do script que mandou o último alerta | Um por perfil. O token em si nunca é gravado |
 
 O agendador reserva feeds e operações com `FOR UPDATE SKIP LOCKED` e um prazo (`leaseUntil`), sem fila externa (ver [02 — Arquitetura](02-arquitetura.md#busca-e-agendador)).
 
@@ -83,7 +83,7 @@ O currículo personalizado é um `Resume` do tipo personalizado, com `matchId` (
 
 | Modelo | Conteúdo | Observações |
 | --- | --- | --- |
-| `Application` | Perfil, vaga (`matchId`), etapa, origem (manual ou automática), cópia dos dados da vaga, endereço do formulário, canal (formulário, portal, e-mail), sistema, currículo e carta escolhidos, rascunho do e-mail (criptografado), observações, marcos (envio, resposta, entrevista) | Uma por vaga do perfil. Guarda uma cópia da vaga: se ela sair da fonte, o acompanhamento continua completo |
+| `Application` | Perfil, vaga (`matchId`), etapa, origem (manual ou automática), cópia dos dados da vaga, endereço do formulário, canal (formulário, portal, e-mail), sistema, currículo e carta escolhidos, rascunho do e-mail (criptografado), observações, marcos (envio, resposta, entrevista), leitura das perguntas do formulário (quando foi e se há uma em curso) | Uma por vaga do perfil. Guarda uma cópia da vaga: se ela sair da fonte, o acompanhamento continua completo |
 | `ApplicationAnswer` | Pergunta do formulário, tipo, opções, se é obrigatória, resposta (criptografada), origem (perfil, banco, IA, pessoa), situação e observação | Única por `[applicationId, key]`. Em pergunta sensível, só a pergunta é guardada |
 | `ApplicationSubmission` | Meio (extensão, e-mail, por conta própria), situação (na fila, saindo, enviada, incerta, falhou, cancelada), quem aprovou, horário previsto, reserva, tentativas, erro, data, endereço, como o envio foi confirmado, currículo (título, idioma, versão e arquivo), carta (texto e arquivo), imagem, e-mail e respostas (criptografados) | O que foi aprovado e o que de fato saiu. Depois de enviado, o registro não muda |
 | `ApplicationFile` | Tipo (currículo, carta, anexo, imagem), nome, MIME, tamanho, SHA-256, chave de armazenamento, origem (`sourceKey`) | O arquivo fica criptografado no mesmo armazenamento dos documentos e entra na cota da conta. O mesmo currículo enviado a várias vagas é guardado uma vez (`[profileId, sourceKey]`). A manutenção apaga os que nenhum envio usa |

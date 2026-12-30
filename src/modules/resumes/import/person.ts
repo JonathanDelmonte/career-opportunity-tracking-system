@@ -54,7 +54,7 @@ function tidyName(text: string): string {
   const t = text.trim();
   if (t !== t.toUpperCase() && t !== t.toLowerCase()) return t;
   return wordsOf(t.toLowerCase())
-    .map((w, i) => (i > 0 && NAME_PARTICLES.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .map((w, i) => (i > 0 && NAME_PARTICLES.has(w) ? w : w.replace(/(?:^|[-'’])\p{Ll}/gu, (c) => c.toUpperCase())))
     .join(" ");
 }
 
@@ -114,7 +114,7 @@ export function readPerson(top: string[], details: string[], sure: boolean): Per
     if (found && !out.city) [out.city, out.state] = [found.city, found.state];
     return Boolean(found);
   };
-  const isHeadline = (row: string) => row.length <= 160 && /\p{L}{3}/u.test(row) && !/^\(|[.!?]$/.test(row) && !isPersonalFact(row) && (sure || isRole(row));
+  const isHeadline = (row: string) => row.length <= 160 && /\p{L}{3}/u.test(row) && !/^\(|[.!?]$/.test(row) && !isPersonalFact(row) && (sure || isJobTitle(row));
 
   const sort = (row: string, inTop: boolean): void => {
     // Vários dados na mesma linha: "Contagem/MG | Analista | (31) 98888-0000".

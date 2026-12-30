@@ -3,6 +3,7 @@ import { criteriaTitle, dateWindow, EMPTY_CRITERIA, narrowPlaces, searchNeedle, 
 import { datesWithin, findDates, mentionsDay, mentionsTime } from "@/modules/events/dates-in-text";
 import { checkExtracted, eventExcerpt, hasDateWithin, type ExtractedEvent } from "@/modules/events/extract-check";
 import { interpretQuery } from "@/modules/events/interpret";
+import { normalizeEvent } from "@/modules/events/normalize";
 import { outboundSearches } from "@/modules/events/outbound";
 import { eventHref, parseEventParams, withHomeCountry } from "@/modules/events/params";
 import { webQuery } from "@/modules/events/web-query";
@@ -247,14 +248,15 @@ describe("conferência do que a IA leu numa página", () => {
     title: "Encontro Empreendedor 2027", summary: "Encontro para quem empreende.", startDate: "2027-01-20", endDate: null, startTime: "09:00", endTime: "18:00", format: "ONSITE", venue: "Centro de Convenções Exemplo", city: "São Paulo", country: "BR",
     free: false, price: "R$ 80,00", organizer: "Associação Exemplo", audience: null, requirements: null, minAge: 16, registrationDeadline: "2027-01-15", ...over,
   });
-  const check = (list: ExtractedEvent[], over: Partial<typeof page> = {}) => checkExtracted(list, { page: { ...page, ...over }, today: { year: 2026, month: 12, day: 22 }, idPrefix: "p1", timeZone: TZ });
+  const check = (list: ExtractedEvent[], over: Partial<typeof page> = {}) => checkExtracted(list, { page: { ...page, ...over }, today: { year: 2026, month: 12, day: 22 }, idPrefix: "p1" });
 
   it("aceita o que está escrito na página", () => {
     const { events, refused } = check([found()]);
     expect(refused).toBe(0);
     expect(events[0]).toMatchObject({ title: "Encontro Empreendedor 2027", start: { local: "2027-01-20T09:00" }, end: { local: "2027-01-20T18:00" }, venue: "Centro de Convenções Exemplo", city: "São Paulo", country: "BR", isFree: false, priceText: "R$ 80,00", minAge: 16, organizer: "Associação Exemplo", url: page.url });
     // Prazo sem horário: até o fim do dia no lugar do evento.
-    expect(events[0]!.registrationDeadline).toEqual(new Date("2027-01-16T02:59:00Z"));
+    expect(events[0]!.registrationDeadline).toEqual({ date: "2027-01-15" });
+    expect(normalizeEvent("web", events[0]!, { defaultTimeZone: "Europe/Lisbon" })?.registrationDeadline).toEqual(new Date("2027-01-16T02:59:00Z"));
   });
 
   it("recusa nome ou data que não estão na página", () => {

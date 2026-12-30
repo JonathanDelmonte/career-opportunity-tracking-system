@@ -58,7 +58,7 @@ export function parseRecruitee(json: unknown, slug: string, boardLabel: string |
         description: [htmlToText(o.description), htmlToText(o.requirements)].filter(Boolean).join("\n\n"),
         tags: [o.department ?? "", words(o.category_code), ...(o.tags ?? [])].filter(Boolean),
         postedAt: parseDate(o.published_at),
-        expiresAt: parseDate(o.close_at),
+        expiresAt: parseDate(o.close_at, { lastDay: true }),
       } satisfies RawPosting;
     });
 }

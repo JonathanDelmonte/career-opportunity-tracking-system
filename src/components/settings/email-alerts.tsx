@@ -5,15 +5,17 @@ import { KeyRound, MailCheck, PowerOff, RefreshCw, ShieldAlert } from "lucide-re
 import { formatDateTime } from "@/lib/dates";
 import { createAlertTokenAction, revokeEmailAlertsAction } from "@/modules/alerts/actions";
 import { alertScript } from "@/modules/alerts/script";
+import type { AlertsStatus } from "@/modules/alerts/service";
 import { GuardianNotice } from "@/components/profiles/guardian-notice";
-import { Badge } from "@/components/ui/badge";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Checkbox } from "@/components/ui/field";
 import { ConfirmSubmit, FormMessage, SubmitButton } from "@/components/ui/form-controls";
 import { Notice } from "@/components/ui/layout";
+import { AlertsStatusBadge } from "./alerts-status-badge";
 import { ScriptBox } from "./script-box";
 
 export interface InboxView {
+  status: AlertsStatus;
   hint: string;
   createdAt: string;
   lastReceivedAt: string | null;
@@ -26,9 +28,12 @@ const STEPS = [
   "Abra script.google.com com a conta do Gmail que recebe os alertas e clique em “Novo projeto”.",
   "Apague o conteúdo do editor, cole o script e salve (Ctrl+S).",
   "No topo do editor, escolha a função “instalarFarol” e clique em Executar.",
-  "O Google pede autorização. Como o script é seu e não passou pela verificação do Google, aparece o aviso “O Google não verificou este app”: clique em Avançado › Acessar (não seguro) e permita. O script lê o Gmail dentro da sua conta, mas só envia ao Farol os e-mails da BUSCA.",
+  "O Google pede autorização. Como o script é seu e não passou pela verificação do Google, aparece o aviso “O Google não verificou este app”: clique em Avançado › Acessar (não seguro) e permita. O script lê o Gmail dentro da sua conta, mas só envia ao Farol os e-mails dos REMETENTES da lista.",
   "Pronto: o script roda sozinho a cada 15 minutos. Os números nesta página mostram os alertas recebidos.",
 ];
+
+/** Quem já tem o projeto só troca o conteúdo: o agendamento continua valendo. */
+const REPLACE_STEP = "Já tem este script? Abra o projeto que você criou em script.google.com, troque todo o conteúdo pelo novo e salve. Ele continua rodando sozinho.";
 
 function InstallSteps() {
   return (
@@ -70,6 +75,7 @@ export function EmailAlertsSetup({
         <div className="flex flex-col gap-2">
           <p className="text-[13px] font-medium text-fg">Como instalar</p>
           <InstallSteps />
+          <p className="text-[13px] leading-relaxed text-fg-muted">{REPLACE_STEP}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <CopyButton text={token} label="Copiar só o token" variant="secondary" />
@@ -80,8 +86,15 @@ export function EmailAlertsSetup({
   if (inbox)
     return (
       <div className="flex flex-col gap-4">
+        {inbox.status === "blocked" ? <GuardianNotice profileId={profileId}>Os alertas deste perfil estão parados. Eles voltam sozinhos depois dela (LGPD, art. 14).</GuardianNotice> : null}
+        {inbox.status === "outdated" ? (
+          <Notice tone="warning" icon={<ShieldAlert />} title="Troque o script na sua conta do Google">
+            O que está instalado é de uma versão antiga: quando você responde ou encaminha um alerta, ele envia também essa mensagem ao Farol. O novo só envia os
+            alertas. Clique em “Gerar novo token”, copie o script e, em script.google.com, abra o projeto que você já tem, troque todo o conteúdo e salve.
+          </Notice>
+        ) : null}
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="success">Ativo</Badge>
+          <AlertsStatusBadge status={inbox.status} />
           <span className="text-[13px] text-fg-muted">
             Token terminado em <code className="text-fg">…{inbox.hint}</code>, gerado em {formatDateTime(new Date(inbox.createdAt))}
           </span>
@@ -101,8 +114,8 @@ export function EmailAlertsSetup({
         </dl>
         {inbox.emailsReceived > 0 && inbox.emailsWithoutJobs === inbox.emailsReceived ? (
           <Notice tone="warning" icon={<ShieldAlert />}>
-            Nenhum dos e-mails recebidos trazia links de vagas reconhecidos. Confira se a BUSCA do script pega os alertas certos e se os links levam a um dos sites
-            listados abaixo.
+            Nenhum dos e-mails recebidos trazia links de vagas reconhecidos. Confira se os REMETENTES do script são os que mandam os seus alertas e se os links levam a
+            um dos sites listados abaixo.
           </Notice>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">

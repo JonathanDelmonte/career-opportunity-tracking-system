@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { deleteAccount } from "@/modules/account/service";
-import { answerQuestion, confirmAnswers, draftableKeys, loadOfficialQuestions, syncForm } from "@/modules/applications/answers";
+import { answerQuestion, confirmAnswers, draftableKeys, expectQuestions, loadOfficialQuestions, prepareQuestions, syncForm } from "@/modules/applications/answers";
 import { attachGenerated } from "@/modules/applications/attach";
 import { grantApplicationConsent, hasApplicationConsent, revokeApplicationConsent } from "@/modules/applications/consent";
 import { saveLimits, limitsSchema, pauseSending, resumeSending } from "@/modules/applications/configure";
@@ -413,6 +413,28 @@ describe("respostas do formulário", () => {
     expect(sensitive.length).toBeGreaterThan(0);
     expect(sensitive.every((a) => a.values.length === 0)).toBe(true);
     await expect(answerQuestion(p.userId, app.id, { key: sensitive[0]!.key, values: ["x"], remember: true }, META)).rejects.toThrow("só na página");
+  });
+
+  it("a página sabe quando as perguntas estão a caminho e quando a leitura acabou, com ou sem elas", async () => {
+    const state = async (id: string) => {
+      const { questionsAt, questionsUntil } = await prisma.application.findUniqueOrThrow({ where: { id }, select: { questionsAt: true, questionsUntil: true } });
+      return [Boolean(questionsAt), Boolean(questionsUntil && questionsUntil > new Date())];
+    };
+    const app = await ready(p);
+    expect(await expectQuestions(app.id)).toBe(true);
+    expect(await state(app.id)).toEqual([false, true]);
+    // O site não responde: a página para de esperar, e a pessoa pode pedir a leitura de novo.
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+    expect(await prepareQuestions(p.userId, app.id, META)).toBeNull();
+    expect(await state(app.id)).toEqual([false, false]);
+    stub();
+    await expectQuestions(app.id);
+    expect((await prepareQuestions(p.userId, app.id, META))!.total).toBeGreaterThan(5);
+    expect(await state(app.id)).toEqual([true, false]);
+    // Site que não publica as perguntas: não há o que esperar.
+    await prisma.application.update({ where: { id: app.id }, data: { jobUrl: "https://carreiras.empresaexemplo.test/vagas/1", applyUrl: null } });
+    expect(await expectQuestions(app.id)).toBe(false);
+    expect(await state(app.id)).toEqual([true, false]);
   });
 
   const QUESTION: FormField = { id: "a", label: "Você já trabalhou com metodologias ágeis? Conte como.", type: "LONG_TEXT", options: [], required: true };

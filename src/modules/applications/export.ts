@@ -15,7 +15,7 @@ export function exportApplications(userId: string, profileId: string) {
     applications: jsonRows(
       () => prisma.application.findMany({ where: { profileId, profile: { userId } }, orderBy: { createdAt: "asc" }, select: { id: true } }),
       async (ids) =>
-        (await getApplications(userId, ids)).map(({ emailDraftEnc: _draft, profile: _profile, match: _match, resume: _resume, coverLetter: _letter, submissions, ...app }) => ({
+        (await getApplications(userId, ids)).map(({ emailDraftEnc: _draft, questionsUntil: _reading, profile: _profile, match: _match, resume: _resume, coverLetter: _letter, submissions, ...app }) => ({
           ...app,
           submissions: submissions.map(({ emailEnc: _email, answersEnc: _answers, leaseUntil: _lease, profileId: _p, applicationId: _a, ...s }) => s),
         })),

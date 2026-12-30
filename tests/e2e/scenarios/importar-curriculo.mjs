@@ -10,9 +10,8 @@ export async function run({ page, step, go, see, button, screen, equal, base, db
   const choose = (name, buffer) => page.locator('main input[type="file"]').setInputFiles({ name, mimeType: "application/octet-stream", buffer });
   const read = button("Ler currículo");
   const count = async (table) => (await db(`SELECT count(*)::int FROM "${table}" WHERE "profileId" = $1`, world.caio.profileId))[0].count;
-  /** O currículo da Ana, no modelo Clássico: cargo, empresa e datas separados, como na maioria dos currículos. */
+  /** O currículo que a Ana baixou do próprio Farol. */
   const resume = async (format) => {
-    await db(`UPDATE "Resume" SET template = 'CLASSIC' WHERE id = $1`, world.ana.resumeId);
     const response = await fetch(`${base}/api/v1/resumes/${world.ana.resumeId}/export?format=${format}`, { headers: { cookie: `__Host-farol_session=${world.ana.session}` } });
     return Buffer.from(await response.arrayBuffer());
   };

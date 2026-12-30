@@ -11,6 +11,7 @@ import { consumeUsage } from "@/modules/search/usage";
 import { normalizePosting } from "@/modules/sources/normalize";
 import type { NormalizedPosting } from "@/modules/sources/types";
 import { ALERT_SITES, extractAlertJobs } from "./parse";
+import { ALERT_SCRIPT_VERSION } from "./script";
 
 /**
  * Alertas de vagas por e-mail. Um script na conta do Google da pessoa envia ao Farol só os
@@ -41,6 +42,18 @@ export async function getAlertInbox(profileId: string) {
   return prisma.emailAlertInbox.findUnique({ where: { profileId } });
 }
 
+/** ok: chegando. waiting: ainda sem nenhum alerta. outdated: script antigo. blocked: menor sem a autorização do responsável. */
+export type AlertsStatus = "ok" | "waiting" | "outdated" | "blocked";
+
+/** Situação dos alertas do perfil, ou nulo quando não estão ligados. */
+export async function alertsStatus(profileId: string): Promise<AlertsStatus | null> {
+  const [inbox, blocked] = await Promise.all([getAlertInbox(profileId), minorWithoutGuardian(profileId)]);
+  if (!inbox) return null;
+  if (blocked) return "blocked";
+  if (inbox.scriptVersion === null) return "waiting";
+  return inbox.scriptVersion < ALERT_SCRIPT_VERSION ? "outdated" : "ok";
+}
+
 export async function hasEmailAlertsConsent(userId: string, profileId: string): Promise<boolean> {
   const c = await prisma.consent.findFirst({
     where: { userId, profileId, kind: EMAIL_ALERTS_KIND, version: EMAIL_ALERTS_VERSION, revokedAt: null },
@@ -64,7 +77,8 @@ export async function createAlertToken(userId: string, profileId: string, opts: 
   if (!consented && !opts.consent) throw new AlertError("Para ativar, marque a autorização de recebimento dos alertas.");
 
   const token = `${ALERT_TOKEN_PREFIX}${randomToken(32)}`;
-  const data = { tokenHash: sha256Hex(token), tokenHint: token.slice(-4), createdAt: new Date() };
+  // Com o token novo, a pessoa troca o script: a versão dele só se sabe no próximo alerta.
+  const data = { tokenHash: sha256Hex(token), tokenHint: token.slice(-4), createdAt: new Date(), scriptVersion: null };
   const existing = await getAlertInbox(profileId);
 
   await prisma.$transaction(async (tx) => {
@@ -103,6 +117,8 @@ export async function revokeEmailAlerts(userId: string, profileId: string, meta:
 export interface AlertEmail {
   html?: string | null;
   texto?: string | null;
+  /** Versão do script que mandou. O primeiro não dizia. */
+  versao?: number | null;
 }
 
 export type IngestResult =
@@ -165,6 +181,7 @@ export async function ingestAlertEmail(token: string, email: AlertEmail, now = n
     where: { id: inbox.id },
     data: {
       lastReceivedAt: now,
+      scriptVersion: email.versao ?? 1,
       emailsReceived: { increment: 1 },
       jobsFound: { increment: postings.length },
       emailsWithoutJobs: { increment: postings.length ? 0 : 1 },

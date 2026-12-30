@@ -1,4 +1,5 @@
-import { at, longDate } from "../dates.ts";
+import { at, day, longDate } from "../dates.ts";
+import { TEST_CRON_SECRET } from "../support/environment.mjs";
 
 /** Registrar uma vaga pelo endereço: o que é recusado, a leitura da página, a vaga completa, sem repetir, salvar e descartar. */
 export const linked = true;
@@ -20,12 +21,14 @@ const PAGES = {
     }),
   },
   "/remota": { body: jobPage({ title: "Suporte Remoto Júnior", hiringOrganization: { name: "Nuvem Fictícia" }, jobLocationType: "TELECOMMUTE", description: "Atender clientes por chat." }) },
+  // Muitos sites só dizem o dia: a inscrição desta vai até hoje.
+  "/ultimo-dia": { body: jobPage({ title: "Estágio em Design", hiringOrganization: { name: "Estúdio Exemplo" }, jobLocationType: "TELECOMMUTE", datePosted: day(-9), validThrough: day(), description: "Criar peças para as redes." }) },
   "/so-titulo": { body: `<!doctype html><html lang="pt-BR"><head><title>Auxiliar de Biblioteca | Escola Modelo</title></head><body>Leia o anúncio.</body></html>` },
   "/encerrada": { body: "não existe", status: 410 },
   "/arquivo": { body: "{}" },
 };
 
-export async function run({ page, step, go, see, button, screen, equal, answered, services, db, world }) {
+export async function run({ page, step, go, see, button, screen, equal, answered, services, db, base, world }) {
   const action = (name) => button(name, { exact: true });
   const panel = page.getByRole("dialog");
   const detail = (name) => page.locator("dt", { hasText: new RegExp(`^${name}$`) }).locator("xpath=following-sibling::dd[1]").first().innerText();
@@ -108,6 +111,15 @@ export async function run({ page, step, go, see, button, screen, equal, answered
     await see("Restrição de país não informada");
     await see("A vaga é remota, mas não diz de quais países aceita candidatos.");
     await screen("remota");
+  });
+  await step("prazo que só diz o dia: no último, a vaga continua aberta, e a página mostra esse dia", async () => {
+    equal(await register(`${SITE}/ultimo-dia`), "1", "aviso");
+    equal([await detail("Publicada"), await detail("Inscrições até")], [`${longDate(at(-9, "12:00"))} (há 9 dias)`, longDate(at(0, "12:00"))], "datas");
+    // A rodada das buscas encerra as vagas com o prazo vencido.
+    equal((await fetch(`${base}/api/v1/tarefas/busca`, { headers: { authorization: `Bearer ${TEST_CRON_SECRET}` } })).status, 200, "rodada");
+    await go("/oportunidades?aba=saved&fonte=link");
+    await see("Estágio em Design");
+    await screen("ultimo-dia");
   });
   await step("página só com o título: entra com ele, e a página pede o texto da vaga", async () => {
     equal(await register(`${SITE}/so-titulo`), "1", "aviso");

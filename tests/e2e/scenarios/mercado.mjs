@@ -4,8 +4,9 @@ export const weight = 2;
 const MARKET = "/inteligencia";
 
 export async function run({ page, context, step, go, see, gone, button, screen, equal, mobile }) {
-  const chart = page.locator('figure svg[role="img"]').first();
-  const label = () => chart.getAttribute("aria-label");
+  const charts = page.locator('figure svg[role="img"]');
+  const chart = charts.first();
+  const label = (of = chart) => of.getAttribute("aria-label");
   const ranking = () => page.locator("ol > li summary").evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, " ").trim().slice(0, 40)));
   const weights = page.getByText("O que pesa na nota").first();
 
@@ -18,18 +19,85 @@ export async function run({ page, context, step, go, see, gone, button, screen, 
     await see(/\d+ de \d+ conjuntos de dados lidos/);
     await screen("integracoes");
   });
-  await step("gráfico: um ponto mostra o período dele", async () => {
+  /** Um lugar do gráfico: a parte da largura, a partir da esquerda, na metade da altura. */
+  const spot = async (of, part) => {
+    const { x, y, width, height } = await of.boundingBox();
+    return { x: x + width * part, y: y + height / 2 };
+  };
+  /** O período lido no gráfico ("fevereiro de 2023"), depois de um instante para ele se firmar. */
+  const period = async (of = chart) => {
+    await page.waitForTimeout(150);
+    return (await label(of)).split(": ")[1].split(",")[0];
+  };
+  /** Dedo ou mouse, conforme o aparelho: aponta um lugar e, no celular, já tira o dedo. */
+  const point = async (of, part) => {
+    const { x, y } = await spot(of, part);
+    await (mobile ? page.touchscreen.tap(x, y) : page.mouse.move(x, y));
+  };
+  const away = () => (mobile ? page.getByText("100 é o nível de").first().tap() : page.mouse.move(5, 5));
+
+  await step("gráfico: apontar um lugar mostra o período dele em todos, e sair volta ao mais recente", async () => {
     await go(MARKET);
     await chart.scrollIntoViewIfNeeded();
-    const before = await label();
-    const { x, y, width, height } = await chart.boundingBox();
-    if (mobile) {
-      // Deslizar o dedo pelo gráfico, sem soltar.
-      const device = await context.newCDPSession(page);
-      for (const [type, part] of [["touchStart", 0.8], ["touchMove", 0.65], ["touchMove", 0.5]]) await device.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x: x + width * part, y: y + height / 2 }] });
-    } else await page.mouse.move(x + width / 2, y + height / 2);
-    await page.waitForFunction((old) => document.querySelector('figure svg[role="img"]').getAttribute("aria-label") !== old, before);
+    const latest = await period();
+    await point(chart, 0.5);
+    const middle = await period();
+    equal(middle === latest, false, "o período do meio");
+    await see(page.locator("figure p").filter({ hasText: middle }).first());
+    equal(await period(charts.nth(1)), middle, "o mesmo período no gráfico ao lado");
     await screen("grafico", false);
+    await point(charts.nth(1), 0.25);
+    const earlier = await period();
+    equal([latest, middle].includes(earlier), false, "outro lugar, no gráfico ao lado");
+    equal(await period(charts.nth(1)), earlier, "o mesmo período nos dois");
+    await away();
+    equal(await period(), latest, "depois de sair");
+  });
+  if (mobile)
+    await step("gráfico no celular: deslizar percorre os períodos, e rolar a página não mexe nele", async () => {
+      const device = await context.newCDPSession(page);
+      const touch = async (type, at) => {
+        await device.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+        await page.waitForTimeout(16);
+      };
+      const latest = await period();
+      await touch("touchStart", await spot(chart, 0.8));
+      for (const part of [0.7, 0.6, 0.5]) await touch("touchMove", await spot(chart, part));
+      const middle = await period();
+      equal(middle === latest, false, "o período sob o dedo");
+      await touch("touchEnd");
+      equal(await period(), middle, "depois de tirar o dedo");
+      /** O dedo sobe a partir do gráfico: quem anda é a página. */
+      const scroll = async () => {
+        const { x, y } = await spot(chart, 0.3);
+        const top = await page.evaluate(() => scrollY);
+        await touch("touchStart", { x, y });
+        for (const up of [5, 20, 40, 60, 80]) await touch("touchMove", { x, y: y - up });
+        await touch("touchEnd");
+        equal((await page.evaluate(() => scrollY)) > top, true, "a página rolou com o dedo no gráfico");
+      };
+      await scroll();
+      equal(await period(), middle, "o período escolhido, depois de rolar");
+      await page.reload({ waitUntil: "networkidle" });
+      await chart.scrollIntoViewIfNeeded();
+      await scroll();
+      equal(await period(), latest, "sem período escolhido, rolar não escolhe");
+    });
+  await step("gráfico das candidaturas por semana: reage do mesmo jeito", async () => {
+    await go("/candidaturas?ver=numeros");
+    const weekly = page.locator("section", { hasText: "Candidaturas por semana" }).locator('figure svg[role="img"]').first();
+    const balloon = page.getByRole("presentation").filter({ hasText: /enviadas/ });
+    await weekly.scrollIntoViewIfNeeded();
+    await point(weekly, 0.55);
+    await page.waitForTimeout(150);
+    const week = (await balloon.innerText()).split("\n")[0];
+    await see(page.locator(`rect[aria-label^="Semana de ${week}:"]`));
+    await screen("semanas", false);
+    await point(weekly, 0.95);
+    await page.waitForTimeout(150);
+    equal((await balloon.innerText()).split("\n")[0] === week, false, "a semana ao lado");
+    await (mobile ? page.getByText("Envios e entrevistas nas últimas 12 semanas.").tap() : page.mouse.move(5, 5));
+    await balloon.waitFor({ state: "hidden" });
   });
   await step("gráfico: setas do teclado e a mesma informação em tabela", async () => {
     await go(MARKET);

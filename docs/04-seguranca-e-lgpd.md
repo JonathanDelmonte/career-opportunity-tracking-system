@@ -65,6 +65,8 @@
 ## Alertas por e-mail
 
 - O script roda na conta Google da própria pessoa. O Farol não recebe senha nem acesso à caixa de e-mail: recebe só os alertas de vagas que o script encontra (ver [ADR 0010](adr/0010-alertas-por-email-com-apps-script.md)).
+- O script confere o endereço de quem mandou cada mensagem. A busca do Gmail devolve a conversa inteira, e o que a pessoa respondeu ou encaminhou fica na conta dela.
+- Cada envio diz a versão do script. Quando a versão instalada é antiga, a página dos alertas e a lista de Integrações pedem a troca.
 - Cada perfil tem um token próprio (`farol_alerta_` seguido de 256 bits aleatórios). Ele aparece uma única vez, dentro do script gerado. O banco guarda só o resumo SHA-256 e os 4 últimos caracteres, para identificação.
 - Gerar um token novo invalida o anterior. Desativar os alertas apaga o token: o script passa a receber 401 na hora. As vagas já recebidas continuam no perfil.
 - O Farol extrai de cada alerta só as vagas (endereço, título e o resumo que o alerta traz) e descarta o resto do e-mail, sem guardar.

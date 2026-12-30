@@ -3,7 +3,7 @@ import { asTemplate, type ResumeTemplateKey } from "@/modules/resumes/config";
 import { getAuthenticatedUser } from "@/modules/auth/dal";
 import { hasCurrentPrivacyConsent } from "@/modules/auth/consent";
 import { NotFoundError } from "@/modules/profiles/access";
-import { getVersion, snapshotResume } from "@/modules/resumes/service";
+import { snapshotForDownload, versionForDownload } from "@/modules/resumes/service";
 import { renderResumePdf } from "@/modules/resumes/render-pdf";
 import { renderResumeDocx } from "@/modules/resumes/render-docx";
 import { audit } from "@/modules/audit/audit";
@@ -48,14 +48,14 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ resumeI
     let profileId: string;
     let versionNumber: number;
     if (versionId) {
-      const v = await getVersion(user.id, resumeId, versionId);
+      const v = await versionForDownload(user.id, resumeId, versionId);
       model = v.content.model;
       template = asTemplate(v.content.template);
       profileId = v.resume.profileId;
       versionNumber = v.version.number;
     } else {
       // Exportar o estado atual registra uma versão imutável (sem duplicar conteúdo idêntico).
-      const snap = await snapshotResume(user.id, resumeId, { origin: "EXPORT", label: format === "pdf" ? "PDF baixado" : "Word baixado" }, meta);
+      const snap = await snapshotForDownload(user.id, resumeId, format, meta);
       model = snap.model;
       template = snap.resume.template;
       profileId = snap.resume.profileId;

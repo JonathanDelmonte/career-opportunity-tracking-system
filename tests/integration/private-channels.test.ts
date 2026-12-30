@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { POST } from "@/app/api/v1/alertas/email/route";
 import { deleteAccount } from "@/modules/account/service";
-import { ALERT_TOKEN_PREFIX, createAlertToken, EMAILS_PER_DAY, ingestAlertEmail, revokeEmailAlerts } from "@/modules/alerts/service";
+import { ALERT_SCRIPT_VERSION } from "@/modules/alerts/script";
+import { ALERT_TOKEN_PREFIX, alertsStatus, createAlertToken, EMAILS_PER_DAY, ingestAlertEmail, revokeEmailAlerts } from "@/modules/alerts/service";
 import { registerLink } from "@/modules/opportunities/link";
 import { parseFilters } from "@/modules/opportunities/filters";
 import { getMatch, listMatches } from "@/modules/opportunities/service";
 import { createOperation } from "@/modules/operations/service";
-import { saveGuardian } from "@/modules/profiles/profile-service";
+import { revokeGuardianConsent, saveGuardian } from "@/modules/profiles/profile-service";
 import { saveCredential } from "@/modules/search/credentials";
 import { upsertPostings } from "@/modules/search/store";
 import { consumeUsage } from "@/modules/search/usage";
@@ -90,7 +91,30 @@ describe("alertas por e-mail: token e consentimento", () => {
 
     await saveGuardian(ana, minor.id, { guardianName: "Maria Responsável", guardianContact: null, consent: true }, META);
     const token = await createAlertToken(ana, minor.id, { consent: true, meta: META });
-    expect(await ingestAlertEmail(token, { html: ALERT_HTML })).toMatchObject({ ok: true, found: 2 });
+    expect(await ingestAlertEmail(token, { html: ALERT_HTML, versao: ALERT_SCRIPT_VERSION })).toMatchObject({ ok: true, found: 2 });
+    expect(await alertsStatus(minor.id)).toBe("ok");
+
+    // Sem ela de novo, os alertas param, e a tela diz por quê.
+    await revokeGuardianConsent(ana, minor.id, META);
+    expect(await ingestAlertEmail(token, { html: ALERT_HTML })).toMatchObject({ ok: false, status: 403 });
+    expect(await alertsStatus(minor.id)).toBe("blocked");
+  });
+
+  it("diz se os alertas chegam e se o script instalado ficou para trás", async () => {
+    const ana = await makeUser("ana@example.com");
+    const profile = await makeProfile(ana);
+    expect(await alertsStatus(profile.id)).toBeNull();
+    const token = await createAlertToken(ana, profile.id, { consent: true, meta: META });
+    expect(await alertsStatus(profile.id)).toBe("waiting");
+    // O primeiro script não dizia a versão.
+    await ingestAlertEmail(token, { html: ALERT_HTML });
+    expect(await alertsStatus(profile.id)).toBe("outdated");
+    const novo = await createAlertToken(ana, profile.id, { consent: false, meta: META });
+    expect(await alertsStatus(profile.id)).toBe("waiting");
+    await ingestAlertEmail(novo, { html: ALERT_HTML, versao: ALERT_SCRIPT_VERSION });
+    expect(await alertsStatus(profile.id)).toBe("ok");
+    await revokeEmailAlerts(ana, profile.id, META);
+    expect(await alertsStatus(profile.id)).toBeNull();
   });
 
   it("desativar recusa o script na hora e mantém as vagas já recebidas", async () => {
@@ -191,10 +215,11 @@ describe("endereço que recebe os alertas (POST /api/v1/alertas/email)", () => {
 
   it("aceita o token no cabeçalho Authorization e não devolve nada do e-mail", async () => {
     const { token } = await setup();
-    const res = await post(JSON.stringify({ html: ALERT_HTML, texto: null }), { authorization: `Bearer ${token}` });
+    const res = await post(JSON.stringify({ versao: ALERT_SCRIPT_VERSION, html: ALERT_HTML, texto: null }), { authorization: `Bearer ${token}` });
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await res.json()).toEqual({ ok: true, vagas: 2, novas: 2 });
+    expect(await prisma.emailAlertInbox.findFirst({ select: { scriptVersion: true } })).toEqual({ scriptVersion: ALERT_SCRIPT_VERSION });
   });
 
   it("recusa pedidos sem token, com token errado, com formato inválido ou grandes demais", async () => {

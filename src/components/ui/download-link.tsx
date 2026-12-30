@@ -6,7 +6,8 @@ import { Download, Loader2 } from "lucide-react";
 /**
  * Link que baixa um arquivo gerado na hora. O navegador só reage quando o arquivo fica pronto, então o
  * próprio botão avisa que o pedido foi feito (e ignora cliques repetidos por um instante).
- * `before`: algo a concluir antes de baixar, como salvar; se devolver falso, o download não acontece.
+ * `before`: algo a concluir antes de baixar, como salvar. Se devolver falso, o download não acontece; se
+ * devolver um endereço, é ele que baixa.
  */
 export function DownloadLink({
   href,
@@ -15,7 +16,7 @@ export function DownloadLink({
   onClick,
   children,
   ...props
-}: Omit<ComponentProps<"a">, "href"> & { href: string; before?: () => Promise<boolean>; icon?: ReactNode }) {
+}: Omit<ComponentProps<"a">, "href"> & { href: string; before?: () => Promise<boolean | string>; icon?: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -26,9 +27,10 @@ export function DownloadLink({
     setBusy(true);
     if (before) {
       e.preventDefault();
-      if (await before()) {
+      const ready = await before();
+      if (ready) {
         const link = document.createElement("a");
-        link.href = href;
+        link.href = ready === true ? href : ready;
         link.download = "";
         link.click();
       }

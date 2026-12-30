@@ -3,7 +3,7 @@ import { ArrowLeft, Mail, MonitorSmartphone, ShieldCheck, TriangleAlert } from "
 import { env } from "@/lib/env";
 import { requireUser } from "@/modules/auth/dal";
 import { ALERT_SITES } from "@/modules/alerts/parse";
-import { EMAIL_ALERTS_TERMS, EMAILS_PER_DAY, getAlertInbox, hasEmailAlertsConsent } from "@/modules/alerts/service";
+import { alertsStatus, EMAIL_ALERTS_TERMS, EMAILS_PER_DAY, getAlertInbox, hasEmailAlertsConsent } from "@/modules/alerts/service";
 import { minorWithoutGuardian } from "@/modules/operations/consent";
 import { listProfiles, resolveActiveProfileId } from "@/modules/profiles/access";
 import { noFetchSite } from "@/modules/opportunities/no-fetch";
@@ -48,15 +48,17 @@ export default async function EmailAlertsPage() {
       </>
     );
 
-  const [inbox, consented, minorBlocked] = await Promise.all([
+  const [inbox, status, consented, minorBlocked] = await Promise.all([
     getAlertInbox(profile.id),
+    alertsStatus(profile.id),
     hasEmailAlertsConsent(user.id, profile.id),
     minorWithoutGuardian(profile.id),
   ]);
   const appUrl = env().APP_URL;
   const local = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(appUrl);
-  const view: InboxView | null = inbox
+  const view: InboxView | null = inbox && status
     ? {
+        status,
         hint: inbox.tokenHint,
         createdAt: inbox.createdAt.toISOString(),
         lastReceivedAt: inbox.lastReceivedAt?.toISOString() ?? null,
@@ -93,7 +95,10 @@ export default async function EmailAlertsPage() {
           <ul className="flex flex-col gap-2.5 text-[13px] leading-relaxed text-fg-muted">
             <li className="flex gap-2.5">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-              <span>O script roda na sua conta do Google e só envia os e-mails que a BUSCA encontra (remetentes de alertas de vagas). Nenhum outro e-mail sai da conta.</span>
+              <span>
+                O script roda na sua conta do Google e só envia os e-mails que os sites de vagas da lista REMETENTES mandaram. Nenhum outro e-mail sai da conta, nem as suas
+                respostas a um alerta ou os que você encaminha.
+              </span>
             </li>
             <li className="flex gap-2.5">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />

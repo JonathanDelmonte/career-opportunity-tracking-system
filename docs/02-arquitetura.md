@@ -240,7 +240,7 @@ flowchart TD
   - **Formulário:** página sem login. Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee e Personio são reconhecidos pelo endereço; o resto é tratado como site da empresa. Numa publicação do GitHub, vale a página que o anúncio indica.
   - **Portal:** a pessoa entra com a própria conta (Gupy, Workday, LinkedIn). Nos sites que proíbem automação, o modo é "só copiar": a extensão não toca na página.
   - **E-mail:** o anúncio pede o currículo num endereço, reconhecido por regras conservadoras.
-- **Perguntas do formulário** (`form/` e `answers.ts`): vêm da API pública do Greenhouse, antes de abrir a página, ou são lidas pela extensão. Cada campo é reconhecido por rótulo, tipo e opções, em seis idiomas, e termina em uma destas situações:
+- **Perguntas do formulário** (`form/` e `answers.ts`): vêm da API pública do Greenhouse, antes de abrir a página, ou são lidas pela extensão. A leitura no Greenhouse roda depois do clique em **Candidatar-se**: até ela terminar (`questionsUntil`), a página da candidatura se atualiza sozinha. Cada campo é reconhecido por rótulo, tipo e opções, em seis idiomas, e termina em uma destas situações:
   - **pronta:** saiu do perfil ou de uma resposta já conferida do banco;
   - **a conferir:** foi calculada (tempo de experiência, autorização de trabalho) ou rascunhada pela IA;
   - **com a pessoa:** falta a informação;
@@ -248,7 +248,7 @@ flowchart TD
   - **sensível:** fica em branco. A resposta nunca vai para a IA nem é guardada.
 - **Banco de respostas:** o que a pessoa responde uma vez, no Farol ou no painel da extensão, serve para as próximas candidaturas. Uma resposta escrita pela IA só é reaproveitada depois de conferida.
 - **Extensão** (`extension/`): Manifest V3 para Chrome e Edge.
-  - `page.js` lê e escreve os campos; `flow.js` coordena o preenchimento; `panel.js` é o painel lateral; `background.js` guarda o estado de cada aba e registra o envio, mesmo com o painel fechado.
+  - `page.js` lê e escreve os campos; `flow.js` coordena o preenchimento; `panel.js` é o painel lateral; `view.js` desenha o painel e troca só o que mudou, para não perder um clique nem o que a pessoa escreve; `background.js` guarda o estado de cada aba e registra o envio, mesmo com o painel fechado.
   - Ela conversa com `/api/v1/extensao/<ação>`, com o código de conexão no cabeçalho. O contrato fica em `extension/protocol.ts`, validado com Zod.
   - Só consulta o Farol em páginas dos sistemas que conhece ou que a pessoa liberou. Os outros endereços visitados não saem do navegador.
   - Reconhece a página de confirmação e registra as respostas que ficaram no formulário, o arquivo anexado e a imagem da confirmação.

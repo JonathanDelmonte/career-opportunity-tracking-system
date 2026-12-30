@@ -132,8 +132,10 @@ A pessoa continua recebendo os alertas que já configurou no LinkedIn, Indeed, G
 
 1. Em Configurações › Integrações › Alertas por e-mail, escolha o perfil, marque a autorização e clique em **Ativar e gerar o script**. O script já vem com o endereço do Farol e o token do perfil. O token aparece só nessa hora.
 2. Em [script.google.com](https://script.google.com), com a conta do Gmail que recebe os alertas, crie um projeto, cole o script, salve e execute a função `instalarFarol` uma vez. O Google mostra o aviso "O Google não verificou este app", porque o script é da própria pessoa e não passou pela verificação do Google; basta permitir em **Avançado**.
-3. A cada 15 minutos, o script procura alertas dos últimos 3 dias desses remetentes e envia só os que chegaram depois do último envio. Se o Farol não responder, ele tenta de novo na execução seguinte.
+3. A cada 15 minutos, o script procura alertas dos últimos 3 dias dos `REMETENTES` listados no topo dele e envia só os que chegaram depois do último envio. As respostas e os encaminhamentos da pessoa, que o Gmail guarda na mesma conversa, não são enviados. Se o Farol não responder, ele tenta de novo na execução seguinte. Para receber alertas de outro site, basta incluir o endereço dele na lista.
 4. O Farol reconhece os links das vagas (LinkedIn, Gupy, Indeed, Glassdoor, Catho, InfoJobs, Vagas.com e outros) e guarda só a URL canônica, o título e o resumo que o alerta traz. O e-mail é descartado.
+
+Quando o script muda, a página avisa quem está com o antigo. Para trocar: gere um novo token, copie o script, abra o projeto que já existe em [script.google.com](https://script.google.com), troque todo o conteúdo e salve. O agendamento continua valendo.
 
 Limites do Google para contas pessoais (Apps Script): 90 minutos por dia de execução por gatilhos, 20.000 leituras de e-mail e 20.000 requisições externas por dia, e 6 minutos por execução. O uso típico fica muito abaixo disso.
 

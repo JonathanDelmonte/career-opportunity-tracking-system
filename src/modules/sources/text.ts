@@ -1,3 +1,6 @@
+import { DEFAULT_TIME_ZONE, parseDateInput, utcParts } from "@/lib/dates";
+import { endOfDay, parseLocalInput, zonedTimeToUtc } from "@/lib/timezone";
+
 /**
  * Utilitários de texto para vagas: HTML → texto puro, normalização para comparação e cortes.
  * Nenhum HTML de fonte externa chega à interface: tudo vira texto antes de ser guardado.
@@ -144,23 +147,32 @@ export function containsPhrase(haystack: string, needle: string): boolean {
   return h.includes(` ${needle} `);
 }
 
-/** Converte data em segundos/milissegundos Unix ou texto ISO; datas inválidas viram null. */
-export function parseDate(value: unknown, opts: { assumeUtc?: boolean } = {}): Date | null {
+/**
+ * Converte data em segundos/milissegundos Unix ou texto ISO; datas inválidas viram null.
+ * Uma data sem hora ("2027-01-15") vale o dia inteiro no horário de quem usa: conta do começo dele ou, num prazo
+ * (`lastDay`), até o fim. A meia-noite UTC seria 21h da véspera no Brasil, e a vaga fecharia um dia antes.
+ */
+export function parseDate(value: unknown, opts: { assumeUtc?: boolean; lastDay?: boolean } = {}): Date | null {
   if (value === null || value === undefined || value === "") return null;
-  let d: Date;
+  let d: Date | null;
   if (typeof value === "number") {
     d = new Date(value < 1e12 ? value * 1000 : value);
   } else if (typeof value === "string") {
-    let s = value.trim();
-    // "2026-12-18T17:17:18" (sem fuso) — as fontes publicam em UTC.
-    if (opts.assumeUtc && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) {
-      s = s.replace(/(\.\d{3})\d+$/, "$1") + "Z";
+    const s = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      const day = parseDateInput(s);
+      d = day && (opts.lastDay ? endOfDay(utcParts(day), DEFAULT_TIME_ZONE) : zonedTimeToUtc(utcParts(day), 0, DEFAULT_TIME_ZONE));
+    } else if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) {
+      // "2026-12-18T17:17:18" (sem fuso): há fontes que publicam em UTC; nas outras, é a hora daqui, e não a do servidor.
+      const local = s.replace(" ", "T");
+      d = opts.assumeUtc ? new Date(local.replace(/(\.\d{3})\d+$/, "$1") + "Z") : parseLocalInput(local, DEFAULT_TIME_ZONE);
+    } else {
+      d = new Date(s);
     }
-    d = new Date(s);
   } else {
     return null;
   }
-  if (Number.isNaN(d.getTime())) return null;
+  if (!d || Number.isNaN(d.getTime())) return null;
   // Datas absurdas (antes de 2000 ou mais de 2 anos à frente) são descartadas.
   const year = d.getUTCFullYear();
   if (year < 2000 || d.getTime() > Date.now() + 2 * 365 * 86_400_000) return null;

@@ -1,6 +1,6 @@
 import { openExtension } from "../support/extension.mjs";
 
-/** Conectar a extensão pela página do Farol, revogar, e o caminho de quem ainda não a instalou. */
+/** Conectar a extensão pela página do Farol, com aviso de versão nova, revogar, e o caminho de quem ainda não a instalou. */
 export const sizes = ["desktop"];
 export const weight = 3;
 
@@ -8,7 +8,7 @@ const SETTINGS = "/configuracoes/integracoes/extensao";
 
 export async function run(tools) {
   const { page: plain, step, go, see, button, screen, equal, expected, world, base } = tools;
-  const extension = await openExtension(tools);
+  const extension = await openExtension(tools, { version: "1.0.0" });
   const { welcome: page } = extension;
   const connected = "Este navegador está conectado ao perfil Ana Beatriz Teste";
   const shown = async (panel) => (await panel.locator("body").innerText()).includes("Ana Beatriz Teste");
@@ -20,6 +20,9 @@ export async function run(tools) {
     await extension.context.addCookies(await tools.context.cookies());
     await page.goto(base + SETTINGS, { waitUntil: "networkidle" });
     await page.getByText("Extensão instalada neste navegador").waitFor();
+  });
+  await step("com um pacote antigo, a página oferece o novo", async () => {
+    await page.getByText(/Há uma versão nova da extensão \(1\.\d+\.\d+\)/).waitFor();
   });
   await step("conecta sem copiar código", async () => {
     await page.getByRole("button", { name: "Conectar este navegador" }).click();
@@ -33,6 +36,12 @@ export async function run(tools) {
     panel = await extension.panelTab();
     await panel.getByRole("button", { name: "Desconectar" }).waitFor();
     equal(await shown(panel), true, "nome no painel");
+  });
+  await step("o painel e a lista de Integrações também avisam da versão nova", async () => {
+    await panel.getByText("Há uma versão nova da extensão.").waitFor();
+    equal(await panel.getByRole("link", { name: "Atualizar" }).getAttribute("href"), base + SETTINGS, "destino do aviso");
+    await go("/configuracoes/integracoes");
+    await see("Há uma versão nova");
   });
   await step("código revogado: a extensão pede para conectar de novo", async () => {
     expected(/401/);

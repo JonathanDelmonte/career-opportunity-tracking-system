@@ -87,7 +87,7 @@ function fromJsonLd(o: Obj): PagePosting | null {
     salary: salaryOf(o.baseSalary ?? o.estimatedSalary),
     description,
     postedAt: parseDate(text(o.datePosted)),
-    expiresAt: parseDate(text(o.validThrough)),
+    expiresAt: parseDate(text(o.validThrough), { lastDay: true }),
     canonicalUrl: text(o.url),
   };
 }

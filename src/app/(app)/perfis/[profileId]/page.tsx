@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "@/components/ui/link";
-import { ArrowRight, ChevronRight, FileText, PartyPopper, Plus, ShieldAlert } from "lucide-react";
+import { ArrowRight, ChevronRight, FileText, PartyPopper, Plus } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { countryOptions } from "@/lib/countries";
 import { formatRelative } from "@/lib/dates";
@@ -12,10 +12,10 @@ import { nextSteps, profileCompleteness, type CompletenessItem } from "@/modules
 import { eligibilityFor, workRightsFor } from "@/modules/profiles/derived";
 import { sectionSummaries, type SectionSummary } from "@/modules/profiles/overview";
 import { Notice } from "@/components/ui/layout";
-import { ButtonLink } from "@/components/ui/button";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { CountrySwitch } from "@/components/profiles/country-switch";
 import { EligibilityPanel } from "@/components/profiles/eligibility-panel";
+import { GuardianNotice } from "@/components/profiles/guardian-notice";
 import { SECTIONS, sectionHref } from "@/components/profiles/sections";
 import { WorkRightsList } from "@/components/profiles/work-rights-panel";
 
@@ -45,6 +45,8 @@ const MoreLink = ({ href, children }: { href: string; children: ReactNode }) => 
 );
 
 function Progress({ score, steps }: { score: number; steps: CompletenessItem[] }) {
+  // O que deixa algo parado já está no aviso do topo da página.
+  const first = steps.filter((s) => !s.urgent).slice(0, 3);
   return (
     <section className="surface p-5 sm:p-6" aria-labelledby="h-progresso">
       <div className="flex items-center gap-5">
@@ -60,9 +62,9 @@ function Progress({ score, steps }: { score: number; steps: CompletenessItem[] }
           </p>
         </div>
       </div>
-      {steps.length ? (
+      {first.length ? (
         <ol className="mt-5 flex flex-col gap-2">
-          {steps.slice(0, 3).map((s) => {
+          {first.map((s) => {
             const Icon = sectionOf(s.section).icon;
             return (
               <li key={s.key}>
@@ -146,13 +148,10 @@ export default async function ProfileOverviewPage({
         </Notice>
       ) : null}
       {p.isMinor && !p.personal?.guardianConsentAt ? (
-        <Notice tone="warning" icon={<ShieldAlert />} title="Falta a autorização do responsável">
-          Registre o responsável legal e a autorização dele. Os dados devem ser usados no melhor interesse do adolescente (LGPD, art. 14), e contratos de
-          estágio e aprendizagem precisam da participação do responsável.
-          <ButtonLink href={`/perfis/${p.id}/dados#responsavel`} size="sm" className="mt-3 flex w-fit">
-            Registrar autorização
-          </ButtonLink>
-        </Notice>
+        <GuardianNotice profileId={p.id}>
+          Sem ela, a IA, as buscas automáticas, os avisos e os envios deste perfil ficam parados (LGPD, art. 14). Contratos de estágio e aprendizagem também
+          precisam da participação do responsável.
+        </GuardianNotice>
       ) : null}
 
       <Progress score={score} steps={nextSteps(items)} />

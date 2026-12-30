@@ -39,6 +39,7 @@ const FACTS = {
   cityKey: true,
   region: true,
   countryCode: true,
+  registrationDeadline: true,
   status: true,
 } as const satisfies Prisma.EventSelect;
 
@@ -70,6 +71,7 @@ export async function upsertEvents(events: NormalizedEvent[], opts: UpsertOption
 
   const announcements: ChangedEvent[] = [];
   const toLink: string[] = [];
+  const newDeadline: string[] = [];
   for (const [source, group] of bySource) {
     const list = [...group.values()];
     const existing = new Map<string, Prisma.EventGetPayload<{ select: typeof FACTS }>>();
@@ -99,6 +101,7 @@ export async function upsertEvents(events: NormalizedEvent[], opts: UpsertOption
           writes.push(prisma.eventChange.createMany({ data: changes.map((c) => ({ eventId: row.id, ...c, detectedAt: now })) }));
           announcements.push({ eventId: row.id, changes });
         }
+        if (row.registrationDeadline?.getTime() !== e.registrationDeadline?.getTime()) newDeadline.push(row.id);
         if (!owner && (row.dedupKey !== e.dedupKey || row.urlKey !== e.urlKey)) toLink.push(row.id);
         refs.push({ id: row.id, externalId: e.externalId, isNew: false, changed: true });
       }
@@ -117,10 +120,10 @@ export async function upsertEvents(events: NormalizedEvent[], opts: UpsertOption
 
   if (toLink.length) await linkDuplicates(toLink);
   if (announcements.length) await announceChanges(announcements, now);
-  if (opts.byOwner) {
-    const edited = refs.filter((r) => r.changed).map((r) => r.id);
-    for (const { id } of await prisma.savedEvent.findMany({ where: { eventId: { in: edited } }, select: { id: true } })) await syncReminders(id, { now });
-  }
+  // O prazo das inscrições que muda sozinho não vira aviso, mas os lembretes dele acompanham.
+  const resync = opts.byOwner ? refs.filter((r) => r.changed).map((r) => r.id) : newDeadline;
+  if (resync.length)
+    for (const { id } of await prisma.savedEvent.findMany({ where: { eventId: { in: resync } }, select: { id: true } })) await syncReminders(id, { now });
   return refs;
 }
 

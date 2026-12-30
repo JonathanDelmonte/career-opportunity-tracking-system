@@ -4,6 +4,7 @@ import { LEGAL } from "@/modules/eligibility/legal";
 import { contextKey, evaluatePostingEligibility, evaluationKey, evaluationPrefix, type PostingEligibilityInput, type ProfileEligibilityContext } from "@/modules/eligibility/posting";
 import type { Studies } from "@/modules/eligibility/studies";
 import { deriveWorkRights } from "@/modules/eligibility/work-rights";
+import { formatDay, formatDeadline } from "@/lib/dates";
 import { cleanJobUrl } from "@/modules/opportunities/link";
 import { noFetchSite } from "@/modules/opportunities/no-fetch";
 import { extractJobPosting } from "@/modules/opportunities/jsonld";
@@ -325,6 +326,18 @@ describe("registro por link", () => {
     const p = extractJobPosting(html);
     expect(p).toMatchObject({ from: "jsonld", title: "Analista de Dados Júnior", company: "Empresa Fictícia", countryCodes: ["BR"], description: "Atuar com SQL e Python." });
     expect(p?.salary).toMatchObject({ min: 3500, max: 4500, currency: "BRL", period: "MONTH" });
+  });
+
+  it("data sem hora vale o dia inteiro: a vaga fica aberta até o fim do último dia, e não fecha na véspera", () => {
+    const read = (datePosted: string, validThrough: string) => extractJobPosting(`<script type="application/ld+json">${JSON.stringify({ "@type": "JobPosting", title: "Vaga", datePosted, validThrough })}</script>`)!;
+    const day = read("2026-12-15", "2027-01-15");
+    expect([formatDay(day.postedAt!), formatDeadline(day.expiresAt!)]).toEqual(["15 de dez. de 2026", "15 de jan. de 2027"]);
+    expect(day.expiresAt).toEqual(new Date("2027-01-15T23:59:00-03:00"));
+    // Com hora e sem fuso, como nos sites brasileiros: é a hora daqui, e não a do servidor.
+    expect(read("2026-12-21T19:16:00", "2027-01-15 18:00")).toMatchObject({ postedAt: new Date("2026-12-21T22:16:00Z"), expiresAt: new Date("2027-01-15T21:00:00Z") });
+    // Com fuso, é o instante exato.
+    expect(read("2026-12-21T19:16:00Z", "2027-01-15T18:00:00+01:00")).toMatchObject({ postedAt: new Date("2026-12-21T19:16:00Z"), expiresAt: new Date("2027-01-15T17:00:00Z") });
+    expect(read("2026-02-30", "em breve")).toMatchObject({ postedAt: null, expiresAt: null });
   });
 
   it("sem dados estruturados, fica só com o título da página", () => {

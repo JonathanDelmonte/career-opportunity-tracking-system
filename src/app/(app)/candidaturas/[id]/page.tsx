@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/ui/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ExternalLink, Sparkles, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ExternalLink, Loader2, Sparkles, TriangleAlert } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { documentLocale, RESUME_LOCALES } from "@/lib/languages";
@@ -9,8 +9,8 @@ import { formatDayTime, toLocalInput } from "@/lib/timezone";
 import { RECOMMENDATION_LABELS, type Recommendation } from "@/modules/ai/analysis/scoring";
 import { aiAccess } from "@/modules/ai/consent";
 import { latestTasks, latestTasksForMatch } from "@/modules/ai/queue";
-import { draftableKeys } from "@/modules/applications/answers";
-import { findApplicationEmail, greenhouseJob, platformOf } from "@/modules/applications/channel";
+import { draftableKeys, officialForm } from "@/modules/applications/answers";
+import { findApplicationEmail, platformOf } from "@/modules/applications/channel";
 import { minorWithoutGuardian } from "@/modules/applications/consent";
 import { loadEmailDraft } from "@/modules/applications/email/draft";
 import { getEmailSender } from "@/modules/applications/email/service";
@@ -101,6 +101,7 @@ async function Preparation({ userId, app, now }: { userId: string; app: Applicat
     app.questionsAt,
   );
   const generating = isActive(resumeTask) || isActive(letterTask);
+  const reading = Boolean(app.questionsUntil && app.questionsUntil > now);
   // Um envio sem desfecho vem antes de qualquer outro: é o que a pessoa precisa resolver.
   const latest = app.submissions.find((s) => s.status === "SENDING" || s.status === "UNCERTAIN") ?? app.submissions[0] ?? null;
   const blocks = limits.check.reasons.filter((r) => r.code !== "interval");
@@ -138,7 +139,7 @@ async function Preparation({ userId, app, now }: { userId: string; app: Applicat
 
   return (
     <>
-      <TaskRefresher active={generating || isActive(formTask) || emailLeaving} />
+      <TaskRefresher active={reading || generating || isActive(formTask) || emailLeaving} intervalMs={reading ? 1500 : undefined} />
       <Panel title="Documentos" description="O que vai com esta candidatura. O currículo principal nunca muda: cada versão é salva à parte.">
         <div className="flex flex-col gap-5">
           <DocumentsForm
@@ -191,16 +192,26 @@ async function Preparation({ userId, app, now }: { userId: string; app: Applicat
           <Answers
             applicationId={app.id}
             answers={app.answers}
-            canLoad={Boolean(greenhouseJob(formUrl) ?? greenhouseJob(app.jobUrl))}
-            draftable={access.ok && !isActive(formTask) ? draftable.length : 0}
+            canLoad={Boolean(officialForm(app)) && !reading}
+            draftable={access.ok && !reading && !isActive(formTask) ? draftable.length : 0}
             emptyText={
-              app.questionsAt
+              reading
+                ? "Elas aparecem aqui em instantes, sem precisar recarregar."
+                : app.questionsAt
                 ? "O formulário só pede dados de contato e documentos, que o Farol já tem."
                 : site.fill === "copy"
                   ? "Este site não publica as perguntas. Se aparecer alguma, use o banco de respostas ou peça um rascunho à IA na página da vaga."
                   : "As perguntas aparecem aqui quando você abrir o formulário com a extensão."
             }
-            status={formTask ? <TaskStatusLine task={formTask} path={path} now={now} /> : undefined}
+            status={
+              reading ? (
+                <p className="flex items-center gap-2 text-[13px] text-fg-muted" role="status">
+                  <Loader2 className="size-4 animate-spin text-accent" aria-hidden /> Lendo as perguntas do formulário oficial…
+                </p>
+              ) : formTask ? (
+                <TaskStatusLine task={formTask} path={path} now={now} />
+              ) : undefined
+            }
           />
         </Panel>
       ) : null}

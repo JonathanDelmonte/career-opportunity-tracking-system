@@ -5,7 +5,7 @@
  */
 import { cleanText } from "./glyphs";
 import { headingKey } from "./headings";
-import { PAGE_NUMBER, layoutPage, type PdfLinkArea, type PdfTextItem } from "./pdf-layout";
+import { isPageNumber, layoutPage, type PdfLinkArea, type PdfTextItem } from "./pdf-layout";
 
 export interface PdfPage {
   items: PdfTextItem[];
@@ -60,7 +60,7 @@ function segmentsOf(items: PdfTextItem[]): Segment[] {
         last.end = endOf(i);
       } else found.push({ text: i.str, x: i.x, end: endOf(i), y: i.y });
     }
-    return found.map((s) => ({ ...s, text: cleanText(s.text).trim() })).filter((s) => !PAGE_NUMBER.test(s.text));
+    return found.map((s) => ({ ...s, text: cleanText(s.text).trim() })).filter((s) => !isPageNumber(s.text));
   });
 }
 
@@ -72,7 +72,7 @@ function segmentsOf(items: PdfTextItem[]): Segment[] {
 function splitColumns(items: PdfTextItem[], known: number | null = null): Split | null {
   const segments = segmentsOf(items);
   const headings = segments.filter((s) => headingKey({ text: s.text }));
-  const written = items.filter((i) => i.str.trim() && !PAGE_NUMBER.test(i.str.trim()));
+  const written = items.filter((i) => i.str.trim() && !isPageNumber(i.str.trim()));
   const crosses = (i: PdfTextItem, x: number) => i.x < x - 2 && endOf(i) > x + 2;
 
   const starts = headings.filter((h, i) => headings.findIndex((other) => Math.abs(other.x - h.x) <= 2) === i);

@@ -320,7 +320,7 @@ describe("calendário em outros aplicativos", () => {
   const token = (url: string) => /\/api\/v1\/calendario\/(farol_agenda_[\w-]+)\.ics$/.exec(url)![1]!;
 
   it("o arquivo traz os eventos salvos e o fim das inscrições, só do perfil", async () => {
-    const id = await saveEvent("luma", { title: "Encontro de IA", registrationDeadline: at("2027-01-10T02:59:00Z") });
+    const id = await saveEvent("luma", { title: "Encontro de IA", registrationDeadline: { at: at("2027-01-10T02:59:00Z") } });
     await save(ana, id);
     await save(bruno, await saveEvent("luma", { title: "Evento do Bruno" }));
     const all = read((await calendarFile(ana.profileId, null)).body);
@@ -386,7 +386,7 @@ describe("calendário em outros aplicativos", () => {
 describe("calendário e painel", () => {
   it("mês, semana e dia mostram os salvos no dia certo do fuso da pessoa", async () => {
     // 2h de quinta em Londres ainda é quarta à noite em São Paulo.
-    const talk = await saveEvent("luma", { title: "Conversa online", city: null, country: null, venue: null, format: "ONLINE", start: { at: at("2027-01-21T02:00:00Z") }, registrationDeadline: at("2027-01-18T20:00:00Z") });
+    const talk = await saveEvent("luma", { title: "Conversa online", city: null, country: null, venue: null, format: "ONLINE", start: { at: at("2027-01-21T02:00:00Z") }, registrationDeadline: { at: at("2027-01-18T20:00:00Z") } });
     const conf = await saveEvent("confstech", { title: "Congresso", start: { date: "2027-01-30" }, end: { date: "2027-02-02" }, timeZone: null });
     await save(ana, talk);
     await save(ana, conf, "REGISTERED");

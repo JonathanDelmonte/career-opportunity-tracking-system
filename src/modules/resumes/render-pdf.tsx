@@ -3,7 +3,7 @@ import path from "node:path";
 import { Fragment } from "react";
 import { Document, Font, Link, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type { ResumeTemplateKey } from "./config";
-import type { ResumeBlock, ResumeModel } from "./model";
+import type { ResumeBlock, ResumeEntry, ResumeModel } from "./model";
 import { PRO_THEME, professionalLayout, type ProLine, type Run } from "./professional";
 
 const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
@@ -30,8 +30,9 @@ export function ensureFonts() {
       { src: path.join(FONT_DIR, "carlito", "Carlito-BoldItalic.ttf"), fontWeight: 700, fontStyle: "italic" },
     ],
   });
-  // Sem hifenização automática: palavras inteiras são mais legíveis para recrutadores e ATS.
-  Font.registerHyphenationCallback((word) => [word]);
+  // Sem hifenização automática: palavras inteiras são mais legíveis para recrutadores e ATS. Dois espaços seguidos vão
+  // um a um: juntos, o gerador os toma por um pedaço de palavra e põe um hífen se a linha quebrar ali.
+  Font.registerHyphenationCallback((word) => (word.trim() ? [word] : [...word]));
   fontsReady = true;
 }
 
@@ -68,65 +69,110 @@ const s = StyleSheet.create({
   bold: { fontWeight: 600, color: INK },
 });
 
-function Block({ block, modern }: { block: ResumeBlock; modern: boolean }) {
+/** Cargo, empresa, tecnologias e texto de um item: nunca se separam. */
+function EntryHead({ e, modern }: { e: ResumeEntry; modern: boolean }) {
   return (
-    <View style={s.section}>
-      <View wrap={false}>
-        <Text style={modern ? s.sectionTitleModern : s.sectionTitleClassic}>{block.title.toUpperCase()}</Text>
+    <>
+      <View style={s.entryHead}>
+        <Text style={s.entryTitle}>
+          {e.subtitle ? `${e.title} — ${e.subtitle}` : e.title}
+          {e.note ? <Text style={{ fontWeight: 400, color: MUTED }}>{` (${e.note})`}</Text> : null}
+        </Text>
+        {e.period ? <Text style={s.period}>{e.period}</Text> : null}
       </View>
-      {block.kind === "text" ? <Text>{block.text}</Text> : null}
-      {block.kind === "entries" ? (
-        <>
-          {block.entries.map((e) => (
-            <View key={e.id} style={s.entry} wrap={e.bullets.length > 6}>
-              <View style={s.entryHead}>
-                <Text style={s.entryTitle}>
-                  {e.subtitle ? `${e.title} — ${e.subtitle}` : e.title}
-                  {e.note ? <Text style={{ fontWeight: 400, color: MUTED }}>{` (${e.note})`}</Text> : null}
-                </Text>
-                {e.period ? <Text style={s.period}>{e.period}</Text> : null}
-              </View>
-              {e.org || e.client || e.location ? (
-                <Text style={[s.org, { color: modern ? ACCENT : "#3a414a" }]}>{[e.org, e.client, e.location].filter(Boolean).join(" · ")}</Text>
-              ) : null}
-              {e.tech?.length ? <Text style={s.tech}>{e.tech.join(", ")}</Text> : null}
-              {e.text ? <Text style={s.text}>{e.text}</Text> : null}
-              {e.bullets.map((b, i) => (
-                <View key={i} style={s.bulletRow}>
-                  <Text style={s.bulletDot}>•</Text>
-                  <Text style={s.bulletText}>{b}</Text>
+      {e.org || e.client || e.location ? (
+        <Text style={[s.org, { color: modern ? ACCENT : "#3a414a" }]}>{[e.org, e.client, e.location].filter(Boolean).join(" · ")}</Text>
+      ) : null}
+      {e.tech?.length ? <Text style={s.tech}>{e.tech.join(", ")}</Text> : null}
+      {e.text ? <Text style={s.text}>{e.text}</Text> : null}
+    </>
+  );
+}
+
+function EntryRest({ e }: { e: ResumeEntry }) {
+  return (
+    <>
+      {e.bullets.map((b, i) => (
+        <View key={i} style={s.bulletRow}>
+          <Text style={s.bulletDot}>•</Text>
+          <Text style={s.bulletText}>{b}</Text>
+        </View>
+      ))}
+      {e.extra ? <Text style={s.extra}>{e.extra}</Text> : null}
+    </>
+  );
+}
+
+function Block({ block, modern }: { block: ResumeBlock; modern: boolean }) {
+  // O título da seção nunca fica sozinho no fim da página: vai junto com o que vem logo embaixo dele.
+  const heading = <Text style={modern ? s.sectionTitleModern : s.sectionTitleClassic}>{block.title.toUpperCase()}</Text>;
+  switch (block.kind) {
+    case "text":
+      return (
+        <View style={s.section} wrap={false}>
+          {heading}
+          <Text>{block.text}</Text>
+        </View>
+      );
+    case "entries":
+      return (
+        <View style={s.section}>
+          {block.entries.map((e, i) =>
+            // Uma lista longa pode continuar na página seguinte; o resto do item, não.
+            e.bullets.length > 6 ? (
+              <Fragment key={e.id}>
+                <View wrap={false}>
+                  {i === 0 ? heading : null}
+                  <EntryHead e={e} modern={modern} />
                 </View>
-              ))}
-              {e.extra ? <Text style={s.extra}>{e.extra}</Text> : null}
-            </View>
-          ))}
+                <View style={s.entry}>
+                  <EntryRest e={e} />
+                </View>
+              </Fragment>
+            ) : (
+              <View key={e.id} style={s.entry} wrap={false}>
+                {i === 0 ? heading : null}
+                <EntryHead e={e} modern={modern} />
+                <EntryRest e={e} />
+              </View>
+            ),
+          )}
           {block.languages ? (
             <Text>
               <Text style={s.bold}>{block.languages.label}: </Text>
               {block.languages.items.map((l) => `${l.name} (${l.level})`).join("  ·  ")}
             </Text>
           ) : null}
-        </>
-      ) : null}
-      {block.kind === "skills"
-        ? block.groups.map((g, i) => (
-            <Text key={i} style={{ marginBottom: 2 }}>
-              {g.label ? <Text style={s.bold}>{g.label}: </Text> : null}
-              {g.items.join(", ")}
-            </Text>
-          ))
-        : null}
-      {block.kind === "languages" ? (
-        <Text>
-          {block.items.map((l, i) => (
-            <Text key={l.id}>
-              <Text style={s.bold}>{l.name}</Text> ({l.level}){i < block.items.length - 1 ? "  ·  " : ""}
-            </Text>
+        </View>
+      );
+    case "skills":
+      return (
+        <View style={s.section}>
+          {block.groups.map((g, i) => (
+            <View key={i} wrap={false}>
+              {i === 0 ? heading : null}
+              <Text style={{ marginBottom: 2 }}>
+                {g.label ? <Text style={s.bold}>{g.label}: </Text> : null}
+                {g.items.join(", ")}
+              </Text>
+            </View>
           ))}
-        </Text>
-      ) : null}
-    </View>
-  );
+        </View>
+      );
+    case "languages":
+      return (
+        <View style={s.section} wrap={false}>
+          {heading}
+          <Text>
+            {block.items.map((l, i) => (
+              <Text key={l.id}>
+                <Text style={s.bold}>{l.name}</Text> ({l.level}){i < block.items.length - 1 ? "  ·  " : ""}
+              </Text>
+            ))}
+          </Text>
+        </View>
+      );
+  }
 }
 
 function ClassicPdf({ model, modern }: { model: ResumeModel; modern: boolean }) {

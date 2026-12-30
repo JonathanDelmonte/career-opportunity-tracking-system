@@ -6,6 +6,7 @@ import { fail, invalid, optStr, str, success, bool, type FormState } from "@/lib
 import { requireUser } from "@/modules/auth/dal";
 import { requestMeta } from "@/modules/audit/request-meta";
 import { NotFoundError } from "@/modules/profiles/access";
+import type { ResumeFormat } from "./export-url";
 import { suggestedTitle } from "./naming";
 import {
   createResume,
@@ -15,6 +16,7 @@ import {
   restoreVersion,
   resumeMetaSchema,
   ResumeRuleError,
+  snapshotForDownload,
   snapshotResume,
   updateResume,
 } from "./service";
@@ -107,6 +109,22 @@ export async function snapshotResumeAction(_prev: FormState, fd: FormData): Prom
   } catch (err) {
     const k = known(err);
     if (k) return k;
+    throw err;
+  }
+}
+
+/**
+ * Registra a versão que vai ser baixada, antes do download, e devolve qual é: assim a página já a mostra.
+ * Nulo se não deu para registrar.
+ */
+export async function registerDownloadAction(resumeId: string, format: ResumeFormat): Promise<string | null> {
+  const user = await requireUser();
+  try {
+    const { version } = await snapshotForDownload(user.id, String(resumeId), format === "docx" ? "docx" : "pdf", await requestMeta());
+    refresh();
+    return version.id;
+  } catch (err) {
+    if (known(err)) return null;
     throw err;
   }
 }

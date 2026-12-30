@@ -86,7 +86,7 @@ const HEADINGS: Record<SectionKey, string[]> = {
     "diferenciais", "atividades e diferenciais", "atividades e conquistas", "eventos", "eventos e atividades", "participacao em eventos",
     "eventos e hackathons", "hackathons", "eventos academicos",
     "activities", "actividades", "actividades extracurriculares", "attivita", "attivita extracurricolari", "activites",
-    "activites extrascolaires", "aktivitaten", "ausserschulische aktivitaten", "extracurriculars", "participacoes em eventos", "outras atividades",
+    "activites extrascolaires", "aktivitaten", "ausserschulische aktivitaten", "außerschulische aktivitaten", "extracurriculars", "participacoes em eventos", "outras atividades",
   ],
   personal: [
     "dados pessoais", "informacoes pessoais", "informacoes de contato", "dados de contato", "contato", "contatos", "identificacao",

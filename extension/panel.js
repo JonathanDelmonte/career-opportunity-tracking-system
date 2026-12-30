@@ -1,24 +1,12 @@
-import { api, ask, connection, CONNECT_URL, FAROL_URL, inject, onPage } from "./farol.js";
+import { api, ask, connection, CONNECT_URL, FAROL_URL, inject, onPage, VERSION } from "./farol.js";
 import { blocker, fillForm, fillOne, findForm, waitForm } from "./flow.js";
+import { clickDone, draw, h } from "./view.js";
 
 /** Painel lateral: mostra a candidatura da aba aberta, preenche o formulário e conduz a fila. */
 
 // ───── Interface ─────
 
 const $ = (id) => document.getElementById(id);
-
-/** Cria elementos sem HTML em texto: o que vem das páginas nunca é interpretado. */
-function h(tag, props, ...children) {
-  const el = document.createElement(tag);
-  for (const [name, value] of Object.entries(props ?? {})) {
-    if (value === null || value === undefined || value === false) continue;
-    if (name.startsWith("on")) el.addEventListener(name.slice(2), value);
-    else if (name === "value" || name === "checked" || name === "disabled" || name === "selected" || name === "open" || name === "hidden") el[name] = value;
-    else el.setAttribute(name === "className" ? "class" : name, value === true ? "" : value);
-  }
-  el.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
-  return el;
-}
 
 const button = (label, onclick, kind = "", props = {}) => h("button", { type: "button", className: `btn ${kind}`, onclick, ...props }, label);
 const note = (tone, ...children) => h("div", { className: `note ${tone}` }, children);
@@ -46,8 +34,10 @@ const ui = {
   tab: null,
   pages: new Map(),
   session: {},
-  /** O que a pessoa está digitando sobrevive a cada redesenho do painel. */
+  /** Respostas que a pessoa está escrevendo, por campo do formulário. */
   drafts: new Map(),
+  /** A extensão pode ver todos os sites? Nulo enquanto não se sabe. */
+  allSites: null,
   code: "",
   queue: { running: false, stop: false, skip: false, application: null, tabId: null, index: 0, total: 0, text: "", done: new Map(), countdown: null },
 };
@@ -116,7 +106,7 @@ async function refreshTab() {
     if (!samePage(page.url, tab.url)) {
       const same = following(tab.id);
       if (!same && tabState(tab.id)) await ask({ type: "panel:forget", tabId: tab.id }).catch(() => {});
-      Object.assign(page, { url: tab.url, error: null, info: same ? page.info : null, form: null, texts: null, guess: null, input: null, steps: 0 });
+      Object.assign(page, { url: tab.url, error: null, info: same ? page.info : null, form: null, texts: null, textsError: null, guess: null, input: null, steps: 0 });
       if (ui.connected && (await mayLook(tab.id, tab.url))) await lookup(tab.id);
     } else if (ui.connected && tabState(tab.id)?.pending?.unsure) await lookup(tab.id); // A pessoa pode ter respondido no Farol.
   }
@@ -244,7 +234,7 @@ function connectView() {
     ui.error && note("bad", ui.error.message),
     h(
       "details",
-      null,
+      { key: "codigo" },
       h("summary", null, "Tenho um código de conexão"),
       h(
         "form",
@@ -281,12 +271,17 @@ function errorNote(error) {
   return note("bad", h("p", null, error.message), link && farolLink(link[0], link[1]));
 }
 
-const documentSelect = (label, name, options, current, empty, onchange) =>
+const documentSelect = (page, label, name, options, current, empty, onchange) =>
   h(
     "label",
     { className: "field" },
     h("span", null, label),
-    h("select", { name, onchange: (e) => onchange(e.target.value || null) }, h("option", { value: "" }, empty), options.map((o) => h("option", { value: o.id, selected: o.id === current }, o.title))),
+    h(
+      "select",
+      { name, disabled: Boolean(page.busy), onchange: (e) => onchange(e.target.value || null) },
+      h("option", { value: "", selected: !current }, empty),
+      options.map((o) => h("option", { value: o.id, selected: o.id === current }, o.title)),
+    ),
   );
 
 function applicationCard(tabId, page) {
@@ -300,8 +295,8 @@ function applicationCard(tabId, page) {
       h(
         "div",
         { className: "stack" },
-        documentSelect("Currículo", "curriculo", documents.resumes, app.resumeId, "Escolha um currículo", (id) => chooseDocuments(page, { resume: id })),
-        documents.letters.length > 0 && documentSelect("Carta", "carta", documents.letters, app.letterId, "Sem carta", (id) => chooseDocuments(page, { letter: id })),
+        documentSelect(page, "Currículo", "curriculo", documents.resumes, app.resumeId, "Escolha um currículo", (id) => chooseDocuments(page, { resume: id })),
+        documents.letters.length > 0 && documentSelect(page, "Carta", "carta", documents.letters, app.letterId, "Sem carta", (id) => chooseDocuments(page, { letter: id })),
       ),
     h("p", { className: "small" }, farolLink(`/candidaturas/${app.id}`, "Abrir no Farol")),
   );
@@ -311,6 +306,7 @@ function applicationCard(tabId, page) {
 function sendingNote(tabId) {
   const s = tabState(tabId);
   if (!s) return null;
+  const reply = (label, sent, kind) => button(label, () => confirmSent(tabId, sent), kind, { disabled: Boolean(pageOf(tabId).busy) });
   if (s.done) {
     const kept = ["a data", "os documentos", s.done.answers > 0 && "as respostas", s.done.image && "a imagem da confirmação"].filter(Boolean);
     return note(
@@ -322,7 +318,7 @@ function sendingNote(tabId) {
     );
   }
   if (s.error)
-    return note("bad", h("strong", null, "A candidatura saiu, mas o Farol ainda não registrou."), h("p", { className: "small" }, s.error), button("Tentar de novo", () => confirmSent(tabId, true), "sm"));
+    return note("bad", h("strong", null, "A candidatura saiu, mas o Farol ainda não registrou."), h("p", { className: "small" }, s.error), reply("Tentar de novo", true, "sm"));
   if (s.refused)
     return note("warn", h("strong", null, "O site pediu para corrigir antes de enviar:"), h("ul", { className: "small sub" }, s.refused.fields.map((f) => h("li", null, f || "um campo sem rótulo"))));
   if (s.pending) {
@@ -332,7 +328,7 @@ function sendingNote(tabId) {
       unsure ? "warn" : "info",
       h("strong", null, unsure ? "A candidatura saiu?" : "Você enviou a candidatura?"),
       h("p", { className: "small sub" }, unsure ? "O último envio ficou sem confirmação. Confira no site ou no seu e-mail antes de enviar de novo." : "O Farol viu o clique em Enviar, mas não reconheceu a confirmação do site."),
-      h("div", { className: "row" }, button(unsure ? "Sim, saiu" : "Sim, enviei", () => confirmSent(tabId, true), "primary sm"), button(unsure ? "Não saiu" : "Ainda não", () => confirmSent(tabId, false), "sm")),
+      h("div", { className: "row" }, reply(unsure ? "Sim, saiu" : "Sim, enviei", true, "primary sm"), reply(unsure ? "Não saiu" : "Ainda não", false, "sm")),
     );
   }
   return null;
@@ -352,13 +348,13 @@ function editor(tabId, field) {
           field.options.map((o) =>
             h(
               "label",
-              { className: "check" },
+              { key: o, className: "check" },
               h("input", { type: "checkbox", checked: draft.values.includes(o), onchange: (e) => (draft.values = e.target.checked ? [...draft.values, o] : draft.values.filter((v) => v !== o)) }),
               o,
             ),
           ),
         )
-      : h("select", { "aria-label": field.label, onchange: (e) => (draft.values = e.target.value ? [e.target.value] : []) }, h("option", { value: "" }, "Escolha"), field.options.map((o) => h("option", { value: o, selected: draft.values[0] === o }, o)))
+      : h("select", { "aria-label": field.label, onchange: (e) => (draft.values = e.target.value ? [e.target.value] : []) }, h("option", { value: "", selected: !draft.values[0] }, "Escolha"), field.options.map((o) => h("option", { value: o, selected: draft.values[0] === o }, o)))
     : field.type === "LONG_TEXT"
       ? h("textarea", { "aria-label": field.label, value: draft.values[0] ?? "", oninput: (e) => (draft.values = [e.target.value]) })
       : h("input", { type: "text", "aria-label": field.label, value: draft.values[0] ?? "", oninput: (e) => (draft.values = [e.target.value]) });
@@ -386,7 +382,7 @@ function fieldItem(tabId, { form }, field, { edit = false } = {}) {
   const hint = field.problem ?? (field.state === "failed" ? "Não consegui preencher este campo: complete na página." : field.note);
   return h(
     "li",
-    null,
+    { key: field.id },
     h("button", { type: "button", className: "question", title: "Mostrar na página", onclick: () => void onPage(tabId, form.frameId, "show", field.id).catch(() => {}) }, field.label),
     field.values.length > 0 && h("p", { className: "value small clamp" }, field.values.join("; ")),
     (hint || field.origin) && h("p", { className: "small subtle" }, [hint, !hint && field.origin ? `Resposta ${ORIGIN[field.origin]}.` : null].filter(Boolean).join(" ")),
@@ -400,7 +396,7 @@ function group(tabId, page, title, tone, fields, { open = false, edit = false } 
   const stored = page.open?.[id];
   return h(
     "details",
-    { open: stored ?? open, ontoggle: (e) => ((page.open ??= {})[id] = e.target.open) },
+    { key: `${tabId}-${id}`, open: stored ?? open, ontoggle: (e) => ((page.open ??= {})[id] = e.target.open) },
     h("summary", null, h("span", { className: `dot ${tone}` }), title, h("span", { className: "count" }, String(fields.length))),
     h("ul", { className: "list" }, fields.map((f) => fieldItem(tabId, page, f, { edit }))),
   );
@@ -438,22 +434,26 @@ function formView(tabId, page) {
   ];
 }
 
+async function loadTexts(page) {
+  if (page.texts || page.textsLoading) return;
+  page.textsLoading = true;
+  page.textsError = null;
+  try {
+    page.texts = (await api("textos", { application: page.info?.application?.id ?? null })).groups;
+  } catch (err) {
+    if (err.code === "disconnected") fail(page, err);
+    page.textsError = err.message;
+  }
+  page.textsLoading = false;
+  render();
+}
+
 function textsView(tabId, page, { open }) {
-  const load = async () => {
-    if (page.texts || page.textsLoading) return;
-    page.textsLoading = true;
-    try {
-      page.texts = (await api("textos", { application: page.info?.application?.id ?? null })).groups;
-    } catch (err) {
-      fail(page, err);
-    }
-    page.textsLoading = false;
-    render();
-  };
-  if (open) void load();
+  const opened = page.textsOpen ?? open;
+  if (opened && !page.textsError) void loadTexts(page);
   return h(
     "details",
-    { open: open || page.textsOpen, ontoggle: (e) => ((page.textsOpen = e.target.open), e.target.open && void load()) },
+    { key: `${tabId}-textos`, open: opened, ontoggle: (e) => ((page.textsOpen = e.target.open), render()) },
     h("summary", null, "Textos para copiar"),
     page.texts
       ? page.texts.map((g) =>
@@ -467,22 +467,29 @@ function textsView(tabId, page, { open }) {
               g.items.map((i) =>
                 h(
                   "li",
-                  { className: "copy" },
+                  { key: i.label, className: "copy" },
                   h("span", null, i.label),
-                  button("Copiar", async (e) => {
-                    const b = e.currentTarget;
-                    await navigator.clipboard.writeText(i.value);
-                    b.textContent = "Copiado";
-                    setTimeout(() => (b.textContent = "Copiar"), 1500);
-                  }, "sm"),
+                  button(page.copied === i ? "Copiado" : "Copiar", () => void copy(page, i), "sm", { key: "copiar" }),
                   h("p", { className: "value small clamp" }, i.value),
                 ),
               ),
             ),
           ),
         )
-      : busy("Buscando os textos…"),
+      : page.textsError
+        ? note("bad", h("p", null, page.textsError), button("Tentar de novo", () => ((page.textsError = null), render()), "sm"))
+        : busy("Buscando os textos…"),
   );
+}
+
+async function copy(page, item) {
+  await navigator.clipboard.writeText(item.value);
+  page.copied = item;
+  render();
+  await pause(1500);
+  if (page.copied !== item) return;
+  page.copied = null;
+  render();
 }
 
 function newApplicationView(tabId, page) {
@@ -517,12 +524,12 @@ function newApplicationView(tabId, page) {
     ui.context?.open.length > 0 &&
       h(
         "details",
-        null,
+        { key: `${tabId}-abertas` },
         h("summary", null, "É de uma candidatura que já comecei"),
         h(
           "ul",
           { className: "list" },
-          ui.context.open.map((o) => h("li", null, h("button", { type: "button", className: "question", onclick: () => void attachTo(tabId, o) }, [o.title, o.company].filter(Boolean).join(" · ")))),
+          ui.context.open.map((o) => h("li", { key: o.id }, h("button", { type: "button", className: "question", onclick: () => void attachTo(tabId, o) }, [o.title, o.company].filter(Boolean).join(" · ")))),
         ),
       ),
   ];
@@ -634,7 +641,7 @@ function queueView() {
         const [tone, label] = QUEUE_LABEL[state?.state] ?? ["info", item.notBefore ? `a partir das ${clock(item.notBefore)}` : "Na fila"];
         return h(
           "li",
-          null,
+          { key: item.application },
           h("div", { className: "row" }, h("span", { className: `dot ${tone}` }), h("span", { className: "small subtle" }, `${item.site} · ${label}`)),
           h("a", { href: item.url, target: "_blank", rel: "noopener" }, item.title),
           item.company && h("span", { className: "small sub" }, item.company),
@@ -647,21 +654,19 @@ function queueView() {
 }
 
 /** Sem esta permissão, as candidaturas da fila são registradas sem a imagem da confirmação. */
-function imagePermission() {
-  const slot = h("div", null);
-  void chrome.permissions.contains({ origins: ["<all_urls>"] }).then((granted) => {
-    if (granted) return;
-    slot.append(
-      h(
-        "details",
-        null,
-        h("summary", null, "Guardar a imagem da confirmação"),
-        h("p", { className: "sub small" }, "Nas abas abertas pela fila, o navegador só deixa tirar a imagem da página se a extensão puder acessar todos os sites. O Farol usa essa permissão apenas para a imagem da confirmação, e sem ela registra tudo o mais do mesmo jeito."),
-        button("Permitir", async () => ((await chrome.permissions.request({ origins: ["<all_urls>"] }).catch(() => false)) ? render() : null), "sm"),
-      ),
-    );
-  });
-  return slot;
+const imagePermission = () =>
+  ui.allSites === false &&
+  h(
+    "details",
+    { key: "imagem" },
+    h("summary", null, "Guardar a imagem da confirmação"),
+    h("p", { className: "sub small" }, "Nas abas abertas pela fila, o navegador só deixa tirar a imagem da página se a extensão puder acessar todos os sites. O Farol usa essa permissão apenas para a imagem da confirmação, e sem ela registra tudo o mais do mesmo jeito."),
+    button("Permitir", () => void chrome.permissions.request({ origins: ["<all_urls>"] }).catch(() => {}), "sm"),
+  );
+
+async function checkAccess() {
+  ui.allSites = await chrome.permissions.contains({ origins: ["<all_urls>"] });
+  render();
 }
 
 function barView() {
@@ -710,6 +715,8 @@ async function sendForPerson(tabId, item, form) {
     render();
     await pause(1000);
   }
+  // Quem começou a apertar Cancelar no último instante também cancelou.
+  await clickDone();
   const go = !q.cancel && !q.stop && !q.skip;
   q.countdown = null;
   if (!go) {
@@ -816,7 +823,7 @@ async function runQueue() {
 
 function topView() {
   const c = ui.context;
-  const tab = (view, label) => h("button", { type: "button", role: "tab", "aria-selected": String(ui.view === view), onclick: () => ((ui.view = view), view === "queue" ? void loadContext().then(render) : null, render()) }, label);
+  const tab = (view, label) => h("button", { key: view, type: "button", role: "tab", "aria-selected": String(ui.view === view), onclick: () => ((ui.view = view), view === "queue" ? void loadContext().then(render) : null, render()) }, label);
   return [
     h("img", { src: "icons/48.png", alt: "" }),
     h("div", { className: "who" }, h("strong", null, "Farol"), h("span", null, ui.connected === false ? "não conectado" : (c?.profile.label ?? "…"))),
@@ -845,8 +852,9 @@ function footView() {
 /** Perguntas sobre abas fechadas logo depois do clique em Enviar. */
 const asksView = () =>
   (ui.session.asks ?? []).map((a) =>
-    note(
-      "info",
+    h(
+      "div",
+      { key: a.application, className: "note info" },
       h("strong", null, "Você enviou esta candidatura?"),
       h("p", { className: "small sub" }, [a.title, a.company].filter(Boolean).join(" · ")),
       h(
@@ -860,27 +868,28 @@ const asksView = () =>
     ),
   );
 
+/** Instalada fora da loja, a extensão não se atualiza sozinha: o painel avisa quando há uma versão nova. */
+const updateNote = () => ui.context && ui.context.version !== VERSION && note("info", h("p", { className: "small" }, "Há uma versão nova da extensão. ", farolLink("/configuracoes/integracoes/extensao", "Atualizar")));
+
+function mainView() {
+  if (ui.connected === null) return busy("Abrindo…");
+  if (!ui.connected) return connectView();
+  return [asksView(), ui.error && !ui.context && errorNote(ui.error), ui.view === "queue" ? queueView() : pageView(), updateNote()];
+}
+
 let drawing = false;
-/** Redesenha tudo, mantendo o cursor no campo em que a pessoa estava escrevendo. */
+/** Mostra a situação nova assim que a pessoa soltar o botão que estiver apertando. */
 function render() {
   if (drawing) return;
   drawing = true;
-  queueMicrotask(() => {
+  void clickDone().then(() => {
     drawing = false;
-    const active = document.activeElement;
-    const held = active && active !== document.body ? { label: active.getAttribute("aria-label") ?? active.getAttribute("name"), start: active.selectionStart ?? null } : null;
-    $("top").replaceChildren(...topView().filter(Boolean));
     const bar = barView();
     $("bar").hidden = !bar;
-    $("bar").replaceChildren(...(bar ?? []).filter(Boolean));
-    const body = ui.connected === null ? [busy("Abrindo…")] : ui.connected ? [...asksView(), ui.error && !ui.context && errorNote(ui.error), ...(ui.view === "queue" ? queueView() : pageView())] : connectView();
-    $("main").replaceChildren(...body.flat(Infinity).filter(Boolean));
-    $("foot").replaceChildren(...footView());
-    if (held?.label) {
-      const again = [...document.querySelectorAll("input, textarea, select")].find((e) => (e.getAttribute("aria-label") ?? e.getAttribute("name")) === held.label);
-      again?.focus({ preventScroll: true });
-      if (held.start !== null && again?.setSelectionRange) again.setSelectionRange(held.start, held.start);
-    }
+    draw($("top"), topView());
+    draw($("bar"), bar);
+    draw($("main"), mainView());
+    draw($("foot"), footView());
   });
 }
 
@@ -890,7 +899,7 @@ async function start() {
   ui.pages.clear();
   ui.session = await chrome.storage.session.get(null);
   ui.connected = Boolean(await connection());
-  render();
+  void checkAccess();
   if (ui.connected) await loadContext();
   await refreshTab();
 }
@@ -916,6 +925,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   render();
 });
 
+chrome.permissions.onAdded.addListener(() => void checkAccess());
+chrome.permissions.onRemoved.addListener(() => void checkAccess());
 chrome.tabs.onActivated.addListener(() => void refreshTab());
 chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (tabId === ui.tab?.id && (info.url || info.status === "complete")) void refreshTab();
@@ -939,7 +950,7 @@ setInterval(async () => {
   const changed = key(status) !== key(page.form.status);
   page.form.status = { ...page.form.status, ...status };
   if (status.live === 0 && !s?.pending) return nextStep(tab.id, page);
-  if (changed && !document.activeElement?.closest(".editor")) render();
+  if (changed) render();
 }, 2000);
 
 const STEPS_MAX = 15;

@@ -45,6 +45,16 @@ export async function run(tools) {
     await panel.getByText(/1 candidatura aprovada/).waitFor();
     equal([await queued(), await last(), posts.length], [1, "QUEUED", 0], "na fila, situação e envios");
   });
+  await step("cancelar na contagem deixa o envio com a pessoa", async () => {
+    const job = await start();
+    await panel.bringToFront();
+    // A contagem se redesenha a cada segundo: o clique demorado passa por um redesenho e vale do mesmo jeito.
+    await panel.getByRole("button", { name: "Cancelar" }).click({ delay: 1_200 });
+    await panel.getByText(/Sua vez\. Envio automático cancelado/).waitFor();
+    equal([await last(), posts.length], ["QUEUED", 0], "situação e envios");
+    await job.close();
+    await panel.getByText(/1 candidatura aprovada/).waitFor();
+  });
   const doubted = await step("sem sinal do clique, o envio fica em dúvida e não se repete", async () => {
     await start();
     await loseAnswer(false);

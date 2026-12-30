@@ -10,6 +10,8 @@ export interface CompletenessItem {
   why: string;
   done: boolean;
   weight: number;
+  /** Sem isto, partes do Farol ficam paradas neste perfil: vem antes de tudo. */
+  urgent?: boolean;
   href: string;
 }
 
@@ -88,9 +90,10 @@ export function profileCompleteness(p: ProfileAggregate): { score: number; items
       key: "guardian",
       section: "dados#responsavel",
       label: "Registrar a autorização do responsável",
-      why: "Necessária em perfis de menores de 18 anos.",
+      why: "Sem ela, a IA, as buscas automáticas, os avisos e os envios deste perfil ficam parados.",
       done: Boolean(per?.guardianName && per?.guardianConsentAt),
       weight: 6,
+      urgent: true,
     });
   }
   const total = items.reduce((s, i) => s + i.weight, 0);
@@ -98,7 +101,7 @@ export function profileCompleteness(p: ProfileAggregate): { score: number; items
   return { score: Math.round((got / total) * 100), items: items.map((i) => ({ ...i, href: `/perfis/${p.id}/${i.section}` })) };
 }
 
-/** Pendências da mais importante para a menos importante. */
+/** Pendências: primeiro o que deixa algo parado; depois, da mais importante para a menos importante. */
 export function nextSteps(items: CompletenessItem[]): CompletenessItem[] {
-  return items.filter((i) => !i.done).sort((a, b) => b.weight - a.weight);
+  return items.filter((i) => !i.done).sort((a, b) => Number(b.urgent ?? false) - Number(a.urgent ?? false) || b.weight - a.weight);
 }

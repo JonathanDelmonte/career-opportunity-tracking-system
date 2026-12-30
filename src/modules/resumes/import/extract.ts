@@ -3,11 +3,10 @@ import { inspectZip, sniffFile } from "@/modules/documents/sniff";
 import { cleanText } from "./glyphs";
 import { htmlToText } from "./html";
 import { readingOrder, type PdfPage } from "./pdf-columns";
-import { MAX_ITEMS, repairLetterSpacing, type PdfLinkArea, type PdfTextItem } from "./pdf-layout";
+import { MAX_ITEMS, MAX_PDF_PAGES, repairLetterSpacing, type PdfLinkArea, type PdfTextItem } from "./pdf-layout";
 
 export class ExtractError extends Error {}
 
-const MAX_PDF_PAGES = 30;
 const TIMEOUT_MS = 20_000;
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -31,6 +30,7 @@ interface PdfJsTextItem {
   transform: number[];
   width: number;
   height: number;
+  fontName: string;
 }
 
 interface PdfJsAnnotation {
@@ -56,7 +56,7 @@ async function readPage(page: {
       if (it.str.trim()) rotated.push(cleanText(it.str).trim());
       continue;
     }
-    items.push({ str: cleanText(it.str), x: e, y: f, width: it.width ?? 0, fontSize: Math.hypot(a, b) || it.height || 10 });
+    items.push({ str: cleanText(it.str), x: e, y: f, width: it.width ?? 0, fontSize: Math.hypot(a, b) || it.height || 10, font: it.fontName });
   }
   let links: PdfLinkArea[] = [];
   try {

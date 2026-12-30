@@ -56,7 +56,8 @@ export function parseDevelopersEvents(entries: DevEventsEntry[], today: string):
       format: online ? "ONLINE" : alsoOnline ? "HYBRID" : entry.city ? "ONSITE" : null,
       language: language.length === 1 ? language[0]! : null,
       cfpUrl: entry.cfp?.link ?? null,
-      cfpEndsAt: entry.cfp?.untilDate ? new Date(entry.cfp.untilDate) : null,
+      // O último dia, marcado com a meia-noite UTC dele.
+      cfpEndsAt: entry.cfp?.untilDate ? { date: dayOf(entry.cfp.untilDate) } : null,
       tags: (entry.tags ?? []).filter((t) => t.key !== "language" && t.value).map((t) => t.value!),
       // O projeto é uma agenda de conferências ("Developers Conferences Agenda").
       categories: ["TECHNOLOGY", "CONFERENCE"],

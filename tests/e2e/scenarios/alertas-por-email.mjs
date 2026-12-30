@@ -10,12 +10,20 @@ const ALERT = {
     <a href="https://empresaexemplo.gupy.io/jobs/7654321?jobBoardSource=gupy_public_page">Estágio em Dados na nuvem</a>
     <a href="https://www.linkedin.com/comm/jobs/search/?keywords=desenvolvedor">Ver todas as vagas</a>`,
 };
+/** Na mesma conversa do alerta: o que a Ana respondeu e encaminhou. */
+const REPLY = { ...ALERT, id: "18f0a1b2c3d4f004", from: "Ana Teste <ana@example.com>", subject: "Re: 2 novas vagas de desenvolvedor", minutesAgo: 50, text: "Obrigada!", labels: ["SENT"] };
+const FORWARD = { ...REPLY, id: "18f0a1b2c3d4f005", subject: "Fwd: 2 novas vagas de desenvolvedor", minutesAgo: 45, text: "Olha essa vaga" };
 const PERSONAL = { id: "18f0a1b2c3d4f003", from: "Bruno <bruno@example.com>", subject: "Vaga na garagem", minutesAgo: 30, text: "Olha https://empresaexemplo.gupy.io/jobs/7654399" };
 
 export async function run({ page, context, step, go, see, gone, button, copied, screen, equal, services, db, base, world }) {
   const action = (name) => button(name, { exact: true });
   const consent = page.locator("input[name=consent]");
   const number = async (label) => (await page.locator("dt", { hasText: label }).locator("xpath=following-sibling::dd[1]").innerText()).trim();
+  /** A situação que a lista de Integrações mostra ao lado do nome. */
+  const situation = async () => {
+    await go("/configuracoes/integracoes");
+    return (await page.locator(`a[href="${SCREEN}"]`).first().innerText()).split("\n").slice(0, 2).join(" ").replace("Alertas de vagas por e-mail", "").trim();
+  };
   const numbers = () => Promise.all(["E-mails recebidos", "Vagas extraídas", "E-mails sem vagas reconhecidas"].map(number));
   /** Instala o script no Gmail de mentira e o deixa rodar mais uma vez, 15 minutos depois. */
   const install = (script, messages) => services("gmail", { script, messages, run: ["instalarFarol", "enviarAlertasAoFarol"] });
@@ -30,7 +38,7 @@ export async function run({ page, context, step, go, see, gone, button, copied, 
   let first;
 
   await step("sem autorizar, o script não é gerado", async () => {
-    await go("/configuracoes/integracoes");
+    equal(await situation(), "Não ligado", "situação em Integrações");
     await page.locator(`a[href="${SCREEN}"]`).first().click();
     await see("Autorizo o recebimento dos meus alertas de vagas");
     await see("Este Farol está rodando só no seu computador");
@@ -51,6 +59,7 @@ export async function run({ page, context, step, go, see, gone, button, copied, 
     await go(SCREEN);
     await see(`…${first.token.slice(-4)}`);
     equal([(await page.content()).includes(first.token), await number("Último alerta")], [false, "Nenhum ainda"], "token de volta na tela e último alerta");
+    equal(await situation(), "À espera do primeiro alerta", "situação em Integrações");
   });
   await step("um e-mail do site sem nenhuma vaga conta à parte, e a página avisa", async () => {
     const { error, triggers } = await install(first.script, [NEWS]);
@@ -60,12 +69,16 @@ export async function run({ page, context, step, go, see, gone, button, copied, 
     await see("Nenhum dos e-mails recebidos trazia links de vagas reconhecidos.");
   });
   await step("o script manda só os alertas, uma vez cada, e as vagas entram em Oportunidades", async () => {
-    const { error, opened, log } = await install(first.script, [ALERT, PERSONAL]);
+    const { error, opened, log } = await install(first.script, [ALERT, { ...REPLY, threadId: ALERT.id }, { ...FORWARD, threadId: ALERT.id }, PERSONAL]);
     equal([error, opened, log], [null, [ALERT.id], ["1 alerta(s) enviado(s) ao Farol.", "0 alerta(s) enviado(s) ao Farol."]], "erro, e-mails lidos e envios");
     await go(SCREEN);
     equal(await numbers(), ["2", "2", "1"], "números");
     await gone("Nenhum dos e-mails recebidos trazia links de vagas reconhecidos.");
+    await see("Ligado");
+    await gone("Troque o script na sua conta do Google");
     await screen("ativo");
+    equal(await situation(), "Ligado", "situação em Integrações");
+    await screen("integracoes");
     await go("/oportunidades?aba=all&fonte=email");
     await see("Estágio em Dados na nuvem");
     equal(await db(`SELECT DISTINCT m."profileId" FROM "OpportunityMatch" m JOIN "Opportunity" o ON o.id = m."opportunityId" WHERE o.source = 'email'`), [{ profileId: world.ana.profileId }], "perfis com as vagas do alerta");
@@ -84,6 +97,14 @@ export async function run({ page, context, step, go, see, gone, button, copied, 
     await see("Esta vaga já estava no Farol");
     await see(page.getByRole("heading", { level: 1, name: "Desenvolvedor(a) Python Júnior" }));
   });
+  await step("quem instalou o script antigo é avisado para trocar", async () => {
+    // O primeiro script não dizia a versão.
+    equal(await send(`Bearer ${first.token}`), 200, "alerta do script antigo");
+    equal(await situation(), "Troque o script", "situação em Integrações");
+    await go(SCREEN);
+    await see("Troque o script na sua conta do Google");
+    await screen("script-antigo");
+  });
   await step("token novo: pede confirmação, e o antigo deixa de valer na hora", async () => {
     await go(SCREEN);
     await button("Gerar novo token").click();
@@ -97,7 +118,7 @@ export async function run({ page, context, step, go, see, gone, button, copied, 
   await step("a exportação dos dados leva os alertas, sem o token", async () => {
     const text = await (await context.request.get(`${base}/api/v1/account/export`)).text();
     const mine = JSON.parse(text).profiles.find((p) => p.alertInbox);
-    equal([mine.alertInbox.emailsReceived, /farol_alerta_|tokenHash/.test(text)], [3, false], "e-mails recebidos e token no arquivo");
+    equal([mine.alertInbox.emailsReceived, /farol_alerta_|tokenHash/.test(text)], [4, false], "e-mails recebidos e token no arquivo");
   });
   await step("desativar: o script passa a ser recusado, e as vagas ficam", async () => {
     await go(SCREEN);

@@ -30,6 +30,7 @@ import { EmptyState, PageHeader, Panel } from "@/components/ui/layout";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { ActivityList } from "@/components/activity/activity-list";
+import { ResumeDownload } from "@/components/resumes/resume-download";
 
 export const metadata: Metadata = { title: "Painel" };
 
@@ -72,7 +73,8 @@ export default async function DashboardPage() {
             language: true,
             template: true,
             updatedAt: true,
-            versions: { where: { origin: "EXPORT" }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
+            // Baixado pela pessoa ou usado numa candidatura; primeiro, o download mais recente.
+            versions: { where: { OR: [{ origin: "EXPORT" }, { downloadedAt: { not: null } }] }, orderBy: { downloadedAt: { sort: "desc", nulls: "last" } }, take: 1, select: { downloadedAt: true } },
           },
         })
       : [],
@@ -163,7 +165,7 @@ export default async function DashboardPage() {
   steps.push(
     ...nextSteps(completeness.items)
       .slice(0, 3)
-      .map((i) => ({ key: i.key, label: i.label, detail: i.why, href: i.href })),
+      .map((i) => ({ key: i.key, label: i.label, detail: i.why, href: i.href, urgent: i.urgent })),
   );
   if (!user.totpEnabled)
     steps.push({
@@ -323,14 +325,19 @@ export default async function DashboardPage() {
                         <Badge>{TEMPLATE_INFO[r.template].label}</Badge>
                         <span className="text-[11px] text-fg-subtle">
                           editado {formatRelative(r.updatedAt, now)}
-                          {r.versions[0] ? ` · baixado ${formatRelative(r.versions[0].createdAt, now)}` : " · ainda não baixado"}
+                          {r.versions[0]?.downloadedAt ? ` · baixado ${formatRelative(r.versions[0].downloadedAt, now)}` : " · ainda não baixado"}
                         </span>
                       </div>
                     </div>
                     <div className="flex items-center gap-1">
-                      <a href={`/api/v1/resumes/${r.id}/export?format=pdf`} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-fg-muted hover:bg-white/[0.05] hover:text-fg [&_svg]:size-4">
-                        <FileDown aria-hidden /> PDF
-                      </a>
+                      <ResumeDownload
+                        resumeId={r.id}
+                        format="pdf"
+                        icon={<FileDown aria-hidden />}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-fg-muted hover:bg-white/[0.05] hover:text-fg [&_svg]:size-4"
+                      >
+                        PDF
+                      </ResumeDownload>
                       <ButtonLink href={`/curriculos/${r.id}`} size="sm">
                         Abrir
                       </ButtonLink>

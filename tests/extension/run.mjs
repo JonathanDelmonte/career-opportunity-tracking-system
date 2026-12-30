@@ -1,6 +1,7 @@
 /**
- * Testa o leitor de formulários da extensão (extension/page.js) num Chromium de verdade, sobre páginas
- * fictícias que imitam os formulários que ele encontra (tests/extension/forms). Nada sai para a internet.
+ * Testa num Chromium de verdade o leitor de formulários da extensão (extension/page.js), sobre páginas
+ * fictícias que imitam os formulários que ele encontra (tests/extension/forms), e o desenho do painel
+ * (extension/view.js). Nada sai para a internet.
  *
  *   npm run test:extension [trecho do nome]
  *
@@ -66,6 +67,24 @@ function plan(form, answers) {
   });
 }
 const states = (filled) => [...new Set(filled.results.map((r) => r.state))];
+/** Uma página vazia com o desenho do painel: `show(tela)` desenha, e `h` descreve. */
+async function openView() {
+  const context = await browser.newContext({ viewport: { width: 380, height: 700 } });
+  await context.route("**/*", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/view.js") return route.fulfill({ body: await readFile(new URL("../../extension/view.js", import.meta.url)), contentType: TYPES.js });
+    return route.fulfill({ body: '<!doctype html><title>Painel</title><main id="main"></main>', contentType: TYPES.html });
+  });
+  const page = await context.newPage();
+  await page.goto("https://painel.exemplo.test/");
+  await page.evaluate(async () => {
+    const { clickDone, draw, h } = await import("/view.js");
+    const main = document.getElementById("main");
+    Object.assign(globalThis, { h, clicks: [], show: (...view) => clickDone().then(() => draw(main, view)), button: (label, props) => h("button", { type: "button", onclick: () => globalThis.clicks.push(label), ...props }, label) });
+  });
+  return { page, clicks: () => page.evaluate(() => globalThis.clicks), close: () => context.close() };
+}
+
 const SAO_PAULO = { city: "São Paulo", region: ["SP", "São Paulo"], country: ["Brasil", "Brazil", "BRA", "BR"] };
 
 const tests = {
@@ -232,6 +251,83 @@ const tests = {
     await inject(frame);
     same("a página de fora não é o formulário", (await farol("look")).found, false);
     same("o de dentro é", (await frame.evaluate(() => globalThis.__farol.look())).found, true);
+    await close();
+  },
+
+  async "painel: redesenhar mantém o que a pessoa está usando"() {
+    const { page, clicks, close } = await openView();
+    await page.evaluate(() => {
+      globalThis.typed = "";
+      globalThis.screen = (n, { items = ["a", "b", "c"], extra = false } = {}) =>
+        globalThis.show(
+          extra && h("p", { className: "aviso" }, "Aviso novo"),
+          h("p", null, `Faltam ${n} s`),
+          globalThis.button("Cancelar"),
+          h("input", { name: "cargo", value: globalThis.typed, oninput: (e) => (globalThis.typed = e.target.value) }),
+          h("select", { name: "curriculo" }, ["Um", "Dois"].map((o) => h("option", { value: o, selected: o === "Um" }, o))),
+          h("details", { key: "codigo" }, h("summary", null, "Tenho um código"), h("p", null, `Código ${n}`)),
+          h("ul", null, items.map((i) => h("li", { key: i }, h("button", { type: "button", onclick: () => globalThis.clicks.push(`${i}${n}`) }, `Item ${i}`)))),
+        );
+    });
+    await page.evaluate(() => globalThis.screen(8));
+    await page.evaluate(() => {
+      globalThis.first = Object.fromEntries(["button", "input", "select", "details", "ul"].map((t) => [t, document.querySelector(`#main > ${t}`)]));
+      globalThis.second = document.querySelectorAll("li button")[1];
+    });
+    await page.click("summary");
+    await page.fill('[name="cargo"]', "Analista");
+    await page.evaluate(() => globalThis.first.input.setSelectionRange(3, 3));
+    await page.evaluate(() => globalThis.screen(7, { items: ["b", "c", "d"], extra: true }));
+    same("os mesmos elementos, com o texto novo", await page.evaluate(() => [Object.entries(globalThis.first).every(([t, el]) => document.querySelector(`#main > ${t}`) === el), document.querySelector("#main > p:not(.aviso)").textContent]), [true, "Faltam 7 s"]);
+    same("o que ela abriu continua aberto", await page.evaluate(() => document.querySelector("details").open), true);
+    same("o que ela escreveu e o cursor", await page.evaluate(() => [document.activeElement.name, document.activeElement.value, document.activeElement.selectionStart]), ["cargo", "Analista", 3]);
+    same("na lista, cada item é o mesmo", await page.evaluate(() => [...document.querySelectorAll("li button")].map((b) => b.textContent + (b === globalThis.second ? "*" : ""))), ["Item b*", "Item c", "Item d"]);
+    await page.click("text=Item b");
+    same("e o clique vale com a situação nova", await clicks(), ["b7"]);
+    await page.evaluate(() => globalThis.show(h("p", null, "<b>texto</b>"), globalThis.button("Enviar", { disabled: true, "aria-label": "Enviar agora" })));
+    same("o que saiu some, e texto nunca vira HTML", await page.evaluate(() => [document.querySelector("#main").innerText.trim().split(/\s*\n\s*/), document.querySelector("button").disabled]), [["<b>texto</b>", "Enviar"], true]);
+    await page.evaluate(() => globalThis.show(h("p", null, "outro"), globalThis.button("Enviar")));
+    same("o que deixou de valer é desfeito", await page.evaluate(() => [document.querySelector("button").disabled, document.querySelector("button").hasAttribute("aria-label")]), [false, false]);
+    await close();
+  },
+
+  async "painel: o clique demorado chega ao botão certo"() {
+    const { page, clicks, close } = await openView();
+    const press = async (label) => {
+      const box = await page.getByRole("button", { name: label }).boundingBox();
+      await page.mouse.move(box.x + 10, box.y + 10);
+      await page.mouse.down();
+    };
+    const texts = () => page.evaluate(() => [...document.getElementById("main").children].map((e) => e.textContent));
+    await page.evaluate(() => globalThis.show(globalThis.button("Cancelar"), globalThis.button("Pular")));
+    await press("Cancelar");
+    // Chega um aviso que empurraria o botão para baixo, e outro botão entraria no lugar dele.
+    await page.evaluate(() => (void globalThis.show(h("p", { style: "height: 80px" }, "Aviso"), globalThis.button("Cancelar"), globalThis.button("Pular")), null));
+    same("enquanto aperta, nada sai do lugar", await texts(), ["Cancelar", "Pular"]);
+    await page.mouse.up();
+    await page.getByText("Aviso").waitFor();
+    same("o clique vale, e a novidade aparece depois", await clicks(), ["Cancelar"]);
+
+    await press("Cancelar");
+    await page.evaluate(() => (void globalThis.show(globalThis.button("Enviar")), null));
+    await page.mouse.move(300, 600);
+    await page.mouse.up();
+    await page.getByRole("button", { name: "Enviar" }).waitFor();
+    same("quem desiste e solta fora não clica em nada", await clicks(), ["Cancelar"]);
+
+    // Pelo teclado, o clique só vem ao soltar a barra de espaço.
+    await page.evaluate(() => globalThis.show(h("p", null, "8"), globalThis.button("Cancelar")));
+    await page.focus("button");
+    await page.keyboard.down("Space");
+    await page.evaluate(() => globalThis.show(h("p", null, "7"), h("p", null, "Aviso"), globalThis.button("Cancelar")));
+    await page.keyboard.up("Space");
+    same("pelo teclado também", [await clicks(), await page.evaluate(() => document.activeElement.textContent)], [["Cancelar", "Cancelar"], "Cancelar"]);
+
+    // Um botão com outro texto é outro botão.
+    await page.keyboard.down("Space");
+    await page.evaluate(() => globalThis.show(h("p", null, "0"), globalThis.button("Enviar agora")));
+    await page.keyboard.up("Space");
+    same("apertar um não clica no que entrou no lugar", await clicks(), ["Cancelar", "Cancelar"]);
     await close();
   },
 

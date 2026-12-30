@@ -6,7 +6,7 @@ import { updatePersonal } from "@/modules/profiles/profile-service";
 import { renderResumeDocx } from "@/modules/resumes/render-docx";
 import { renderResumePdf } from "@/modules/resumes/render-pdf";
 import { NotFoundError } from "@/modules/profiles/access";
-import { currentModel, deleteResume, duplicateResume, restoreVersion, ResumeRuleError, snapshotResume, updateResume } from "@/modules/resumes/service";
+import { currentModel, deleteResume, duplicateResume, restoreVersion, ResumeRuleError, snapshotForDownload, snapshotResume, updateResume, versionForDownload } from "@/modules/resumes/service";
 import { META, makeProfile, makeUser, personalInput, resetDatabase } from "./helpers";
 
 beforeEach(resetDatabase);
@@ -71,7 +71,7 @@ describe("versões guardadas", () => {
     const { id: profileId } = await makeProfile(userId);
     const resume = await prisma.resume.findFirstOrThrow({ where: { profileId, kind: "MASTER" } });
     const keep = (label: string | null) => snapshotResume(userId, resume.id, { origin: "MANUAL_SNAPSHOT", label }, META);
-    const download = () => snapshotResume(userId, resume.id, { origin: "EXPORT", label: "PDF baixado" }, META);
+    const download = () => snapshotForDownload(userId, resume.id, "pdf", META);
     const versions = () => prisma.resumeVersion.findMany({ where: { resumeId: resume.id }, orderBy: { number: "asc" }, select: { number: true, label: true, origin: true } });
     return { userId, profileId, resume, keep, download, versions };
   }
@@ -84,6 +84,27 @@ describe("versões guardadas", () => {
     // Baixar de novo, sem mudar nada, não mexe no nome.
     expect(await download()).toMatchObject({ kept: false, created: false });
     expect(await versions()).toHaveLength(1);
+  });
+
+  it("guarda quando cada versão foi baixada pela última vez, seja qual for a origem dela", async () => {
+    const { userId, resume, keep, download } = await setup();
+    const downloads = async () => {
+      const list = await prisma.resumeVersion.findMany({ where: { resumeId: resume.id }, orderBy: { number: "asc" }, select: { downloadedAt: true } });
+      return list.map((v) => v.downloadedAt !== null);
+    };
+    // Usado numa candidatura (freeze.ts): a versão é automática, mas a pessoa não baixou nada.
+    await snapshotResume(userId, resume.id, { origin: "EXPORT", label: "Usado em candidatura" }, META);
+    expect(await downloads()).toEqual([false]);
+    // Baixar o que não mudou não cria outra versão, mas ela passa a constar como baixada.
+    await download();
+    expect(await downloads()).toEqual([true]);
+    await updateResume(userId, resume.id, { title: "Currículo", language: "en", template: "MODERN", targetArea: null, config: {} }, META);
+    const { version } = await keep("Outra");
+    expect(await downloads()).toEqual([true, false]);
+    expect((await versionForDownload(userId, resume.id, version.id)).content.language).toBe("en");
+    expect(await downloads()).toEqual([true, true]);
+    const caio = await makeUser("caio@example.com");
+    await expect(versionForDownload(caio, resume.id, version.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("o mesmo currículo enviado a dois lugares fica registrado duas vezes", async () => {

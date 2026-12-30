@@ -57,6 +57,9 @@ export function zonedTimeToUtc(day: DateParts, minutes: number, timeZone: string
   return new Date(second);
 }
 
+/** Até quando vale um prazo que só diz o dia: as 23h59 dele, no fuso dado. */
+export const endOfDay = (day: DateParts, timeZone: string): Date => zonedTimeToUtc(day, 23 * 60 + 59, timeZone);
+
 export function addDays(day: DateParts, days: number): DateParts {
   return utcParts(new Date(Date.UTC(day.year, day.month - 1, day.day + days)));
 }

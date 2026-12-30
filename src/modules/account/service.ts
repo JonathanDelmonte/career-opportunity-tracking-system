@@ -86,7 +86,7 @@ async function exportProfile(userId: string, profileId: string): Promise<JsonObj
       prisma.resume.findMany({
         where,
         orderBy: { createdAt: "asc" },
-        include: { versions: { orderBy: { number: "asc" }, select: { number: true, label: true, origin: true, createdAt: true, content: true } } },
+        include: { versions: { orderBy: { number: "asc" }, select: { number: true, label: true, origin: true, createdAt: true, downloadedAt: true, content: true } } },
       }),
     documents: () => prisma.document.findMany({ where, orderBy: { createdAt: "asc" }, select: { id: true, kind: true, name: true, mimeType: true, sizeBytes: true, sha256: true, notes: true, createdAt: true } }),
     operations: () =>

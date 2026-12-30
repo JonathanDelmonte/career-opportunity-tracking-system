@@ -22,7 +22,7 @@ const FORM = {
   },
 };
 
-export async function run({ page, step, go, see, gone, button, screen, equal, until, copied, services, prepare, db, world }) {
+export async function run({ page, step, go, see, gone, button, screen, equal, copied, services, prepare, world }) {
   const { profileId } = world.ana;
   const job = `/oportunidades/${world.jobs.d1}`;
   const action = (name) => button(name, { exact: true });
@@ -91,17 +91,18 @@ export async function run({ page, step, go, see, gone, button, screen, equal, un
   });
 
   await step("candidatura: o formulário chega com o que já está no banco, e a IA só rascunha o que falta", async () => {
-    await services("web", FORM);
+    await services("web", { ...FORM, delay: 2_000 });
     await go(job);
     await action("Candidatar-se").first().click();
     await page.waitForURL(/\/candidaturas\/\w+/);
-    // O Farol lê o formulário logo depois de abrir a página.
-    const application = new URL(page.url()).pathname;
-    await until(async () => (await db(`SELECT id FROM "Application" WHERE id = $1 AND "questionsAt" IS NOT NULL`, application.split("/").at(-1))).length, "leitura do formulário");
-    await go(application);
+    // O Farol lê o formulário depois de abrir a página, e as perguntas aparecem sem recarregar.
+    await see("Lendo as perguntas do formulário oficial…");
+    await screen("lendo-formulario");
     const answer = (question) => page.locator("main li").filter({ hasText: question });
     await see(answer(ATTRACTS).getByText(/^Rascunho da IA\..* 1 frase saiu por não ter base no perfil\.$/));
     await see(answer(REACT).getByText("Do banco de respostas. Confira se serve para esta vaga."));
+    await gone("Lendo as perguntas do formulário oficial…");
+    await services("web", { delay: 50 });
     const groups = await page.locator("main details summary").filter({ hasText: /Faltam as suas respostas|Para conferir|Prontas|Só na página/ }).allInnerTexts();
     equal(groups.map((text) => text.replace(/[›\s]+/g, " ").trim()), ["Faltam as suas respostas 1", "Para conferir 2", "Prontas 1", "Só na página do formulário 1"], "perguntas por situação");
     await screen("formulario");

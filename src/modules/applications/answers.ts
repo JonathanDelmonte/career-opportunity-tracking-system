@@ -106,10 +106,13 @@ export async function syncForm(userId: string, app: Application, rawFields: read
   return { fields: planned, lang, pendingAi: planned.filter((p) => p.needsAi).map((p) => p.key), profile };
 }
 
+/** A vaga num sistema que publica as perguntas do formulário. */
+export const officialForm = (app: Pick<Application, "applyUrl" | "jobUrl">) => greenhouseJob(app.applyUrl ?? app.jobUrl) ?? greenhouseJob(app.jobUrl);
+
 /** Lê as perguntas de uma vaga do Greenhouse na API pública e prepara as respostas. */
 export async function loadOfficialQuestions(userId: string, applicationId: string): Promise<{ total: number; pendingAi: string[] } | null> {
   const app = await ownedApplication(userId, applicationId);
-  const ref = greenhouseJob(app.applyUrl ?? app.jobUrl) ?? greenhouseJob(app.jobUrl);
+  const ref = officialForm(app);
   if (!ref || !isPreparing(app.stage)) return null;
   const fields = await fetchGreenhouseForm(ref);
   if (!fields.length) return null;
@@ -132,6 +135,17 @@ export async function requestDrafts(
   return id;
 }
 
+/** O máximo que a leitura leva: duas tentativas de 15 segundos, com folga. */
+const READING_MAX_MS = 45_000;
+
+/** Avisa a página da candidatura de que as perguntas estão a caminho. Falso quando o site não as publica. */
+export async function expectQuestions(applicationId: string): Promise<boolean> {
+  const app = await prisma.application.findUnique({ where: { id: applicationId }, select: { applyUrl: true, jobUrl: true } });
+  if (!app || !officialForm(app)) return false;
+  await prisma.application.updateMany({ where: { id: applicationId }, data: { questionsUntil: new Date(Date.now() + READING_MAX_MS) } });
+  return true;
+}
+
 /**
  * Lê as perguntas oficiais, quando há API para isso, e pede os rascunhos que faltam. Melhor esforço: a
  * candidatura segue sem isso, e as perguntas aparecem quando a extensão abrir o formulário.
@@ -145,6 +159,9 @@ export async function prepareQuestions(userId: string, applicationId: string, me
   } catch (err) {
     logger.warn({ err: err instanceof Error ? err.message : "erro", applicationId }, "perguntas do formulário não carregadas");
     return null;
+  } finally {
+    // Só depois de pedir os rascunhos: a página passa a esperar por eles sem deixar de se atualizar.
+    await prisma.application.updateMany({ where: { id: applicationId, questionsUntil: { not: null } }, data: { questionsUntil: null } }).catch(() => undefined);
   }
 }
 

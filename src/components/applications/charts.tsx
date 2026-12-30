@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import type { MouseEvent } from "react";
 import { cn } from "@/lib/utils";
+import { useChartPoint } from "@/components/ui/use-chart-point";
 import { useWidth } from "@/components/ui/use-width";
 
 /** Valores redondos para o eixo, sempre inteiros (contagens). */
@@ -38,7 +39,7 @@ const [LEFT, RIGHT, TOP, BOTTOM] = [28, 4, 12, 24];
 
 export function WeeklyChart({ weeks }: { weeks: WeekView[] }) {
   const { ref, width } = useWidth(720);
-  const [active, setActive] = useState<number | null>(null);
+  const { active, setActive, area } = useChartPoint<number>();
   const max = Math.max(...weeks.map((w) => Math.max(w.sent, w.interviews)));
   const ticks = ticksFor(max);
   const top = ticks[ticks.length - 1]!;
@@ -49,9 +50,13 @@ export function WeeklyChart({ weeks }: { weeks: WeekView[] }) {
   // Nem todo rótulo cabe em telas estreitas; o da semana atual sempre aparece.
   const every = band >= 58 ? 1 : band >= 30 ? 2 : 4;
   const shown = active === null ? null : weeks[active]!;
+  const onPoint = (e: MouseEvent<SVGSVGElement>) => {
+    const part = (e.clientX - e.currentTarget.getBoundingClientRect().left - LEFT) / band;
+    setActive(Math.max(0, Math.min(weeks.length - 1, Math.floor(part))));
+  };
 
   return (
-    <figure className="flex flex-col gap-3">
+    <figure ref={ref} className="flex flex-col gap-3">
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
         {SERIES.map((s) => (
           <span key={s.key} className="inline-flex items-center gap-1.5">
@@ -59,8 +64,16 @@ export function WeeklyChart({ weeks }: { weeks: WeekView[] }) {
           </span>
         ))}
       </figcaption>
-      <div ref={ref} className="relative" onPointerLeave={() => setActive(null)}>
-        <svg width="100%" height={HEIGHT} role="img" aria-label="Candidaturas enviadas e entrevistas por semana. Os números estão na tabela abaixo.">
+      <div {...area} className="relative">
+        <svg
+          width="100%"
+          height={HEIGHT}
+          role="img"
+          aria-label="Candidaturas enviadas e entrevistas por semana. Os números estão na tabela abaixo."
+          className="touch-pan-y"
+          onPointerMove={onPoint}
+          onClick={onPoint}
+        >
           {ticks.map((t) => (
             <g key={t}>
               <line x1={LEFT} x2={width - RIGHT} y1={y(t)} y2={y(t)} className={t === 0 ? "stroke-white/20" : "stroke-white/[0.06]"} strokeWidth={1} />
@@ -91,9 +104,7 @@ export function WeeklyChart({ weeks }: { weeks: WeekView[] }) {
                   role="img"
                   aria-label={`Semana de ${w.range}: ${w.sent} enviadas, ${w.interviews} entrevistas`}
                   className="fill-transparent outline-none focus-visible:stroke-accent"
-                  onPointerEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
-                  onBlur={() => setActive(null)}
                 />
               </g>
             );

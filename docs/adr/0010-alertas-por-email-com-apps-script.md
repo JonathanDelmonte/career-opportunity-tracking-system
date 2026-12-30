@@ -14,7 +14,9 @@ Ler o Gmail pela API exige OAuth com escopos restritos (`gmail.readonly`). Para 
 
 ## Decisão
 
-- Um **Google Apps Script** gerado pelo Farol roda na conta Google da própria pessoa. A cada 15 minutos, ele procura os alertas de remetentes conhecidos (LinkedIn, Indeed, Glassdoor, Gupy, Catho, InfoJobs, Vagas.com) dos últimos 3 dias e envia só esses e-mails para `/api/v1/alertas/email`. A busca fica visível no topo do script, e a pessoa pode editá-la.
+- Um **Google Apps Script** gerado pelo Farol roda na conta Google da própria pessoa. A cada 15 minutos, ele procura os alertas de remetentes conhecidos (LinkedIn, Indeed, Glassdoor, Gupy, Catho, InfoJobs, Vagas.com) dos últimos 3 dias e envia só esses e-mails para `/api/v1/alertas/email`. A lista de remetentes fica visível no topo do script, e a pessoa pode editá-la.
+- O script **confere o endereço de quem mandou cada mensagem**. A busca do Gmail devolve conversas inteiras, com as respostas e os encaminhamentos da pessoa; a primeira versão do script os enviava também (corrigido em 30/12/2026).
+- Cada envio diz a **versão do script**. O Farol não consegue atualizar o que está na conta da pessoa: quando a versão é antiga, a tela pede a troca.
 - O envio leva um **token por perfil** (`farol_alerta_` seguido de 256 bits aleatórios). O Farol guarda só o resumo SHA-256 e os 4 últimos caracteres. O token aparece uma vez, dentro do script, e pode ser trocado ou revogado a qualquer momento.
 - O Farol **extrai as vagas e descarta o e-mail**: guarda a URL canônica, o título e o resumo que o alerta traz. Os e-mails sem vaga reconhecida só aumentam um contador.
 - O recebimento exige um **consentimento por perfil** (`email_alerts`). Perfis de adolescentes precisam antes da autorização do responsável.

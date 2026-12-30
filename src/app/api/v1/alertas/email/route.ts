@@ -19,6 +19,7 @@ const BODY_MAX = 2_500_000;
 const payloadSchema = z.object({
   html: z.string().nullish(),
   texto: z.string().nullish(),
+  versao: z.number().int().min(1).max(999).nullish(),
 });
 
 export async function POST(request: Request) {
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
     const result = await ingestAlertEmail(token, {
       html: parsed.data.html?.slice(0, ALERT_HTML_MAX) ?? null,
       texto: parsed.data.texto?.slice(0, ALERT_TEXT_MAX) ?? null,
+      versao: parsed.data.versao,
     });
     if (!result.ok) return replyJson({ error: result.error }, result.status);
     return replyJson({ ok: true, vagas: result.found, novas: result.created });

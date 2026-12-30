@@ -55,6 +55,11 @@ describe("remontagem de linhas do PDF", () => {
     expect(lines).not.toContain("3");
   });
 
+  it("um número que não pode ser de página fica: a empresa 99", () => {
+    const page = (number: string) => layoutPage([item("Motorista", 40, 700, 60), item("99", 40, 686, 12), item("Atendimento a passageiros.", 40, 672, 130), item(number, 300, 30, 20)]);
+    for (const number of ["2", "02", "2/3", "Página 2", "45 de 60"]) expect(page(number)).toEqual(["Motorista", "99", "Atendimento a passageiros."]);
+  });
+
   it("não acrescenta o endereço quando ele já está escrito", () => {
     const out = layoutPage([item("linkedin.com/in/ana-exemplo", 40, 700, 120)], [
       { url: "https://www.linkedin.com/in/ana-exemplo", x1: 40, y1: 697, x2: 160, y2: 708 },
@@ -130,6 +135,15 @@ describe("links no texto extraído", () => {
       { label: "Site", url: "https://exemplo.dev/painel" },
       { label: "Repositório", url: "https://github.com/ana-exemplo/painel" },
     ]);
+    // O link que quebra de linha vem em pedaços, com o endereço em cada um.
+    const c = takeLinks("Marketing Digital Ver <https://exemplo.dev/c/3> credencial <https://exemplo.dev/c/3>; Painel <https://exemplo.dev/p> de Leitura <https://exemplo.dev/p> do Bairro <https://exemplo.dev/p>");
+    expect(c.text.split(/\s*;\s*/)).toEqual(["Marketing Digital", "Painel de Leitura do Bairro"]);
+    expect(c.links).toEqual([{ label: "Ver credencial", about: "Marketing Digital", url: "https://exemplo.dev/c/3" }, { label: "Painel de Leitura do Bairro", url: "https://exemplo.dev/p" }]);
+    // Dois rótulos com o mesmo endereço são dois links.
+    expect(takeLinks("Site <https://exemplo.dev/p> · Repositório <https://exemplo.dev/p>").links.map((l) => l.label)).toEqual(["Site", "Repositório"]);
+    const d = takeLinks("Painel de Leitura <https://exemplo.dev/p> Site <https://exemplo.dev/p>");
+    expect([d.text, d.links.map((l) => l.label)]).toEqual(["Painel de Leitura", ["Painel de Leitura", "Site"]]);
+
     const b = takeLinks("Meu Portfólio <https://ana.example.dev>");
     expect(b.text).toBe("Meu Portfólio");
     expect(b.links[0]!.label).toBe("Meu Portfólio");

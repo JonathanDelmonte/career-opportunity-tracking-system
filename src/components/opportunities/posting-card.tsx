@@ -4,7 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { formatRelative } from "@/lib/dates";
 import { RECOMMENDATION_LABELS, type Recommendation } from "@/modules/ai/analysis/scoring";
 import type { EligibilityStatus } from "@/modules/eligibility/minors";
-import { attributionFor, contractAndLevel, ELIGIBILITY_LABELS, ELIGIBILITY_TONES, formatSalary, placeLabel, sourceName } from "@/modules/opportunities/present";
+import { attributionFor, contractAndLevel, ELIGIBILITY_LABELS, ELIGIBILITY_TONES, formatSalary, placeLabel, publishedAgo, sourceName } from "@/modules/opportunities/present";
 import type { CardPosting } from "@/modules/opportunities/service";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 
@@ -72,7 +72,7 @@ export function PostingCard({
       {eligibility.summary ? <p className="text-[13px] leading-snug text-fg-muted">{eligibility.summary}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle">
-          <span>{o.postedAt ? `Publicada ${formatRelative(o.postedAt, now)}` : `Encontrada ${formatRelative(foundAt, now)}`}</span>
+          <span>{o.postedAt ? `Publicada ${publishedAgo(o.postedAt, now)}` : `Encontrada ${formatRelative(foundAt, now)}`}</span>
           <span aria-hidden>·</span>
           {attribution.href ? (
             <a href={attribution.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-fg">

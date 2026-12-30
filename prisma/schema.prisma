@@ -768,6 +768,8 @@ model ResumeVersion {
   content     Json
   contentHash String
   createdAt   DateTime            @default(now())
+  // Último download feito pela pessoa. Nulo: nunca foi baixada
+  downloadedAt DateTime?
 
   resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
 
@@ -1113,6 +1115,8 @@ model EmailAlertInbox {
   emailsReceived    Int       @default(0)
   jobsFound         Int       @default(0)
   emailsWithoutJobs Int       @default(0)
+  // Versão do script que mandou o último alerta: diz se a pessoa precisa trocar o que instalou
+  scriptVersion     Int?
 
   profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 }
@@ -1393,6 +1397,8 @@ model Application {
   interviewedAt  DateTime?
   // Última leitura das perguntas do formulário
   questionsAt    DateTime?
+  // Leitura em curso, até este horário no máximo. Nulo: terminou ou não houve
+  questionsUntil DateTime?
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 

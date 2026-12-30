@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { countryName, isCountryCode } from "@/lib/countries";
-import { addDays, zonedTimeToUtc } from "@/lib/timezone";
+import { addDays } from "@/lib/timezone";
 import { parseDateInput, utcParts, type DateParts } from "@/lib/dates";
 import { containsPhrase, normalizeText, oneLine } from "@/modules/sources/text";
 import { datesWithin, findDates, mentionsDay, mentionsTime } from "./dates-in-text";
@@ -86,8 +86,6 @@ export interface CheckContext {
   today: DateParts;
   /** Prefixo da identificação (o perfil e a página). */
   idPrefix: string;
-  /** Fuso usado quando a cidade não informa um. */
-  timeZone: string;
 }
 
 export interface CheckedEvents {
@@ -160,8 +158,7 @@ export function checkExtracted(list: ExtractedEvent[], ctx: CheckContext): Check
       audience: oneLine(e.audience, 300),
       requirements: oneLine(e.requirements, 300),
       minAge: age,
-      // Sem horário, o prazo vale até o fim do dia no lugar do evento.
-      registrationDeadline: deadline && iso(deadline) <= iso(end ?? start) ? zonedTimeToUtc(deadline, 23 * 60 + 59, (city ? findCity(city, { country: named ? code : null })?.timeZone : null) ?? ctx.timeZone) : null,
+      registrationDeadline: deadline && iso(deadline) <= iso(end ?? start) ? { date: iso(deadline) } : null,
     });
   }
   return { events, refused };

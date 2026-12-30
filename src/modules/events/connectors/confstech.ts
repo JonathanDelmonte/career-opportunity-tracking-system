@@ -95,7 +95,7 @@ export function parseConfsTech(files: { year: number; topic: string; entries: Co
     // "EN,DE": vários idiomas; só um idioma vira o idioma do evento.
     language: entry.locales && /^[A-Za-z]{2}$/.test(entry.locales) ? entry.locales.toLowerCase() : null,
     cfpUrl: entry.cfpUrl ?? null,
-    cfpEndsAt: utcDay(entry.cfpEndDate),
+    cfpEndsAt: entry.cfpEndDate ? { date: entry.cfpEndDate } : null,
     tags: [...tags],
     categories: ["TECHNOLOGY", "CONFERENCE", ...categories],
   }));

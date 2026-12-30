@@ -1,4 +1,5 @@
 import { countryName } from "@/lib/countries";
+import { formatRelative } from "@/lib/dates";
 import { languageName } from "@/lib/languages";
 import { CONTRACT_TYPE_LABELS, WORK_MODE_LABELS } from "@/modules/profiles/labels";
 import { SENIORITY_LABELS, type Seniority } from "@/modules/sources/classify";
@@ -70,6 +71,9 @@ export function requiredLanguageLabel(code: string): string {
 
 /** "Ensino superior em andamento". */
 export const schoolingText = (codes: readonly string[]): string => schoolingLabel(codes).replace(/^./, (c) => c.toUpperCase());
+
+/** "há 3 dias". Onde o dia já virou, o anúncio pode trazer uma data à frente do relógio daqui: vale como agora. */
+export const publishedAgo = (postedAt: Date, now: Date): string => formatRelative(postedAt < now ? postedAt : now, now);
 
 /** Onde fica a vaga, em poucas palavras. */
 export function placeLabel(p: { locationText: string | null; countryCodes: string[]; workMode: string | null; remoteScope: string[] }): string {

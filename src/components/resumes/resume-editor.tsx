@@ -5,13 +5,11 @@ import Link from "@/components/ui/link";
 import { ArrowUpRight, ChevronLeft, Eye, FileDown, History, SlidersHorizontal } from "lucide-react";
 import { updateResumeAction } from "@/modules/resumes/actions";
 import { normalizeResumeConfig, type ResumeConfig, type ResumeTemplateKey } from "@/modules/resumes/config";
-import { exportUrl } from "@/modules/resumes/export-url";
 import { buildResumeModel, type ResumeSource } from "@/modules/resumes/model";
 import { suggestedTitle } from "@/modules/resumes/naming";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
-import { DownloadLink } from "@/components/ui/download-link";
 import { SaveForm } from "@/components/ui/save-form";
 import { TabPanel, Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
@@ -21,6 +19,7 @@ import { SectionsPanel, type PanelProps } from "./editor-sections";
 import { EmptyProfile } from "./empty-profile";
 import { PreviewNotices } from "./preview-notices";
 import { ResumeDocument } from "./resume-document";
+import { currentExportUrl, ResumeDownload } from "./resume-download";
 import { ResumeMenu } from "./resume-menu";
 import { VersionsDrawer, type VersionItem } from "./resume-versions";
 import { ScaledPaper } from "./scaled-paper";
@@ -121,7 +120,7 @@ export function ResumeEditor({
     // A aba precisa nascer no clique: depois de esperar, o navegador a trataria como pop-up.
     const page = window.open("", "_blank");
     if (!page) return;
-    if (await saveFirst()) page.location.href = `${exportUrl(resume.id, "pdf")}&inline=1`;
+    if (await saveFirst()) page.location.href = `${await currentExportUrl(resume.id, "pdf")}&inline=1`;
     else page.close();
   };
 
@@ -151,18 +150,19 @@ export function ResumeEditor({
             <span className="max-sm:hidden">Versões</span>
             {versions.length ? <span className="num text-fg-subtle">{versions.length}</span> : null}
           </Button>
-          <DownloadLink
-            href={exportUrl(resume.id, "docx")}
-            before={dirty ? saveFirst : undefined}
+          <ResumeDownload
+            resumeId={resume.id}
+            format="docx"
+            before={saveFirst}
             icon={<FileDown aria-hidden />}
             aria-label="Baixar em Word"
             className={buttonClass("secondary", "md", "max-sm:h-10 max-sm:px-3")}
           >
             Word
-          </DownloadLink>
-          <DownloadLink href={exportUrl(resume.id, "pdf")} before={dirty ? saveFirst : undefined} className={buttonClass(empty ? "secondary" : "accent", "md", "max-sm:-order-1 max-sm:h-10 max-sm:flex-1")}>
+          </ResumeDownload>
+          <ResumeDownload resumeId={resume.id} format="pdf" before={saveFirst} className={buttonClass(empty ? "secondary" : "accent", "md", "max-sm:-order-1 max-sm:h-10 max-sm:flex-1")}>
             Baixar PDF
-          </DownloadLink>
+          </ResumeDownload>
           <ResumeMenu resumeId={resume.id} title={fields.title} isMain={resume.isMain} before={saveFirst} className="order-3 -mr-1.5 sm:order-none" />
         </div>
       </div>

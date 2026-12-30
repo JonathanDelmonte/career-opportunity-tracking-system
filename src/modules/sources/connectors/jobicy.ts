@@ -59,7 +59,7 @@ export function parseJobicy(json: unknown): RawPosting[] {
         description: htmlToText(j.jobDescription) || htmlToText(j.jobExcerpt) || null,
         tags: j.jobIndustry ?? [],
         postedAt: parseDate(j.pubDate),
-        expiresAt: parseDate(j.expiryDate),
+        expiresAt: parseDate(j.expiryDate, { lastDay: true }),
       } satisfies RawPosting;
     });
 }

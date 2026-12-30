@@ -7,7 +7,7 @@ const FACTS = ["Ana Beatriz Teste", "(11) 98888-0000", "Estagiária de Desenvolv
 /** Nascimento, idade e nacionalidade ficam de fora até a pessoa ligar. */
 const PRIVATE = ["2001", "anos", "Brasileira"];
 
-export async function run({ page, step, go, see, button, screen, equal, expected, openAs, base, mobile, world }) {
+export async function run({ page, context, step, go, see, button, screen, equal, expected, openAs, base, mobile, world }) {
   const editor = `/curriculos/${world.ana.resumeId}`;
   const preview = page.getByRole("region", { name: "Prévia", exact: true });
   const versions = page.getByRole("dialog", { name: "Versões" });
@@ -24,6 +24,14 @@ export async function run({ page, step, go, see, button, screen, equal, expected
   };
   const pdf = () => downloaded(page, () => page.getByRole("link", { name: "Baixar PDF", exact: true }).click());
 
+  await step("baixar pelo painel: ele deixa de dizer que o currículo ainda não foi baixado", async () => {
+    const main = page.getByRole("listitem").filter({ has: page.getByText("Principal", { exact: true }) });
+    await go("/painel");
+    await see(main.getByText(/ainda não baixado/));
+    const file = await downloaded(page, () => main.getByRole("link", { name: "PDF" }).click());
+    equal(file.name, "Curriculo-Ana-Beatriz-Teste-pt-BR.pdf", "arquivo");
+    await see(main.getByText(/ · baixado (agora|há)/));
+  });
   await step("a lista mostra o principal, que não pode ser excluído", async () => {
     await go("/curriculos");
     await see("Principal");
@@ -65,15 +73,16 @@ export async function run({ page, step, go, see, button, screen, equal, expected
     await screen("curriculo-previa");
   });
   await step("baixar salva antes, e o arquivo sai como está na tela", async () => {
+    // A primeira versão nasceu com a candidatura; os arquivos baixados até aqui eram iguais a ela.
+    await see(button("Versões (1)"));
     const text = await fileText(await pdf());
     await see("Currículo salvo.");
+    await see(button("Versões (2)"));
     compare(text, ["Front-end em formação", `${ageOf("2001-04-12")} anos`, ...FACTS.slice(0, 6)], ["Farolete", "2001", "Desenvolvedora em formação"]);
   });
   await step("o arquivo baixado virou uma versão, e guardar só dá nome a ela", async () => {
-    await go(editor);
     await button(/^Versões/).click();
     await see(versions.getByText("PDF baixado"));
-    // A primeira nasceu com a candidatura; os arquivos baixados antes da mudança eram iguais a ela.
     await see(versions.getByText("Usado em candidatura"));
     equal(await versions.getByRole("listitem").count(), 2, "versões");
     await versions.getByLabel("Guardar como está agora").fill("Enviado à Escola Modelo");
@@ -103,6 +112,22 @@ export async function run({ page, step, go, see, button, screen, equal, expected
     await go(editor);
     await view("Prévia");
     await see(preview.getByText("Estudante de Ciência da Computação"));
+  });
+  await step("abrir o PDF mostra o arquivo em outra aba, e a versão dele aparece na hora", async () => {
+    await see(button("Versões (2)"));
+    const opened = context.waitForEvent("response", (r) => /export\?.*inline=1/.test(r.url()));
+    await button("Abrir o PDF").click();
+    const response = await opened;
+    equal([response.status(), response.headers()["content-type"], response.headers()["content-disposition"].split(";")[0]], [200, "application/pdf", "inline"], "resposta");
+    await see(button("Versões (3)"));
+  });
+  await step("sem conseguir registrar a versão antes, o arquivo baixa do mesmo jeito", async () => {
+    expected(/Failed to (fetch|load)|ERR_FAILED/);
+    const lost = (route) => (route.request().method() === "POST" ? route.abort() : route.continue());
+    await page.route("**/*", lost);
+    const file = await pdf();
+    await page.unroute("**/*", lost);
+    compare(await fileText(file), ["Estudante de Ciência da Computação"], []);
   });
   await step("outro currículo, em inglês: os títulos mudam de idioma, e dá para excluir", async () => {
     await go("/curriculos");

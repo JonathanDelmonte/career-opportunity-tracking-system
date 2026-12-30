@@ -3,7 +3,7 @@ import type { EventFormat, EventStatus } from "@/generated/prisma/enums";
 import type { DateParts } from "@/lib/dates";
 import { findBrazilState } from "@/lib/brazil";
 import { optInt, optStr, str, strList, zOptional, zRequired, zUrl } from "@/lib/forms";
-import { addDays, zonedParts, zonedTimeToUtc } from "@/lib/timezone";
+import { addDays, endOfDay, zonedParts } from "@/lib/timezone";
 import { countryFromName } from "@/modules/sources/location";
 import { cleanCategories, EVENT_CATEGORIES, type EventCategory } from "./categories";
 import type { EventPage } from "./connectors/page";
@@ -211,7 +211,7 @@ export function eventFromForm(
     sourceUrl: existing?.sourceUrl ?? null,
     registrationUrl: v.registrationUrl,
     cfpUrl: existing?.cfpUrl ?? null,
-    cfpEndsAt: existing?.cfpEndsAt ?? null,
+    cfpEndsAt: existing?.cfpEndsAt ? { at: existing.cfpEndsAt } : null,
     ...timesOf(v),
     // Online: o horário digitado é o da pessoa, mesmo que o organizador esteja em outro país.
     timeZone: online ? opts.viewerZone : keepZone,
@@ -238,7 +238,7 @@ export function eventFromForm(
   const zone = event.timeZone ?? opts.viewerZone;
   // O mesmo dia de antes mantém o horário que a página informava.
   const kept = existing?.registrationDeadline && localDay(existing.registrationDeadline, zone) === v.registrationDate ? existing.registrationDeadline : null;
-  return finishEvent({ ...event, registrationDeadline: kept ?? zonedTimeToUtc({ year, month, day }, 23 * 60 + 59, zone) });
+  return finishEvent({ ...event, registrationDeadline: kept ?? endOfDay({ year, month, day }, zone) });
 }
 
 // ───────────────────────────── Do evento para o formulário ─────────────────────────────

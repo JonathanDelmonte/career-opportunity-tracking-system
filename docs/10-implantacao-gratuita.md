@@ -239,6 +239,7 @@ Mantenha a aplicação e o banco na mesma região: cada página faz várias cons
 | "redirect_uri_mismatch" ao conectar o Google | O endereço de retorno do aplicativo está diferente do que a tela do Farol mostra. Copie de novo, sem mudar nada, e confira se `APP_URL` é o endereço publicado |
 | O Google recusa outra conta ao conectar | No modo pessoal, só a conta que criou o aplicativo consegue. Use a mesma conta ou crie um aplicativo na outra |
 | O script de alertas registra "O Farol recusou o envio" | O token foi trocado ou os alertas foram desativados. Gere o script de novo em Integrações → Alertas por e-mail |
+| Integrações mostra "Troque o script" nos alertas por e-mail | O script instalado é de uma versão antiga. Abra Alertas por e-mail, gere um novo token, copie o script e cole no lugar do antigo, no mesmo projeto do script.google.com |
 | O script das respostas registra "O Farol recusou o acesso" | O token foi trocado ou a leitura foi desligada. Gere outro script em Integrações → Respostas das empresas |
 | O script das respostas para com "Gmail is not defined" | Falta o manifesto. Mostre o arquivo `appsscript.json` nas configurações do projeto e cole o texto da tela do Farol |
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { EventFormat, EventStatus } from "@/generated/prisma/enums";
-import { DEFAULT_TIME_ZONE, isValidDateParts, type DateParts } from "@/lib/dates";
-import { isTimeZone, zonedTimeToUtc } from "@/lib/timezone";
+import { DEFAULT_TIME_ZONE, isValidDateParts, utcParts, type DateParts } from "@/lib/dates";
+import { endOfDay, isTimeZone, zonedTimeToUtc } from "@/lib/timezone";
 import { detectLanguage } from "@/modules/sources/classify";
 import { htmlToText, normalizeText, oneLine, safeUrl, stripTracking, tidyText, truncate } from "@/modules/sources/text";
 import { classifyEvent, type EventCategory } from "./categories";
@@ -36,6 +36,12 @@ function resolveTime(time: EventTime | null | undefined, timeZone: string): Mome
   if (!day || !clock) return null;
   const [hour, minute] = [Number(clock[1]), Number(clock[2])];
   return hour > 23 || minute > 59 ? null : { instant: zonedTimeToUtc(day, hour * 60 + minute, timeZone), dateOnly: false };
+}
+
+/** Um prazo que só diz o dia vale até o fim dele. */
+function resolveDeadline(time: EventTime | null | undefined, timeZone: string): Date | null {
+  const moment = resolveTime(time, timeZone);
+  return moment?.dateOnly ? endOfDay(utcParts(moment.instant), timeZone) : (moment?.instant ?? null);
 }
 
 // ───────────────────────────── Chaves de duplicidade ─────────────────────────────
@@ -218,9 +224,9 @@ export function normalizeEvent(source: EventSource, raw: RawEvent, opts: Normali
     url,
     sourceUrl: safeUrl(raw.sourceUrl),
     registrationUrl: safeUrl(raw.registrationUrl),
-    registrationDeadline: raw.registrationDeadline ?? null,
+    registrationDeadline: resolveDeadline(raw.registrationDeadline, zone),
     cfpUrl: safeUrl(raw.cfpUrl),
-    cfpEndsAt: raw.cfpEndsAt ?? null,
+    cfpEndsAt: resolveDeadline(raw.cfpEndsAt, zone),
     ...timing,
     timeZone,
     format,

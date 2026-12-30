@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import type { KeyboardEvent, MouseEvent } from "react";
 import { cn } from "@/lib/utils";
 import { formatCount, formatNumber, formatPercent } from "@/modules/market/format";
 import { periodLabel, periodYear } from "@/modules/market/periods";
 import { Flag } from "@/components/ui/flag";
+import { useChartPoint } from "@/components/ui/use-chart-point";
 import { useWidth } from "@/components/ui/use-width";
 
 /** Gráficos de linha do mercado: um só ou um por país, com a mesma escala. */
@@ -40,7 +41,7 @@ const LEFTS: Record<ChartUnit, number> = { index: 34, count: 52, percent: 40 };
 /** Largura de um ano no eixo, com o respiro. */
 const YEAR_ROOM = 38;
 
-function Line({ series, unit, max, height, active, onActive, baseline }: { series: LineSeries; unit: ChartUnit; max: number; height: number; active: string | null; onActive: (period: string | null) => void; baseline?: number }) {
+function Line({ series, unit, max, height, active, onActive, baseline }: { series: LineSeries; unit: ChartUnit; max: number; height: number; active: string | null; onActive: (period: string) => void; baseline?: number }) {
   const { ref, width } = useWidth(320);
   const { points } = series;
   const LEFT = LEFTS[unit];
@@ -56,7 +57,10 @@ function Line({ series, unit, max, height, active, onActive, baseline }: { serie
   const partial = starts.length > 2 && starts[1]!.i < starts[2]!.i - starts[1]!.i && x(starts[1]!.i) - LEFT < YEAR_ROOM + 8;
   const years = partial ? starts.slice(1) : starts;
   const fit = Math.max(1, Math.ceil((years.length * YEAR_ROOM) / plot.w));
-  const nearest = (clientX: number, box: DOMRect) => points[Math.max(0, Math.min(points.length - 1, Math.round(((clientX - box.left - LEFT) / plot.w) * (points.length - 1))))]!.period;
+  const onPoint = (e: MouseEvent<SVGSVGElement>) => {
+    const part = (e.clientX - e.currentTarget.getBoundingClientRect().left - LEFT) / plot.w;
+    onActive(points[Math.max(0, Math.min(points.length - 1, Math.round(part * (points.length - 1))))]!.period);
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (!by) return;
@@ -73,9 +77,8 @@ function Line({ series, unit, max, height, active, onActive, baseline }: { serie
         tabIndex={0}
         aria-label={`${series.label}: ${periodLabel(points[marked]!.period)}, ${FORMAT[unit](points[marked]!.value)}. Use as setas para percorrer.`}
         className="block touch-pan-y rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
-        onPointerMove={(e) => onActive(nearest(e.clientX, e.currentTarget.getBoundingClientRect()))}
-        onPointerLeave={() => onActive(null)}
-        onBlur={() => onActive(null)}
+        onPointerMove={onPoint}
+        onClick={onPoint}
         onKeyDown={onKeyDown}
       >
         {gridSteps(max).map((t) => (
@@ -117,14 +120,14 @@ function Readout({ series, unit, active }: { series: LineSeries; unit: ChartUnit
   );
 }
 
-/** Um gráfico por série, na mesma escala. Passar por um mostra o mesmo período em todos. */
+/** Um gráfico por série, na mesma escala. Apontar um lugar mostra o mesmo período em todos. */
 export function LineMultiples({ series, unit, baseline, caption, className }: { series: LineSeries[]; unit: ChartUnit; baseline?: number; caption: string; /** Colunas, no lugar das três de costume. */ className?: string }) {
-  const [active, setActive] = useState<string | null>(null);
+  const { active, setActive, area } = useChartPoint<string>();
   const max = Math.max(...series.flatMap((s) => s.points.map((p) => p.value))) * 1.06;
   return (
     <figure className="flex flex-col gap-4">
       <figcaption className="sr-only">{caption}</figcaption>
-      <div className={cn("grid gap-x-6 gap-y-6", series.length > 1 && (className ?? "grid-cols-2 xl:grid-cols-3"))}>
+      <div {...area} className={cn("grid gap-x-6 gap-y-6", series.length > 1 && (className ?? "grid-cols-2 xl:grid-cols-3"))}>
         {series.map((s) => (
           <div key={s.key} className="flex min-w-0 flex-col gap-2">
             <Readout series={s} unit={unit} active={active} />

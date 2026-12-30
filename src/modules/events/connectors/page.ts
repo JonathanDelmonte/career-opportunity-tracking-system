@@ -164,10 +164,8 @@ function fromJsonLd(o: Obj, factsOnly: boolean): Omit<EventPage, "found"> | null
   const format = /Mixed/i.test(mode) || (virtual && place) ? "HYBRID" : online ? "ONLINE" : /Offline/i.test(mode) || place?.city || place?.address ? "ONSITE" : null;
 
   const { deadline, ...offers } = offersOf(o);
-  const startsAt = instantOf(start);
-  const closesAt = instantOf(deadline);
-  // Muitas plataformas repetem o fim do evento como fim das vendas: só vale um prazo que acaba antes.
-  const registrationDeadline = closesAt !== null && startsAt !== null && closesAt < startsAt ? new Date(closesAt) : null;
+  // Muitas plataformas repetem o fim do evento como fim das vendas: só vale um prazo que acaba antes. Sem a hora, valem os dias escritos na página.
+  const early = deadline && start ? ("date" in deadline ? deadline.date < rawStart!.trim().slice(0, 10) : instantOf(deadline)! < instantOf(start)!) : false;
 
   const organizers = [...new Set(list(o.organizer).map((x) => clean(x, 120)).filter((x): x is string => x !== null))];
   const audience = list(o.audience).map((a) => (isObj(a) ? (clean(a.audienceType) ?? clean(a.name)) : clean(a))).filter(Boolean).join(", ");
@@ -184,7 +182,7 @@ function fromJsonLd(o: Obj, factsOnly: boolean): Omit<EventPage, "found"> | null
       description: factsOnly ? null : rawDescription || null,
       url: safeUrl(text(o.url)),
       ...offers,
-      registrationDeadline,
+      registrationDeadline: early ? deadline : null,
       end,
       format,
       ...(format === "ONLINE" ? {} : { venue: place?.venue, address: place?.address, city: place?.city, region: place?.region, latitude: place?.latitude, longitude: place?.longitude }),

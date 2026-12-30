@@ -5,7 +5,7 @@ export const sizes = ["desktop"];
 export const weight = 3;
 
 export async function run(tools) {
-  const { step, equal, prepare } = tools;
+  const { step, equal, expected, prepare } = tools;
   await prepare("extension");
   const extension = await openExtension(tools);
   const job = await extension.open(PAGES.own);
@@ -37,6 +37,21 @@ export async function run(tools) {
     await panel.waitForTimeout(2500);
     const { projeto, inicio } = await read();
     equal([projeto, inicio], ["Um projeto que escrevi à mão.", "s"], "o que a pessoa escreveu");
+  });
+  await step("textos para copiar: sem resposta, avisa uma vez e espera a pessoa pedir de novo", async () => {
+    expected(/ERR_FAILED/);
+    let asked = 0;
+    await panel.route("**/extensao/textos", (route) => ((asked += 1), route.abort()));
+    await panel.getByText("Textos para copiar").click();
+    await panel.getByText("Sem resposta do Farol").waitFor();
+    await panel.waitForTimeout(2_500);
+    equal(asked, 1, "pedidos ao Farol");
+    await panel.unroute("**/extensao/textos");
+    await panel.getByRole("button", { name: "Tentar de novo" }).click();
+    await panel.getByRole("button", { name: "Copiar" }).first().click();
+    await panel.getByRole("button", { name: "Copiado" }).waitFor();
+    await panel.getByRole("button", { name: "Copiado" }).waitFor({ state: "hidden" });
+    await panel.getByText("Textos para copiar").click();
   });
   await step("o envio pela página fica registrado no Farol", async () => {
     await job.bringToFront();

@@ -57,7 +57,7 @@ export function parseHimalayas(json: unknown): RawPosting[] {
         description: htmlToText(j.description) || j.excerpt || null,
         tags: [...(j.parentCategories ?? []), ...(j.categories ?? []).map((c) => c.replace(/-/g, " "))],
         postedAt: parseDate(j.pubDate),
-        expiresAt: parseDate(j.expiryDate),
+        expiresAt: parseDate(j.expiryDate, { lastDay: true }),
       } satisfies RawPosting;
     });
 }

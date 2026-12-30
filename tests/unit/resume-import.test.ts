@@ -586,6 +586,78 @@ describe("modelos com tabela ou colunas", () => {
   });
 });
 
+describe("a linha embaixo do cargo", () => {
+  const jobs = (lines: string) =>
+    parseResumeText(`Ana Beatriz Teste\nana@example.com\nEXPERIÊNCIA PROFISSIONAL\n${lines}`).experiences.map((e) => ({ title: e.title, organization: e.organization, projectName: e.projectName, client: e.client, location: e.location, technologies: e.technologies.join(", ") }));
+  const job = { projectName: "", client: "", location: "", technologies: "" };
+
+  it.each([
+    ["a cidade, mesmo sem o estado", "Enfermeira — Clínica Vida Plena\nContagem · jan. 2020 – mar. 2022", { title: "Enfermeira", organization: "Clínica Vida Plena", location: "Contagem" }],
+    ["o bairro, a cidade e o estado", "Enfermeira — Clínica Vida Plena\nZona Leste, São Paulo - SP · jan. 2020 – mar. 2022", { title: "Enfermeira", organization: "Clínica Vida Plena", location: "Zona Leste, São Paulo - SP" }],
+    ["a empresa, quando em cima está o projeto", "Vendedora — Campanha de Natal\nLoja Aurora · jan. 2020 – mar. 2022", { title: "Vendedora", organization: "Loja Aurora", projectName: "Campanha de Natal" }],
+    ["o cliente de quem trabalha por conta própria", "Fotógrafa — Nova identidade visual\nAutônoma · Cliente: Pousada Modelo · Recife · jan. 2020 – mar. 2022", { title: "Fotógrafa", organization: "Autônoma", projectName: "Nova identidade visual", client: "Pousada Modelo", location: "Recife" }],
+    ["o programa usado, mesmo desconhecido", "Conferente — Fazenda Santa Rita\njan. 2020 – mar. 2022 · Agrosis Colheita", { title: "Conferente", organization: "Fazenda Santa Rita", technologies: "Agrosis Colheita" }],
+    ["o período, quando o nome do projeto tem um ano", "Designer — Reforma da marca 2024\nStartup Verde · Betim · mar. 2022 – jan. 2023", { title: "Designer", organization: "Startup Verde", projectName: "Reforma da marca 2024", location: "Betim" }],
+    ["a empresa que termina em abreviação", "Engenheira Civil\tjan. 2020 – mar. 2022\nConstrutora Horizonte S.A.", { title: "Engenheira Civil", organization: "Construtora Horizonte S.A." }],
+    ["a empresa que começa em minúscula", "Entregador\tjan. 2020 – mar. 2022\niFood · Belo Horizonte/MG", { title: "Entregador", organization: "iFood", location: "Belo Horizonte/MG" }],
+  ])("%s", (_, lines, expected) => {
+    expect(jobs(lines)).toEqual([{ ...job, ...expected }]);
+  });
+
+  it("o cargo ao lado da data não toma a empresa do anterior", () => {
+    expect(jobs("Loja Aurora\nGerente · 2022 – 2024\nPadaria Modelo\nVendedora · 2020 – 2021").map((e) => [e.title, e.organization])).toEqual([["Gerente", "Loja Aurora"], ["Vendedora", "Padaria Modelo"]]);
+  });
+});
+
+describe("cursos com emissor, horas e endereço em linhas próprias", () => {
+  const courses = (lines: string) => parseResumeText(`Ana Beatriz Teste\nana@example.com\nCERTIFICAÇÕES & IDIOMAS\n${lines}`);
+
+  it("cada bloco é um curso, mesmo sem a data ou sem o emissor", () => {
+    const r = courses("Excel Avançado\tset. 2022\nUdemy\n40 h · escola.example.com/c/1\nFotografia de Produtos\nInstituto Nuvem\nNR-10\tjun. 2024\nIdiomas: Português (Nativo)");
+    expect(r.certifications.map((c) => [c.name, c.issuer, c.issueDate, c.workloadHours])).toEqual([["Excel Avançado", "Udemy", "2022-09", 40], ["Fotografia de Produtos", "Instituto Nuvem", "", null], ["NR-10", "", "2024-06", null]]);
+    expect(r.unclassified).toEqual([]);
+  });
+
+  it("curso com nome de loja ou de idioma continua sendo curso", () => {
+    const r = courses("Photoshop do Zero\tjun. 2020\nConfeitaria Artesanal\nFundação Exemplo\nLibras Básico\nIdiomas: Português (Nativo)");
+    expect(r.certifications.map((c) => [c.name, c.issuer])).toEqual([["Photoshop do Zero", ""], ["Confeitaria Artesanal", "Fundação Exemplo"], ["Libras Básico", ""]]);
+    expect(r.languages.map((l) => l.language)).toEqual(["pt"]);
+  });
+
+  it.each(["Atendimento ao Cliente", "Espanhol Básico", "Scrum Fundamentals Certified", "Curso de Confeitaria"])("%s, embaixo de outro sem emissor, é um curso", (name) => {
+    const r = courses(`Marketing Digital\tfev. 2025\n${name}\nSaúde Mental no Trabalho\tmai. 2020\nOrganização Mundial da Saúde\nIdiomas: Português (Nativo)`);
+    expect(r.certifications.map((c) => [c.name, c.issuer])).toEqual([["Marketing Digital", ""], [name, ""], ["Saúde Mental no Trabalho", "Organização Mundial da Saúde"]]);
+  });
+
+  it("o endereço do certificado não é o nome de uma escola", () => {
+    const r = courses("Automação de Marketing\tfev. 2025\nHubSpot\nacademy.example.com/c/3\nRedação Oficial\tmai. 2020\nDescomplica\nescola.example.com/c/4\nIdiomas: Português (Nativo)");
+    expect(r.certifications.map((c) => [c.name, c.issuer, c.credentialUrl])).toEqual([["Automação de Marketing", "HubSpot", "academy.example.com/c/3"], ["Redação Oficial", "Descomplica", "escola.example.com/c/4"]]);
+  });
+});
+
+describe("atividade numa linha", () => {
+  it("o traço dentro dos parênteses não separa nada, e um parêntese solto não atrapalha", () => {
+    const r = parseResumeText(
+      "Ana Beatriz Teste\nana@example.com\nATIVIDADES EXTRACURRICULARES\n• 1) Semana de Tecnologia 2023 — organização do evento (UFMG)\n• Clube de Robótica (fev. 2024 – dez. 2024) — montagem do robô\n• Olimpíada (fase regional — organização",
+    );
+    expect(r.experiences.map((e) => [e.title, e.description])).toEqual([
+      ["1) Semana de Tecnologia 2023", "organização do evento (UFMG)"],
+      ["Clube de Robótica", "montagem do robô"],
+      ["Olimpíada (fase regional", "organização"],
+    ]);
+  });
+});
+
+describe("formação sem data", () => {
+  it("a situação do curso já separa um do outro", () => {
+    const r = parseResumeText("Ana Beatriz Teste\nana@example.com\nFORMAÇÃO\nBacharelado em Enfermagem — em curso\nUniversidade Exemplo, Contagem/MG · Cursando atualmente (2º período)\nTécnico em Informática\nEscola Técnica Modelo · concluído em dez. 2022");
+    expect(r.education.map((e) => [e.degree, e.course, e.institution, e.city, e.status, e.currentPeriod, e.endDate])).toEqual([
+      ["Bacharelado", "Enfermagem", "Universidade Exemplo", "Contagem", "IN_PROGRESS", "2º período", ""],
+      ["Técnico", "Informática", "Escola Técnica Modelo", "", "COMPLETED", "", "2022-12"],
+    ]);
+  });
+});
+
 describe("arquivo feito para travar a leitura", () => {
   it.each([
     ["uma palavra de 59 mil letras", "a".repeat(59_000)],

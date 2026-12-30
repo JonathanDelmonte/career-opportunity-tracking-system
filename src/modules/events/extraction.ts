@@ -58,7 +58,7 @@ export async function runEventExtraction(task: AiTask, ctx: { deadline: number }
   });
 
   const idPrefix = `${task.profileId}:${sha256Hex(page.url).slice(0, 24)}`;
-  const checked = checkExtracted(res.data.events, { page: { url: page.url, title: page.title, text: page.content }, today, idPrefix, timeZone });
+  const checked = checkExtracted(res.data.events, { page: { url: page.url, title: page.title, text: page.content }, today, idPrefix });
   const events = checked.events
     .map((raw) => normalizeEvent("web", { ...raw, externalId: `${idPrefix}:${sha256Hex(raw.externalId).slice(0, 16)}` }, { defaultTimeZone: timeZone, needsCheck: true, now }))
     .filter((e): e is NormalizedEvent => e !== null && e.lastsUntil > now);

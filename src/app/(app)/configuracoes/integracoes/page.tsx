@@ -4,8 +4,10 @@ import { BellRing, CalendarDays, CalendarSync, ChevronRight, CircleCheck, Extern
 import { env } from "@/lib/env";
 import { formatDateTime, formatRelative } from "@/lib/dates";
 import { pluralize } from "@/lib/utils";
+import { alertsStatus } from "@/modules/alerts/service";
 import { getEmailSender } from "@/modules/applications/email/service";
 import { listConnections } from "@/modules/applications/extension/connections";
+import { EXTENSION_VERSION } from "@/modules/applications/extension/protocol";
 import { requireUser } from "@/modules/auth/dal";
 import { calendarPage, CALENDARS } from "@/modules/calendars/catalog";
 import { calendarStatuses } from "@/modules/calendars/service";
@@ -30,6 +32,7 @@ import { SOURCE_INFO, type SourceInfo } from "@/modules/sources/registry";
 import { KEYED_SOURCES, QUERY_SOURCES } from "@/modules/sources/types";
 import { Badge } from "@/components/ui/badge";
 import { Notice, PageHeader, Panel } from "@/components/ui/layout";
+import { AlertsStatusBadge } from "@/components/settings/alerts-status-badge";
 import { CalendarStatusBadge } from "@/components/settings/calendar-status-badge";
 import { MailboxStatusBadge } from "@/components/settings/mailbox-status-badge";
 import { SourceCredentialCard, type CredentialView } from "@/components/settings/source-credentials";
@@ -110,9 +113,9 @@ export default async function IntegrationsPage() {
     noticeState(user.id),
   ]);
   const profile = profiles.find((p) => p.id === activeId);
-  const [browsers, sender, calendarFeed, agendas, calendars, mailboxes] = profile
-    ? await Promise.all([listConnections(profile.id), getEmailSender(profile.id), getCalendarFeed(profile.id), listAgendas(profile.id), calendarStatuses(profile.id), mailboxViews(profile.id)])
-    : [[], null, null, [], {}, {}];
+  const [browsers, sender, alerts, calendarFeed, agendas, calendars, mailboxes] = profile
+    ? await Promise.all([listConnections(profile.id), getEmailSender(profile.id), alertsStatus(profile.id), getCalendarFeed(profile.id), listAgendas(profile.id), calendarStatuses(profile.id), mailboxViews(profile.id)])
+    : [[], null, null, null, [], {}, {}];
   const cronReady = Boolean(env().CRON_SECRET);
   const now = new Date();
   const feeds = new Map(readings.map((f) => [f.key, f]));
@@ -152,7 +155,14 @@ export default async function IntegrationsPage() {
       icon: <Puzzle />,
       title: "Extensão do navegador",
       detail: "Preenche o formulário da vaga no seu Chrome ou Edge e para antes do Enviar.",
-      status: browsers.length ? <Badge tone="success">{browsers.length === 1 ? "Conectada" : `${browsers.length} navegadores`}</Badge> : <Badge>Não conectada</Badge>,
+      status: browsers.length ? (
+        <>
+          <Badge tone="success">{browsers.length === 1 ? "Conectada" : `${browsers.length} navegadores`}</Badge>
+          {browsers.some((b) => b.version && b.version !== EXTENSION_VERSION) ? <Badge tone="warning">Há uma versão nova</Badge> : null}
+        </>
+      ) : (
+        <Badge>Não conectada</Badge>
+      ),
     },
     {
       href: "/configuracoes/integracoes/gmail",
@@ -173,7 +183,7 @@ export default async function IntegrationsPage() {
       icon: <Mail />,
       title: "Alertas de vagas por e-mail",
       detail: "Traz para o Farol as vagas dos alertas que o LinkedIn, a Gupy, o Indeed, a Catho e outros mandam para você.",
-      status: null,
+      status: <AlertsStatusBadge status={alerts} />,
     },
     ...OAUTH_PROVIDERS.map((p) => ({ href: calendarPage(p), icon: <CalendarSync />, title: CALENDARS[p].label, detail: CALENDAR_DETAILS[p], status: <CalendarStatusBadge status={calendars[p]} /> })),
     {

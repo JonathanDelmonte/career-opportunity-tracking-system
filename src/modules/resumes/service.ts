@@ -5,6 +5,7 @@ import { RESUME_LOCALE_VALUES } from "@/lib/languages";
 import { audit, type RequestMeta } from "@/modules/audit/audit";
 import { NotFoundError, assertProfileOwner } from "@/modules/profiles/access";
 import { loadProfileAggregate, type ProfileAggregate } from "@/modules/profiles/aggregate";
+import type { ResumeFormat } from "./export-url";
 import { freeTitle, RESUME_TITLE_MAX } from "./naming";
 import { RESUME_TEMPLATES, asTemplate, defaultResumeConfig, normalizeResumeConfig, type ResumeConfig, type ResumeTemplateKey } from "./config";
 import { buildResumeModel, type ResumeModel, type ResumeSource } from "./model";
@@ -321,6 +322,22 @@ export async function getVersion(userId: string, resumeId: string, versionId: st
   const version = await prisma.resumeVersion.findFirst({ where: { id: versionId, resumeId: resume.id } });
   if (!version) throw new NotFoundError("Versão não encontrada");
   return { resume, version, content: version.content as unknown as VersionContent };
+}
+
+const markDownloaded = (versionId: string) => prisma.resumeVersion.updateMany({ where: { id: versionId }, data: { downloadedAt: new Date() } });
+
+/** O currículo como está agora, prestes a ser baixado: vira uma versão ou, se nada mudou, é a última. */
+export async function snapshotForDownload(userId: string, resumeId: string, format: ResumeFormat, meta: RequestMeta): Promise<Snapshot> {
+  const snapshot = await snapshotResume(userId, resumeId, { origin: "EXPORT", label: format === "pdf" ? "PDF baixado" : "Word baixado" }, meta);
+  await markDownloaded(snapshot.version.id);
+  return snapshot;
+}
+
+/** Uma versão guardada, prestes a ser baixada como era. */
+export async function versionForDownload(userId: string, resumeId: string, versionId: string) {
+  const found = await getVersion(userId, resumeId, versionId);
+  await markDownloaded(found.version.id);
+  return found;
 }
 
 export async function restoreVersion(userId: string, resumeId: string, versionId: string, meta: RequestMeta) {

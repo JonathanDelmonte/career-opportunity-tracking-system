@@ -37,8 +37,8 @@ const FILES = {
 const AFTER = { "/obrigado": "obrigado.html", "/thanks": "obrigado.html", "/obrigado-novidades": "obrigado-novidades.html" };
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 
-/** Baixa o pacote como a pessoa baixa e libera os sites de mentira, o que na vida real é um clique dela. */
-async function unpack({ context, base, folder }) {
+/** Baixa o pacote como a pessoa baixa e libera os sites de mentira, o que na vida real é um clique dela. `version` imita um pacote antigo. */
+async function unpack({ context, base, folder }, version) {
   const answer = await context.request.get(`${base}/api/v1/extensao/pacote`);
   if (!answer.ok()) throw new Error(`O pacote da extensão respondeu ${answer.status()}`);
   const dir = path.join(folder, "extensao");
@@ -49,15 +49,16 @@ async function unpack({ context, base, folder }) {
   const manifest = path.join(dir, "farol-extensao/manifest.json");
   const content = JSON.parse(readFileSync(manifest, "utf8"));
   content.host_permissions.push("https://*.empresaexemplo.test/*", "https://*.outraempresa.test/*", "<all_urls>");
+  if (version) content.version = version;
   writeFileSync(manifest, JSON.stringify(content, null, 2));
   return path.dirname(manifest);
 }
 
 /** Abre o navegador com a extensão. Em `posts` ficam os formulários enviados aos sites de mentira. */
-export async function openExtension({ context, page, base, folder, world, services, watch, complain }) {
+export async function openExtension({ context, page, base, folder, world, services, watch, complain }, { version } = {}) {
   // O servidor também lê o anúncio, quando a vaga ainda não está no Farol.
   await Promise.all(Object.entries(FILES).map(([url, file]) => services("web", { url, page: { body: readFileSync(path.join(FORMS, file), "utf8") } })));
-  const dir = await unpack({ context, base, folder });
+  const dir = await unpack({ context, base, folder }, version);
   const extended = await page.context().browser().browserType().launchPersistentContext(path.join(folder, "perfil"), {
     ...LAUNCH,
     channel: "chromium",

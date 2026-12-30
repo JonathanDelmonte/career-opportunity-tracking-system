@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Farol: candidaturas",
   "short_name": "Farol",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Preenche formulários de candidatura com o seu perfil do Farol. Você confere e envia.",
   "minimum_chrome_version": "116",
   "icons": {

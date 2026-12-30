@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/ui/link";
 import { notFound, redirect } from "next/navigation";
 import { CalendarClock, CalendarPlus, CalendarX2, ChevronLeft, ExternalLink, Info, TriangleAlert } from "lucide-react";
-import { calculateAge, formatDateTime, formatDay, formatRelative } from "@/lib/dates";
+import { calculateAge, DEFAULT_TIME_ZONE, formatDate, formatDateTime, formatDay, formatRelative } from "@/lib/dates";
 import { countryName } from "@/lib/countries";
 import { languageName } from "@/lib/languages";
 import { formatDayTime, sameDay, toLocalInput, zonedParts } from "@/lib/timezone";
@@ -118,7 +118,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     { label: "Página oficial", value: e.url ? <OutLink href={e.url} /> : NOT_INFORMED },
     { label: "Link de inscrição", value: e.registrationUrl ? e.registrationUrl === e.url ? "Na página oficial" : <OutLink href={e.registrationUrl} /> : NOT_INFORMED },
     { label: "Inscrições até", value: e.registrationDeadline ? `${formatDateTime(e.registrationDeadline, "pt-BR", timeZone)}${deadlineOver ? " (encerradas)" : ""}` : NOT_INFORMED },
-    ...(e.cfpEndsAt && e.cfpEndsAt > now ? [{ label: "Chamada de palestras", value: <>Até {formatDay(e.cfpEndsAt)}{e.cfpUrl ? <> · <OutLink href={e.cfpUrl}>enviar proposta</OutLink></> : null}</> }] : []),
+    ...(e.cfpEndsAt && e.cfpEndsAt > now ? [{ label: "Chamada de palestras", value: <>Até {formatDate(e.cfpEndsAt, "pt-BR", e.timeZone ?? DEFAULT_TIME_ZONE)}{e.cfpUrl ? <> · <OutLink href={e.cfpUrl}>enviar proposta</OutLink></> : null}</> }] : []),
     { label: "Última verificação", value: `${formatDateTime(e.checkedAt, "pt-BR", timeZone)} (${formatRelative(e.checkedAt, now)})` },
     { label: "Encontrado", value: `${formatDay(match?.firstMatchedAt ?? e.firstSeenAt)}${operations.length ? ` por ${operations.map((o) => o.name).join(", ")}` : ""}` },
   ];

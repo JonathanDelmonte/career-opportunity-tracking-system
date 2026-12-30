@@ -217,12 +217,24 @@ describe("lembretes", () => {
 
   it("o fim das inscrições avisa só quem ainda não se inscreveu", async () => {
     const [ana, bruno] = [await person(), await person("bruno@example.com")];
-    const id = await saveEvent("luma", { title: "Encontro de IA", registrationDeadline: at("2027-01-06T02:59:00Z") });
+    const id = await saveEvent("luma", { title: "Encontro de IA", registrationDeadline: { at: at("2027-01-06T02:59:00Z") } });
     await save(ana, id);
     await save(bruno, id, "REGISTERED");
     await notifyDueEventReminders(at("2027-01-04T12:00:00Z"));
     expect((await eventNotices(ana.userId)).map((n) => n.title)).toEqual(["Inscrições até amanhã: Encontro de IA"]);
     expect(await eventNotices(bruno.userId)).toEqual([]);
+  });
+
+  it("o lembrete do fim das inscrições acompanha o prazo que o site muda, sem virar aviso de mudança", async () => {
+    const ana = await person();
+    const until = (date: string) => ({ externalId: "a", title: "Encontro de IA", registrationDeadline: { date } });
+    const id = await saveEvent("luma", until("2027-01-05"));
+    await save(ana, id);
+    const planned = async () => (await prisma.calendarReminder.findMany({ where: { savedEvent: { eventId: id }, kind: "DEADLINE" }, orderBy: { remindAt: "asc" } })).map((r) => r.remindAt.toISOString().slice(0, 10));
+    const before = await planned();
+    await saveEvent("luma", until("2027-01-08"), { now: later(60) });
+    expect([before, await planned()]).toEqual([["2027-01-02", "2027-01-04"], ["2027-01-05", "2027-01-07"]]);
+    expect(await eventNotices(ana.userId)).toEqual([]);
   });
 
   it("lembretes escolhidos para um evento acompanham a data nova; os padrões seguem as preferências do perfil", async () => {

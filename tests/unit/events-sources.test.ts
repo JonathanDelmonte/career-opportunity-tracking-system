@@ -45,8 +45,8 @@ describe("listas abertas de tecnologia", () => {
     const app = events[0]!;
     expect(app.tags).toEqual(["android", "ios"]);
     expect(app).toMatchObject({ start: { date: "2027-03-16" }, end: { date: "2027-03-18" }, format: "ONSITE", language: "en", cfpUrl: "https://sessionize.com/dawn-conferences-2027" });
-    expect(app.cfpEndsAt).toEqual(new Date("2026-12-18T00:00:00Z"));
-    expect(norm("confstech", app)).toMatchObject({ city: "Amsterdã", countryCode: "NL", timeZone: "Europe/Amsterdam", allDay: true });
+    // A chamada de palestras vai até o fim do último dia, no lugar do evento.
+    expect(norm("confstech", app)).toMatchObject({ city: "Amsterdã", countryCode: "NL", timeZone: "Europe/Amsterdam", allDay: true, cfpEndsAt: new Date("2026-12-18T22:59:00Z") });
   });
 
   it("confs.tech: presencial com transmissão é híbrido, e sem cidade é online", () => {
@@ -87,7 +87,8 @@ describe("listas abertas de tecnologia", () => {
     expect(events.map((e) => [e.title, e.format])).toEqual([["M365 Con 27", "ONLINE"], ["Devopsdays Vitoria", "ONSITE"], ["BCS Software Testing Conference 2027", "HYBRID"]]);
     expect(events[0]).toMatchObject({ start: { date: "2027-01-11" }, end: { date: "2027-01-22" }, city: null, country: null });
     expect(events[1]).toMatchObject({ language: "en", cfpUrl: "https://talks.devopsdays.org/devopsdays-vitoria-2027/", tags: ["devops", "cloud", "infrastructure"] });
-    expect(norm("developers_events", events[1]!)).toMatchObject({ city: "Vitória", region: "ES", countryCode: "BR", timeZone: "America/Sao_Paulo" });
+    // A fonte marca o último dia da chamada com a meia-noite UTC dele (9/12): vale até as 23h59 em Vitória.
+    expect(norm("developers_events", events[1]!)).toMatchObject({ city: "Vitória", region: "ES", countryCode: "BR", timeZone: "America/Sao_Paulo", cfpEndsAt: new Date("2026-12-10T02:59:00Z") });
     expect(parseDevelopersEvents(entries, "2020-01-01")[0]).toMatchObject({ title: "dotPy", status: "CANCELLED" });
 
     vi.stubGlobal("fetch", async () => Response.json({ message: "manutenção" }));
@@ -338,7 +339,23 @@ describe("página de um evento", () => {
   it("Eventbrite: faixa de preço, idioma e prazo", () => {
     const page = read("page-eventbrite.html", "https://www.eventbrite.com/e/encontro-de-exemplo-tickets-1");
     expect(page.data).toMatchObject({ priceMin: 0, priceMax: 25, priceCurrency: "USD", language: "en", soldOut: false, venue: "Espaço Exemplo" });
-    expect(page.data.registrationDeadline).toEqual(new Date("2027-10-20T20:30:00Z"));
+    expect(page.data.registrationDeadline).toEqual({ at: new Date("2027-10-20T20:30:00Z") });
+  });
+
+  it("prazo de inscrição sem hora vale até o fim do dia no lugar do evento, e no dia do próprio evento não é um prazo", () => {
+    const deadline = (startDate: string, availabilityEnds: string, addressLocality = "Recife", addressCountry = "BR") => {
+      const html = `<script type="application/ld+json">${JSON.stringify({ "@type": "Event", name: "Encontro de Exemplo", startDate, location: { "@type": "Place", address: { addressLocality, addressCountry } }, offers: { availabilityEnds } })}</script>`;
+      const page = readEventPage(html, "https://exemplo.org/encontro", NOW)!;
+      return norm("link", { ...page.data, externalId: "1", title: page.title, start: page.start! }).registrationDeadline;
+    };
+    expect(deadline("2027-01-20T19:00:00-03:00", "2027-01-15")).toEqual(new Date("2027-01-16T02:59:00Z"));
+    expect(deadline("2027-01-20", "2027-01-15", "Lisboa", "PT")).toEqual(new Date("2027-01-15T23:59:00Z"));
+    // Com hora e sem fuso, é a hora do lugar do evento.
+    expect(deadline("2027-01-20T19:00", "2027-01-15T18:00")).toEqual(new Date("2027-01-15T21:00:00Z"));
+    // Em Tóquio, o evento do dia 16 de manhã já é o dia 15 à noite em UTC: a comparação é pelos dias da página.
+    expect(deadline("2027-01-16T09:00:00+09:00", "2027-01-15", "Tokyo", "JP")).toEqual(new Date("2027-01-15T14:59:00Z"));
+    expect(deadline("2027-01-20T19:00:00-03:00", "2027-01-20")).toBeNull();
+    expect(deadline("2027-01-20", "2027-01-21")).toBeNull();
   });
 
   it("Meetup: o bairro no lugar da cidade é corrigido pelo endereço completo", () => {

@@ -66,7 +66,8 @@ const MONTH_ALT = Object.keys(MONTHS)
   .sort((a, b) => b.length - a.length)
   .join("|");
 const YEAR = "(?:19[5-9]\\d|20\\d\\d)";
-const DATE_TOKEN =
+/** Uma data, no texto sem acentos: "março de 2022", "03/2022", "2022". */
+export const DATE_TOKEN =
   `(?:\\b(?:${MONTH_ALT})\\.?\\s*(?:de\\s+|of\\s+|del\\s+|di\\s+)?${YEAR}` + // "março de 2022", "mar. 2022"
   `|(?:0?[1-9]|1[0-2])\\s*[/.\\-]\\s*${YEAR}` + // "03/2022"
   `|${YEAR}\\s*[/.\\-]\\s*(?:0?[1-9]|1[0-2])(?!\\d)` + // "2022-03"
@@ -76,7 +77,7 @@ const PRESENT =
   "la\\s+actualidad|actualidad|actual|en\\s+curso|oggi|attuale|in\\s+corso|aujourd'hui|aujourd’hui|present|actuel|en\\s+cours|" +
   "heute|aktuell|jetzt|laufend)";
 const SEPARATOR = "(?:–|—|-|‒|―|~|→|>|a|ate|até|to|until|till|bis|au|à|a|al|hasta|fino\\s+a|ao)";
-const EXPECTED = /\(?\b(previs[aã]o|previsto|prevista|expected|anticipated|esperad[oa]|previst[oa]|prevue?|voraussichtlich)\b\)?/i;
+const EXPECTED = /\(?(?<!\p{L})(previs[aã]o|expected|anticipated|esperad[oa]|previst[oa]|pr[eé]vue?|voraussichtlich(?:er)?)(?!\p{L})\)?/iu;
 
 // Trabalhamos sobre o texto "dobrado" (sem acentos, minúsculo), que preserva os índices para
 // os caracteres latinos comuns em currículos.
